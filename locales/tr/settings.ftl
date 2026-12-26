@@ -7,6 +7,7 @@ settings-language-system = Sistem
 # The sections, in the sidebar and as each page's title.
 settings-tab-general = Genel
 settings-tab-accounts = Hesaplar
+settings-tab-calendar = Takvim
 settings-tab-appearance = Görünüm
 settings-tab-reading = Okuma
 settings-tab-composing = Yazma

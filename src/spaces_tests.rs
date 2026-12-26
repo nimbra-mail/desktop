@@ -1966,6 +1966,21 @@ fn in_an_empty_space(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) 
 }
 
 #[test]
+fn an_empty_space_has_the_mail_and_the_calendar_in_its_sidebar() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx, _, _) = launched_in_spaces(&mut app);
+    in_an_empty_space(&nimbra, cx);
+    let header = cx.debug_bounds("empty-space-header").expect("the header");
+    for (row, opens_calendar) in [("sidebar-calendar", true), ("sidebar-mail", false)] {
+        let row = cx.debug_bounds(row).expect(row);
+        assert!(!opens_calendar || row.top() >= header.bottom());
+        cx.simulate_click(row.center(), gpui::Modifiers::default());
+        frames(cx, 1);
+        assert_eq!(nimbra.read_with(cx, |n, _| n.on_calendar()), opens_calendar);
+    }
+}
+
+#[test]
 fn an_empty_space_shows_its_hero_and_both_columns_and_its_header_on_the_inset() {
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx, _, _) = launched_in_spaces(&mut app);

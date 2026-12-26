@@ -29,6 +29,8 @@ On a keyboard without `⌘`, most `⌘` keys also work with `⌃` (`⌃Z`, `⌃F
 | `G` then `L` | Go to Scheduled (while something is scheduled to send) |
 | `⌘1` … `⌘9` | All inboxes, then each account (with one account, `⌘1` is the Inbox) |
 | `⌘[` / `⌘]` | Back / forward through opened threads |
+| `2` | Open the calendar (see [Calendar](#calendar)) |
+| `D` | Show or hide the day beside the mail |
 
 ## Triage
 
@@ -63,6 +65,7 @@ On a keyboard without `⌘`, most `⌘` keys also work with `⌃` (`⌃Z`, `⌃F
 | Key | Action |
 | --- | --- |
 | `C` or `⌘N` | New message |
+| `B` | New event, about the email you are reading |
 | `R` / `A` | Reply / reply all to the open thread |
 | `F` | Forward the open thread |
 | `⌘Z` | Undo send, for six seconds after Send |
@@ -113,7 +116,7 @@ Send later, writing help) answer to `↑` `↓`, `↵` or `Space`, and `esc`.
 | `⌘W` | Close the window; Nimbra keeps running and checking mail (`⌘Q` quits) |
 | `⌘M` | Minimise |
 | `⌘H` | Hide Nimbra |
-| `?` | Every shortcut on one sheet (`←` `→` or `1` to `5` switch its tabs, `esc` or `?` closes it) |
+| `?` | Every shortcut on one sheet (`←` `→` or `1` to `6` switch its tabs, `esc` or `?` closes it) |
 
 ### Search in Settings
 
@@ -145,6 +148,32 @@ These keys can't be changed, and no shortcut can take them.
 | `→` | In the sidebar: open the row the keys are on |
 | `⌥⌘H` | Hide others |
 | `⌥⇧⌘I` | Report a problem |
+
+## Calendar
+
+On the calendar, besides `B` (new event), `/` (search), `Z` (undo), `C` (new message) and `G` then a letter, which do what they do in the mail:
+
+| Key | Action |
+| --- | --- |
+| `1` or `esc` | Back to the mail |
+| `D` / `W` / `M` | Show a day, a week or a month |
+| `←` / `→` | The days before / after |
+| `T` | Today |
+| `J` / `K` or `↓` / `↑` | Open the next / previous event |
+| `Y` / `M` / `N` | On an event you are invited to: yes, maybe, no (`Y` and `M` also in an email with an invitation) |
+| `↵` | On an invitation that overlaps another event: the way out it offers. After `⌫` on an event with guests: delete it |
+| `1` / `2` / `3` | While you move a meeting, on the calendar or in an email: pick one of the times. While you delete an event that repeats: `1` for this time, `2` for all of them |
+| `⌘↵` | Send the request, or save the event being written |
+| `E` / `⌫` | Edit / delete the open event |
+| `⇧D` | Duplicate the open event: its form opens filled in |
+| `⇧C` | The color of the open event: the arrows go through them, `↵` picks one |
+| `Tab` | Move the keys to the sidebar and back; `↵` there shows or hides a calendar, and folds an account's calendars or unfolds them |
+| `←` / `→` | In the sidebar: fold / unfold an account's calendars |
+| `E` or `F2` | In the sidebar: rename the account or calendar; `Tab` goes from a calendar's name to its colors |
+| `⌃0` | Every Space's calendars at once (`Alt+0` on Windows and Linux) |
+| `⌃1` … `⌃9` | The calendars of the Space at that place |
+
+These can't be changed; `2`, `D` in the mail and `B` can. In the mail, a key answers an invitation only while no shortcut has it: `N` is the private note's, until you give the note another key.
 
 ## Labels and folders
 

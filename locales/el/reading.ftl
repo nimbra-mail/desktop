@@ -69,6 +69,7 @@ reading-copy-code = Αντιγραφή κωδικού
 reading-quick-look = Γρήγορη ματιά
 reading-show-in-folder = Εμφάνιση σε φάκελο
 reading-add-to-calendar = Προσθήκη στο ημερολόγιο
+reading-several-events = Αυτό το αρχείο έχει { $n } συμβάντα. Προσθέστε το καθένα από την κάρτα του, στην αρχή της συνομιλίας.
 reading-event-all-day = Ολοήμερο
 reading-event-range = { $start } – { $end }
 reading-event-cancelled = Ακυρώθηκε

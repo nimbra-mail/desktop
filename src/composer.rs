@@ -1411,6 +1411,7 @@ impl Nimbra {
             }
             self.replace_compose(cx);
         }
+        self.close_calendar(cx);
         let (to, s1) = self.new_field(Field::To, "name@example.com", cx);
         let (subject, s2) = self.new_field(Field::Subject, &t!("compose-subject"), cx);
         let (line, s3) = self.new_field(Field::Line(0), &t!("compose-body-placeholder"), cx);

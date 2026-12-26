@@ -7,6 +7,7 @@ settings-language-system = Sistemi
 # The sections, in the sidebar and as each page's title.
 settings-tab-general = Të përgjithshme
 settings-tab-accounts = Llogaritë
+settings-tab-calendar = Kalendari
 settings-tab-appearance = Pamja
 settings-tab-reading = Leximi
 settings-tab-composing = Shkrimi

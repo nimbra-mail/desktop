@@ -687,7 +687,7 @@ fn hide_in_word(word: &str) -> String {
 }
 
 /// `text` written for a `mailto:` link.
-fn percent(text: &str) -> String {
+pub(super) fn percent(text: &str) -> String {
     url::form_urlencoded::byte_serialize(text.as_bytes())
         .collect::<String>()
         .replace('+', "%20")

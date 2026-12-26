@@ -56,7 +56,7 @@ sidebar-hide-folders-inside = Skrýt vnořené složky
 ## The sample mailbox's Split Inbox and labels
 
 sidebar-demo-team = Tým
-sidebar-demo-calendar = Kalendář
+sidebar-demo-calendar = Pozvánky
 sidebar-demo-newsletters = Newslettery
 sidebar-demo-other = Ostatní
 sidebar-demo-product = Produkt

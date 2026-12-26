@@ -69,6 +69,7 @@ reading-copy-code = Copiază codul
 reading-quick-look = Privire rapidă
 reading-show-in-folder = Afișează în dosar
 reading-add-to-calendar = Adaugă în calendar
+reading-several-events = Fișierul conține { $n } evenimente. Adăugați-l pe fiecare din cardul său, în partea de sus a conversației.
 reading-event-all-day = Toată ziua
 reading-event-range = { $start } – { $end }
 reading-event-cancelled = Anulat

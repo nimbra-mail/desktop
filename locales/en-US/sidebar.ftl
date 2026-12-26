@@ -66,7 +66,7 @@ sidebar-hide-folders-inside = Hide folders inside
 ## The sample mailbox's Split Inbox and labels
 
 sidebar-demo-team = Team
-sidebar-demo-calendar = Calendar
+sidebar-demo-calendar = Invitations
 sidebar-demo-newsletters = Newsletters
 sidebar-demo-other = Other
 sidebar-demo-product = Product

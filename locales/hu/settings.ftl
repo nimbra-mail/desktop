@@ -7,6 +7,7 @@ settings-language-system = Rendszer
 # The sections, in the sidebar and as each page's title.
 settings-tab-general = Általános
 settings-tab-accounts = Fiókok
+settings-tab-calendar = Naptár
 settings-tab-appearance = Megjelenés
 settings-tab-reading = Olvasás
 settings-tab-composing = Írás

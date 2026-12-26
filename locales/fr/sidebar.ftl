@@ -68,7 +68,7 @@ sidebar-hide-folders-inside = Masquer les sous-dossiers
 ## The sample mailbox's Split Inbox and labels
 
 sidebar-demo-team = Équipe
-sidebar-demo-calendar = Calendrier
+sidebar-demo-calendar = Invitations
 sidebar-demo-newsletters = Newsletters
 sidebar-demo-other = Autres
 sidebar-demo-product = Produit

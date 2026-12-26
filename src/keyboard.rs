@@ -14,6 +14,18 @@ pub enum Pane {
 #[derive(Clone, PartialEq, Debug)]
 pub enum Row {
     Search,
+    /// To the mail, from the calendar; on the mail, to its inbox.
+    Mail,
+    Calendar,
+    /// On the calendar's page, a calendar's row: Return shows it, or hides it.
+    OneCalendar {
+        account: String,
+        id: String,
+    },
+    /// The account over its calendars, by its id: Return folds them away, or back.
+    CalendarAccount(String),
+    /// Under them, the way to connect another account.
+    AddCalendar,
     AllInboxes,
     /// An account's own row (several accounts), by its id.
     Account(String),
@@ -78,6 +90,12 @@ pub struct Sidebar<'a> {
     /// The account shown keeps tags (IMAP keywords): its Tags section shows with none yet,
     /// to make the first. Never under All inboxes.
     pub keeps_tags: bool,
+    /// The mail and the calendar have a row each: `true` while the calendar's page is open,
+    /// where the mail's rows give way to the calendars.
+    pub calendar: Option<bool>,
+    /// What its page lists under its row, while it is open: each calendar, and the way to
+    /// connect another account.
+    pub calendar_rows: Vec<Row>,
 }
 
 /// A label as the sidebar's tree has it (`Sidebar::label_tree`): nested labels ("Finance",
@@ -450,6 +468,7 @@ impl Sidebar<'_> {
             revealing: &revealing,
             accounts: self.accounts.clone(),
             label_ids: self.label_ids.clone(),
+            calendar_rows: self.calendar_rows.clone(),
             label_names: self.label_names.clone(),
             label_tags: self.label_tags.clone(),
             label_shared: self.label_shared.clone(),
@@ -768,8 +787,21 @@ impl Sidebar<'_> {
     pub fn rows(&self) -> Vec<Row> {
         let open = |key: &str| !self.collapsed.iter().any(|k| k == key);
         let mut rows = vec![Row::Search];
+        if self.calendar.is_some() {
+            rows.extend([Row::Mail, Row::Calendar]);
+        }
+        if self.calendar == Some(true) {
+            rows.extend(self.calendar_rows.iter().cloned());
+            if self.spaces {
+                rows.push(Row::Spaces);
+            }
+            rows.push(Row::Settings);
+            return rows;
+        }
         if self.several() {
             rows.push(Row::AllInboxes);
+        }
+        if self.several() {
             if self.titled("accounts") {
                 rows.push(Row::Section("accounts"));
             }
@@ -861,6 +893,9 @@ impl Sidebar<'_> {
 
     /// The row of what is open, where the cursor starts.
     pub fn here(&self) -> Row {
+        if self.calendar == Some(true) {
+            return Row::Calendar;
+        }
         match self.mailbox {
             view if view.base() == View::Search => Row::Search,
             View::ALL_INBOXES if !self.several() => Row::Mailbox(View::Inbox),
@@ -1107,6 +1142,33 @@ pub const SHORTCUT_TABS: &[(&str, &[Shortcut])] = &[
             (&[a("minimise"), w("/"), a("hide-app")], "keyboard-minimise"),
         ],
     ),
+    (
+        "keyboard-tab-calendar",
+        &[
+            (&[a("calendar"), w("/"), k("1")], "keyboard-calendar"),
+            (&[a("day-panel")], "keyboard-calendar-beside"),
+            (&[a("new-event")], "keyboard-calendar-new"),
+            (
+                &[k("D"), w("/"), k("W"), w("/"), k("M")],
+                "keyboard-calendar-span",
+            ),
+            (
+                &[k("←"), w("/"), k("→"), w("/"), k("T")],
+                "keyboard-calendar-days",
+            ),
+            (&[k("J"), w("/"), k("K")], "keyboard-calendar-events"),
+            (
+                &[k("Y"), w("/"), k("M"), w("/"), k("N")],
+                "keyboard-calendar-answer",
+            ),
+            (&[k("↵")], "keyboard-calendar-overlap"),
+            (
+                &[k("E"), w("/"), k("⇧D"), w("/"), k("⇧C"), w("/"), k("⌫")],
+                "keyboard-calendar-edit",
+            ),
+            (&[k(crate::app::ALL_SPACES_KEY)], "keyboard-calendar-spaces"),
+        ],
+    ),
 ];
 
 #[cfg(test)]
@@ -1149,6 +1211,8 @@ mod tests {
             label_shared: Vec::new(),
             spaces: false,
             keeps_tags: false,
+            calendar: None,
+            calendar_rows: Vec::new(),
         }
     }
 
@@ -2071,7 +2135,8 @@ mod tests {
                 "keyboard-tab-triage",
                 "keyboard-tab-write",
                 "keyboard-tab-compose",
-                "keyboard-tab-window"
+                "keyboard-tab-window",
+                "keyboard-tab-calendar"
             ]
         );
         for (name, rows) in SHORTCUT_TABS {

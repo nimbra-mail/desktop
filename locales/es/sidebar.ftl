@@ -64,7 +64,7 @@ sidebar-hide-folders-inside = Ocultar carpetas internas
 ## The sample mailbox's Split Inbox and labels
 
 sidebar-demo-team = Equipo
-sidebar-demo-calendar = Calendario
+sidebar-demo-calendar = Invitaciones
 sidebar-demo-newsletters = Boletines
 sidebar-demo-other = Otros
 sidebar-demo-product = Producto

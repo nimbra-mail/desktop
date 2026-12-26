@@ -7,6 +7,7 @@ settings-language-system = Sistema
 # The sections, in the sidebar and as each page's title.
 settings-tab-general = Generali
 settings-tab-accounts = Account
+settings-tab-calendar = Calendario
 settings-tab-appearance = Aspetto
 settings-tab-reading = Lettura
 settings-tab-composing = Scrittura

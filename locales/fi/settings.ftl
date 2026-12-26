@@ -7,6 +7,7 @@ settings-language-system = Järjestelmä
 # The sections, in the sidebar and as each page's title.
 settings-tab-general = Yleiset
 settings-tab-accounts = Tilit
+settings-tab-calendar = Kalenteri
 settings-tab-appearance = Ulkoasu
 settings-tab-reading = Lukeminen
 settings-tab-composing = Kirjoittaminen

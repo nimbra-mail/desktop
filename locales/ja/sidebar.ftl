@@ -56,7 +56,7 @@ sidebar-hide-folders-inside = 中のフォルダを隠す
 ## The sample mailbox's Split Inbox and labels
 
 sidebar-demo-team = チーム
-sidebar-demo-calendar = カレンダー
+sidebar-demo-calendar = 招待
 sidebar-demo-newsletters = ニュースレター
 sidebar-demo-other = その他
 sidebar-demo-product = プロダクト

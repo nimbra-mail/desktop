@@ -24,7 +24,7 @@ fn with_labels(
     labels: Vec<mail::Label>,
 ) -> (OneApp, Entity<Nimbra>, &mut VisualTestContext) {
     let (one, _, nimbra, cx) = launched_with(app, &[server_with("me@example.com", "t1")]);
-    cx.simulate_resize(gpui::size(px(1200.), px(560.)));
+    cx.simulate_resize(gpui::size(px(1200.), px(590.)));
     nimbra.update(cx, |nimbra, cx| {
         nimbra.labels = labels;
         cx.notify();

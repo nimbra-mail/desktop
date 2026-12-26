@@ -28,11 +28,12 @@ use crate::app::{
     Back, Compose, Confirm, CopySenderAddress, FindFromSender, FindSameSubject, FindWithSender,
     First, FocusSearch, FocusSidebar, Forward, ForwardMessage, GoAllMail, GoDrafts, GoInbox,
     GoScheduled, GoSent, GoSnoozed, GoStarred, HideApp, HideWindow, Last, MarkDone, MarkUnread,
-    Minimize, MoveTo, Next, NextSpace, OpenInWindow, OpenSettings, OpenSnooze, PageDown, PageUp,
-    PickDown, PickThread, PickUp, Prev, PrevSpace, Print, PrintMessage, Reload, Reply, ReplyAll,
-    ReportSpam, SaveDraft, SearchAnywhere, SelectAllThreads, SendLaterMenu, SendMail,
-    SendScheduledNow, ToggleCcBcc, ToggleFullCompose, ToggleList, ToggleOriginal, TogglePalette,
-    ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleTheme, Trash, Undo,
+    Minimize, MoveTo, NewEvent, Next, NextSpace, OpenCalendar, OpenInWindow, OpenSettings,
+    OpenSnooze, PageDown, PageUp, PickDown, PickThread, PickUp, Prev, PrevSpace, Print,
+    PrintMessage, Reload, Reply, ReplyAll, ReportSpam, SaveDraft, SearchAnywhere, SelectAllThreads,
+    SendLaterMenu, SendMail, SendScheduledNow, ToggleCcBcc, ToggleDayPanel, ToggleFullCompose,
+    ToggleList, ToggleOriginal, TogglePalette, ToggleReaderImages, ToggleShortcuts, ToggleSidebar,
+    ToggleStar, ToggleTheme, Trash, Undo,
 };
 
 /// The operating system key bindings are read and written for: GPUI spells the platform
@@ -46,7 +47,7 @@ pub const OS: OperatingSystem = if cfg!(target_os = "macos") {
 };
 
 /// The mail view, while no text field has the keyboard.
-pub const MAIL: &str = "Mail && !TextInput";
+pub const MAIL: &str = "Mail && !TextInput && !CalendarForm";
 /// A window with a message being written in it, the keyboard outside the message and any
 /// text field (in an email, say): Reply, Reply all and Forward still answer there, taking
 /// the message's place or switching it (`Nimbra::open_compose_from`). The window's other
@@ -55,6 +56,22 @@ pub const MAIL: &str = "Mail && !TextInput";
 pub const ANSWERING: &str = "Composer && !ComposeCard && !TextInput && !EditorLoading";
 /// The actions whose single-letter keys also work in `ANSWERING`.
 const ANSWERS: [&str; 3] = ["reply", "reply-all", "forward-message"];
+/// The actions whose single-letter keys also work on the calendar's page. Its own keys
+/// (`calendar::keys`) are there alone, the mail's other ones are not.
+const ON_CALENDAR: [&str; 12] = [
+    "new-event",
+    "undo",
+    "shortcuts",
+    "focus-search",
+    "go-inbox",
+    "go-starred",
+    "go-snoozed",
+    "go-scheduled",
+    "go-sent",
+    "go-drafts",
+    "go-all-mail",
+    "compose",
+];
 /// The composer, and the message editor in it (a web view, whose page runs the formatting
 /// keys itself: `editor_keys`).
 pub const COMPOSER: &str = "Composer";
@@ -207,6 +224,8 @@ pub static TABLE: &[Shortcut] = {
         s("go-sent", Reading, &["g t"], M, boxed::<GoSent>),
         s("go-drafts", Reading, &["g d"], M, boxed::<GoDrafts>),
         s("go-all-mail", Reading, &["g a"], M, boxed::<GoAllMail>),
+        s("calendar", Reading, &["2"], M, boxed::<OpenCalendar>),
+        s("day-panel", Reading, &["d"], M, boxed::<ToggleDayPanel>),
         s(
             "unread-only",
             Reading,
@@ -312,6 +331,7 @@ pub static TABLE: &[Shortcut] = {
             boxed::<SelectAllThreads>,
         ),
         s("compose", Writing, &["c", "cmd-n"], None, boxed::<Compose>),
+        s("new-event", Writing, &["b"], M, boxed::<NewEvent>),
         s("reply", Writing, &["r"], M, boxed::<Reply>),
         s("reply-all", Writing, &["a"], M, boxed::<ReplyAll>),
         s(
@@ -677,6 +697,13 @@ pub fn bindings(overrides: &Overrides) -> Vec<KeyBinding> {
                 editor.extend(made);
                 continue;
             }
+            if context.is_some() && works_on_calendar(shortcut.id) {
+                app.extend(binding(
+                    &key,
+                    (shortcut.action)(),
+                    Some(crate::app::CALENDAR_PAGE),
+                ));
+            }
             app.extend(made);
             if shortcut.chord == Some(COMPOSER) {
                 editor.extend(binding(&key, Box::new(gpui::NoAction), Some(EDITOR)));
@@ -909,6 +936,31 @@ pub fn label(id: &str) -> SharedString {
 }
 
 // ------------------------------------------------------------------ changes
+
+/// A binding's key, as the table and the saved shortcuts write it ("g i").
+pub fn key_of(binding: &KeyBinding) -> String {
+    let steps = binding.keystrokes().iter();
+    steps
+        .map(|step| step.unparse(OS))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Whether the action's single-letter keys also work on the calendar's page.
+pub fn works_on_calendar(id: &str) -> bool {
+    ON_CALENDAR.contains(&id)
+}
+
+/// Whether no shortcut has `key` in the mail view now, nor starts with it: an invitation can
+/// be answered with it there.
+pub fn is_free_in_mail(key: &str) -> bool {
+    let current = current();
+    !TABLE.iter().any(|shortcut| {
+        keys_in(&current, shortcut)
+            .iter()
+            .any(|k| context_for(shortcut, k) == Some(MAIL) && clashes(k, key))
+    })
+}
 
 /// Whether two keys clash: the same, or one starts the other (G and G I).
 fn clashes(a: &str, b: &str) -> bool {
@@ -1425,6 +1477,10 @@ mod tests {
         ("cmd-f", Some("Mail"), "FocusSearch"),
         ("ctrl-f", Some("Mail"), "FocusSearch"),
         ("c", M, "Compose"),
+        // The calendar, new with it.
+        ("2", M, "calendar::OpenCalendar"),
+        ("d", M, "calendar::ToggleDayPanel"),
+        ("b", M, "calendar::NewEvent"),
         ("r", M, "Reply"),
         ("a", M, "ReplyAll"),
         ("f", M, "ForwardMessage"),
@@ -1631,6 +1687,18 @@ mod tests {
                 action.to_string(),
             ));
         }
+        // Some of the mail's keys are the calendar's too (`ON_CALENDAR`).
+        for shortcut in TABLE.iter().filter(|s| ON_CALENDAR.contains(&s.id)) {
+            for key in shortcut.defaults {
+                if context_for(shortcut, key).is_some() {
+                    expected.push((
+                        spelled(key),
+                        Some(crate::app::CALENDAR_PAGE.to_string()),
+                        (shortcut.action)().name().to_string(),
+                    ));
+                }
+            }
+        }
         // Bound once each (`unique`): off a Mac ⌘ is Ctrl, so a ⌘ key and its ⌃ twin are one.
         expected.sort();
         expected.dedup();
@@ -1743,10 +1811,10 @@ mod tests {
         assert_eq!(parse(br#"{"mark-done": "e"}"#), None);
         // Unknown actions and keys that are no keys go; the rest stays.
         let parsed =
-            parse(br#"{"mark-done": ["d", "shift", "D", "d"], "nope": ["x"], "reply": ["r"]}"#)
+            parse(br#"{"mark-done": ["q", "shift", "Q", "q"], "nope": ["x"], "reply": ["r"]}"#)
                 .unwrap();
         assert_eq!(parsed.len(), 1);
-        assert_eq!(parsed["mark-done"], ["d", "shift-d"]);
+        assert_eq!(parsed["mark-done"], ["q", "shift-q"]);
         // No keys at all is a choice, kept.
         let none = parse(br#"{"undo": []}"#).unwrap();
         assert_eq!(keys_in(&none, find("undo").unwrap()), Vec::<String>::new());
@@ -1759,8 +1827,10 @@ mod tests {
         let parsed =
             parse(br#"{"snooze": ["b", "cmd-k", "ctrl-k"], "toggle-original": ["shift-v"]}"#)
                 .unwrap();
-        assert_eq!(parsed.len(), 1);
         assert_eq!(parsed["snooze"], ["b"]);
+        // Its B is not New event's, which came later.
+        assert_eq!(parsed["new-event"], Vec::<String>::new());
+        assert_eq!(parsed.len(), 2);
         let palette = find("command-palette").unwrap();
         // ⌘K on a Mac, Ctrl+K elsewhere (cmd- reads as ctrl- there).
         assert_eq!(keys_in(&parsed, palette), defaults_of(palette));
@@ -1800,7 +1870,7 @@ mod tests {
         );
         assert_eq!(parsed["go-inbox"], Vec::<String>::new());
         // Keys that clash with nothing saved stay defaults, and nothing more is written.
-        assert_eq!(parse(br#"{"mark-done": ["d"]}"#).unwrap().len(), 1);
+        assert_eq!(parse(br#"{"mark-done": ["q"]}"#).unwrap().len(), 1);
     }
 
     #[test]

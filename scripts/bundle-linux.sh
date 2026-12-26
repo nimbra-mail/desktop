@@ -43,12 +43,22 @@ if [ "${NIMBRA_RELEASE:-}" = "1" ] && [ -z "${NIMBRA_BUILTIN_GOOGLE_CLIENT_ID:-}
   export NIMBRA_BUILTIN_GOOGLE_CLIENT_ID="$(oauth_value NIMBRA_GOOGLE_CLIENT_ID)"
   export NIMBRA_BUILTIN_GOOGLE_CLIENT_SECRET="$(oauth_value NIMBRA_GOOGLE_CLIENT_SECRET)"
   export NIMBRA_BUILTIN_MICROSOFT_CLIENT_ID="$(oauth_value NIMBRA_MICROSOFT_CLIENT_ID)"
+  export NIMBRA_BUILTIN_GOOGLE_CALENDAR_CLIENT_ID="$(oauth_value NIMBRA_GOOGLE_CALENDAR_CLIENT_ID)"
+  export NIMBRA_BUILTIN_GOOGLE_CALENDAR_CLIENT_SECRET="$(oauth_value NIMBRA_GOOGLE_CALENDAR_CLIENT_SECRET)"
+  export NIMBRA_BUILTIN_MICROSOFT_CALENDAR_CLIENT_ID="$(oauth_value NIMBRA_MICROSOFT_CALENDAR_CLIENT_ID)"
+  export NIMBRA_BUILTIN_ZOHO_CLIENT_ID="$(oauth_value NIMBRA_ZOHO_CLIENT_ID)"
+  export NIMBRA_BUILTIN_ZOHO_CLIENT_SECRET="$(oauth_value NIMBRA_ZOHO_CLIENT_SECRET)"
 fi
 if [ "${NIMBRA_RELEASE:-}" = "1" ]; then
   for name in NIMBRA_BUILTIN_GOOGLE_CLIENT_ID NIMBRA_BUILTIN_GOOGLE_CLIENT_SECRET NIMBRA_BUILTIN_MICROSOFT_CLIENT_ID; do
     [ -n "${!name:-}" ] || { echo "error: $name is empty: set it or check $OAUTH_ENV" >&2; exit 1; }
   done
   echo "Including the Google and Microsoft sign-in clients"
+  # The calendars' own clients (Microsoft's can be the mail's): without one, that
+  # provider's calendars can't be connected, and the mail works as before.
+  for name in NIMBRA_BUILTIN_GOOGLE_CALENDAR_CLIENT_ID NIMBRA_BUILTIN_GOOGLE_CALENDAR_CLIENT_SECRET NIMBRA_BUILTIN_ZOHO_CLIENT_ID NIMBRA_BUILTIN_ZOHO_CLIENT_SECRET; do
+    [ -n "${!name:-}" ] || echo "warning: $name is empty: this build can't connect that calendar" >&2
+  done
   # Release builds look for new versions in the website's manifest; the system installs
   # them from the APT or DNF repository (src/update_linux.rs). Others never.
   export NIMBRA_UPDATE_FEED="${NIMBRA_UPDATE_FEED:-https://nimbra.me/releases/latest.json}"

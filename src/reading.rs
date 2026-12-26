@@ -837,6 +837,15 @@ thread_local! {
 
 /// An attachment card's widest.
 const CARD_MAX: f32 = 360.;
+/// The calendar invitations of a conversation, the newest message's first.
+fn invitation_files(m: &Mail) -> impl Iterator<Item = &mail::Attachment> {
+    // `earlier` is newest first, after the latest.
+    std::iter::once(&m.header.attachments)
+        .chain(m.earlier.iter().map(|e| &e.header.attachments))
+        .flatten()
+        .filter(|a| is_calendar(&a.name, &a.mime) && a.size <= MOST_INVITE)
+}
+
 /// The largest calendar invitation read for its card (`event_cards`): one is a few KB.
 const MOST_INVITE: u64 = 1024 * 1024;
 /// The room between an attachment's two buttons (Quick Look or Show in Folder, and Save).
@@ -1268,6 +1277,7 @@ impl Nimbra {
         let under = self.palette
             || self.finder_open
             || self.new_label.is_some()
+            || self.calendar_sheet_open()
             || self.space_sheet_here()
             || self.space_menu.is_some()
             || self.home_menu.is_some()
@@ -1278,6 +1288,7 @@ impl Nimbra {
         // The reading pane shows something else, or is not there.
         let away = self.picked.len() >= 2
             || self.list_fills()
+            || self.day_covers_mail()
             // Its reader shows nothing: the thread still open is the Space left's.
             || self.in_empty_space();
         !(under && crate::webview::OVER_THE_APP) && !away && self.visible().contains(&self.selected)
@@ -1426,7 +1437,9 @@ impl Nimbra {
             .compose
             .as_ref()
             .filter(|_| self.compose_host.is_none() && !self.compose_docked())
-            .and_then(|c| c.position.map(|(x, y)| (x, y, c.size.0, c.size.1)));
+            .and_then(|c| c.position.map(|(x, y)| (x, y, c.size.0, c.size.1)))
+            // Or the card of an event, from the day beside the mail.
+            .or_else(|| self.card_over_mail());
         let cover = match floating {
             Some(card) => Some(crate::mail_views::Cover::Hole(card)),
             None => self
@@ -2634,6 +2647,7 @@ impl Nimbra {
                                     k.to_string().into(),
                                 ),
                                 label.into(),
+                                None,
                                 range.clone(),
                                 layout.clone(),
                                 std::rc::Rc::new(move |window, cx| {
@@ -3159,11 +3173,21 @@ impl Nimbra {
         )
     }
 
+    /// The reading pane's width: what the panes beside it leave.
+    pub(super) fn reading_pane_w(&self) -> f32 {
+        self.frame.map_or(0., |f| from_screen(f.size.width))
+            - self.pane_left()
+            - self.day_panel_room()
+    }
+
     pub(super) fn reading(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
         let m = &self.mails[self.selected];
         // The subject is broken into lines by hand (see `balance_title`), for the width the
         // reader gives it.
-        let pane_w = self.frame.map_or(0., |f| from_screen(f.size.width)) - self.pane_left();
+        let pane_w = self.reading_pane_w();
+        // Edit draft leaves no room for the day's button in the narrowest pane; its key still
+        // opens it.
+        let day_fits = self.mailbox.base() != View::Drafts || pane_w >= list::READER_MIN + 32.;
         // Done, Delete and Snooze have their words (a narrow pane keeps every action but
         // drops them); replying is each message's own (its header's buttons, R, A and F). A narrow
         // pane also drops the previous and next arrows (the list, J and K do that too). Show
@@ -3435,6 +3459,7 @@ impl Nimbra {
                                 )
                         })
                     })
+                    .children(self.day_panel_button(t, cx).filter(|_| day_fits))
                     // The conversation's actions, for a screen reader.
                     .id("reader-toolbar")
                     .role(gpui::Role::Toolbar)
@@ -5265,9 +5290,10 @@ impl Nimbra {
         attachments: &[mail::Attachment],
         base: usize,
         width: f32,
-        account: Option<&str>,
+        m: &Mail,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
+        let account = m.account.as_deref();
         // The room for a name: the card's widest, or the row's width when that is less,
         // less the card's fixed parts.
         let name_room = width.min(CARD_MAX) - CARD_FIXED;
@@ -5402,17 +5428,30 @@ impl Nimbra {
                             .gap(dp(BUTTONS_GAP))
                             .child({
                                 // Quick Look on the Mac; elsewhere the file saved and shown in its
-                                // folder, selected.
-                                let (look, glyph, label) = if is_calendar(&att.name, &att.mime) {
-                                    (Fetch::Open, "calendar", t!("reading-add-to-calendar"))
-                                } else if cfg!(target_os = "macos") {
-                                    (Fetch::Preview, "eye", t!("reading-quick-look"))
-                                } else {
-                                    (Fetch::Show, "folder", t!("reading-show-in-folder"))
-                                };
+                                // folder, selected. An invitation goes on the calendar, unless
+                                // Nimbra has one and nothing is left to add to it.
+                                let addable = (is_calendar(&att.name, &att.mime)
+                                    && self.adds_to_calendar())
+                                .then(|| self.addable_in(m, att))
+                                .flatten();
+                                let is_done = addable.as_ref().is_some_and(Vec::is_empty);
+                                let addable: Option<Vec<_>> =
+                                    addable.map(|events| events.into_iter().cloned().collect());
+                                let mail = addable.is_some().then(|| m.clone());
+                                let (look, glyph, label) =
+                                    if is_calendar(&att.name, &att.mime) && !is_done {
+                                        (Fetch::Open, "calendar", t!("reading-add-to-calendar"))
+                                    } else if cfg!(target_os = "macos") {
+                                        (Fetch::Preview, "eye", t!("reading-quick-look"))
+                                    } else {
+                                        (Fetch::Show, "folder", t!("reading-show-in-folder"))
+                                    };
                                 let busy = self.attachment_busy.get(&key) == Some(&look);
                                 attachment_button(t, glyph, busy, false)
                                     .id(("attachment-preview", base + i))
+                                    .debug_selector(move || {
+                                        format!("attachment-preview-{}", base + i)
+                                    })
                                     .reader_stop(
                                         self.key_stop(("attachment-preview", base + i), cx),
                                         8.,
@@ -5422,6 +5461,16 @@ impl Nimbra {
                                     .role(gpui::Role::Button)
                                     .labelled_tip(t.dark, label, "")
                                     .on_click(cx.listener(move |this, _, window, cx| {
+                                        if let Some(events) =
+                                            addable.as_ref().filter(|_| look == Fetch::Open)
+                                        {
+                                            return this.add_events(
+                                                events,
+                                                mail.as_ref(),
+                                                message_window_of(window),
+                                                cx,
+                                            );
+                                        }
                                         this.fetch_attachment(
                                             preview.clone(),
                                             from.as_deref(),
@@ -5509,14 +5558,7 @@ impl Nimbra {
             attachments.len()
         };
         let rest = attachments.len() - shown;
-        let row = self.attachment_row(
-            t,
-            &attachments[..shown],
-            base,
-            width,
-            m.account.as_deref(),
-            cx,
-        );
+        let row = self.attachment_row(t, &attachments[..shown], base, width, m, cx);
         Some(row.pl(dp(indent)).when(rest > 0, |d| {
             let id = ("more-files", base);
             d.child(
@@ -5918,39 +5960,41 @@ impl Nimbra {
         )
     }
 
-    /// One card for each event in the conversation's calendar invitations (`invite.rs`),
-    /// under its subject: what, when, where, a number to call and a link to join, with
-    /// Add to Calendar. An update keeps its event's UID, so the newest message's copy
-    /// stands for it, wherever in the conversation the invitation is (folded or hidden).
-    /// An invitation not read yet is fetched, once.
-    pub(super) fn event_cards(&self, t: &Theme, m: &Mail, cx: &mut Context<Self>) -> Option<Div> {
+    /// The events in a conversation's calendar invitations (`invite.rs`), of those read. An
+    /// update keeps its event's UID, so the newest message's copy stands for it, wherever in
+    /// the conversation the invitation is (folded or hidden).
+    pub(super) fn invitations_in<'mail>(
+        &self,
+        m: &'mail Mail,
+    ) -> Vec<(&crate::invite::Event, &'mail mail::Attachment)> {
         let mut events: Vec<(&crate::invite::Event, &mail::Attachment)> = Vec::new();
-        // `earlier` is newest first, after the latest.
-        let files = std::iter::once(&m.header.attachments)
-            .chain(m.earlier.iter().map(|e| &e.header.attachments))
-            .flatten()
-            .filter(|a| is_calendar(&a.name, &a.mime) && a.size <= MOST_INVITE);
-        for att in files {
-            match self
-                .invites
-                .get(&(att.message_id.clone(), att.attachment_id.clone()))
-            {
-                Some(Some(found)) => {
-                    for event in found {
-                        if event.uid.is_empty() || !events.iter().any(|(e, _)| e.uid == event.uid) {
-                            events.push((event, att));
-                        }
-                    }
-                }
-                Some(None) => {}
-                None => {
-                    let (att, account, this) = (att.clone(), m.account.clone(), cx.entity());
-                    cx.defer(move |cx| {
-                        this.update(cx, |this, cx| this.read_invite(att, account, cx))
-                    });
+        for att in invitation_files(m) {
+            let key = (att.message_id.clone(), att.attachment_id.clone());
+            for event in self.invites.get(&key).into_iter().flatten().flatten() {
+                // Two of one file are two events, whatever UID they were given.
+                let is_known = |(e, from): &(&crate::invite::Event, &mail::Attachment)| {
+                    e.uid == event.uid && attachment_key(from) != key
+                };
+                if event.uid.is_empty() || !events.iter().any(is_known) {
+                    events.push((event, att));
                 }
             }
         }
+        events
+    }
+
+    /// One card for each event in the conversation's calendar invitations
+    /// (`invitations_in`), under its subject: what, when, where, a number to call and a link
+    /// to join, with Add to Calendar. An invitation not read yet is fetched, once.
+    pub(super) fn event_cards(&self, t: &Theme, m: &Mail, cx: &mut Context<Self>) -> Option<Div> {
+        for att in invitation_files(m) {
+            let key = (att.message_id.clone(), att.attachment_id.clone());
+            if !self.invites.contains_key(&key) {
+                let (att, account, this) = (att.clone(), m.account.clone(), cx.entity());
+                cx.defer(move |cx| this.update(cx, |this, cx| this.read_invite(att, account, cx)));
+            }
+        }
+        let events = self.invitations_in(m);
         if events.is_empty() {
             return None;
         }
@@ -5976,6 +6020,9 @@ impl Nimbra {
         use crate::invite::When;
         use crate::when::{self, Pattern};
         use chrono::Datelike as _;
+        // As the calendar has it, moved since the email or not.
+        let of_file = event;
+        let event = &self.as_in_calendar(event);
         let day = event.start.date();
         let today = chrono::Local::now().date_naive();
         let date = |d: chrono::NaiveDate| {
@@ -6040,11 +6087,17 @@ impl Nimbra {
                 .flatten(),
             )
         });
-        card(t)
-            .id(("event", i))
-            .role(gpui::Role::Group)
-            .aria_label(title.clone())
-            .when_some(about, |d, about| d.aria_description(about))
+        let calendar_rows = self.invitation_rows(t, of_file, cx);
+        let addable = !self.has_invitation(of_file);
+        let to_add = self
+            .adds_to_calendar()
+            .then(|| (vec![of_file.clone()], m.clone()));
+        let joinable = event.link.is_some();
+        let follow = match event.is_call() {
+            true => t!("reading-event-join"),
+            false => t!("actions-menu-open-link"),
+        };
+        let page = div()
             .flex()
             .items_start()
             .gap(dp(14.))
@@ -6101,7 +6154,7 @@ impl Nimbra {
                                     .min_w(dp(0.))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .when(event.cancelled, |d| d.line_through().text_color(t.text3))
-                                    .child(title),
+                                    .child(title.clone()),
                             )
                             .when(event.cancelled, |d| {
                                 d.child(
@@ -6146,7 +6199,8 @@ impl Nimbra {
                                 this.copy_text(key.clone(), number.clone(), cx)
                             }))
                     }))
-                    .when(!event.cancelled, |d| {
+                    .children(calendar_rows)
+                    .when(!event.cancelled && (addable || joinable), |d| {
                         d.child(
                             div()
                                 .flex()
@@ -6154,22 +6208,21 @@ impl Nimbra {
                                 .gap(dp(8.))
                                 .pt(dp(4.))
                                 .children(event.link.clone().map(|link| {
-                                    button(
-                                        t,
-                                        ButtonKind::Secondary,
-                                        &t!("reading-event-join"),
-                                        None,
-                                    )
-                                    .id(("event-join", i))
-                                    .reader_stop(self.key_stop(("event-join", i), cx), 9., t.violet)
-                                    .a11y_button(t!("reading-event-join"))
-                                    .aria_description(link.clone())
-                                    .press_soft()
-                                    // Where it goes, before it is followed.
-                                    .tooltip(tip(t.dark, link.clone(), ""))
-                                    .on_click(move |_, _, cx| cx.open_url(&link))
+                                    button(t, ButtonKind::Secondary, &follow, None)
+                                        .id(("event-join", i))
+                                        .reader_stop(
+                                            self.key_stop(("event-join", i), cx),
+                                            9.,
+                                            t.violet,
+                                        )
+                                        .a11y_button(follow.clone())
+                                        .aria_description(link.clone())
+                                        .press_soft()
+                                        // Where it goes, before it is followed.
+                                        .tooltip(tip(t.dark, link.clone(), ""))
+                                        .on_click(move |_, _, cx| cx.open_url(&link))
                                 }))
-                                .child(
+                                .children(addable.then(|| {
                                     button(
                                         t,
                                         ButtonKind::Secondary,
@@ -6177,24 +6230,67 @@ impl Nimbra {
                                         None,
                                     )
                                     .id(("event-add", i))
+                                    .debug_selector(move || format!("event-add-{i}"))
                                     .reader_stop(self.key_stop(("event-add", i), cx), 9., t.violet)
                                     .a11y_button(t!("reading-add-to-calendar"))
                                     .press_soft()
                                     .on_click(cx.listener(
                                         move |this, _, window, cx| {
+                                            let over = message_window_of(window);
+                                            if let Some((event, mail)) = &to_add {
+                                                return this.add_events(
+                                                    event,
+                                                    Some(mail),
+                                                    over,
+                                                    cx,
+                                                );
+                                            }
                                             this.fetch_attachment(
                                                 invitation.clone(),
                                                 account.as_deref(),
                                                 Fetch::Open,
-                                                message_window_of(window),
+                                                over,
                                                 cx,
                                             )
                                         },
-                                    )),
-                                ),
+                                    ))
+                                })),
                         )
                     }),
-            )
+            );
+        card(t)
+            .id(("event", i))
+            .role(gpui::Role::Group)
+            .aria_label(title)
+            .when_some(about, |d, about| d.aria_description(about))
+            .flex()
+            .flex_col()
+            .child(page)
+    }
+
+    /// Add to calendar, with a calendar in Nimbra: the form of a new event, in the main
+    /// window. Of several events, none is picked for the user: each has its card.
+    pub(super) fn add_events(
+        &mut self,
+        events: &[crate::invite::Event],
+        mail: Option<&Mail>,
+        shown_in: Option<gpui::AnyWindowHandle>,
+        cx: &mut Context<Self>,
+    ) {
+        let [event] = events else {
+            self.say_in(shown_in, t!("reading-several-events", n = events.len()));
+            cx.notify();
+            return;
+        };
+        self.add_from_file(event.clone(), mail, cx);
+        if shown_in.is_some() {
+            cx.defer(|cx| {
+                if let Some(main) = crate::main_window(cx) {
+                    main.update(cx, |_, window, _| window.activate_window())
+                        .ok();
+                }
+            });
+        }
     }
 
     /// Reads a calendar invitation's events (`event_cards`), through the account of the
@@ -8242,8 +8338,8 @@ fn worded_toolbar(draft: bool, cx: &App) -> f32 {
         + word(&t!("reading-snooze"))
         + 5. * 30.
         + rule(7., 7.)
-        + 2. * 30.
-        + 13. * 2.;
+        + 3. * 30.
+        + 14. * 2.;
     if draft {
         // Edit draft between its two spaces (`reading`), in its semibold 13pt.
         let button = button_width(&t!("reading-edit-draft"), cx);

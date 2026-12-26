@@ -31,6 +31,7 @@ mod notification_setup;
 
 #[path = "settings_backup.rs"]
 mod settings_backup;
+pub(super) use settings_backup::listed;
 #[path = "settings_openpgp.rs"]
 mod settings_openpgp;
 #[path = "settings_smime.rs"]
@@ -44,6 +45,8 @@ mod settings_diagnostics;
 #[path = "settings_assistants.rs"]
 mod settings_assistants;
 // Settings › Spaces: the Spaces, and the accounts in each (`super::spaces`).
+#[path = "calendar/settings.rs"]
+mod settings_calendar;
 #[path = "settings_spaces.rs"]
 mod settings_spaces;
 #[path = "settings_spaces_intro.rs"]
@@ -116,6 +119,7 @@ const SCREENS: &[(&str, Tab)] = &[
     ("settings-shortcuts-replace", Tab::Shortcuts),
     ("settings-shortcuts-search", Tab::Shortcuts),
     ("settings-shortcuts-reset", Tab::Shortcuts),
+    ("settings-calendar", Tab::Calendar),
     ("settings-about", Tab::About),
     ("settings-diagnostics", Tab::Diagnostics),
     ("settings-diagnostics-accounts", Tab::Diagnostics),
@@ -172,10 +176,11 @@ pub(super) enum Tab {
     Spaces,
     About,
     Diagnostics,
+    Calendar,
 }
 
 impl Tab {
-    const ALL: [Tab; 13] = [
+    const ALL: [Tab; 14] = [
         Tab::General,
         Tab::Accounts,
         Tab::Appearance,
@@ -189,14 +194,16 @@ impl Tab {
         Tab::Spaces,
         Tab::About,
         Tab::Diagnostics,
+        Tab::Calendar,
     ];
 
-    /// The order the sections are drawn (and ↑ ↓ and the page keys go) in: Spaces after
-    /// Accounts. ⌘1 to ⌘9 go by `ALL`, so they keep the sections they had.
-    const DRAWN: [Tab; 13] = [
+    /// The order the sections are drawn (and ↑ ↓ and the page keys go) in: Spaces and
+    /// Calendar after Accounts. ⌘1 to ⌘9 go by `ALL`, so they keep the sections they had.
+    const DRAWN: [Tab; 14] = [
         Tab::General,
         Tab::Accounts,
         Tab::Spaces,
+        Tab::Calendar,
         Tab::Appearance,
         Tab::Reading,
         Tab::Composing,
@@ -226,6 +233,7 @@ impl Tab {
             Tab::Assistants => "settings-tab-assistants",
             Tab::Ai => "settings-tab-ai",
             Tab::Spaces => "settings-tab-spaces",
+            Tab::Calendar => "settings-tab-calendar",
             Tab::Shortcuts => "settings-tab-shortcuts",
             Tab::About => "settings-tab-about",
             Tab::Diagnostics => "settings-tab-diagnostics",
@@ -244,6 +252,7 @@ impl Tab {
             Tab::Assistants => "link",
             Tab::Ai => "wand-sparkles",
             Tab::Spaces => "layers",
+            Tab::Calendar => "calendar",
             Tab::Shortcuts => "list",
             Tab::About => "sparkles",
             Tab::Diagnostics => "pulse",
@@ -421,7 +430,9 @@ pub(super) struct SettingsWindow {
     /// expanded.
     list_from: Option<&'static str>,
     /// Each list field's place in the window (left, bottom, width), by the choice's id.
-    choice_anchors: std::cell::RefCell<HashMap<&'static str, ChoiceAnchor>>,
+    choice_anchors: std::cell::RefCell<HashMap<SharedString, ChoiceAnchor>>,
+    /// The calendar account whose removal waits for a yes (`settings_calendar`).
+    removing_calendar: Option<String>,
     /// The "Send new messages from" field's place in the window, as `sig_anchor`.
     send_anchor: ChoiceAnchor,
     /// A first click on a destructive button arms it; a second within 4 s does it.
@@ -878,6 +889,7 @@ impl SettingsWindow {
             thumbs_making: None,
             list_from: None,
             choice_anchors: Default::default(),
+            removing_calendar: None,
             send_anchor: Default::default(),
             armed: None,
             assistants: None,
@@ -988,6 +1000,7 @@ impl SettingsWindow {
             self.end_record(cx);
             self.sig_chips_measured = false;
             self.editing_account = None;
+            self.removing_calendar = None;
         }
         self.tab = tab;
         #[cfg(target_os = "macos")]
@@ -1652,6 +1665,7 @@ impl Render for SettingsWindow {
             Tab::Assistants => self.assistants(&t, cx),
             Tab::Ai => self.ai(&t, cx),
             Tab::Spaces => self.spaces(&t, cx),
+            Tab::Calendar => self.calendar(&t, cx),
             Tab::Shortcuts => self.shortcuts(&t, window, cx),
             Tab::About => self.about(&t, cx),
             Tab::Diagnostics => self.diagnostics(&t, cx),
@@ -3033,7 +3047,7 @@ impl SettingsWindow {
         let anchor = self
             .choice_anchors
             .borrow_mut()
-            .entry(id)
+            .entry(id.into())
             .or_default()
             .clone();
         let labels: Vec<String> = options.iter().map(|o| o.to_string()).collect();
@@ -11793,7 +11807,7 @@ impl SettingsWindow {
             return;
         }
         let now = shortcuts::current();
-        match shortcuts::taken(&now, id, &key, &crate::fixed_keys()) {
+        match shortcuts::taken(&now, id, &key, &crate::fixed_keys_for(id)) {
             Taken::Fixed(name) => {
                 self.refused = Some((
                     id,
@@ -12750,7 +12764,7 @@ fn lifted_row(
 
 /// Where an account's mail comes from, for the logo at the end of its row.
 #[derive(Clone, Copy, PartialEq, Debug)]
-enum Provider {
+pub(super) enum Provider {
     Gmail,
     Microsoft,
     Other,
@@ -12793,7 +12807,7 @@ static GMAIL_LOGO: std::sync::LazyLock<std::sync::Arc<gpui::Image>> =
     std::sync::LazyLock::new(|| crate::ui::png(include_bytes!("../assets/gmail.png")));
 
 /// The provider's logo, about `size` wide.
-fn provider_logo(t: &Theme, kind: Provider, size: f32) -> AnyElement {
+pub(super) fn provider_logo(t: &Theme, kind: Provider, size: f32) -> AnyElement {
     match kind {
         Provider::Gmail => gpui::img(GMAIL_LOGO.clone())
             .w(dp(size))

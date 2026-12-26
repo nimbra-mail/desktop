@@ -1205,37 +1205,74 @@ impl SettingsWindow {
             .into_any_element()
     }
 
-    /// An account's page: the Space it is in, a field with its chip and name that opens the
-    /// list of Spaces. Only with Spaces.
+    /// An account's page: the Space it is in. Only with Spaces.
     pub(super) fn account_space_row(
         &mut self,
         t: &Theme,
         account: &str,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
+        let now = self.owner.read(cx).settings.space_of(account).to_string();
+        let account = account.to_string();
+        let field = self.space_field(
+            t,
+            "account-space".into(),
+            (
+                t!("settings-account-space"),
+                t!("settings-account-space-detail"),
+            ),
+            &now,
+            std::rc::Rc::new(move |n, space, cx| n.set_account_space(&account, space, cx)),
+            cx,
+        )?;
+        Some(row(
+            t,
+            &setting!(
+                Accounts,
+                "account-space",
+                "settings-account-space",
+                "settings-account-space-detail",
+                keywords = ["move", "assign"],
+                target_id = edit_account_target,
+                available = |n| n.settings.spaces_on() && has_account(n)
+            )
+            .label(),
+            &t!("settings-account-space-detail"),
+            field,
+        ))
+    }
+
+    /// A field with the chip and name of the Space `now`, that opens the list of Spaces to
+    /// `pick` another. `words`: what it chooses, and more about it. Only with Spaces.
+    pub(super) fn space_field(
+        &mut self,
+        t: &Theme,
+        id: SharedString,
+        (label, detail): (SharedString, SharedString),
+        now: &str,
+        pick: PickSpace,
+        cx: &mut Context<Self>,
+    ) -> Option<Stateful<Div>> {
         let n = self.owner.read(cx);
         if !n.settings.spaces_on() {
             return None;
         }
         let spaces = n.settings.spaces.clone();
-        let now = n.settings.space_of(account).to_string();
         let selected = spaces.iter().position(|s| s.id == now).unwrap_or(0);
         let current = spaces.get(selected)?.clone();
-        let id = "account-space";
         let anchor = self
             .choice_anchors
             .borrow_mut()
-            .entry(id)
+            .entry(id.clone())
             .or_default()
             .clone();
         let place = anchor.clone();
-        let account = account.to_string();
         let field = div()
-            .id(id)
-            // A pop-up list of the Spaces, the one the account is in as its value.
+            .id(id.clone())
+            // A pop-up list of the Spaces, the one it is in as its value.
             .role(Role::ComboBox)
-            .aria_label(t!("settings-account-space"))
-            .aria_description(t!("settings-account-space-detail"))
+            .aria_label(label)
+            .aria_description(detail)
             .aria_value(current.name.clone())
             .stop(self.stops.get(id, cx), t)
             .relative()
@@ -1279,12 +1316,10 @@ impl SettingsWindow {
             )
             .on_click(cx.listener(move |this, _, window, cx| {
                 let ids: Vec<String> = spaces.iter().map(|s| s.id.clone()).collect();
-                let account = account.clone();
+                let pick = pick.clone();
                 let pick: OptionPick = std::rc::Rc::new(move |this, i, cx| {
-                    if let Some(space) = ids.get(i).cloned() {
-                        let account = account.clone();
-                        this.owner
-                            .update(cx, |n, cx| n.set_account_space(&account, &space, cx));
+                    if let Some(space) = ids.get(i) {
+                        this.owner.update(cx, |n, cx| pick(n, space, cx));
                         cx.notify();
                     }
                 });
@@ -1303,23 +1338,12 @@ impl SettingsWindow {
                     cx,
                 );
             }));
-        Some(row(
-            t,
-            &setting!(
-                Accounts,
-                "account-space",
-                "settings-account-space",
-                "settings-account-space-detail",
-                keywords = ["move", "assign"],
-                target_id = edit_account_target,
-                available = |n| n.settings.spaces_on() && has_account(n)
-            )
-            .label(),
-            &t!("settings-account-space-detail"),
-            field,
-        ))
+        Some(field)
     }
 }
+
+/// What picking a Space in a field does (`space_field`), given its id.
+pub(super) type PickSpace = std::rc::Rc<dyn Fn(&mut Nimbra, &str, &mut Context<Nimbra>)>;
 
 /// A Space in the page's capsule: it, whether it is shown, and its unread dot
 /// (`Nimbra::space_dot`).

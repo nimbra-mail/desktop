@@ -132,8 +132,13 @@ impl Nimbra {
         } else {
             self.settings.collapsed.push(key.to_string());
         }
-        self.fold_gen += 1;
         self.save_settings(cx);
+        self.move_fold(key, cx);
+    }
+
+    /// The rows under `key` start folding or unfolding: each knows it by `fold_number`.
+    pub(super) fn move_fold(&mut self, key: &str, cx: &mut Context<Self>) {
+        self.fold_gen += 1;
         if !crate::system::reduces_motion() {
             self.label_folding
                 .insert(key.to_string(), (std::time::Instant::now(), self.fold_gen));
@@ -153,16 +158,19 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// The fold's number while the rows under `key` fold or unfold right now (`move_fold`).
+    pub(super) fn fold_number(&self, key: &str) -> Option<usize> {
+        self.label_folding
+            .get(key)
+            .filter(|(at, _)| at.elapsed() < FOLD)
+            .map(|(_, n)| *n)
+    }
+
     /// A label's row under a label folding or unfolding right now: growing (`true`) or
     /// shrinking, and the fold's number. Shrinking only when that fold alone hides it, as
     /// one under another folded label was hidden already.
     fn label_moving(&self, row: &keyboard::LabelRow) -> Option<(bool, usize)> {
-        let moving = |key: &str| {
-            self.label_folding
-                .get(key)
-                .filter(|(at, _)| at.elapsed() < FOLD)
-                .map(|(_, n)| *n)
-        };
+        let moving = |key: &str| self.fold_number(key);
         if row.kept {
             return None;
         }
@@ -347,6 +355,9 @@ impl Nimbra {
     /// accounts it has (under every account's mailboxes, or the sample's), else the shown
     /// account's address; without, as before.
     pub(super) fn footer_line(&self, every: bool, shown_email: &str) -> String {
+        if self.calendar_together() && self.spaces_shown() {
+            return t!("calendar-all-spaces").to_string();
+        }
         let demo = self.is_demo();
         if self.spaces_shown() {
             let id = self.settings.active_space_id();
@@ -453,6 +464,8 @@ impl Nimbra {
             },
             spaces: self.spaces_shown(),
             keeps_tags: !every && self.keeps_tags(&self.account_id),
+            calendar: Some(self.on_calendar()),
+            calendar_rows: self.calendar_side_rows(),
         }
     }
 
@@ -705,13 +718,49 @@ impl Nimbra {
             self.reveal_cursor.set(true);
             return;
         }
+        // A calendar's box is ticked, the keys staying on it to go through the others.
+        if matches!(
+            row,
+            SidebarRow::OneCalendar { .. } | SidebarRow::CalendarAccount(_)
+        ) {
+            self.go_to_row(row, cx);
+            return;
+        }
         self.leave_sidebar(cx);
         self.go_to_row(row, cx);
     }
 
     pub(super) fn go_to_row(&mut self, row: SidebarRow, cx: &mut Context<Self>) {
+        // On the mail already, its row goes to the inbox.
+        if row == SidebarRow::Mail && !self.on_calendar() {
+            let every = self.every_mode();
+            return self.select_mailbox(
+                if every {
+                    View::ALL_INBOXES
+                } else {
+                    View::Inbox
+                },
+                cx,
+            );
+        }
+        if matches!(
+            row,
+            SidebarRow::Mail
+                | SidebarRow::AllInboxes
+                | SidebarRow::Mailbox(_)
+                | SidebarRow::Account(_)
+        ) {
+            self.close_calendar(cx);
+        }
         match row {
             SidebarRow::Search => self.focus_search(cx),
+            SidebarRow::Mail => {}
+            SidebarRow::Calendar => self.open_calendar(cx),
+            SidebarRow::OneCalendar { account, id } => {
+                self.toggle_calendar_shown(&account, &id, cx)
+            }
+            SidebarRow::CalendarAccount(id) => self.fold_calendar_account(&id, None, cx),
+            SidebarRow::AddCalendar => self.open_new_calendar(None, cx),
             SidebarRow::AllInboxes => self.select_mailbox(View::ALL_INBOXES, cx),
             SidebarRow::Mailbox(view) => self.select_mailbox(view, cx),
             SidebarRow::Account(id) if id == self.account_id => {
@@ -735,6 +784,18 @@ impl Nimbra {
         }
         self.settings.sidebar_auto_hide = !self.sidebar_open;
         self.save_settings(cx);
+    }
+
+    /// Sends the sidebar away for something that needs its room, as a narrow window does: it
+    /// comes back with the room.
+    pub(super) fn narrow_sidebar(&mut self, cx: &mut Context<Self>) {
+        self.slide_sidebar(cx);
+        self.sidebar_for_keys = false;
+        self.sidebar_narrowed = true;
+        self.narrow.no_sidebar = true;
+        if self.pane == Pane::Sidebar {
+            self.pane = Pane::List;
+        }
     }
 
     pub(super) fn slide_sidebar(&mut self, cx: &mut Context<Self>) {
@@ -813,6 +874,7 @@ impl Nimbra {
         self.palette
             || self.finder_open
             || self.new_label.is_some()
+            || self.calendar_sheet_open()
             || self.space_sheet_here()
             || self.space_menu.is_some()
             || self.home_menu.is_some()
@@ -1521,7 +1583,7 @@ impl Nimbra {
 
     /// `el`, the sidebar's `row`, claiming the screen reader's focus while the keyboard's
     /// cursor is on it (`sidebar_claims_focus`).
-    fn keyed_row<E: StatefulInteractiveElement>(
+    pub(super) fn keyed_row<E: StatefulInteractiveElement>(
         &self,
         el: E,
         cursor: &Option<SidebarRow>,
@@ -1577,7 +1639,10 @@ impl Nimbra {
         // row: `cursor_on`), mint while a search is on and you are elsewhere. Neither while
         // the finder is open over it: that shows where you are.
         let shown = !self.finder_open;
-        let on = shown && self.mailbox.base() == View::Search;
+        // On the calendar it looks for events: the mail's own search is not on there.
+        let events = self.searches_calendar();
+        let query = if events { "" } else { &self.query };
+        let on = shown && !events && self.mailbox.base() == View::Search;
         let focused = shown && cursor == Some(&SidebarRow::Search);
         let key = crate::shortcuts::label("focus-search");
         crate::ui::search_frame(t, on, focused)
@@ -1586,12 +1651,16 @@ impl Nimbra {
             .debug_selector(|| "sidebar-search".into())
             // A button that opens the search, saying the search that is on.
             .role(gpui::Role::Button)
-            .aria_label(t!("sidebar-search"))
+            .aria_label(if events {
+                t!("calendar-search")
+            } else {
+                t!("sidebar-search")
+            })
             .accessibility_id("sidebar-search")
             .when(!key.is_empty(), |d| {
                 d.aria_keyshortcuts(crate::shortcuts::shown(&key))
             })
-            .when(!self.query.is_empty(), |d| d.aria_value(self.typed_query()))
+            .when(!query.is_empty(), |d| d.aria_value(self.typed_query()))
             .when_some(cursor.filter(|_| self.sidebar_claims_focus()), |d, row| {
                 d.when(*row == SidebarRow::Search, |d| d.aria_active_descendant())
             })
@@ -1616,19 +1685,15 @@ impl Nimbra {
                     .min_w(dp(0.))
                     .whitespace_nowrap()
                     .overflow_hidden()
-                    .text_color(if self.query.is_empty() {
-                        t.text3
-                    } else {
-                        t.text
-                    })
-                    .child(if self.query.is_empty() {
+                    .text_color(if query.is_empty() { t.text3 } else { t.text })
+                    .child(if query.is_empty() {
                         t!("sidebar-search")
                     } else {
                         short(&self.typed_query(), 24)
                     }),
             )
             // A search is on: ✕ ends it (back to where it started), in place of /.
-            .child(if self.query.is_empty() {
+            .child(if query.is_empty() {
                 div()
                     .when(!key.is_empty(), |d| d.child(kbd(t, &key)))
                     .into_any_element()
@@ -1710,6 +1775,10 @@ impl Nimbra {
             .space_accounts()
             .map(|a| self.inbox_unread_of(&a.id))
             .sum();
+        if self.on_calendar() {
+            let rows = self.calendar_page_rows(t, &cursor, all_unread, cx);
+            return (self.sidebar_scrolled(t, rows, &cursor, cx), cursor);
+        }
         // An account's row: its inbox, and with Badge counts: All folders its own folders
         // too, as the Dock counts them, so mail filed away in another account shows (the
         // Spaces' dots count the same, `space_unread`).
@@ -2226,6 +2295,7 @@ impl Nimbra {
             .flex()
             .flex_col()
             .flex_none()
+            .children(self.places(t, &cursor, all_unread, cx))
             .when(many, |d| {
                 d.child(
                     nav(
@@ -2275,9 +2345,8 @@ impl Nimbra {
                         )
                     }),
                 )
-                .children(accounts_toggle)
-                .children(account_rows)
             })
+            .when(many, |d| d.children(accounts_toggle).children(account_rows))
             .when(split_titled, |d| d.child(split_toggle))
             .children(split_rows)
             .when(demo, |d| {
@@ -2432,6 +2501,115 @@ impl Nimbra {
                     }))
             });
 
+        let page = self.sidebar_scrolled(t, tree, &cursor, cx);
+        (page, cursor)
+    }
+
+    /// The mail and the calendar, at the top of the sidebar on both, so each is a click away
+    /// from the other. On the mail its own row has the accent alone: the mailbox open under it
+    /// is the one selected. On the calendar it says what is `unread`.
+    fn places(
+        &self,
+        t: &Theme,
+        cursor: &Option<SidebarRow>,
+        unread: u32,
+        cx: &mut Context<Self>,
+    ) -> [Stateful<Div>; 2] {
+        let on_calendar = self.on_calendar();
+        let count = |n: usize, elsewhere: bool| (n > 0 && elsewhere).then(|| n.to_string());
+        let row = |place: SidebarRow,
+                   id: &'static str,
+                   glyph: &'static str,
+                   name: SharedString,
+                   (count, said): (Option<String>, Option<SharedString>),
+                   cx: &mut Context<Self>| {
+            let selected = on_calendar && place == SidebarRow::Calendar;
+            let here = place == SidebarRow::Mail && !on_calendar;
+            let row = nav(t, glyph, &name, count, selected, here.then_some(t.violet))
+                .when(here, |d| d.font_weight(FontWeight::MEDIUM))
+                .id(id)
+                .debug_selector(move || id.into())
+                .map(|d| tree_item(d, name, 1, selected, said))
+                .map(|d| self.keyed_row(d, cursor, &place))
+                .press(t)
+                .on_click(cx.listener({
+                    let place = place.clone();
+                    move |this, _, _, cx| this.go_to_row(place.clone(), cx)
+                }));
+            self.cursor_on(row, t, cursor, place, selected, NAV_RADIUS)
+        };
+        let waiting = self.calendar_waiting();
+        let mail = (
+            count(unread as usize, on_calendar),
+            (unread > 0).then(|| t!("system-taskbar-unread", n = u64::from(unread))),
+        );
+        let invitations = (
+            count(waiting, !on_calendar),
+            (waiting > 0).then(|| t!("calendar-side-waiting", n = waiting)),
+        );
+        [
+            row(
+                SidebarRow::Mail,
+                "sidebar-mail",
+                "mail",
+                t!("calendar-side-mail"),
+                mail,
+                cx,
+            )
+            .mt(dp(SEARCH_GAP)),
+            row(
+                SidebarRow::Calendar,
+                "sidebar-calendar",
+                "calendar",
+                t!("calendar-side-calendar"),
+                invitations,
+                cx,
+            ),
+        ]
+    }
+
+    /// The rows while the calendar's page is open: the way back to the mail, with what is
+    /// unread there, and the calendars.
+    fn calendar_page_rows(
+        &self,
+        t: &Theme,
+        cursor: &Option<SidebarRow>,
+        unread: u32,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        self.places_alone(t, cursor, unread, cx)
+            .child(self.calendar_side(t, cursor, cx))
+    }
+
+    /// `places` with none of the mail's rows under them: on the calendar, and in a Space with
+    /// no account.
+    fn places_alone(
+        &self,
+        t: &Theme,
+        cursor: &Option<SidebarRow>,
+        unread: u32,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let places = div()
+            .id("sidebar-tree")
+            .role(gpui::Role::Tree)
+            .aria_label(t!("sidebar-tree-a11y"))
+            .accessibility_id("sidebar-tree")
+            .flex()
+            .flex_col()
+            .flex_none()
+            .children(self.places(t, cursor, unread, cx));
+        div().flex().flex_col().flex_none().child(places)
+    }
+
+    /// `rows` under the search field, scrolling, with their fades and scroll bar.
+    fn sidebar_scrolled(
+        &self,
+        t: &Theme,
+        rows: impl IntoElement,
+        cursor: &Option<SidebarRow>,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let scrolled = div()
             .id("sidebar")
             .track_scroll(&self.sidebar_scroll)
@@ -2450,7 +2628,7 @@ impl Nimbra {
                     .on_mouse_down(MouseButton::Left, drag_or_zoom),
             )
             .child(self.search_field(t, cursor.as_ref(), cx))
-            .child(tree)
+            .child(rows)
             .child(div().flex_1());
 
         let page = div()
@@ -2461,8 +2639,8 @@ impl Nimbra {
             .min_h(dp(0.))
             // An empty Space: what to do instead of another Space's mailboxes.
             .map(|d| {
-                if self.in_empty_space() {
-                    d.child(self.empty_space_view(t))
+                if self.in_empty_space() && !self.on_calendar() {
+                    d.child(self.empty_space_view(t, self.places_alone(t, cursor, 0, cx)))
                 } else {
                     d.child(scrolled)
                 }
@@ -2495,10 +2673,8 @@ impl Nimbra {
             page.children(glass(Edge::Top))
                 .when(self.band_shown(), |d| d.children(glass(Edge::Bottom)))
         };
-        let page = page
-            .child(crate::scrollbars::bar(t, &self.sidebar_scroll))
-            .into_any_element();
-        (page, cursor)
+        page.child(crate::scrollbars::bar(t, &self.sidebar_scroll))
+            .into_any_element()
     }
 
     /// The sidebar: its top (room for the window's controls), its rows (`sidebar_page`, with
@@ -3489,7 +3665,7 @@ fn count_said(count: Option<&str>, unread: bool) -> Option<SharedString> {
 
 /// A row that folds what is under it away and back (a section's title, a label with labels
 /// inside): a screen reader's Expand or Collapse does it, as a click on its arrow does.
-fn fold_actions<E: StatefulInteractiveElement>(
+pub(super) fn fold_actions<E: StatefulInteractiveElement>(
     el: E,
     open: bool,
     cx: &Context<Nimbra>,

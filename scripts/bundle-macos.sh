@@ -38,6 +38,11 @@ if [ "${NIMBRA_RELEASE:-}" = "1" ] && [ -f "$OAUTH_ENV" ]; then
   export NIMBRA_BUILTIN_GOOGLE_CLIENT_ID="$(oauth_value NIMBRA_GOOGLE_CLIENT_ID)"
   export NIMBRA_BUILTIN_GOOGLE_CLIENT_SECRET="$(oauth_value NIMBRA_GOOGLE_CLIENT_SECRET)"
   export NIMBRA_BUILTIN_MICROSOFT_CLIENT_ID="$(oauth_value NIMBRA_MICROSOFT_CLIENT_ID)"
+  export NIMBRA_BUILTIN_GOOGLE_CALENDAR_CLIENT_ID="$(oauth_value NIMBRA_GOOGLE_CALENDAR_CLIENT_ID)"
+  export NIMBRA_BUILTIN_GOOGLE_CALENDAR_CLIENT_SECRET="$(oauth_value NIMBRA_GOOGLE_CALENDAR_CLIENT_SECRET)"
+  export NIMBRA_BUILTIN_MICROSOFT_CALENDAR_CLIENT_ID="$(oauth_value NIMBRA_MICROSOFT_CALENDAR_CLIENT_ID)"
+  export NIMBRA_BUILTIN_ZOHO_CLIENT_ID="$(oauth_value NIMBRA_ZOHO_CLIENT_ID)"
+  export NIMBRA_BUILTIN_ZOHO_CLIENT_SECRET="$(oauth_value NIMBRA_ZOHO_CLIENT_SECRET)"
 fi
 # The release workflow passes them in the environment instead (from GitHub secrets). A
 # release without them would ship without Gmail and Microsoft sign-in: stop.
@@ -46,6 +51,11 @@ if [ "${NIMBRA_RELEASE:-}" = "1" ]; then
     [ -n "${!name:-}" ] || { echo "error: $name is empty: set it, or put it in $OAUTH_ENV" >&2; exit 1; }
   done
   echo "Including the Google and Microsoft sign-in clients"
+  # The calendars' own clients (Microsoft's can be the mail's): without one, that
+  # provider's calendars can't be connected, and the mail works as before.
+  for name in NIMBRA_BUILTIN_GOOGLE_CALENDAR_CLIENT_ID NIMBRA_BUILTIN_GOOGLE_CALENDAR_CLIENT_SECRET NIMBRA_BUILTIN_ZOHO_CLIENT_ID NIMBRA_BUILTIN_ZOHO_CLIENT_SECRET; do
+    [ -n "${!name:-}" ] || echo "warning: $name is empty: this build can't connect that calendar" >&2
+  done
 fi
 
 # Release builds update themselves from the website's manifest (src/update.rs); others never.

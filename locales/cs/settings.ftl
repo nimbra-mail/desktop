@@ -11,6 +11,7 @@ settings-language-system = Systém
 # The sections, in the sidebar and as each page's title.
 settings-tab-general = Obecné
 settings-tab-accounts = Účty
+settings-tab-calendar = Kalendář
 settings-tab-appearance = Vzhled
 settings-tab-reading = Čtení
 settings-tab-composing = Psaní

@@ -6,6 +6,7 @@ Nimbra works with Gmail and Google Workspace, Outlook.com and Microsoft 365, Fas
 - [Gmail while Google reviews Nimbra](#gmail-while-google-reviews-nimbra)
 - [Other providers](#other-providers)
 - [Several accounts](#several-accounts)
+- [Calendars](#calendars)
 
 ## Gmail
 
@@ -80,3 +81,35 @@ To stop using an account for a while without signing out, turn it off with the s
 With two or more accounts the sidebar adds **All inboxes**: every account's inbox merged, newest first, loading further as you scroll. Every account is checked for new mail and notifies, snoozes and scheduled sends run for all of them, and the Dock badge counts them all. In All inboxes, actions and replies go to the message's own account; labels stay per account.
 
 To keep work and personal mail apart, group your accounts into Spaces: the sidebar, All inboxes, search and the From list then show only the accounts of the Space that is open, while every account keeps getting its mail. An account's page in **Settings › Accounts** picks its Space. See [Spaces](guide.md#spaces).
+
+## Calendars
+
+Calendars are connected apart from mail, from **Settings › Calendar**: Google, Microsoft and Zoho, whether or not that account's mail is in Nimbra. Nimbra talks to the provider directly, with nothing in between. The sign-in is kept in the keychain, and the events read are kept encrypted on your computer. **Remove** forgets both and leaves your events at the provider. What you had just changed there is sent first, at once: it can no longer be undone, and an answer that goes with an email waits for that email.
+
+What each sign-in asks for:
+
+| Provider | Permission | For |
+| --- | --- | --- |
+| Google | `calendar.events`, `calendar.calendarlist.readonly`, `calendar.calendars`, `calendar.events.freebusy` | Reading and changing events; the list of your calendars and their colors; adding and deleting whole calendars; when your guests are busy, not what they do |
+| Microsoft | `Calendars.ReadWrite`, `offline_access`, `openid`, `email`, `profile` | The same; staying signed in; and your address there |
+| Zoho | `ZohoCalendar.calendar.READ`, `ZohoCalendar.calendar.CREATE`, `ZohoCalendar.calendar.DELETE`, `ZohoCalendar.event.ALL`, `ZohoCalendar.freebusy.READ`, `AaaServer.profile.READ` | The same, and your address there |
+
+A Google or Zoho account connected before Nimbra could add and delete calendars has not allowed that yet. Everything else keeps working; the first time you add or delete a calendar there, Nimbra offers to sign in again to allow it. On Google's page you can also leave that box unticked.
+
+Invitations, answers and cancellations are emails the provider sends. The request to move someone else's meeting is an email Nimbra sends from your own account, after you press Send.
+
+### Building Nimbra yourself
+
+The builds on the Releases page connect calendars as they are: they carry Nimbra's own clients, registered once with each provider. Building Nimbra yourself, each provider needs a client of your own, in `~/.config/nimbra/oauth.env` (mode 600), never in the repo:
+
+```sh
+NIMBRA_GOOGLE_CALENDAR_CLIENT_ID=...
+NIMBRA_GOOGLE_CALENDAR_CLIENT_SECRET=...
+NIMBRA_MICROSOFT_CALENDAR_CLIENT_ID=...
+NIMBRA_ZOHO_CLIENT_ID=...
+NIMBRA_ZOHO_CLIENT_SECRET=...
+```
+
+- **Google.** In Google Cloud Console, a project of its own (the mail's has a [cap on who can sign in](#gmail-while-google-reviews-nimbra)): enable the Google Calendar API, add yourself as a test user, and create an OAuth client of type "Desktop app".
+- **Microsoft.** In Microsoft Entra, an app registered with the "Mobile and desktop" redirect `http://localhost` and the delegated permission `Calendars.ReadWrite`. The mail's app does as well with that permission added: without `NIMBRA_MICROSOFT_CALENDAR_CLIENT_ID`, Nimbra uses `NIMBRA_MICROSOFT_CLIENT_ID`.
+- **Zoho.** In the [Zoho API Console](https://api-console.zoho.com), a "Mobile-based Applications" client with the redirect `http://localhost:47180`, and every data center turned on in its settings with **Use the same OAuth credentials for all data centers**: Nimbra has one secret for them all. The US one has to be among them wherever your account is, as every sign-in starts there.

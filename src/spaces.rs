@@ -92,7 +92,7 @@ pub fn space_bindings() -> Vec<gpui::KeyBinding> {
     SPACE_KEYS
         .iter()
         .enumerate()
-        .map(|(i, key)| gpui::KeyBinding::new(key, GoSpace(i + 1), Some("Mail")))
+        .map(|(i, key)| gpui::KeyBinding::new(key, GoSpace(i + 1), Some("Mail || Calendar")))
         .collect()
 }
 
@@ -281,18 +281,25 @@ impl Nimbra {
     /// listed again from scratch: every account is connected already, and the lists of
     /// every account's mailboxes this Space had are drawn at once. A Space with no account
     /// on opens Settings › Spaces on it instead, where accounts are put in it.
+    ///
+    /// On the calendar, its page stays and shows that Space's calendars.
     pub(super) fn switch_space(&mut self, id: &str, cx: &mut Context<Self>) {
         if !self.settings.spaces.iter().any(|s| s.id == id) {
             return;
+        }
+        if self.on_calendar() {
+            return self.filter_calendar(Some(id), cx);
         }
         if id == self.settings.active_space_id() {
             return;
         }
         if self.is_demo() {
             self.switch_sample_space(id, cx);
+            self.calendar_view_changed(cx);
             return;
         }
         self.enter_space(id, cx);
+        self.calendar_view_changed(cx);
         // No account on in it yet: it shows as empty (`in_empty_space`), with where to add
         // one or move some in.
         if self.settings.accounts_in_space(id).next().is_none() {
@@ -507,6 +514,9 @@ impl Nimbra {
     pub(super) fn step_space(&mut self, by: isize, cx: &mut Context<Self>) {
         if !self.spaces_shown() || self.window_covered() {
             return;
+        }
+        if self.on_calendar() {
+            return self.step_calendar_space(by, cx);
         }
         let spaces = &self.settings.spaces;
         let now = self.settings.active_space_id();
@@ -843,7 +853,21 @@ impl Nimbra {
         let rows = self.sidebar_now().rows();
         let at = self.sidebar_cursor.min(rows.len().saturating_sub(1));
         (rows.get(at) == Some(&SidebarRow::Spaces))
-            .then(|| self.space_cursor.min(self.settings.spaces.len()))
+            .then(|| self.space_cursor.min(self.band_items()))
+    }
+
+    /// The switcher's items before +: the Spaces, and on the calendar all of them at once.
+    fn band_items(&self) -> usize {
+        self.settings.spaces.len() + usize::from(self.on_calendar())
+    }
+
+    /// The place of the item lit in the switcher.
+    pub(super) fn band_lit(&self) -> usize {
+        if self.calendar_together() {
+            self.settings.spaces.len()
+        } else {
+            self.space_index()
+        }
     }
 
     /// ← or → in the switcher: the Space before or after, then +.
@@ -851,9 +875,9 @@ impl Nimbra {
         let Some(at) = self.space_band_cursor() else {
             return;
         };
-        self.space_cursor = band_step(at, by, self.settings.spaces.len());
+        self.space_cursor = band_step(at, by, self.band_items());
         // The cursor's item in view (+ is always in view).
-        if self.space_cursor < self.settings.spaces.len() {
+        if self.space_cursor < self.band_items() {
             self.space_band_scroll.reveal(self.space_cursor);
         }
         cx.notify();
@@ -866,6 +890,7 @@ impl Nimbra {
                 let id = space.id.clone();
                 self.switch_space(&id, cx);
             }
+            None if self.space_cursor < self.band_items() => self.filter_calendar(None, cx),
             None => self.open_space_sheet(None, cx),
         }
     }
@@ -951,9 +976,13 @@ impl Nimbra {
         let sidebar = t.sidebar;
         // The keyboard's cursor in the band (`SidebarRow::Spaces`): on an item, or on +.
         let keyed = self.space_band_cursor();
-        let add = self.band_add(t, keyed == Some(self.settings.spaces.len()), cx);
+        let add = self.band_add(t, keyed == Some(self.band_items()), cx);
+        let together = self.calendar_together();
+        let every_space = self
+            .on_calendar()
+            .then(|| self.every_space_item(t, keyed, cx).into_any_element());
         let items = self.settings.spaces.iter().enumerate().map(|(i, space)| {
-            let shown = space.id == active;
+            let shown = space.id == active && !together;
             let dot = self.space_dot(t, space);
             let menu_open = self
                 .space_menu
@@ -1087,7 +1116,7 @@ impl Nimbra {
                         "space-band",
                         &self.space_band_scroll,
                         band_look(sidebar),
-                        items,
+                        items.chain(every_space),
                     )
                     .flex_1()
                     .h_full(),
@@ -1098,6 +1127,51 @@ impl Nimbra {
                 })
                 .into_any_element(),
         )
+    }
+
+    /// After the Spaces, on the calendar only: every Space's calendars at once.
+    fn every_space_item(
+        &self,
+        t: &Theme,
+        keyed: Option<usize>,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let shown = self.calendar_together();
+        let keyed = keyed == Some(self.settings.spaces.len());
+        let hover = t.hover;
+        let ink = if shown {
+            space_ink_of(t, t.violet, t.sidebar)
+        } else {
+            t.text3
+        };
+        let key = super::calendar::all_spaces_hint();
+        div()
+            .id("every-space")
+            .debug_selector(|| "every-space".into())
+            .relative()
+            .flex()
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .size(dp(ITEM))
+            .rounded(dp(ITEM_RADIUS))
+            .cursor_pointer()
+            .when(shown, |d| d.bg(t.violet.opacity(CHIP_FILL)))
+            .when(!shown, |d| d.hover(move |s| s.bg(hover)))
+            .child(icon("layers", ITEM_GLYPH, ink))
+            .role(gpui::Role::Tab)
+            .aria_label(t!("calendar-all-spaces"))
+            .aria_selected(shown)
+            .when(!key.is_empty(), |d| d.aria_keyshortcuts(key))
+            .tooltip(tip(t.dark, t!("calendar-all-spaces"), key))
+            .when(keyed, |d| {
+                d.when(!shown, |d| d.bg(hover))
+                    .child(super::list::cursor_ring(t, ITEM_RADIUS))
+            })
+            .when(keyed && self.sidebar_claims_focus(), |d| {
+                d.aria_active_descendant()
+            })
+            .on_click(cx.listener(|this, _, _, cx| this.filter_calendar(None, cx)))
     }
 
     /// The switcher before there are Spaces (`home_band_shown`): Home, always in the look of

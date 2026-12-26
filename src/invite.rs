@@ -1,16 +1,23 @@
 //! Calendar invitations (`.ics`, RFC 5545): what the card over a conversation shows of each
 //! event in one (`reading::event_cards`). Only what a person takes in at a glance is read:
-//! title, when, where, a phone number and a link to join, and whether it was cancelled.
+//! title, when, where, a phone number and a link to join, and whether it was cancelled. Its
+//! notes and how it repeats are for adding it to the user's calendar (`calendar::from_file`):
+//! what cannot be read exactly is said there, and never guessed.
 
 use chrono::{
     DateTime, Datelike, FixedOffset, Local, NaiveDate, NaiveDateTime, TimeZone, Timelike, Utc,
 };
+use nimbra_core::calendar::repeat::Repeat;
+
+mod rule;
 
 /// One event of an invitation.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Event {
     /// Updates to an event keep its UID: the newest message's copy stands for it.
     pub uid: String,
+    /// Which times of the event this is about (`RECURRENCE-ID`, `RRULE`).
+    pub occurrence: Occurrence,
     pub title: Option<String>,
     pub start: When,
     /// When it ends, if after it starts; an all-day event's last day (not the day after).
@@ -19,7 +26,44 @@ pub struct Event {
     pub phone: Option<String>,
     /// Where to join it online (https only).
     pub link: Option<String>,
+    /// Its description, as plain text.
+    pub notes: Option<String>,
+    pub comes: Comes,
+    /// It names a time zone that is not known and that the file does not describe: its hours
+    /// are read on the clocks here.
+    pub zone_unknown: bool,
     pub cancelled: bool,
+}
+
+impl Event {
+    /// Its link goes to a video call, and not to a ticket or a page about it.
+    pub fn is_call(&self) -> bool {
+        let to = self.link.as_deref().map(str::trim);
+        to.is_some_and(|link| meeting_link(link).is_some_and(|call| link.starts_with(&call)))
+    }
+}
+
+/// How an event comes back, as far as a new one can be made the same.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Comes {
+    Once,
+    Again(Repeat),
+    /// It has other times, which cannot be kept exactly: a rule not understood, dates left out
+    /// or changed one by one, or hours that follow the clocks of another time zone.
+    Otherwise,
+}
+
+/// Which times of an event an invitation is about.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Occurrence {
+    /// The event, which does not say that it repeats.
+    Only,
+    /// Every time of one that repeats.
+    Every,
+    /// The one a repeating event has then.
+    At(When),
+    /// One of them, named in a way that is not understood.
+    Unread,
 }
 
 /// An event's start or end, in this computer's time zone.
@@ -43,6 +87,9 @@ impl When {
 const MOST_BYTES: usize = 1024 * 1024;
 /// The most events read from one file; the rest are left out.
 const MOST_EVENTS: usize = 50;
+/// The most read of a title or a place, and of a description: what calendars take.
+const MOST_IN_A_LINE: usize = 1_000;
+const MOST_NOTES: usize = 8_000;
 
 /// The events in an `.ics` file, in its order; none when it has none, isn't one, or is
 /// larger than an invitation is (`MOST_BYTES`).
@@ -58,10 +105,14 @@ pub fn events(ics: &str) -> Vec<Event> {
     let mut events: Vec<(Event, bool)> = Vec::new();
     let mut inside: Option<Vec<&Line>> = None;
     let mut depth = 0;
+    // The events with times changed one by one, by UID, and whether some were left out.
+    let mut changed: Vec<String> = Vec::new();
+    let mut is_cut = false;
     for line in &lines {
         match (line.name.as_str(), line.value.to_ascii_uppercase().as_str()) {
             ("BEGIN", "VEVENT") if inside.is_none() => {
                 if events.len() >= MOST_EVENTS {
+                    is_cut = true;
                     break;
                 }
                 inside = Some(Vec::new());
@@ -69,11 +120,14 @@ pub fn events(ics: &str) -> Vec<Event> {
             }
             ("BEGIN", _) if inside.is_some() => depth += 1,
             ("END", "VEVENT") if depth == 0 => {
-                if let Some(props) = inside.take()
-                    && let Some(event) = event(&props, &zones, cancel_all)
-                {
+                if let Some(props) = inside.take() {
                     let master = !props.iter().any(|p| p.name == "RECURRENCE-ID");
-                    events.push((event, master));
+                    if !master && let Some(uid) = props.iter().find(|p| p.name == "UID") {
+                        changed.push(text(&uid.value));
+                    }
+                    if let Some(event) = event(&props, &zones, cancel_all) {
+                        events.push((event, master));
+                    }
                 }
             }
             ("END", _) if inside.is_some() => depth -= 1,
@@ -88,12 +142,34 @@ pub fn events(ics: &str) -> Vec<Event> {
         }
     }
     // A repeating event's changed occurrences share its UID: the event itself stands for
-    // them, when it is there.
+    // them, when it is there. Without it, the first does, but it is not about that one alone.
     let mut kept: Vec<Event> = Vec::new();
     for (event, master) in &events {
-        let shadowed = !master && events.iter().any(|(e, m)| *m && e.uid == event.uid);
-        if !shadowed && !kept.iter().any(|e| e.uid == event.uid) {
-            kept.push(event.clone());
+        // Without a UID, nothing says that two are one.
+        let is_same = |other: &Event| !event.uid.is_empty() && other.uid == event.uid;
+        let shadowed = !master && events.iter().any(|(e, m)| *m && is_same(e));
+        if shadowed {
+            continue;
+        }
+        // Both ways of a journey, sent with one UID by mistake.
+        let is_another = |other: &Event| {
+            *master && other.occurrence == event.occurrence && other.start != event.start
+        };
+        match kept.iter_mut().find(|e| is_same(e) && !is_another(e)) {
+            Some(first) if first.occurrence != event.occurrence => {
+                first.occurrence = Occurrence::Unread;
+                first.comes = Comes::Otherwise;
+            }
+            Some(_) => {}
+            None => kept.push(event.clone()),
+        }
+    }
+    for event in &mut kept {
+        let has_changes = matches!(event.occurrence, Occurrence::Only | Occurrence::Every)
+            && !event.uid.is_empty()
+            && changed.contains(&event.uid);
+        if has_changes || (is_cut && matches!(event.comes, Comes::Again(_))) {
+            event.comes = Comes::Otherwise;
         }
     }
     kept
@@ -132,7 +208,8 @@ fn unfold(ics: &str) -> Vec<Line> {
 }
 
 fn line(text: &str) -> Option<Line> {
-    // The value starts at the first colon outside a quoted parameter.
+    // The value starts at the first colon outside a quoted parameter. A line without one is
+    // kept, with no value: what it names is there, and cannot be read.
     let mut quoted = false;
     let colon = text.char_indices().find_map(|(i, ch)| match ch {
         '"' => {
@@ -141,8 +218,8 @@ fn line(text: &str) -> Option<Line> {
         }
         ':' if !quoted => Some(i),
         _ => None,
-    })?;
-    let (head, value) = (&text[..colon], &text[colon + 1..]);
+    });
+    let (head, value) = colon.map_or((text, ""), |at| (&text[..at], &text[at + 1..]));
     let mut parts = head.split(';');
     let name = parts.next()?.trim().to_ascii_uppercase();
     let params = parts
@@ -179,12 +256,81 @@ fn text(value: &str) -> String {
     out.trim().to_string()
 }
 
+/// `text` on one line, for a title or a place: no control nor invisible character.
+fn one_line(text: &str) -> String {
+    let line: String = shown(text)
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .take(MOST_IN_A_LINE)
+        .collect();
+    line.trim().to_string()
+}
+
+/// A description as plain text, without the HTML some calendars write in it.
+fn notes(description: &str) -> String {
+    let plain = without_html(description);
+    let mut text = shown(&plain).filter(|c| *c == '\n' || *c == '\t' || !c.is_control());
+    let mut notes: String = text.by_ref().take(MOST_NOTES).collect();
+    if text.next().is_some() {
+        notes.push('…');
+    }
+    notes.trim().to_string()
+}
+
+/// `text` without its HTML tags. An address or a link between angle brackets is none.
+pub fn without_html(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    // Past the last one, nothing closes a tag: looked for once, or a text of "<a" over and
+    // over would be read again from each.
+    let last = text.rfind('>').unwrap_or(0);
+    let mut left = 0;
+    while let Some(at) = text[left..].find('<').map(|at| left + at) {
+        out.push_str(&text[left..at]);
+        let inside = &text[at + 1..];
+        let name = inside.strip_prefix('/').unwrap_or(inside);
+        let named = name.bytes().take_while(u8::is_ascii_alphanumeric).count();
+        let is_named = name.starts_with(|c: char| c.is_ascii_alphabetic())
+            && name[named..].starts_with([' ', '\t', '\r', '\n', '/', '>']);
+        let is_tag = at < last && (is_named || inside.starts_with('!'));
+        let end = is_tag.then(|| inside.find('>')).flatten();
+        let Some(end) = end else {
+            out.push('<');
+            left = at + 1;
+            continue;
+        };
+        let is_line = name[..named].eq_ignore_ascii_case("br")
+            || (inside.starts_with('/')
+                && ["p", "div", "li"]
+                    .iter()
+                    .any(|tag| name[..named].eq_ignore_ascii_case(tag)));
+        if is_line && !inside.starts_with('!') {
+            out.push('\n');
+        }
+        left = at + 1 + end + 1;
+    }
+    out.push_str(&text[left..]);
+    out.replace("&nbsp;", " ")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&amp;", "&")
+}
+
+/// Without the characters that turn a text around, to show another than there is.
+fn shown(text: &str) -> impl Iterator<Item = char> {
+    text.chars()
+        .filter(|c| !matches!(c, '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}'))
+}
+
 fn event(props: &[&Line], zones: &[Zone], cancel_all: bool) -> Option<Event> {
     let get = |name: &str| props.iter().find(|p| p.name == name).copied();
     let said = |name: &str| get(name).map(|p| text(&p.value)).filter(|v| !v.is_empty());
-    let start = when(get("DTSTART")?, zones)?;
+    let starts = get("DTSTART")?;
+    let start = when(starts, zones)?;
+    let lasts = || get("DURATION").and_then(|p| after(start, &p.value));
     let end = get("DTEND")
         .and_then(|p| when(p, zones))
+        .or_else(lasts)
         .map(|end| match (start, end) {
             // DTEND of a day is the day after the last.
             (When::Day(_), When::Day(day)) => When::Day(day.pred_opt().unwrap_or(day)),
@@ -211,18 +357,80 @@ fn event(props: &[&Line], zones: &[Zone], cancel_all: bool) -> Option<Event> {
         .into_iter()
         .flatten()
         .find_map(phone);
+    let is_guessed = |p: Option<&Line>| p.is_some_and(|p| exactly(p, zones).is_none());
     Some(Event {
         uid: said("UID").unwrap_or_default(),
-        title: said("SUMMARY"),
+        occurrence: occurrence(props, zones),
+        comes: rule::comes(props, starts, start, zones),
+        zone_unknown: is_guessed(Some(starts)) || (end.is_some() && is_guessed(get("DTEND"))),
+        notes: description.as_deref().map(notes).filter(|n| !n.is_empty()),
+        title: said("SUMMARY")
+            .map(|t| one_line(&t))
+            .filter(|t| !t.is_empty()),
         start,
         end,
         phone,
         // A link alone is not a place: it is the Join button's.
-        location: location.filter(|l| !is_https(l)),
+        location: location
+            .filter(|l| !is_https(l))
+            .map(|l| one_line(&l))
+            .filter(|l| !l.is_empty()),
         link,
         cancelled: cancel_all
             || get("STATUS").is_some_and(|p| p.value.eq_ignore_ascii_case("CANCELLED")),
     })
+}
+
+/// What `start` and a DURATION ("PT1H30M", "P2D", "P1W") come to: for days, the day after the
+/// last, as DTEND has it.
+fn after(start: When, duration: &str) -> Option<When> {
+    let mut left = duration.trim().trim_start_matches('+').strip_prefix('P')?;
+    let mut length = chrono::Duration::zero();
+    let mut is_time = false;
+    while !left.is_empty() {
+        if let Some(rest) = left.strip_prefix('T') {
+            (left, is_time) = (rest, true);
+            continue;
+        }
+        let digits = left.bytes().take_while(u8::is_ascii_digit).count();
+        // Six digits of weeks are thousands of years: past that, it is no length.
+        let n: i64 = left.get(..digits).filter(|d| d.len() <= 6)?.parse().ok()?;
+        length += match (left.as_bytes().get(digits)?, is_time) {
+            (b'W', false) => chrono::Duration::weeks(n),
+            (b'D', false) => chrono::Duration::days(n),
+            (b'H', true) => chrono::Duration::hours(n),
+            (b'M', true) => chrono::Duration::minutes(n),
+            (b'S', true) => chrono::Duration::seconds(n),
+            _ => return None,
+        };
+        left = &left[digits + 1..];
+    }
+    let end = match start {
+        When::Day(day) => When::Day(day.checked_add_signed(length)?),
+        When::At(at) => When::At(at.checked_add_signed(length)?),
+    };
+    in_a_real_year(&end.date()).then_some(end)
+}
+
+/// An answer goes to what this says, so nothing is guessed: neither a zone that is not
+/// described, nor that a meeting repeats when what says so cannot be read.
+fn occurrence(props: &[&Line], zones: &[Zone]) -> Occurrence {
+    let all = |name: &str| -> Vec<&Line> {
+        let named = props.iter().filter(|p| p.name == name);
+        named.copied().collect()
+    };
+    let is_rule = |rule: &&Line| rule.value.to_ascii_uppercase().contains("FREQ=");
+    let is_dates = |dates: &&Line| {
+        let day = dates.value.trim().get(..8).unwrap_or_default();
+        NaiveDate::parse_from_str(day, "%Y%m%d").is_ok()
+    };
+    let (rules, dates) = (all("RRULE"), all("RDATE"));
+    match all("RECURRENCE-ID").as_slice() {
+        [one] => exactly(one, zones).map_or(Occurrence::Unread, Occurrence::At),
+        [] if rules.is_empty() && dates.is_empty() => Occurrence::Only,
+        [] if rules.iter().all(is_rule) && dates.iter().all(is_dates) => Occurrence::Every,
+        _ => Occurrence::Unread,
+    }
 }
 
 fn is_https(value: &str) -> bool {
@@ -308,9 +516,17 @@ fn clock(value: &str) -> Option<NaiveDateTime> {
         .filter(|at| in_a_real_year(&at.date()))
 }
 
-/// A DTSTART or DTEND: a day, a moment in UTC (`Z`), in a named zone (`TZID`), or floating
-/// (the same clock time wherever one is, so here).
+/// A DTSTART or DTEND, on the clocks here when its zone is not described.
 fn when(prop: &Line, zones: &[Zone]) -> Option<When> {
+    exactly(prop, zones).or_else(|| {
+        let naive = clock(prop.value.trim())?;
+        Local.from_local_datetime(&naive).earliest().map(When::At)
+    })
+}
+
+/// A day, a moment in UTC (`Z`), in a named zone (`TZID`), or floating (the same clock time
+/// wherever one is, so here).
+fn exactly(prop: &Line, zones: &[Zone]) -> Option<When> {
     let value = prop.value.trim();
     if prop
         .param("VALUE")
@@ -329,10 +545,9 @@ fn when(prop: &Line, zones: &[Zone]) -> Option<When> {
         ));
     }
     let naive = clock(value)?;
-    let here = || Local.from_local_datetime(&naive).earliest();
     let at = match prop.param("TZID") {
-        None => here(),
-        Some(tzid) => in_zone(naive, tzid, zones).or_else(here),
+        None => Local.from_local_datetime(&naive).earliest(),
+        Some(tzid) => in_zone(naive, tzid, zones),
     };
     at.map(When::At)
 }
@@ -618,6 +833,77 @@ BEGIN:VEVENT\nUID:w\nSUMMARY:Weekly (moved)\nRECURRENCE-ID:20261208T100000Z\nDTS
         let events = events(ics);
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].title.as_deref(), Some("Weekly"));
+        assert_eq!(events[0].occurrence, Occurrence::Every);
+    }
+
+    #[test]
+    fn one_time_of_a_repeating_event_says_which() {
+        let ics = "BEGIN:VEVENT\nUID:w\nRECURRENCE-ID:20261208T100000Z\nDTSTART:20261209T100000Z\nEND:VEVENT";
+        let moved = &events(ics)[0];
+        let Occurrence::At(When::At(occurrence)) = moved.occurrence else {
+            panic!("{moved:?}")
+        };
+        assert_eq!(
+            occurrence.to_utc().to_rfc3339(),
+            "2026-12-08T10:00:00+00:00"
+        );
+        let day = "BEGIN:VEVENT\nUID:w\nRECURRENCE-ID;VALUE=DATE:20261208\nDTSTART;VALUE=DATE:20261209\nEND:VEVENT";
+        let on = chrono::NaiveDate::from_ymd_opt(2026, 12, 8).unwrap();
+        assert_eq!(events(day)[0].occurrence, Occurrence::At(When::Day(on)));
+    }
+
+    #[test]
+    fn an_event_that_does_not_say_clearly_which_times_it_is_about_is_not_guessed() {
+        let about = |lines: &str| {
+            let ics = format!("BEGIN:VEVENT\nUID:w\nDTSTART:20261224T130000Z\n{lines}\nEND:VEVENT");
+            events(&ics)[0].occurrence
+        };
+        for unclear in [
+            "RECURRENCE-ID:next week",
+            "RECURRENCE-ID",
+            "RECURRENCE-ID:",
+            "RECURRENCE-ID;20261224T130000Z",
+            "RECURRENCE-ID;TZID=\"Europe/Paris:20261224T130000",
+            "RECURRENCE-ID;TZID=Nowhere/Known:20261224T130000",
+            "RECURRENCE-ID:20261224T130000Z\nRECURRENCE-ID:20261225T130000Z",
+            "RRULE:FREQ=DAILY\nRECURRENCE-ID:next week",
+            "RRULE",
+            "RRULE:",
+            "RRULE;broken",
+            "RDATE:",
+            "RDATE:later",
+            "RRULE:FREQ=DAILY\nRDATE:",
+        ] {
+            assert_eq!(about(unclear), Occurrence::Unread, "{unclear}");
+        }
+        assert_eq!(about("SUMMARY:Lunch"), Occurrence::Only);
+        assert_eq!(about("RRULE:FREQ=DAILY"), Occurrence::Every);
+        for dates in [
+            "RDATE:20261225T130000Z",
+            "RDATE;VALUE=DATE:20261225,20261226",
+            "RDATE;VALUE=PERIOD:20261225T130000Z/PT1H",
+        ] {
+            assert_eq!(about(dates), Occurrence::Every, "{dates}");
+        }
+        assert!(matches!(
+            about("RECURRENCE-ID;TZID=Europe/Paris:20261224T130000"),
+            Occurrence::At(When::At(_))
+        ));
+    }
+
+    #[test]
+    fn an_invitation_to_two_times_of_a_meeting_is_not_to_the_first_alone() {
+        let one = |day: &str| {
+            format!(
+                "BEGIN:VEVENT\nUID:w\nRECURRENCE-ID:{day}T100000Z\nDTSTART:{day}T110000Z\nEND:VEVENT\n"
+            )
+        };
+        let (first, second) = (one("20261208"), one("20261215"));
+        let both = events(&format!("{first}{second}"));
+        assert_eq!(both.len(), 1);
+        assert_eq!(both[0].occurrence, Occurrence::Unread);
+        let twice = events(&format!("{first}{first}"));
+        assert!(matches!(twice[0].occurrence, Occurrence::At(_)));
     }
 
     #[test]
@@ -626,6 +912,9 @@ BEGIN:VEVENT\nUID:w\nSUMMARY:Weekly (moved)\nRECURRENCE-ID:20261208T100000Z\nDTS
         let e = &events(ics)[0];
         assert_eq!(e.location, None);
         assert_eq!(e.link.as_deref(), Some("https://zoom.us/j/123"));
+        assert!(e.is_call());
+        let ticket = "BEGIN:VEVENT\nUID:1\nDTSTART:20261224T100000Z\nURL:https://rail.example.com/?u=https://zoom.us/j/1\nEND:VEVENT";
+        assert!(events(ticket)[0].link.is_some() && !events(ticket)[0].is_call());
         let teams = "BEGIN:VEVENT\nUID:1\nDTSTART:20261224T100000Z\nDESCRIPTION:See https://example.com/agenda \
 and join at https://teams.microsoft.com/l/meetup-join/xyz\nEND:VEVENT";
         assert_eq!(
@@ -702,6 +991,100 @@ BEGIN:VEVENT\nUID:1\nDTSTART;TZID=Odd:20260715T090000\nEND:VEVENT"
             meeting_link("see https://example.com/?u=https://zoom.us/j/1 now").as_deref(),
             Some("https://zoom.us/j/1")
         );
+    }
+
+    #[test]
+    fn a_train_ticket_has_its_hours_its_place_and_its_notes() {
+        let ics = "BEGIN:VCALENDAR\r\nMETHOD:PUBLISH\r\nBEGIN:VEVENT\r\nUID:t@rail.example.com\r\n\
+ORGANIZER:mailto:tickets@rail.example.com\r\nATTENDEE:mailto:mira@example.com\r\n\
+DTSTART:20261224T081200Z\r\nDURATION:PT2H5M\r\nSUMMARY:Paris\\nLyon\r\nLOCATION:Gare de Lyon\\, hall 1\r\n\
+DESCRIPTION:Coach 7\\, seat 42<br>Ask <help@rail.example.com> or <a href=\"x\">us</a>\\n5 < 6 &amp; more\r\n\
+END:VEVENT\r\nEND:VCALENDAR\r\n";
+        let ticket = &events(ics)[0];
+        assert_eq!(ticket.title.as_deref(), Some("Paris Lyon"));
+        assert_eq!(ticket.end, Some(local(2026, 12, 24, 10, 17)));
+        assert_eq!(ticket.comes, Comes::Once);
+        assert!(!ticket.zone_unknown);
+        assert_eq!(
+            ticket.notes.as_deref(),
+            Some("Coach 7, seat 42\nAsk <help@rail.example.com> or us\n5 < 6 & more")
+        );
+    }
+
+    #[test]
+    fn a_length_is_read_or_left_out() {
+        let end = |start: &str, length: &str| {
+            let ics = format!("BEGIN:VEVENT\nUID:1\nDTSTART{start}\nDURATION:{length}\nEND:VEVENT");
+            events(&ics)[0].end
+        };
+        let at = ":20261224T100000Z";
+        assert_eq!(end(at, "P1DT1H"), Some(local(2026, 12, 25, 11, 0)));
+        assert_eq!(end(at, "P1W"), Some(local(2026, 12, 31, 10, 0)));
+        for none in [
+            "",
+            "P",
+            "-PT1H",
+            "PT",
+            "1H",
+            "PT1",
+            "P1H",
+            "PT9999999H",
+            "P999999W",
+            "P日",
+        ] {
+            assert_eq!(end(at, none), None, "{none}");
+        }
+        let day = ";VALUE=DATE:20261224";
+        let on = |day| NaiveDate::from_ymd_opt(2026, 12, day).unwrap();
+        assert_eq!(end(day, "P1D"), None);
+        assert_eq!(end(day, "P3D"), Some(When::Day(on(26))));
+    }
+
+    #[test]
+    fn both_ways_of_a_journey_are_two_events_with_one_uid_or_none() {
+        for uid in ["", "UID:same\n"] {
+            let one =
+                |day: u32| format!("BEGIN:VEVENT\n{uid}DTSTART:202612{day}T100000Z\nEND:VEVENT\n");
+            assert_eq!(events(&(one(24) + &one(27))).len(), 2, "{uid:?}");
+        }
+        // Written twice, it is one.
+        let one = "BEGIN:VEVENT\nUID:same\nDTSTART:20261224T100000Z\nEND:VEVENT\n";
+        assert_eq!(events(&one.repeat(2)).len(), 1);
+    }
+
+    #[test]
+    fn a_zone_that_nothing_describes_is_said() {
+        let of = |start: &str| {
+            events(&format!("BEGIN:VEVENT\nUID:1\nDTSTART{start}\nEND:VEVENT")).remove(0)
+        };
+        assert!(of(";TZID=Nowhere/Known:20261224T100000").zone_unknown);
+        for known in [
+            ":20261224T100000Z",
+            ":20261224T100000",
+            ";TZID=Europe/Paris:20261224T100000",
+            ";VALUE=DATE:20261224",
+        ] {
+            assert!(!of(known).zone_unknown, "{known}");
+        }
+    }
+
+    #[test]
+    fn what_a_stranger_writes_is_bounded_and_cannot_hide() {
+        let long = "é".repeat(20_000);
+        let ics = format!(
+            "BEGIN:VEVENT\nUID:1\nDTSTART:20261224T100000Z\nSUMMARY:a\u{202e}b{long}\nLOCATION:{long}\n\
+DESCRIPTION:{long}\nEND:VEVENT"
+        );
+        let event = &events(&ics)[0];
+        let title = event.title.as_deref().unwrap();
+        assert!(title.starts_with("abé") && title.chars().count() <= MOST_IN_A_LINE);
+        let place = event.location.as_deref().unwrap();
+        assert_eq!(place.chars().count(), MOST_IN_A_LINE);
+        let notes = event.notes.as_deref().unwrap();
+        assert!(notes.ends_with('…') && notes.chars().count() == MOST_NOTES + 1);
+        // Tag after tag that nothing closes: read in linear time.
+        let tags = "<a ".repeat(300_000);
+        assert_eq!(without_html(&tags), tags);
     }
 
     #[test]

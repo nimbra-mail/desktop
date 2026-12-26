@@ -7,6 +7,7 @@ settings-language-system = 跟随系统
 # The sections, in the sidebar and as each page's title.
 settings-tab-general = 通用
 settings-tab-accounts = 账户
+settings-tab-calendar = 日历
 settings-tab-appearance = 外观
 settings-tab-reading = 阅读
 settings-tab-composing = 撰写

@@ -4,6 +4,7 @@ keyboard-tab-triage = Triere
 keyboard-tab-write = Scriere
 keyboard-tab-compose = Compunere
 keyboard-tab-window = Fereastră
+keyboard-tab-calendar = Calendar
 keyboard-next-thread = Conversația următoare / anterioară
 keyboard-sidebar = Treci la bara laterală
 keyboard-first-thread = Prima / ultima conversație
@@ -61,3 +62,15 @@ keyboard-then = apoi
 # An action with no key set.
 keyboard-no-key = nicio tastă
 keyboard-right-click = Clic dreapta
+
+# The calendar's tab.
+keyboard-calendar = Deschide calendarul, înapoi la e-mailuri
+keyboard-calendar-beside = Programul zilei, lângă e-mailuri
+keyboard-calendar-new = Eveniment nou
+keyboard-calendar-span = Zi, săptămână sau lună
+keyboard-calendar-days = Zilele anterioare, următoare sau azi
+keyboard-calendar-events = Evenimentul următor sau anterior
+keyboard-calendar-answer = Răspunde la o invitație: da, poate sau nu
+keyboard-calendar-overlap = Rezolvă o suprapunere
+keyboard-calendar-edit = Editează, duplică, colorează sau șterge
+keyboard-calendar-spaces = Toate spațiile deodată

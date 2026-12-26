@@ -7,6 +7,7 @@ settings-language-system = Sistem
 # The sections, in the sidebar and as each page's title.
 settings-tab-general = General
 settings-tab-accounts = Conturi
+settings-tab-calendar = Calendar
 settings-tab-appearance = Aspect
 settings-tab-reading = Citire
 settings-tab-composing = Compunere

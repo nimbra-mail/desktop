@@ -7,6 +7,7 @@ settings-language-system = システム
 # The sections, in the sidebar and as each page's title.
 settings-tab-general = 一般
 settings-tab-accounts = アカウント
+settings-tab-calendar = カレンダー
 settings-tab-appearance = 外観
 settings-tab-reading = 閲覧
 settings-tab-composing = 作成

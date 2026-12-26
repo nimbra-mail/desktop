@@ -74,6 +74,7 @@ reading-copy-code = Kopírovat kód
 reading-quick-look = Rychlý náhled
 reading-show-in-folder = Zobrazit ve složce
 reading-add-to-calendar = Přidat do kalendáře
+reading-several-events = Počet událostí v tomto souboru: { $n }. Přidejte každou z její karty nahoře v konverzaci.
 reading-event-all-day = Celý den
 reading-event-range = { $start } – { $end }
 reading-event-cancelled = Zrušeno

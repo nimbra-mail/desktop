@@ -177,9 +177,9 @@ pub(super) fn hero_ink(color: Hsla) -> Hsla {
 
 impl Nimbra {
     /// The sidebar of an empty Space: the Space's header (its chip, its name, "No accounts
-    /// yet") where the search field would be, on `SIDEBAR_INSET`. No search field: there
-    /// is nothing in the Space to search.
-    pub(super) fn empty_space_view(&self, t: &Theme) -> AnyElement {
+    /// yet") where the search field would be, on `SIDEBAR_INSET`, and under it the `places`
+    /// every sidebar has. No search field: there is nothing in the Space to search.
+    pub(super) fn empty_space_view(&self, t: &Theme, places: Div) -> AnyElement {
         let id = self.settings.active_space_id().to_string();
         let Some(space) = self.settings.spaces.iter().find(|s| s.id == id).cloned() else {
             return div().into_any_element();
@@ -241,6 +241,7 @@ impl Nimbra {
                     .on_mouse_down(MouseButton::Left, drag_or_zoom),
             )
             .child(header)
+            .child(places)
             .into_any_element()
     }
 

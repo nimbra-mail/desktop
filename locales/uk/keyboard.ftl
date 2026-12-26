@@ -4,6 +4,7 @@ keyboard-tab-triage = Сортування
 keyboard-tab-write = Написання
 keyboard-tab-compose = Редактор
 keyboard-tab-window = Вікно
+keyboard-tab-calendar = Календар
 keyboard-next-thread = Наступна / попередня розмова
 keyboard-sidebar = Перейти на бічну панель
 keyboard-first-thread = Перша / остання розмова
@@ -61,3 +62,15 @@ keyboard-then = потім
 # An action with no key set.
 keyboard-no-key = без клавіші
 keyboard-right-click = Клік правою кнопкою
+
+# The calendar's tab.
+keyboard-calendar = Відкрити календар / повернутися до пошти
+keyboard-calendar-beside = Ваш день поруч із поштою
+keyboard-calendar-new = Нова подія
+keyboard-calendar-span = День, тиждень або місяць
+keyboard-calendar-days = Попередні чи наступні дні або сьогодні
+keyboard-calendar-events = Наступна або попередня подія
+keyboard-calendar-answer = Відповісти на запрошення: так, можливо або ні
+keyboard-calendar-overlap = Усунути накладання в часі
+keyboard-calendar-edit = Редагувати, дублювати, колір, видалити
+keyboard-calendar-spaces = Усі простори одразу

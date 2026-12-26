@@ -46,7 +46,7 @@ fn conversation(
 
 /// `key` pressed and let go: GPUI presses a focused control as Return or Space comes back
 /// up, and test keystrokes only go down.
-fn stroke(cx: &mut gpui::VisualTestContext, key: &'static str) {
+pub(super) fn stroke(cx: &mut gpui::VisualTestContext, key: &'static str) {
     cx.simulate_keystrokes(key);
     let up = gpui::KeyUpEvent {
         keystroke: gpui::Keystroke::parse(key).expect("a key"),

@@ -7,6 +7,7 @@ settings-language-system = Как в системе
 # The sections, in the sidebar and as each page's title.
 settings-tab-general = Основные
 settings-tab-accounts = Аккаунты
+settings-tab-calendar = Календарь
 settings-tab-appearance = Оформление
 settings-tab-reading = Чтение
 settings-tab-composing = Написание

@@ -56,7 +56,7 @@ sidebar-hide-folders-inside = 隐藏其中的文件夹
 ## The sample mailbox's Split Inbox and labels
 
 sidebar-demo-team = 团队
-sidebar-demo-calendar = 日历
+sidebar-demo-calendar = 邀请
 sidebar-demo-newsletters = 简讯
 sidebar-demo-other = 其他
 sidebar-demo-product = 产品

@@ -69,6 +69,7 @@ reading-copy-code = コードをコピー
 reading-quick-look = クイックルック
 reading-show-in-folder = フォルダで表示
 reading-add-to-calendar = カレンダーに追加
+reading-several-events = このファイルには予定が { $n } 件あります。スレッドの上部にあるカードから 1 件ずつ追加してください。
 reading-event-all-day = 終日
 reading-event-range = { $start } – { $end }
 reading-event-cancelled = キャンセル済み

@@ -4,6 +4,7 @@ keyboard-tab-triage = Разбор
 keyboard-tab-write = Письмо
 keyboard-tab-compose = Редактор
 keyboard-tab-window = Окно
+keyboard-tab-calendar = Календарь
 keyboard-next-thread = Следующая / предыдущая цепочка
 keyboard-sidebar = Перейти в боковую панель
 keyboard-first-thread = Первая / последняя цепочка
@@ -61,3 +62,15 @@ keyboard-then = затем
 # An action with no key set.
 keyboard-no-key = нет клавиши
 keyboard-right-click = Правый клик
+
+# The calendar's tab.
+keyboard-calendar = Открыть календарь / вернуться к почте
+keyboard-calendar-beside = Ваш день рядом с почтой
+keyboard-calendar-new = Новое событие
+keyboard-calendar-span = День, неделя или месяц
+keyboard-calendar-days = Предыдущие или следующие дни либо сегодня
+keyboard-calendar-events = Следующее или предыдущее событие
+keyboard-calendar-answer = Ответить на приглашение: да, возможно или нет
+keyboard-calendar-overlap = Устранить пересечение по времени
+keyboard-calendar-edit = Изменить, дублировать, цвет, удалить
+keyboard-calendar-spaces = Все пространства сразу

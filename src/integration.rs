@@ -32,6 +32,11 @@ pub enum Event {
         thread: String,
         action: NoteAction,
     },
+    /// An answer to the notification of a meeting (`notify::show_meeting`).
+    Meeting {
+        id: String,
+        action: MeetingAction,
+    },
     /// Quitting was put off: it would lose something (see `quitting`).
     QuitPutOff,
     Woke,
@@ -87,6 +92,15 @@ pub enum NoteAction {
     Archive,
     MarkRead,
     Trash,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub enum MeetingAction {
+    /// Its card, on the calendar.
+    Open,
+    /// The call, in the background: the browser comes forward, not Nimbra.
+    Join,
 }
 
 impl NoteAction {

@@ -4,6 +4,7 @@ keyboard-tab-triage = 정리
 keyboard-tab-write = 쓰기
 keyboard-tab-compose = 작성
 keyboard-tab-window = 윈도우
+keyboard-tab-calendar = 캘린더
 keyboard-next-thread = 다음 / 이전 대화
 keyboard-sidebar = 사이드바로 이동
 keyboard-first-thread = 첫 번째 / 마지막 대화
@@ -61,3 +62,15 @@ keyboard-then = 다음
 # An action with no key set.
 keyboard-no-key = 키 없음
 keyboard-right-click = 오른쪽 클릭
+
+# The calendar's tab.
+keyboard-calendar = 캘린더 열기 / 메일로 돌아가기
+keyboard-calendar-beside = 메일 옆에 하루 일정 표시
+keyboard-calendar-new = 새로운 일정
+keyboard-calendar-span = 일, 주 또는 월
+keyboard-calendar-days = 이전 / 다음 기간 또는 오늘
+keyboard-calendar-events = 다음 / 이전 일정
+keyboard-calendar-answer = 초대에 응답: 참석, 미정 또는 불참
+keyboard-calendar-overlap = 겹치는 일정 해결
+keyboard-calendar-edit = 일정 편집, 복제, 색상 변경 또는 삭제
+keyboard-calendar-spaces = 모든 스페이스 한 번에 보기

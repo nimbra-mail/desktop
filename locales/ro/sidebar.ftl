@@ -56,7 +56,7 @@ sidebar-hide-folders-inside = Ascunde dosarele din interior
 ## The sample mailbox's Split Inbox and labels
 
 sidebar-demo-team = Echipă
-sidebar-demo-calendar = Calendar
+sidebar-demo-calendar = Invitații
 sidebar-demo-newsletters = Buletine
 sidebar-demo-other = Altele
 sidebar-demo-product = Produs

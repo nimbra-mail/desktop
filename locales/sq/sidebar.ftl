@@ -64,7 +64,7 @@ sidebar-hide-folders-inside = Fshih dosjet brenda
 ## The sample mailbox's Split Inbox and labels
 
 sidebar-demo-team = Ekipi
-sidebar-demo-calendar = Kalendari
+sidebar-demo-calendar = Ftesat
 sidebar-demo-newsletters = Buletinet
 sidebar-demo-other = Të tjera
 sidebar-demo-product = Produkti

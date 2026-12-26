@@ -7,6 +7,7 @@ settings-language-system = 시스템
 # The sections, in the sidebar and as each page's title.
 settings-tab-general = 일반
 settings-tab-accounts = 계정
+settings-tab-calendar = 캘린더
 settings-tab-appearance = 화면 모드
 settings-tab-reading = 읽기
 settings-tab-composing = 작성

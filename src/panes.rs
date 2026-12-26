@@ -54,6 +54,19 @@ pub(super) const READER: Landmark = Landmark {
     label: || t!("settings-reading-pane"),
 };
 
+/// The calendar's page, in place of the list and the reading pane.
+pub(super) const CALENDAR: Landmark = Landmark {
+    id: "calendar",
+    role: Role::Main,
+    label: || t!("calendar-side-calendar"),
+};
+/// One day of the calendar, beside the mail.
+pub(super) const DAY: Landmark = Landmark {
+    id: "day",
+    role: Role::Complementary,
+    label: || t!("shortcuts-action-day-panel"),
+};
+
 /// One pane: drawn by `Nimbra`, and again whenever `Nimbra` changes.
 pub(super) struct PaneView {
     nimbra: WeakEntity<Nimbra>,
@@ -99,12 +112,14 @@ impl Render for PaneView {
     }
 }
 
-/// The three panes, made with the window's first frame.
+/// The panes, made with the window's first frame.
 #[derive(Clone)]
 pub(super) struct Panes {
     pub sidebar: Entity<PaneView>,
     pub list: Entity<PaneView>,
     pub reader: Entity<PaneView>,
+    pub calendar: Entity<PaneView>,
+    pub day: Entity<PaneView>,
 }
 
 impl Panes {
@@ -114,6 +129,13 @@ impl Panes {
             sidebar: PaneView::new(&nimbra, sidebar, SIDEBAR, cx),
             list: PaneView::new(&nimbra, list, LIST, cx),
             reader: PaneView::new(&nimbra, reader, READER, cx),
+            calendar: PaneView::new(
+                &nimbra,
+                |nimbra, _, cx| nimbra.calendar_page(cx),
+                CALENDAR,
+                cx,
+            ),
+            day: PaneView::new(&nimbra, |nimbra, _, cx| nimbra.day_panel(cx), DAY, cx),
         }
     }
 }

@@ -390,7 +390,13 @@ impl Nimbra {
 
     /// No thread is aimed at, and none is picked: with no split, no row is lit; beside the
     /// reader, none has been opened since the mailbox showed (`reader_idle`).
+    /// Nor on the calendar, whose page is over them.
     pub(super) fn aimless(&self) -> bool {
+        self.on_calendar() || self.day_covers_mail() || self.has_no_aim()
+    }
+
+    /// The same of the mail itself, whether or not the calendar is over it.
+    pub(super) fn has_no_aim(&self) -> bool {
         self.picked.is_empty()
             && if self.list_fills() {
                 !self.list_cursor
@@ -436,6 +442,9 @@ impl Nimbra {
     pub(super) fn aim(&mut self, cx: &mut Context<Self>) -> bool {
         if !self.aimless() {
             return true;
+        }
+        if self.on_calendar() || self.day_covers_mail() {
+            return false;
         }
         // The row already lit for Space (`space_start`), else the top one beside the reader.
         let start = self.space_start();
@@ -2318,6 +2327,7 @@ impl Nimbra {
             && (self.held_back().is_some()
                 || self.replaced.is_some()
                 || self.assistant_send_held()
+                || self.can_undo_calendar()
                 || self.undo_unscheduled.is_some()
                 || self.undo_in_place.is_some()
                 || self.undo_nested.is_some()
@@ -2326,8 +2336,32 @@ impl Nimbra {
                 || !self.history.is_empty())
     }
 
-    /// `Z`: brings back the last thread that was archived, moved or trashed.
+    /// What `Z` would bring back in the mail: how many batches of threads, and how many
+    /// other things. More of either means something was done since (`calendar::outbox`).
+    pub(super) fn mail_undos(&self) -> (usize, usize) {
+        let others = [
+            self.held_back().is_some(),
+            self.assistant_send_held(),
+            self.replaced.is_some(),
+            self.undo_unscheduled.is_some(),
+            self.undo_message.is_some(),
+            self.undo_in_place.is_some(),
+            self.undo_nested.is_some(),
+        ];
+        let others = others.into_iter().filter(|there| *there).count();
+        (self.history_groups.len(), others)
+    }
+
+    /// `Z`: takes back the last thing done, in the mail or on the calendar.
     pub(super) fn undo(&mut self, cx: &mut Context<Self>) {
+        if !self.undo_calendar(cx) {
+            self.undo_in_mail(cx);
+            self.offer_calendar_undo(cx);
+        }
+    }
+
+    /// Brings back the last thread that was archived, moved or trashed.
+    fn undo_in_mail(&mut self, cx: &mut Context<Self>) {
         // An assistant's message still waiting to go: it stays in Drafts.
         if self.undo_assistant_send(cx) {
             return;

@@ -69,6 +69,7 @@ reading-copy-code = Copiar código
 reading-quick-look = Visualização rápida
 reading-show-in-folder = Mostrar na pasta
 reading-add-to-calendar = Adicionar ao calendário
+reading-several-events = Este ficheiro tem { $n } eventos. Adicione cada um a partir do seu cartão, no início da conversa.
 reading-event-all-day = Todo o dia
 reading-event-range = { $start } – { $end }
 reading-event-cancelled = Cancelado

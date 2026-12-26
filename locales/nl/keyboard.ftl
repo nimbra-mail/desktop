@@ -4,6 +4,7 @@ keyboard-tab-triage = Sorteren
 keyboard-tab-write = Schrijven
 keyboard-tab-compose = Opstellen
 keyboard-tab-window = Venster
+keyboard-tab-calendar = Agenda
 keyboard-next-thread = Volgend / vorig gesprek
 keyboard-sidebar = Naar de navigatiekolom
 keyboard-first-thread = Eerste / laatste gesprek
@@ -61,3 +62,15 @@ keyboard-then = dan
 # An action with no key set.
 keyboard-no-key = geen toets
 keyboard-right-click = Rechtsklik
+
+# The calendar's tab.
+keyboard-calendar = Open de agenda, terug naar de e-mail
+keyboard-calendar-beside = Je dag, naast de e-mail
+keyboard-calendar-new = Nieuwe afspraak
+keyboard-calendar-span = Dag, week of maand
+keyboard-calendar-days = De dagen ervoor, erna, of vandaag
+keyboard-calendar-events = Volgende of vorige afspraak
+keyboard-calendar-answer = Beantwoord een uitnodiging: ja, misschien of nee
+keyboard-calendar-overlap = Los een overlap op
+keyboard-calendar-edit = Wijzigen, dupliceren, kleuren of verwijderen
+keyboard-calendar-spaces = Alle ruimtes tegelijk

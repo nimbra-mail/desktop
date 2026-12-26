@@ -4,6 +4,7 @@ keyboard-tab-triage = Renditja
 keyboard-tab-write = Shkrimi
 keyboard-tab-compose = Hartimi
 keyboard-tab-window = Dritarja
+keyboard-tab-calendar = Kalendari
 keyboard-next-thread = Biseda tjetër / e mëparshme
 keyboard-sidebar = Kalo te shiriti anësor
 keyboard-first-thread = Biseda e parë / e fundit
@@ -61,3 +62,15 @@ keyboard-then = pastaj
 # An action with no key set.
 keyboard-no-key = pa tast
 keyboard-right-click = Kliko djathtas
+
+# The calendar's tab.
+keyboard-calendar = Hap kalendarin, kthehu te posta
+keyboard-calendar-beside = Dita juaj, krahas postës
+keyboard-calendar-new = Ngjarje e re
+keyboard-calendar-span = Dita, java ose muaji
+keyboard-calendar-days = Ditët para, pas, ose sot
+keyboard-calendar-events = Ngjarja tjetër ose e mëparshme
+keyboard-calendar-answer = Përgjigju një ftese: po, ndoshta ose jo
+keyboard-calendar-overlap = Zgjidh një mbivendosje
+keyboard-calendar-edit = Redakto, dyfisho, ngjyros ose fshi
+keyboard-calendar-spaces = Të gjitha hapësirat njëherësh

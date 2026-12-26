@@ -64,7 +64,7 @@ sidebar-hide-folders-inside = Ordner darin ausblenden
 ## The sample mailbox's Split Inbox and labels
 
 sidebar-demo-team = Team
-sidebar-demo-calendar = Kalender
+sidebar-demo-calendar = Einladungen
 sidebar-demo-newsletters = Newsletter
 sidebar-demo-other = Sonstiges
 sidebar-demo-product = Produkt

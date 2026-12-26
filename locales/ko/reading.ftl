@@ -69,6 +69,7 @@ reading-copy-code = 코드 복사
 reading-quick-look = 훑어보기
 reading-show-in-folder = 폴더에서 보기
 reading-add-to-calendar = 캘린더에 추가
+reading-several-events = 이 파일에는 일정이 { $n }개 있습니다. 대화 맨 위의 카드에서 하나씩 추가하세요.
 reading-event-all-day = 종일
 reading-event-range = { $start } – { $end }
 reading-event-cancelled = 취소됨

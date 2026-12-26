@@ -718,7 +718,7 @@ impl Nimbra {
         self.send_job(job, cx);
     }
 
-    fn send_job(&self, job: Arc<Job>, cx: &mut Context<Self>) {
+    pub(super) fn send_job(&self, job: Arc<Job>, cx: &mut Context<Self>) {
         // The server took it: its pill says Sent now, not once it is filed in Sent too
         // (seconds later on an IMAP account).
         let (taken, delivered) = futures::channel::oneshot::channel::<()>();
@@ -764,11 +764,16 @@ impl Nimbra {
                     })
                 })
                 .await;
-            let Some(result) = result else {
-                return;
-            };
-            this.update(cx, |this, cx| this.send_ended(job, result, said.get(), cx))
-                .ok();
+            this.update(cx, |this, cx| match result {
+                Some(result) => this.send_ended(job, result, said.get(), cx),
+                // Taken back by then: what was to go with it does not either.
+                None => {
+                    if let Some(unsaid) = this.calendar_mail_ended(serial, MailEnd::Failed, cx) {
+                        this.tell_failure(unsaid);
+                    }
+                }
+            })
+            .ok();
         })
         .detach();
     }
@@ -936,6 +941,7 @@ impl Nimbra {
                 let mut answered = None;
                 let mut conversation = None;
                 let mut had_draft = false;
+                self.calendar_mail_ended(serial, MailEnd::Went, cx);
                 if let Some(at) = parked {
                     let (_, composer) = self.parked.remove(at);
                     answered = composer.answers.clone();
@@ -1039,8 +1045,16 @@ impl Nimbra {
             self.drop_on_its_way(serial, cx);
         }
         match (not_sent(signed_out, waits, unsure, shown, room), parked) {
-            (NotSent::SignedOut, _) => self.fail(error, cx),
+            (NotSent::SignedOut, _) => {
+                let unsaid = self.calendar_mail_ended(serial, MailEnd::Failed, cx);
+                self.fail(error, cx);
+                if let Some(unsaid) = unsaid {
+                    self.tell_failure(unsaid);
+                }
+            }
             (NotSent::Queued, parked) => {
+                // It goes by itself once the server can be reached.
+                let unsaid = self.calendar_mail_ended(serial, MailEnd::Waits, cx);
                 let said = parked.is_some_and(|at| self.parked.remove(at).1.said_waiting);
                 let kept = job.kept();
                 self.queue.push(job);
@@ -1067,6 +1081,10 @@ impl Nimbra {
                     if shown {
                         self.went_offline(cx);
                     }
+                }
+                if let Some(unsaid) = unsaid {
+                    let said = self.notice.take().unwrap_or_default();
+                    self.tell_failure(format!("{said} {unsaid}"));
                 }
             }
             // Back on screen to look at.
@@ -1099,6 +1117,7 @@ impl Nimbra {
             // Not one to send again with a keystroke, or no room to show it.
             (NotSent::Reopened | NotSent::ToDrafts, parked) => {
                 self.sends.retain(|j| !Arc::ptr_eq(j, &job));
+                let unsaid = self.calendar_mail_ended(serial, MailEnd::Failed, cx);
                 if let Some(at) = parked {
                     self.parked.remove(at);
                 }
@@ -1111,6 +1130,10 @@ impl Nimbra {
                     format!("{not_sent} {}", error_text(&error))
                 } else {
                     t!("sending-not-sent", subject = subject).to_string()
+                };
+                let why = match unsaid {
+                    Some(unsaid) => format!("{why} {unsaid}"),
+                    None => why,
                 };
                 // Saved with the forwarded message's files, it would fail the same way.
                 let job = if forwarded_gone {
@@ -1141,6 +1164,7 @@ impl Nimbra {
     pub(super) fn let_go_sends(&mut self, account: &str) {
         // Its sends forgotten never end: their replies are not on their way.
         self.on_its_way.retain(|w| w.account != account);
+        self.drop_calendar_mail(account);
         self.let_go_locals(account);
         self.queue.retain(|job| job.account != account);
         self.stranded.retain(|job| job.account != account);
@@ -1268,6 +1292,7 @@ impl Nimbra {
     /// Quitting: what was sent goes now, undo delay or not; what is being written goes to
     /// Drafts; and what is on its way is waited for.
     pub(super) fn finish_before_quit(&mut self, cx: &mut Context<Self>) {
+        let calendar = self.tell_calendar_before_quit();
         let deadline = std::time::Instant::now() + QUIT_WAIT;
         self.drop_trashed_locals(cx);
         let mut leaving = self.leaving(cx);
@@ -1287,7 +1312,12 @@ impl Nimbra {
         });
         let rescheduled: Vec<_> = rescheduled.collect();
         let written = crate::store::flush(std::time::Instant::now());
-        if !leaving.is_empty() || listed.is_some() || !written || self.changing.any() {
+        if !leaving.is_empty()
+            || listed.is_some()
+            || !written
+            || self.changing.any()
+            || calendar.is_some()
+        {
             // Nothing on screen can answer while this waits: off the screen now, not when
             // the main thread is free again (`hide_now`). Not in tests: their platform has no
             // hiding, and a test whose writes were still going out would stop there.
@@ -1319,6 +1349,9 @@ impl Nimbra {
             if scheduled::list(&own).iter().any(new) {
                 scheduled::remove(&keeper, &old).ok();
             }
+        }
+        if let Some(calendar) = calendar {
+            calendar.finish(deadline);
         }
         // What was handed to the writers, the settings and the records, is on disk first.
         if !crate::settings::flush() {

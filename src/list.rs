@@ -747,6 +747,16 @@ impl Nimbra {
     pub(super) fn fit_panes(&mut self, window: &Window, cx: &mut Context<Self>) {
         let width = from_screen(window.bounds().size.width);
         let mut narrow = Narrow::at(width, 0.);
+        // The day beside the mail takes the sidebar's room before a readable email's.
+        let day = self.day_panel_wants(width, 0.);
+        // An event being written beside that day takes it before the list's too.
+        let least = if self.is_writing_beside_mail() && !self.look.no_split {
+            LIST_MIN + READER_MIN
+        } else {
+            READER_MIN
+        };
+        let no_sidebar = narrow.no_sidebar || (day > 0. && width - self.side_w() - day < least);
+        narrow.no_sidebar = no_sidebar;
         let was = self.narrow;
         self.narrow.no_sidebar = narrow.no_sidebar;
         if narrow.no_sidebar != was.no_sidebar {
@@ -771,14 +781,38 @@ impl Nimbra {
         // room from the panes.
         let docked = if self.sidebar_open { self.side_w() } else { 0. };
         narrow = Narrow::at(width, docked);
+        narrow.no_sidebar = no_sidebar;
+        // A sidebar shown by hand since may have taken the day's.
+        self.fit_day_panel(width, cx);
+        let day = self.day_panel_wants(width, docked);
+        // Then the split's.
+        let for_day = day > 0. && !narrow.no_split && width - docked - day < LIST_MIN + READER_MIN;
+        narrow.no_split |= for_day;
+        let reading = self.list_fills() || !self.has_no_aim();
         self.narrow = narrow;
         if narrow.no_split != was.no_split && !self.look.no_split {
+            // Hidden by hand already, it stays so, then and after.
+            let hidden = &mut self.list_kept_hidden;
+            if narrow.no_split {
+                *hidden = for_day && reading && !self.list_open;
+                if *hidden {
+                    return;
+                }
+            } else if std::mem::take(hidden) && !self.list_open {
+                return;
+            }
             self.reset_list();
+            // The conversation stays in view: the day is looked at for it.
+            self.list_open = !(for_day && reading);
         }
     }
 
     /// Hides or shows the message list, leaving the reading pane the full width.
     pub(super) fn toggle_list(&mut self, cx: &mut Context<Self>) {
+        // It is not on screen.
+        if self.on_calendar() {
+            return;
+        }
         if self.no_split() {
             return self.show_list(!self.list_open, cx);
         }
@@ -815,7 +849,7 @@ impl Nimbra {
         let window = self.frame.map_or(f32::MAX, |f| from_screen(f.size.width));
         let side = if self.sidebar_open { self.side_w() } else { 0. };
         self.list_width
-            .min(window - side - READER_MIN)
+            .min(window - side - self.day_panel_room() - READER_MIN)
             .max(LIST_MIN)
     }
 
@@ -825,6 +859,7 @@ impl Nimbra {
             self.frame
                 .map_or(self.list_width, |f| from_screen(f.size.width))
                 - self.sidebar_width(0.)
+                - self.day_panel_room()
         } else {
             self.list_shown()
         }

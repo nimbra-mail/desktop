@@ -3,7 +3,7 @@
 //! and display options; and what the Dock and menu bar reach while no window is in front.
 
 use super::*;
-use crate::integration::{Event, NoteAction};
+use crate::integration::{Event, MeetingAction, NoteAction};
 use crate::settings::ThemeChoice;
 
 actions!(
@@ -526,6 +526,7 @@ impl Nimbra {
                         .read_with(cx, |this, cx| this.message_window_of(*window, cx).is_none())
                         .unwrap_or(true),
                     Event::Notification { action, .. } => action.brings_forward(),
+                    Event::Meeting { action, .. } => *action == MeetingAction::Open,
                     _ => false,
                 };
                 // The window may be hidden (⌘W): brought back before it is acted in.
@@ -609,6 +610,7 @@ impl Nimbra {
                 thread,
                 action,
             } => self.answer_notification(account, thread, action, cx),
+            Event::Meeting { id, action } => self.answer_meeting(id, action, cx),
             Event::QuitPutOff => {
                 self.tell(t!("system-quit-would-lose"));
                 cx.notify();
@@ -963,10 +965,11 @@ impl Nimbra {
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(SETTLE).await;
             if SETTLING.with(|n| n.get()) == turn {
-                this.update(cx, |this, _| {
+                this.update(cx, |this, cx| {
                     this.reset_watches();
                     this.wake_fills();
                     this.start_afresh();
+                    this.catch_up_calendars(cx);
                 })
                 .ok();
                 crate::integration::end_pauses();

@@ -69,6 +69,7 @@ reading-copy-code = Kopioi koodi
 reading-quick-look = Pikakatselu
 reading-show-in-folder = Näytä kansiossa
 reading-add-to-calendar = Lisää kalenteriin
+reading-several-events = Tiedostossa on { $n } tapahtumaa. Lisää kukin sen kortista keskustelun yläosassa.
 reading-event-all-day = Koko päivä
 reading-event-range = { $start } – { $end }
 reading-event-cancelled = Peruttu

@@ -69,6 +69,7 @@ reading-copy-code = Скопировать код
 reading-quick-look = Быстрый просмотр
 reading-show-in-folder = Показать в папке
 reading-add-to-calendar = Добавить в календарь
+reading-several-events = Событий в этом файле: { $n }. Добавьте каждое с его карточки вверху переписки.
 reading-event-all-day = Весь день
 reading-event-range = { $start } – { $end }
 reading-event-cancelled = Отменено

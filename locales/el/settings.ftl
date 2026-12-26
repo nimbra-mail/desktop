@@ -7,6 +7,7 @@ settings-language-system = Σύστημα
 # The sections, in the sidebar and as each page's title.
 settings-tab-general = Γενικά
 settings-tab-accounts = Λογαριασμοί
+settings-tab-calendar = Ημερολόγιο
 settings-tab-appearance = Εμφάνιση
 settings-tab-reading = Ανάγνωση
 settings-tab-composing = Σύνταξη

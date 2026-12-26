@@ -4,6 +4,7 @@ keyboard-tab-triage = Sortera
 keyboard-tab-write = Skriva
 keyboard-tab-compose = Skriv
 keyboard-tab-window = Fönster
+keyboard-tab-calendar = Kalender
 keyboard-next-thread = Nästa/föregående konversation
 keyboard-sidebar = Gå till sidofältet
 keyboard-first-thread = Första/sista konversationen
@@ -61,3 +62,15 @@ keyboard-then = sedan
 # An action with no key set.
 keyboard-no-key = ingen tangent
 keyboard-right-click = Högerklick
+
+# The calendar's tab.
+keyboard-calendar = Öppna kalendern, tillbaka till e-posten
+keyboard-calendar-beside = Din dag, bredvid e-posten
+keyboard-calendar-new = Ny händelse
+keyboard-calendar-span = Dag, vecka eller månad
+keyboard-calendar-days = Dagarna före, efter eller i dag
+keyboard-calendar-events = Nästa eller föregående händelse
+keyboard-calendar-answer = Svara på en inbjudan: ja, kanske eller nej
+keyboard-calendar-overlap = Lös en krock
+keyboard-calendar-edit = Redigera, duplicera, färglägg eller radera
+keyboard-calendar-spaces = Alla områden på en gång

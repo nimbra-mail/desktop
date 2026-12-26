@@ -15,7 +15,7 @@
 
 pub mod access;
 pub mod connect;
-mod drafts;
+pub(crate) mod drafts;
 pub mod local;
 mod notes;
 pub(crate) mod peer;

@@ -853,7 +853,7 @@ fn every_section_opens_in_turn() {
         keys(settings, cx, next);
         seen.push(section(settings, cx));
     }
-    // In the order they are drawn: Spaces after Accounts.
+    // In the order they are drawn: Spaces and Calendar after Accounts.
     let drawn: Vec<SharedString> = Tab::DRAWN.iter().map(|tab| tab.label()).collect();
     assert_eq!(seen, drawn);
     // Every section drawn once, and ⌘1 to ⌘9 keep the sections they had (Spaces is 11th).
@@ -3091,6 +3091,100 @@ fn a_list_stays_on_the_screen() {
     assert_eq!(list_left(50., 600., (0., 500.)), 8.);
     // A window hanging off the left keeps its list with it.
     assert_eq!(list_left(-40., 280., (0., 900.)), -40.);
+}
+
+/// Settings › Calendar on the sample's accounts, in its Spaces.
+fn calendar_page(
+    app: &mut gpui::TestAppContext,
+) -> (
+    crate::app::app_tests::OneApp,
+    Entity<Nimbra>,
+    &mut VisualTestContext,
+    WindowHandle<SettingsWindow>,
+) {
+    let (one, nimbra, cx) = crate::app::app_tests::open(app);
+    nimbra.update(cx, |n, _| n.use_sample_spaces());
+    let settings = open_settings(&nimbra, cx);
+    settings
+        .update(cx, |s, _, cx| {
+            s.tab = Tab::Calendar;
+            cx.notify();
+        })
+        .expect("the Settings window is open");
+    cx.run_until_parked();
+    (one, nimbra, cx, settings)
+}
+
+#[test]
+fn a_calendar_account_is_removed_only_after_a_second_press() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx, settings) = calendar_page(&mut app);
+    let accounts = |cx: &mut VisualTestContext| {
+        nimbra.read_with(cx, |n, _| {
+            let accounts = &n.calendar_prefs().accounts;
+            accounts.iter().map(|a| a.id.clone()).collect::<Vec<_>>()
+        })
+    };
+    let before = accounts(cx);
+    assert_eq!(before.len(), 4);
+    press(settings, cx, ("calendar-remove", 1usize), "enter");
+    assert_eq!(accounts(cx), before);
+    press(settings, cx, ("calendar-keep", 1usize), "enter");
+    assert_eq!(accounts(cx), before);
+    press(settings, cx, ("calendar-remove", 1usize), "enter");
+    press(settings, cx, ("calendar-remove-now", 1usize), "enter");
+    assert_eq!(accounts(cx), [&before[..1], &before[2..]].concat());
+    assert_eq!(nimbra.read_with(cx, |n, _| n.calendars_in(&before[1])), 0);
+}
+
+#[test]
+fn a_calendar_account_goes_to_another_space_from_settings() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx, settings) = calendar_page(&mut app);
+    let (account, before) = nimbra.read_with(cx, |n, _| {
+        let id = n.calendar_prefs().accounts[0].id.clone();
+        let space = n.calendar_space_of(&id);
+        (id, space)
+    });
+    press(
+        settings,
+        cx,
+        SharedString::from("calendar-space/0"),
+        "enter",
+    );
+    let list = settings
+        .read_with(cx, |s, _| s.sig_picker)
+        .expect("the Settings window is open")
+        .expect("the list of Spaces");
+    cx.cx.simulate_keystrokes(list.into(), "down enter");
+    cx.run_until_parked();
+    let now = nimbra.read_with(cx, |n, _| n.calendar_space_of(&account));
+    assert_ne!(now, before);
+}
+
+#[test]
+fn the_notifications_before_meetings_are_turned_off_from_settings() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx, settings) = calendar_page(&mut app);
+    for on in [true, false] {
+        assert_eq!(nimbra.read_with(cx, |n, _| n.calendar_prefs().notifies), on);
+        press(settings, cx, "calendar-notify", "enter");
+    }
+    assert!(nimbra.read_with(cx, |n, _| n.calendar_prefs().notifies));
+}
+
+#[test]
+fn the_sample_connects_no_calendar_and_says_so() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx, settings) = calendar_page(&mut app);
+    for id in ["calendar-google", "calendar-microsoft", "calendar-zoho"] {
+        press(settings, cx, id, "enter");
+        nimbra.read_with(cx, |n, _| {
+            assert!(n.connecting_calendar().is_none(), "{id}");
+            assert!(n.calendar_connect_failed().is_some(), "{id}");
+            assert_eq!(n.calendar_prefs().accounts.len(), 4, "{id}");
+        });
+    }
 }
 
 #[test]

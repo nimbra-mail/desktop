@@ -69,8 +69,10 @@ reading-copy-code = Copy code
 
 reading-quick-look = Quick Look
 reading-show-in-folder = Show in Folder
-# The button on a calendar invitation (.ics): opens it in the system's calendar app, which offers to add it.
+# The button on a calendar invitation (.ics): fills in a new event of Nimbra's calendar, or without one opens it in the system's calendar app, which offers to add it.
 reading-add-to-calendar = Add to Calendar
+# Add to Calendar on a file with several of them. { $n } is at least 2.
+reading-several-events = This file has { $n } events. Add each one from its card, at the top of the conversation.
 # The card over a conversation with a calendar invitation: an all-day event, a time span
 # ("2:00 PM – 3:00 PM"), the mark on one called off, the button to join it online (a video
 # call), and the phone number's tooltip (a click copies it).

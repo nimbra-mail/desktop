@@ -3225,10 +3225,11 @@ fn a_row_held_at_the_sidebars_edge_scrolls_it() {
     let scroll = nimbra.read_with(cx, |nimbra, _| nimbra.sidebar_scroll.clone());
     let view = scroll.bounds();
     assert!(scroll.max_offset().y > px(0.), "more rows than fit");
-    // The first row that can be picked up.
+    // The first row that can be picked up, under the calendar's (a click there opens it).
     let none = Modifiers::none();
     let x = view.center().x;
-    let mut y = view.top() + px(50.);
+    let calendar = cx.debug_bounds("sidebar-calendar").expect("its row");
+    let mut y = calendar.bottom() + px(5.);
     loop {
         assert!(y < view.bottom(), "a row to drag");
         cx.simulate_mouse_down(point(x, y), MouseButton::Left, none);
@@ -3288,8 +3289,9 @@ fn a_folder_can_be_dropped_past_the_sidebars_bottom() {
     cx.run_until_parked();
     let scroll = nimbra.read_with(cx, |nimbra, _| nimbra.sidebar_scroll.clone());
     let (view, none) = (scroll.bounds(), Modifiers::none());
-    // The folders in view, with many more below.
-    scroll.set_offset(point(px(0.), px(-500.)));
+    // The folders in view, with many more below, and one that is in no other under the
+    // pointer.
+    scroll.set_offset(point(px(0.), px(-526.)));
     nimbra.update(cx, |_, cx| cx.notify());
     cx.run_until_parked();
     let (x, end) = (view.center().x, scroll.max_offset().y);
@@ -4162,10 +4164,12 @@ fn a_sidebar_drag_that_ends_unheard_lets_its_rows_back_into_their_places() {
     let mut app = gpui::TestAppContext::single();
     let (_one, _nimbra, cx) = open(&mut app);
     cx.run_until_parked();
-    // A row of the sidebar picked up and dragged down past others, so they slide.
+    // A row of the sidebar, under the calendar's, picked up and dragged down past others,
+    // so they slide.
     let none = Modifiers::none();
     let x = px(90.);
-    let mut y = px(120.);
+    let calendar = cx.debug_bounds("sidebar-calendar").expect("its row");
+    let mut y = calendar.bottom() + px(5.);
     loop {
         assert!(y < px(700.), "a row to drag");
         cx.simulate_mouse_down(point(x, y), MouseButton::Left, none);

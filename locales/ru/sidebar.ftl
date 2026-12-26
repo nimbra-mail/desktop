@@ -56,7 +56,7 @@ sidebar-hide-folders-inside = Скрыть вложенные папки
 ## The sample mailbox's Split Inbox and labels
 
 sidebar-demo-team = Команда
-sidebar-demo-calendar = Календарь
+sidebar-demo-calendar = Приглашения
 sidebar-demo-newsletters = Рассылки
 sidebar-demo-other = Другое
 sidebar-demo-product = Продукт

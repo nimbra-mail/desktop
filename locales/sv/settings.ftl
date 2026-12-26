@@ -7,6 +7,7 @@ settings-language-system = System
 # The sections, in the sidebar and as each page's title.
 settings-tab-general = Allmänt
 settings-tab-accounts = Konton
+settings-tab-calendar = Kalender
 settings-tab-appearance = Utseende
 settings-tab-reading = Läsning
 settings-tab-composing = Skriva

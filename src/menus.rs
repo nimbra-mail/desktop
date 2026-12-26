@@ -167,6 +167,7 @@ impl Menu {
             Menu::Label(_) | Menu::EveryLabel(_) => t!("actions-menu-label-a11y"),
             Menu::Row(_) => t!("actions-menu-conversation-a11y"),
             Menu::Mailbox(_) | Menu::Hidden(_) => t!("actions-menu-mailbox-a11y"),
+            Menu::Calendar => t!("calendar-menu-a11y"),
             Menu::Signature => t!("settings-signatures"),
             Menu::Answer => t!("compose-answer-tip"),
             Menu::Copy | Menu::Email => t!("actions-menu-copy"),
@@ -208,6 +209,8 @@ pub(super) enum Menu {
     /// The right-click menu of a section's "4 hidden" row: show one of them again, all of
     /// them, or Settings › Appearance › Sidebar.
     Hidden(&'static str),
+    /// A calendar or an account of the calendar's sidebar (`calendar::About`).
+    Calendar,
     /// The From account's signatures, from the handle above the composer's signature.
     Signature,
     /// Reply, Reply all or Forward, from the composer's switch on an answer (`switch_answer`).
@@ -3111,6 +3114,7 @@ impl Nimbra {
                 items.push(("settings", t!("actions-menu-sidebar-settings"), t.text2));
                 items
             }
+            Menu::Calendar => self.calendar_menu_items(&t),
             // Hide or show, move, Reset order, then Empty (Trash and Spam).
             Menu::Mailbox(_) => self
                 .side_actions(menu)
@@ -3460,6 +3464,7 @@ impl Nimbra {
             | Menu::EveryLabel(_)
             | Menu::Mailbox(_)
             | Menu::Hidden(_)
+            | Menu::Calendar
             | Menu::Signature
             | Menu::Answer
             | Menu::Category(_)
@@ -4380,6 +4385,7 @@ impl Nimbra {
                     self.run_side_action(menu, action, cx);
                 }
             }
+            (Menu::Calendar, index) => self.run_calendar_menu(index, cx),
             (Menu::MoveTo, index) if index == self.move_targets.len() => {
                 self.open_new_label(true, cx)
             }
@@ -5506,6 +5512,7 @@ impl Nimbra {
             | Menu::Ai(_)
             | Menu::Mailbox(_)
             | Menu::Hidden(_)
+            | Menu::Calendar
             | Menu::Queue
             | Menu::AvatarColor(_) => {
                 return None;
