@@ -303,8 +303,10 @@ impl Nimbra {
                 .background_executor()
                 .spawn(async move { mailbox::faces_of(&named, pictures.as_ref()) })
                 .await;
-            this.update(cx, |this, _| this.tell_sample_mail(&account, &news, &faces))
-                .ok();
+            this.update(cx, |this, cx| {
+                this.tell_sample_mail(&account, &news, &faces, cx)
+            })
+            .ok();
         })
         .detach();
     }
@@ -315,19 +317,45 @@ impl Nimbra {
         account: &str,
         news: &nimbra_core::notifying::NewMail,
         faces: &[Option<Vec<u8>>],
+        cx: &mut Context<Self>,
     ) {
+        let auto_copy = self.notification_prefs.auto_copy_codes;
         #[cfg(not(test))]
-        mailbox::deliver_new_mail(
-            &self.settings,
-            account,
-            news,
-            faces,
-            crate::notify::show_from,
-        );
+        {
+            let mut copied = false;
+            mailbox::deliver_new_mail_with_codes(
+                &self.settings,
+                auto_copy,
+                account,
+                news,
+                faces,
+                |id, title, body, code, was_copied, sound, sender| {
+                    if was_copied
+                        && let Some(code) = code
+                        && !copied
+                    {
+                        cx.write_to_clipboard(gpui::ClipboardItem::new_string(code.to_string()));
+                        copied = true;
+                    }
+                    crate::notify::show_notice(id, title, body, code, was_copied, sound, sender);
+                },
+            );
+            if copied {
+                cx.notify();
+            }
+        }
         #[cfg(test)]
-        mailbox::deliver_new_mail(&self.settings, account, news, faces, |id, _, _, _, _| {
-            TOLD.with(|told| told.borrow_mut().push(id.to_string()))
-        });
+        {
+            let _ = (auto_copy, cx);
+            mailbox::deliver_new_mail_with_codes(
+                &self.settings,
+                auto_copy,
+                account,
+                news,
+                faces,
+                |id, _, _, _, _, _, _| TOLD.with(|told| told.borrow_mut().push(id.to_string())),
+            );
+        }
     }
 
     /// A click on a sample arrival's notification: its Space, its account and the thread,

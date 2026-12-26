@@ -609,6 +609,12 @@ impl Nimbra {
                 thread,
                 action,
             } => self.answer_notification(account, thread, action, cx),
+            Event::CopyCode { id, code } => {
+                cx.write_to_clipboard(gpui::ClipboardItem::new_string(code));
+                crate::notify::copied(&id);
+                self.tell(t!("system-notification-code-copied"));
+                cx.notify();
+            }
             Event::QuitPutOff => {
                 self.tell(t!("system-quit-would-lose"));
                 cx.notify();
@@ -1884,6 +1890,30 @@ mod window_tests {
         // "more" stands for several threads: only opening it means something.
         event(&nimbra, cx, note(None, "more", NoteAction::Archive));
         assert!(asked_of(&fake, "more").is_empty());
+    }
+
+    #[test]
+    fn a_notification_copy_button_puts_its_code_on_the_clipboard() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+        event(
+            &nimbra,
+            cx,
+            Event::CopyCode {
+                id: "acct::t1".into(),
+                code: "482913".into(),
+            },
+        );
+        assert_eq!(
+            cx.read_from_clipboard()
+                .and_then(|item| item.text())
+                .as_deref(),
+            Some("482913")
+        );
+        assert_eq!(
+            notice(&nimbra, cx),
+            Some(t!("system-notification-code-copied"))
+        );
     }
 
     #[test]

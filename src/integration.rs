@@ -32,6 +32,11 @@ pub enum Event {
         thread: String,
         action: NoteAction,
     },
+    /// A click on a notification's Copy code button.
+    CopyCode {
+        id: String,
+        code: String,
+    },
     /// Quitting was put off: it would lose something (see `quitting`).
     QuitPutOff,
     Woke,

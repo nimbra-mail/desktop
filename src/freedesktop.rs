@@ -568,11 +568,23 @@ pub mod notifications {
             let shown = shown().lock().unwrap_or_else(PoisonError::into_inner);
             shown.by_server.get(&server).cloned()
         };
-        if note.as_deref() == Some(crate::tray::STILL_RUNNING) {
+        let Some(note) = note else {
+            return;
+        };
+        if note == crate::tray::STILL_RUNNING {
             post(Event::Tray(crate::tray::Clicked::Open));
             return;
         }
-        let Some(about) = note.as_deref().and_then(crate::notify::about_note) else {
+        if action == crate::notify::COPY_CODE {
+            let Some(code) = crate::notify::saved_code(&note) else {
+                return;
+            };
+            // Copying acts in the background: the click's token is not for the window.
+            crate::activation::take();
+            post(Event::CopyCode { id: note, code });
+            return;
+        }
+        let Some(about) = crate::notify::about_note(&note) else {
             return;
         };
         let action = crate::notify::action_of(action);
@@ -612,6 +624,21 @@ pub mod notifications {
         picture: Option<PathBuf>,
         sound: bool,
     ) {
+        show_with_code(id, title, body, actions, None, picture, sound);
+    }
+
+    /// `show`, with a Copy code button (its action identifier and label) when the mail has
+    /// a code. A server without the `actions` capability leaves the button out; the code
+    /// is still in the body ("show the detected code in the toast text").
+    pub fn show_with_code(
+        id: &str,
+        title: &str,
+        body: &str,
+        actions: bool,
+        copy: Option<(String, String)>,
+        picture: Option<PathBuf>,
+        sound: bool,
+    ) {
         // A mail made up by a test would show on the screen of whoever runs it.
         if cfg!(test) {
             return;
@@ -635,12 +662,20 @@ pub mod notifications {
                 .get(&id)
                 .copied()
                 .unwrap_or(0);
-            let markup =
-                capabilities(bus).is_none_or(|caps| caps.iter().any(|c| c == "body-markup"));
+            let caps = capabilities(bus);
+            let markup = caps.is_none_or(|caps| caps.iter().any(|c| c == "body-markup"));
+            let actions_supported = caps.is_none_or(|caps| caps.iter().any(|c| c == "actions"));
             let body = if markup { escape(&body) } else { body };
             let mut list = vec!["default", open.as_str()];
-            for (id, label) in &buttons {
-                list.extend([*id, label.as_str()]);
+            if actions_supported {
+                if let Some((action, label)) = &copy {
+                    if action.as_str() != "default" {
+                        list.extend([action.as_str(), label.as_str()]);
+                    }
+                }
+                for (id, label) in &buttons {
+                    list.extend([*id, label.as_str()]);
+                }
             }
             let mut hints: HashMap<&str, Variant<'_>> = HashMap::new();
             hints.insert("desktop-entry", Variant::from(APP_ID));

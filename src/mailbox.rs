@@ -2438,7 +2438,7 @@ impl Nimbra {
                     // In the lists first, so the notification opens a thread that is there.
                     this.arrived(&account, rows, cx);
                     if let Some((news, faces)) = alerts {
-                        this.tell_new_mail(&account, &news, &faces);
+                        this.tell_new_mail(&account, &news, &faces, cx);
                     }
                 })
                 .ok();
@@ -2792,7 +2792,7 @@ impl Nimbra {
                 // In All inboxes first, so the notification opens a thread that is there.
                 this.arrived(&id, rows, cx);
                 if let Some((news, faces)) = alerts {
-                    this.tell_new_mail(&id, &news, &faces);
+                    this.tell_new_mail(&id, &news, &faces, cx);
                 }
                 if changed && this.mailbox.is_every() && this.mailbox.base() != View::Search {
                     // Listed again once for the accounts whose answers come in together.
@@ -2818,6 +2818,7 @@ impl Nimbra {
         account: &str,
         news: &nimbra_core::notifying::NewMail,
         faces: &HashMap<String, Option<Vec<u8>>>,
+        cx: &mut Context<Self>,
     ) {
         let mut notified_ids = std::mem::take(&mut self.notified_ids);
         let filtered = filter_new_mail_for_account(
@@ -2835,13 +2836,29 @@ impl Nimbra {
             .iter()
             .map(|mail| faces.get(&mail.id).cloned().flatten())
             .collect();
-        deliver_new_mail(
+        let auto_copy = self.notification_prefs.auto_copy_codes;
+        let mut copied = false;
+        deliver_new_mail_with_codes(
             &self.settings,
+            auto_copy,
             account,
             &news,
             &faces,
-            crate::notify::show_from,
+            |id, title, body, code, was_copied, sound, sender| {
+                if was_copied
+                    && let Some(code) = code
+                    && !copied
+                {
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(code.to_string()));
+                    copied = true;
+                }
+                crate::notify::show_notice(id, title, body, code, was_copied, sound, sender);
+            },
         );
+        if copied {
+            self.tell(t!("system-notification-code-copied"));
+            cx.notify();
+        }
     }
 
     pub(super) fn fetch_inbox(&mut self, cx: &mut Context<Self>) {
@@ -5949,6 +5966,7 @@ fn filter_new_mail_for_account(
 
 /// Each feed produces a batch for just one account, including its overflow count.
 /// Check again after picture lookup in case the user muted it while we waited.
+#[cfg_attr(not(test), allow(dead_code))]
 pub(super) fn deliver_new_mail(
     settings: &crate::settings::Settings,
     account: &str,
@@ -5956,14 +5974,41 @@ pub(super) fn deliver_new_mail(
     faces: &[Option<Vec<u8>>],
     mut show: impl FnMut(&str, &str, &str, bool, Option<crate::notify::Sender<'_>>),
 ) {
+    deliver_new_mail_with_codes(
+        settings,
+        false,
+        account,
+        news,
+        faces,
+        |id, title, body, _code, _copied, sound, sender| {
+            show(id, title, body, sound, sender);
+        },
+    );
+}
+
+/// `deliver_new_mail`, also finding a verification or sign-in code in each named mail and
+/// saying whether it is to be copied at once (`auto_copy`). The code is passed with the
+/// notification, never logged.
+pub(super) fn deliver_new_mail_with_codes(
+    settings: &crate::settings::Settings,
+    auto_copy: bool,
+    account: &str,
+    news: &nimbra_core::notifying::NewMail,
+    faces: &[Option<Vec<u8>>],
+    mut show: impl FnMut(&str, &str, &str, Option<&str>, bool, bool, Option<crate::notify::Sender<'_>>),
+) {
     if !settings.notifies_account(account) || news.fresh.is_empty() {
         return;
     }
     for (mail, face) in news.named.iter().zip(faces) {
+        let code = crate::codes::notification_code(&mail.subject, &mail.snippet);
+        let copied = auto_copy && code.is_some();
         show(
             &format!("acct:{account}:{}", mail.id),
             &mail.sender,
             &mail.subject,
+            code.as_deref(),
+            copied,
             settings.notify_sound,
             Some(crate::notify::Sender {
                 name: &mail.sender,
@@ -5977,6 +6022,8 @@ pub(super) fn deliver_new_mail(
             &format!("acct:{account}:more"),
             "Nimbra",
             &t!("app-mailbox-more-new", n = news.more),
+            None,
+            false,
             settings.notify_sound,
             None,
         );
@@ -6813,6 +6860,64 @@ mod filed_mail_tests {
         settings.notifications = false;
         assert!(alerts(&settings, "team").is_empty());
         assert!(alerts(&settings, "").is_empty());
+    }
+
+    #[test]
+    fn a_notification_finds_a_code_and_auto_copies_it_only_when_asked() {
+        let mut summary = Fake::thread("otp", &["INBOX", "UNREAD"], 1);
+        summary.subject = "Your verification code".into();
+        summary.snippet = "Use verification code 482913 to sign in.".into();
+        let news = nimbra_core::notifying::NewMail {
+            fresh: vec!["otp".into()],
+            named: vec![summary],
+            more: 0,
+        };
+        let settings = crate::settings::Settings::default();
+        let faces: Vec<Option<Vec<u8>>> = vec![None];
+        let mut seen = Vec::new();
+        deliver_new_mail_with_codes(
+            &settings,
+            false,
+            "",
+            &news,
+            &faces,
+            |id, title, body, code, copied, sound, _sender| {
+                let _ = body;
+                seen.push((
+                    id.to_string(),
+                    title.to_string(),
+                    String::new(),
+                    code.map(str::to_string),
+                    copied,
+                    sound,
+                ));
+            },
+        );
+        assert_eq!(seen.len(), 1);
+        assert_eq!(seen[0].0, "acct::otp");
+        assert_eq!(seen[0].3.as_deref(), Some("482913"));
+        assert!(!seen[0].4);
+        seen.clear();
+        deliver_new_mail_with_codes(
+            &settings,
+            true,
+            "",
+            &news,
+            &faces,
+            |id, _title, _body, code, copied, _sound, _sender| {
+                seen.push((
+                    id.to_string(),
+                    String::new(),
+                    String::new(),
+                    code.map(str::to_string),
+                    copied,
+                    false,
+                ));
+            },
+        );
+        assert_eq!(seen.len(), 1);
+        assert_eq!(seen[0].3.as_deref(), Some("482913"));
+        assert!(seen[0].4, "opted in, so it is copied at once");
     }
 
     #[test]

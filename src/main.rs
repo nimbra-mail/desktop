@@ -59,6 +59,7 @@ mod memory;
 mod network_windows;
 mod news;
 mod notes;
+mod notification_prefs;
 mod notify;
 mod one_instance;
 mod paste_media;

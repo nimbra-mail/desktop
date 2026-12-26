@@ -44,8 +44,8 @@ mod toasts;
 use toasts::read_settings;
 #[cfg(target_os = "windows")]
 pub use toasts::{
-    bring_forward, brings_forward, forward, launch_link, preview_sound, request_permission,
-    show_from, show_while_active, welcome_sound, withdraw,
+    bring_forward, brings_forward, copied, forward, launch_link, preview_sound, request_permission,
+    show_from, show_notice, show_while_active, welcome_sound, withdraw,
 };
 
 /// What a notification is about. `thread` is "more" for the summary of several.
@@ -93,6 +93,131 @@ const CATEGORY: &str = "thread";
 pub(crate) const ARCHIVE: &str = "archive";
 pub(crate) const MARK_READ: &str = "read";
 pub(crate) const TRASH: &str = "trash";
+/// The button that copies a message's verification or sign-in code.
+pub(crate) const COPY_CODE: &str = "copy-code";
+
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+const CATEGORY_CODE: &str = "thread-code";
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+const CATEGORY_CODE_COPIED: &str = "thread-code-copied";
+
+/// A notification that has a code, kept just long enough to show "Copied" when its Copy
+/// button is clicked. The code stays in memory only: it is never logged or sent anywhere.
+#[derive(Clone)]
+pub(crate) struct SavedToast {
+    pub title: String,
+    pub body: String,
+    pub code: String,
+    pub sender_name: Option<String>,
+    pub sender_address: Option<String>,
+    pub picture: Option<Vec<u8>>,
+}
+
+impl SavedToast {
+    pub(crate) fn sender(&self) -> Option<Sender<'_>> {
+        let name = self.sender_name.as_deref()?;
+        Some(Sender {
+            name,
+            address: self.sender_address.as_deref().unwrap_or_default(),
+            picture: self.picture.as_deref(),
+        })
+    }
+}
+
+static SAVED: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, SavedToast>>> =
+    std::sync::OnceLock::new();
+
+fn saved_toasts() -> &'static std::sync::Mutex<std::collections::HashMap<String, SavedToast>> {
+    SAVED.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
+}
+
+/// Remembers the toast shown for `id` when it has a code, so Copy can confirm it and write
+/// the code. A toast without a code forgets any earlier one under the same id.
+#[allow(dead_code)]
+pub(crate) fn remember_notice(
+    id: &str,
+    title: &str,
+    body: &str,
+    code: Option<&str>,
+    _copied: bool,
+    _sound: bool,
+    sender: Option<&Sender<'_>>,
+) {
+    let mut saved = saved_toasts()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let Some(code) = code else {
+        saved.remove(id);
+        return;
+    };
+    if saved.len() >= 32
+        && !saved.contains_key(id)
+        && let Some(oldest) = saved.keys().next().cloned()
+    {
+        saved.remove(&oldest);
+    }
+    saved.insert(
+        id.to_string(),
+        SavedToast {
+            title: title.to_string(),
+            body: body.to_string(),
+            code: code.to_string(),
+            sender_name: sender.map(|sender| sender.name.to_string()),
+            sender_address: sender.map(|sender| sender.address.to_string()),
+            picture: sender
+                .and_then(|sender| sender.picture)
+                .map(|picture| picture.to_vec()),
+        },
+    );
+}
+
+#[allow(dead_code)]
+pub(crate) fn recalled_notice(id: &str) -> Option<SavedToast> {
+    saved_toasts()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .get(id)
+        .cloned()
+}
+
+/// The code of a shown notification, for its Copy button.
+#[allow(dead_code)]
+pub(crate) fn saved_code(id: &str) -> Option<String> {
+    recalled_notice(id).map(|saved| saved.code)
+}
+
+/// Forgets a notification that was taken away.
+#[allow(dead_code)]
+pub(crate) fn forget_notice(id: &str) {
+    saved_toasts()
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .remove(id);
+}
+
+/// The notification's text with the detected code under the subject, and a short
+/// confirmation once it was copied.
+pub(crate) fn body_with_code(body: &str, code: Option<&str>, copied: bool) -> String {
+    let Some(code) = code else {
+        return body.to_string();
+    };
+    let mut text = format!("{body}\n{}: {code}", t!("reading-code"));
+    if copied {
+        text.push('\n');
+        text.push_str(&t!("system-notification-code-copied"));
+    }
+    text
+}
+
+/// The Copy button's identifier and label, "Copied ✓" once the code was copied.
+pub(crate) fn code_action(copied: bool) -> (&'static str, SharedString) {
+    let label: SharedString = if copied {
+        format!("{} ✓", t!("reading-copied")).into()
+    } else {
+        t!("reading-copy-code")
+    };
+    (COPY_CODE, label)
+}
 
 pub(crate) fn action_of(identifier: &str) -> NoteAction {
     match identifier {
@@ -371,11 +496,35 @@ pub fn show_while_active() {
                     return;
                 }
                 let id = rust_string(msg_send![request, identifier]);
-                if let Some(about) = id.as_deref().and_then(about) {
+                let action = action.as_deref().unwrap_or_default();
+                if action == COPY_CODE {
+                    if let Some(id) = id.as_deref() {
+                        let content: *mut AnyObject = msg_send![request, content];
+                        let code = if content.is_null() {
+                            None
+                        } else {
+                            let info: *mut AnyObject = msg_send![content, userInfo];
+                            if info.is_null() {
+                                None
+                            } else {
+                                let value: *mut AnyObject =
+                                    msg_send![info, objectForKey: ns_string("code")];
+                                rust_string(value)
+                            }
+                        }
+                        .or_else(|| crate::notify::saved_code(id));
+                        if let Some(code) = code {
+                            crate::integration::post(crate::integration::Event::CopyCode {
+                                id: id.to_string(),
+                                code,
+                            });
+                        }
+                    }
+                } else if let Some(about) = id.as_deref().and_then(about) {
                     crate::integration::post(crate::integration::Event::Notification {
                         account: about.account,
                         thread: about.thread,
-                        action: action_of(action.as_deref().unwrap_or_default()),
+                        action: action_of(action),
                     });
                 }
             });
@@ -436,8 +585,8 @@ pub fn set_buttons() {
     if !available() {
         return;
     }
-    // SAFETY: main thread. The actions, category and set are autoreleased and retained by
-    // the center, which replaces the categories it had.
+    // SAFETY: main thread. The actions, categories and set are autoreleased and retained
+    // by the center, which replaces the categories it had.
     unsafe {
         let center = center();
         // No options: the action runs without bringing Nimbra forward.
@@ -445,25 +594,43 @@ pub fn set_buttons() {
             msg_send![class!(UNNotificationAction),
                 actionWithIdentifier: ns_string(id), title: ns_string(title), options: 0usize]
         };
-        let actions: Vec<*mut AnyObject> = buttons()
+        let base: Vec<*mut AnyObject> = buttons()
             .iter()
             .map(|(id, label)| action(id, label))
             .collect();
-        if actions.iter().any(|a| a.is_null()) {
+        if base.iter().any(|a| a.is_null()) {
             return;
         }
-        let actions: *mut AnyObject = msg_send![class!(NSArray),
-            arrayWithObjects: actions.as_ptr(), count: actions.len()];
-        let intents: *mut AnyObject = msg_send![class!(NSArray), array];
-        let category: *mut AnyObject = msg_send![class!(UNNotificationCategory),
-            categoryWithIdentifier: ns_string(CATEGORY),
-                           actions: actions,
-                 intentIdentifiers: intents,
-                           options: 0usize];
-        if category.is_null() {
+        let (_, copy_label) = code_action(false);
+        let (_, copied_label) = code_action(true);
+        let copy = action(COPY_CODE, copy_label.as_ref());
+        let copy_copied = action(COPY_CODE, copied_label.as_ref());
+        if copy.is_null() || copy_copied.is_null() {
             return;
         }
-        let categories: *mut AnyObject = msg_send![class!(NSSet), setWithObject: category];
+        let category = |identifier: &str, actions: Vec<*mut AnyObject>| -> *mut AnyObject {
+            let actions: *mut AnyObject = msg_send![class!(NSArray),
+                arrayWithObjects: actions.as_ptr(), count: actions.len()];
+            let intents: *mut AnyObject = msg_send![class!(NSArray), array];
+            msg_send![class!(UNNotificationCategory),
+                categoryWithIdentifier: ns_string(identifier),
+                               actions: actions,
+                     intentIdentifiers: intents,
+                               options: 0usize]
+        };
+        let plain = category(CATEGORY, base.clone());
+        let mut with_copy = vec![copy];
+        with_copy.extend(base.iter().copied());
+        let with_code = category(CATEGORY_CODE, with_copy);
+        let mut with_copy_copied = vec![copy_copied];
+        with_copy_copied.extend(base.iter().copied());
+        let code_copied = category(CATEGORY_CODE_COPIED, with_copy_copied);
+        if plain.is_null() || with_code.is_null() || code_copied.is_null() {
+            return;
+        }
+        let list: *mut AnyObject = msg_send![class!(NSArray),
+            arrayWithObjects: [plain, with_code, code_copied].as_ptr(), count: 3usize];
+        let categories: *mut AnyObject = msg_send![class!(NSSet), setWithArray: list];
         let _: () = msg_send![center, setNotificationCategories: categories];
     }
 }
@@ -674,6 +841,8 @@ pub async fn send_test(sound: bool) -> TestStatus {
         "test",
         "Nimbra",
         &t!("settings-guide-sample"),
+        None,
+        false,
         sound,
         None,
         Some(done),
@@ -698,14 +867,51 @@ pub struct Sender<'a> {
 /// Messages; without it, the picture shows beside the text.
 #[cfg(target_os = "macos")]
 pub fn show_from(id: &str, title: &str, body: &str, sound: bool, sender: Option<Sender<'_>>) {
-    submit(id, title, body, sound, sender, None);
+    show_notice(id, title, body, None, false, sound, sender);
+}
+
+/// As `show_from`, with a detected verification code (and whether it was already copied
+/// for the user) so the banner shows the code and a Copy button.
+#[cfg(target_os = "macos")]
+pub fn show_notice(
+    id: &str,
+    title: &str,
+    body: &str,
+    code: Option<&str>,
+    copied: bool,
+    sound: bool,
+    sender: Option<Sender<'_>>,
+) {
+    remember_notice(id, title, body, code, copied, sound, sender.as_ref());
+    submit(id, title, body, code, copied, sound, sender, None);
+}
+
+/// Shows the toast for `id` again with its code copied, as its Copy button asks.
+#[cfg(target_os = "macos")]
+pub fn copied(id: &str) {
+    let Some(saved) = recalled_notice(id) else {
+        return;
+    };
+    let sender = saved.sender();
+    show_notice(
+        id,
+        &saved.title,
+        &saved.body,
+        Some(&saved.code),
+        true,
+        false,
+        sender,
+    );
 }
 
 #[cfg(target_os = "macos")]
+#[allow(clippy::too_many_arguments)]
 fn submit(
     id: &str,
     title: &str,
     body: &str,
+    code: Option<&str>,
+    copied: bool,
     sound: bool,
     sender: Option<Sender<'_>>,
     done: Option<futures::channel::oneshot::Sender<TestStatus>>,
@@ -724,7 +930,17 @@ fn submit(
             return;
         }
         let _: () = msg_send![content, setTitle: ns_string(title)];
-        let _: () = msg_send![content, setBody: ns_string(body)];
+        let shown_body = body_with_code(body, code, copied);
+        let _: () = msg_send![content, setBody: ns_string(&shown_body)];
+        if let Some(code) = code {
+            // The banner carries its code for its Copy button, also if Nimbra was not
+            // running when it was clicked. Nothing logs it.
+            let info: *mut AnyObject = msg_send![class!(NSMutableDictionary), dictionary];
+            if !info.is_null() {
+                let _: () = msg_send![info, setObject: ns_string(code), forKey: ns_string("code")];
+                let _: () = msg_send![content, setUserInfo: info];
+            }
+        }
         if sound {
             // Nimbra's own chime (from assets/sounds, installed by `mail_sound`), or the
             // system's when the app has none.
@@ -740,7 +956,12 @@ fn submit(
             let group = format!("acct:{}", about.account.as_deref().unwrap_or_default());
             let _: () = msg_send![content, setThreadIdentifier: ns_string(&group)];
             if about.thread != "more" {
-                let _: () = msg_send![content, setCategoryIdentifier: ns_string(CATEGORY)];
+                let category = match (code.is_some(), copied) {
+                    (true, false) => CATEGORY_CODE,
+                    (true, true) => CATEGORY_CODE_COPIED,
+                    _ => CATEGORY,
+                };
+                let _: () = msg_send![content, setCategoryIdentifier: ns_string(category)];
             }
         }
         let mut shown: *mut AnyObject = content;
@@ -952,11 +1173,15 @@ pub fn withdraw(account: &str, thread: &str) {
     }
     // SAFETY: main thread, inside an app bundle; the strings and array are autoreleased.
     unsafe {
-        let ids = ids_of(account, thread).map(|id| ns_string(&id));
+        let names = ids_of(account, thread);
+        let ids = names.each_ref().map(|id| ns_string(id));
         let ids: *mut AnyObject =
             msg_send![class!(NSArray), arrayWithObjects: ids.as_ptr(), count: ids.len()];
         if !ids.is_null() {
             let _: () = msg_send![center(), removeDeliveredNotificationsWithIdentifiers: ids];
+        }
+        for id in names {
+            forget_notice(&id);
         }
     }
 }
@@ -976,10 +1201,27 @@ pub fn set_buttons() {}
 pub fn show_from(_id: &str, _title: &str, _body: &str, _sound: bool, _sender: Option<Sender<'_>>) {}
 
 #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+pub fn show_notice(
+    _id: &str,
+    _title: &str,
+    _body: &str,
+    _code: Option<&str>,
+    _copied: bool,
+    _sound: bool,
+    _sender: Option<Sender<'_>>,
+) {
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+pub fn copied(_id: &str) {}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 pub fn withdraw(_account: &str, _thread: &str) {}
 
 #[cfg(target_os = "linux")]
-pub use linux::{play_mail_sound, preview_sound, show_from, welcome_sound, withdraw};
+pub use linux::{
+    copied, play_mail_sound, preview_sound, show_from, show_notice, welcome_sound, withdraw,
+};
 
 #[cfg(target_os = "linux")]
 mod linux {
@@ -994,17 +1236,57 @@ mod linux {
 
     /// Shows a notification for `id` (see the module), replacing the same thread's.
     pub fn show_from(id: &str, title: &str, body: &str, sound: bool, sender: Option<Sender<'_>>) {
+        show_notice(id, title, body, None, false, sound, sender);
+    }
+
+    /// As `show_from`, with a detected verification code (and whether it was already copied
+    /// for the user) so the notification shows the code and a Copy button.
+    pub fn show_notice(
+        id: &str,
+        title: &str,
+        body: &str,
+        code: Option<&str>,
+        copied: bool,
+        sound: bool,
+        sender: Option<Sender<'_>>,
+    ) {
         let actions = about(id).is_some_and(|about| about.thread != "more");
         let picture = sender
             .as_ref()
             .and_then(|sender| sender.picture)
             .and_then(picture_file);
-        crate::freedesktop::notifications::show(id, title, body, actions, picture, sound);
+        super::remember_notice(id, title, body, code, copied, sound, sender.as_ref());
+        let body = super::body_with_code(body, code, copied);
+        let copy = code.map(|_| {
+            let (id, label) = super::code_action(copied);
+            (id.to_string(), label.to_string())
+        });
+        crate::freedesktop::notifications::show_with_code(
+            id, title, &body, actions, copy, picture, sound,
+        );
+    }
+
+    /// Shows the notification for `id` again with its code copied, as its Copy button asks.
+    pub fn copied(id: &str) {
+        let Some(saved) = super::recalled_notice(id) else {
+            return;
+        };
+        let sender = saved.sender();
+        show_notice(
+            id,
+            &saved.title,
+            &saved.body,
+            Some(&saved.code),
+            true,
+            false,
+            sender,
+        );
     }
 
     /// Takes a thread's notification away (read, archived or deleted here).
     pub fn withdraw(account: &str, thread: &str) {
         for id in ids_of(account, thread) {
+            super::forget_notice(&id);
             crate::freedesktop::notifications::withdraw(&id);
         }
     }
@@ -1131,6 +1413,53 @@ mod tests {
             action_of("com.apple.UNNotificationDismissActionIdentifier"),
             NoteAction::Open
         );
+    }
+
+    #[test]
+    fn a_code_is_shown_and_copied_from_the_toast() {
+        let shown = body_with_code("Your code", Some("123456"), false);
+        assert!(shown.contains("Your code"));
+        assert!(shown.contains("123456"));
+        let copied = body_with_code("Your code", Some("123456"), true);
+        assert!(copied.contains(t!("system-notification-code-copied").as_ref()));
+        assert_eq!(body_with_code("No code", None, false), "No code");
+        let (id, label) = code_action(false);
+        assert_eq!(id, COPY_CODE);
+        assert_eq!(label, t!("reading-copy-code"));
+        assert!(code_action(true).1.contains('✓'));
+        remember_notice(
+            "acct:a:code-test",
+            "Ann",
+            "Your code",
+            Some("123456"),
+            false,
+            false,
+            None,
+        );
+        assert_eq!(saved_code("acct:a:code-test").as_deref(), Some("123456"));
+        assert!(recalled_notice("acct:a:code-test").is_some());
+        forget_notice("acct:a:code-test");
+        assert!(saved_code("acct:a:code-test").is_none());
+        // A notification without a code forgets an earlier one under the same id.
+        remember_notice(
+            "acct:a:forget-test",
+            "Ann",
+            "Your code",
+            Some("123456"),
+            false,
+            false,
+            None,
+        );
+        remember_notice(
+            "acct:a:forget-test",
+            "Ann",
+            "No code",
+            None,
+            false,
+            false,
+            None,
+        );
+        assert!(saved_code("acct:a:forget-test").is_none());
     }
 
     #[test]
