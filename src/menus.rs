@@ -18,6 +18,8 @@ pub(super) enum MoreAction {
     Remind,
     /// The whole conversation (a single message with its full headers).
     Print,
+    /// Its latest message to another app (`send_to.rs`).
+    SendTo,
     OpenInGmail,
     Spam,
     /// Writing help's summary and translation of the whole conversation (`ai_ui`).
@@ -4093,6 +4095,9 @@ impl Nimbra {
             t!("actions-menu-print")
         };
         items.push((MoreAction::Print, "printer", print));
+        if self.can_send_to() {
+            items.push((MoreAction::SendTo, "external", t!("send-to-title")));
+        }
         if !demo && self.gmail_at(self.selected) {
             items.push((
                 MoreAction::OpenInGmail,
@@ -4485,6 +4490,9 @@ impl Nimbra {
                 Some(MoreAction::Remind) => self.open_remind_menu(cx),
                 Some(MoreAction::Print) => {
                     self.print_selected(crate::print::Scope::Conversation, cx)
+                }
+                Some(MoreAction::SendTo) => {
+                    self.in_menu_host(cx, |this, window, cx| this.open_send_to(None, window, cx))
                 }
                 Some(MoreAction::OpenInGmail) => self.open_in_gmail(cx),
                 Some(MoreAction::Spam) => self.remove_selected(mail::Change::Spam, cx),

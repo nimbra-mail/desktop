@@ -1,0 +1,32 @@
+{
+  "name": "ClickUp",
+  "makes": "task",
+  "color": "#7b68ee",
+  "connect": {
+    "mcp": "https://mcp.clickup.com/mcp"
+  },
+  "save": {
+    "tools": [
+      "clickup_create_task"
+    ],
+    "with": {
+      "name": "{title}",
+      "markdown_description": "{text}\n\n{see}",
+      "list_id": "{list}"
+    },
+    "choices": [
+      {
+        "id": "list",
+        "tool": "clickup_get_workspace_hierarchy",
+        "with": {
+          "limit": 50,
+          "max_depth": "2"
+        },
+        "items": "lists",
+        "value": "id",
+        "name": "name",
+        "needed": true
+      }
+    ]
+  }
+}

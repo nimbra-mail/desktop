@@ -23,8 +23,9 @@ if [ -z "$IDENTITY" ]; then
   exit 0
 fi
 # The app gets the hardened runtime, needed for notarization (a bare dev binary does not, so a
-# debugger can still attach). Its one entitlement is Contacts (Apple Contacts, opt-in in
-# Settings), which the hardened runtime refuses without asking otherwise; WebKit runs its JIT
+# debugger can still attach). Its entitlements are Contacts (Apple Contacts, opt-in in
+# Settings) and Calendars (Reminders, for the emails sent there), which the hardened runtime
+# refuses without asking otherwise; WebKit runs its JIT
 # in its own processes, and nothing here loads other code. A Developer ID signature also gets a
 # secure timestamp, which notarization needs too; a disk image takes only the timestamp. A
 # release (NIMBRA_RELEASE=1) has checked above that the identity is a Developer ID.

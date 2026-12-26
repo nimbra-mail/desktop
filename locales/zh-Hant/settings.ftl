@@ -12,6 +12,7 @@ settings-tab-reading = 閱讀
 settings-tab-composing = 撰寫
 settings-tab-notifications = 通知
 settings-tab-privacy = 隱私權與安全性
+settings-tab-integrations = 整合
 settings-tab-assistants = 助理 MCP
 settings-tab-shortcuts = 快速鍵
 settings-tab-about = 關於

@@ -291,6 +291,10 @@ mod pictures;
 #[path = "row_people.rs"]
 mod row_people;
 
+#[path = "send_to.rs"]
+mod send_to;
+#[path = "sender_facts.rs"]
+mod sender_facts;
 #[path = "shortcuts_sheet.rs"]
 mod shortcuts_sheet;
 use shortcuts_sheet::ShortcutsSheet;
@@ -473,6 +477,8 @@ pub enum NoticeAction {
     CheckAgain,
     /// Signs in again to this account, which is not the one shown.
     SignInAgain(String),
+    /// Opens what was just made in another app (`send_to`), on the web.
+    OpenLink(String),
 }
 
 impl NoticeAction {
@@ -483,6 +489,7 @@ impl NoticeAction {
             NoticeAction::SignInToSend(_) | NoticeAction::SignInAgain(_) => {
                 t!("settings-account-sign-in-again")
             }
+            NoticeAction::OpenLink(_) => t!("send-to-open"),
             NoticeAction::CheckAgain => t!("app-status-try-again"),
             NoticeAction::ChooseSent(_) => t!("sending-choose-sent"),
             NoticeAction::RestoreNote(..) => t!("actions-menu-undo"),
@@ -1908,6 +1915,10 @@ pub struct Nimbra {
     text_size_dismissed: Option<std::time::Instant>,
     /// Where each message's Aa button is drawn.
     text_size_anchors: text_size::Anchors,
+    /// Send to an app: its panel, and the app with a button (`send_to.rs`).
+    send_to: send_to::SendTo,
+    /// What the connected apps know about the senders of the emails opened.
+    sender_facts: sender_facts::SenderFacts,
     /// The Snooze menu, while it is open (`snooze_menu.rs`).
     snooze_window: Option<gpui::WindowHandle<SnoozeMenu>>,
     /// Waits for the menu's old window to close before it opens anew (`reopen_snooze_window`).
@@ -1934,6 +1945,10 @@ pub struct Nimbra {
     shortcuts_on_start: bool,
     /// NIMBRA_SCREEN=more: the reading pane's ⋯ menu opens once the window is up.
     more_on_start: bool,
+    /// NIMBRA_SCREEN=send-to opens Send to an app, send-to-form its email for Linear,
+    /// send-to-choices for Jira, send-to-paste asks for GitHub's token, and send-to-other for
+    /// the address of another app.
+    send_to_on_start: Option<(send_to::Page, &'static str)>,
     /// NIMBRA_SCREEN=queue or queue-offline: Actions opens once the window is up.
     queue_on_start: bool,
     /// NIMBRA_SCREEN=queue-toast: the move's Undo pill, not Actions (screenshots).
@@ -2802,6 +2817,8 @@ impl Nimbra {
             text_size_for: None,
             text_size_dismissed: None,
             text_size_anchors: Default::default(),
+            send_to: send_to::SendTo::sample(&screen),
+            sender_facts: sender_facts::SenderFacts::sample(&screen),
             snooze_window: None,
             snooze_reopen: None,
             snooze_anchor: Default::default(),
@@ -2811,6 +2828,14 @@ impl Nimbra {
             snooze_keys: None,
             shortcuts_on_start: screen == "shortcuts",
             more_on_start: screen == "more",
+            send_to_on_start: match screen.as_str() {
+                "send-to" => Some((send_to::Page::Apps, "")),
+                "send-to-form" => Some((send_to::Page::Form, "linear")),
+                "send-to-choices" => Some((send_to::Page::Form, "jira")),
+                "send-to-paste" => Some((send_to::Page::Paste, "github")),
+                "send-to-other" => Some((send_to::Page::Other, "")),
+                _ => None,
+            },
             queue_on_start: screen.starts_with("queue") && screen != "queue-toast",
             queue_toast_on_start: screen == "queue-toast",
             send_later_on_start: match screen.as_str() {
@@ -5823,6 +5848,7 @@ impl Render for Nimbra {
         self.with_held(|this| this.ai_card_follow(cx));
         // Another conversation opens at its top, not where the last one was scrolled to.
         self.reader_follow();
+        self.sender_follow(cx);
         // Before anything is built: whether to build what only a screen reader needs.
         crate::a11y::note_listening(window);
         // The main window's own composer (`desk.rs`), whichever window has the keyboard.
@@ -5913,13 +5939,31 @@ impl Nimbra {
             // After the first frame: nothing of it waits on the Keychain or Contacts.
             let this = cx.weak_entity();
             window.on_next_frame(move |_, cx| {
-                this.update(cx, |this, cx| this.start_apple_contacts(cx))
-                    .ok();
+                this.update(cx, |this, cx| {
+                    this.start_apple_contacts(cx);
+                    this.load_send_to(cx);
+                })
+                .ok();
             });
         }
         if std::mem::take(&mut self.more_on_start) {
             cx.defer_in(window, |this, window, cx| {
                 this.toggle_menu(Menu::More, window, cx)
+            });
+        }
+        if let Some((page, id)) = self.send_to_on_start.take() {
+            cx.defer_in(window, move |this, window, cx| {
+                let mut apps = crate::integrations::apps().into_iter();
+                this.open_send_to(apps.find(|app| app.id == id), window, cx);
+                let shows = matches!(page, send_to::Page::Other | send_to::Page::Paste);
+                if let Some(panel) = this.send_to.window.filter(|_| shows) {
+                    // Once it has its apps, which it reads after it opens.
+                    cx.defer(move |cx| {
+                        panel
+                            .update(cx, |p, window, cx| p.show(page, window, cx))
+                            .ok();
+                    });
+                }
             });
         }
         if std::mem::take(&mut self.queue_toast_on_start)

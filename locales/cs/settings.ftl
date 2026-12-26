@@ -16,6 +16,7 @@ settings-tab-reading = Čtení
 settings-tab-composing = Psaní
 settings-tab-notifications = Oznámení
 settings-tab-privacy = Soukromí a zabezpečení
+settings-tab-integrations = Integrace
 settings-tab-assistants = Asistenti MCP
 settings-tab-shortcuts = Zkratky
 settings-tab-about = O aplikaci

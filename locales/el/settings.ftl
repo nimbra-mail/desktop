@@ -12,6 +12,7 @@ settings-tab-reading = Ανάγνωση
 settings-tab-composing = Σύνταξη
 settings-tab-notifications = Γνωστοποιήσεις
 settings-tab-privacy = Απόρρητο και ασφάλεια
+settings-tab-integrations = Ενσωματώσεις
 settings-tab-assistants = Βοηθοί MCP
 settings-tab-shortcuts = Συντομεύσεις
 settings-tab-about = Πληροφορίες

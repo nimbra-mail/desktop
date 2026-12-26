@@ -12,6 +12,7 @@ settings-tab-reading = 閲覧
 settings-tab-composing = 作成
 settings-tab-notifications = 通知
 settings-tab-privacy = プライバシーとセキュリティ
+settings-tab-integrations = 連携
 settings-tab-assistants = アシスタント MCP
 settings-tab-shortcuts = ショートカット
 settings-tab-about = 情報

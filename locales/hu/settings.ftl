@@ -12,6 +12,7 @@ settings-tab-reading = Olvasás
 settings-tab-composing = Írás
 settings-tab-notifications = Értesítések
 settings-tab-privacy = Adatvédelem és biztonság
+settings-tab-integrations = Integrációk
 settings-tab-assistants = Asszisztensek MCP
 settings-tab-shortcuts = Billentyűparancsok
 settings-tab-about = Névjegy

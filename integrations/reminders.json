@@ -1,0 +1,23 @@
+{
+  "name": "Reminders",
+  "makes": "task",
+  "color": "#ff9500",
+  "only": "macos",
+  "connect": "reminders",
+  "save": {
+    "with": {
+      "title": "{title}",
+      "notes": "{text}\n\n{link}",
+      "list": "{list}"
+    },
+    "choices": [
+      {
+        "id": "list",
+        "tool": "",
+        "items": "",
+        "value": "",
+        "name": ""
+      }
+    ]
+  }
+}

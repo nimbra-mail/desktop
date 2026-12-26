@@ -12,6 +12,7 @@ settings-tab-reading = 阅读
 settings-tab-composing = 撰写
 settings-tab-notifications = 通知
 settings-tab-privacy = 隐私与安全性
+settings-tab-integrations = 集成
 settings-tab-assistants = 助手 MCP
 settings-tab-shortcuts = 快捷键
 settings-tab-about = 关于

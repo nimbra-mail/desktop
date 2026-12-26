@@ -12,6 +12,7 @@ settings-tab-reading = Citire
 settings-tab-composing = Compunere
 settings-tab-notifications = Notificări
 settings-tab-privacy = Confidențialitate și securitate
+settings-tab-integrations = Integrări
 settings-tab-assistants = Asistenți MCP
 settings-tab-shortcuts = Scurtături
 settings-tab-about = Despre

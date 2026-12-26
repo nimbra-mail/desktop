@@ -44,6 +44,7 @@ mod http;
 mod input;
 mod inspiration;
 mod integration;
+mod integrations;
 mod invite;
 mod keyboard;
 mod list_look;
@@ -175,6 +176,10 @@ static ICONS: &[(&str, &[u8])] = icons![
     "palette",
     "bell-off",
     "eye-off",
+    "state-todo",
+    "state-doing",
+    "state-done",
+    "state-dropped",
     "smile",
     "user",
     "rocket",
@@ -231,6 +236,7 @@ static ICONS: &[(&str, &[u8])] = icons![
     "mails",
     "circle-ellipsis",
     "zap",
+    "blocks",
     "file",
     "image",
     "link",
@@ -302,6 +308,7 @@ impl AssetSource for Assets {
     fn load(&self, path: &str) -> gpui::Result<Option<Cow<'static, [u8]>>> {
         Ok(ICONS
             .iter()
+            .chain(integrations::LOGOS)
             .find(|(name, _)| *name == path)
             .map(|(_, bytes)| Cow::Borrowed(*bytes)))
     }

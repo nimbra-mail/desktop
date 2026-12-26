@@ -12,6 +12,7 @@ settings-tab-reading = 읽기
 settings-tab-composing = 작성
 settings-tab-notifications = 알림
 settings-tab-privacy = 개인정보 보호 및 보안
+settings-tab-integrations = 통합
 settings-tab-assistants = 어시스턴트 MCP
 settings-tab-shortcuts = 단축키
 settings-tab-about = 정보

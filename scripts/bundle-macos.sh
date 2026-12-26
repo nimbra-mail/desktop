@@ -138,6 +138,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>NSHumanReadableCopyright</key><string>© 2026 Luan Gjokaj</string>
   <key>LSFileQuarantineEnabled</key><true/>
   <key>NSUserActivityTypes</key><array><string>INSendMessageIntent</string></array>
+  <key>NSRemindersFullAccessUsageDescription</key><string>Nimbra adds the emails you send to Reminders, and shows your lists to pick one. Your reminders are never sent anywhere.</string>
   <key>NSContactsUsageDescription</key><string>Nimbra reads your contacts on this Mac to suggest addresses, find people in search and show their photos. Your contacts stay on this Mac and are never sent anywhere.</string>
   <key>CFBundleURLTypes</key>
   <array>

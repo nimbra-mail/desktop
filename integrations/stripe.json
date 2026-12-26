@@ -1,0 +1,90 @@
+{
+  "name": "Stripe",
+  "makes": "about",
+  "color": "#635bff",
+  "connect": {
+    "mcp": "https://mcp.stripe.com"
+  },
+  "about": {
+    "first": [
+      {
+        "tool": "list_available_accounts_or_orgs",
+        "items": "accounts",
+        "take": {
+          "account": "stripe_context",
+          "live": "livemode"
+        }
+      },
+      {
+        "tool": "stripe_api_read",
+        "with": {
+          "stripe_context": "{account}",
+          "livemode": "{#live}",
+          "stripe_api_operation_id": "GetCustomers",
+          "parameters": {
+            "email": "{from}",
+            "limit": 1
+          }
+        },
+        "items": "data",
+        "take": {
+          "customer": "id"
+        }
+      }
+    ],
+    "tool": "stripe_api_read",
+    "with": {
+      "stripe_context": "{account}",
+      "livemode": "{#live}",
+      "stripe_api_operation_id": "GetSubscriptions",
+      "parameters": {
+        "customer": "{customer}",
+        "limit": 3,
+        "expand": [
+          "data.plan.product",
+          "data.latest_invoice"
+        ]
+      }
+    },
+    "items": "data",
+    "title": "{plan.product.name}",
+    "amount": {
+      "value": "plan.amount",
+      "currency": "plan.currency",
+      "cents": true,
+      "times": "quantity",
+      "every": [
+        "plan.interval",
+        "plan.interval_count"
+      ]
+    },
+    "page": "https://dashboard.stripe.com/customers/{customer}",
+    "state": "status",
+    "next": [
+      "items.data.0.current_period_end",
+      "current_period_end"
+    ],
+    "ends": "cancel_at_period_end",
+    "last": "latest_invoice.created",
+    "or": {
+      "tool": "stripe_api_read",
+      "with": {
+        "stripe_context": "{account}",
+        "livemode": "{#live}",
+        "stripe_api_operation_id": "GetCharges",
+        "parameters": {
+          "customer": "{customer}",
+          "limit": 1
+        }
+      },
+      "items": "data",
+      "state": "status",
+      "amount": {
+        "value": "amount",
+        "currency": "currency",
+        "cents": true
+      },
+      "last": "created"
+    }
+  }
+}

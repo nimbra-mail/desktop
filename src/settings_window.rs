@@ -29,6 +29,8 @@ mod swipe_settings;
 #[path = "notification_setup.rs"]
 mod notification_setup;
 
+#[path = "settings_apps.rs"]
+mod apps;
 #[path = "settings_backup.rs"]
 mod settings_backup;
 #[path = "settings_openpgp.rs"]
@@ -106,6 +108,7 @@ const SCREENS: &[(&str, Tab)] = &[
     ("settings-notifications", Tab::Notifications),
     ("settings-appearance", Tab::Appearance),
     ("settings-privacy", Tab::Privacy),
+    ("settings-integrations", Tab::Integrations),
     ("settings-assistants", Tab::Assistants),
     ("settings-assistants-files", Tab::Assistants),
     ("settings-ai", Tab::Ai),
@@ -170,12 +173,13 @@ pub(super) enum Tab {
     // After Shortcuts, so ⌘1 to ⌘9 keep going to the sections they did.
     Ai,
     Spaces,
+    Integrations,
     About,
     Diagnostics,
 }
 
 impl Tab {
-    const ALL: [Tab; 13] = [
+    const ALL: [Tab; 14] = [
         Tab::General,
         Tab::Accounts,
         Tab::Appearance,
@@ -187,13 +191,14 @@ impl Tab {
         Tab::Shortcuts,
         Tab::Ai,
         Tab::Spaces,
+        Tab::Integrations,
         Tab::About,
         Tab::Diagnostics,
     ];
 
     /// The order the sections are drawn (and ↑ ↓ and the page keys go) in: Spaces after
     /// Accounts. ⌘1 to ⌘9 go by `ALL`, so they keep the sections they had.
-    const DRAWN: [Tab; 13] = [
+    const DRAWN: [Tab; 14] = [
         Tab::General,
         Tab::Accounts,
         Tab::Spaces,
@@ -202,6 +207,7 @@ impl Tab {
         Tab::Composing,
         Tab::Notifications,
         Tab::Privacy,
+        Tab::Integrations,
         Tab::Assistants,
         Tab::Shortcuts,
         Tab::Ai,
@@ -223,6 +229,7 @@ impl Tab {
             Tab::Composing => "settings-tab-composing",
             Tab::Notifications => "settings-tab-notifications",
             Tab::Privacy => "settings-tab-privacy",
+            Tab::Integrations => "settings-tab-integrations",
             Tab::Assistants => "settings-tab-assistants",
             Tab::Ai => "settings-tab-ai",
             Tab::Spaces => "settings-tab-spaces",
@@ -241,6 +248,7 @@ impl Tab {
             Tab::Composing => "draft",
             Tab::Notifications => "bell",
             Tab::Privacy => "lock",
+            Tab::Integrations => "blocks",
             Tab::Assistants => "link",
             Tab::Ai => "wand-sparkles",
             Tab::Spaces => "layers",
@@ -1649,6 +1657,7 @@ impl Render for SettingsWindow {
             Tab::Composing => self.composing(&t, cx),
             Tab::Notifications => self.notifications(&t, cx),
             Tab::Privacy => self.privacy(&t, cx),
+            Tab::Integrations => self.integrations(&t, cx),
             Tab::Assistants => self.assistants(&t, cx),
             Tab::Ai => self.ai(&t, cx),
             Tab::Spaces => self.spaces(&t, cx),

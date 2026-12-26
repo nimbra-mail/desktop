@@ -1,0 +1,28 @@
+{
+  "name": "Discord",
+  "makes": "message",
+  "color": "#5865f2",
+  "connect": {
+    "hook": {
+      "starts": [
+        "https://discord.com/api/webhooks/",
+        "https://discordapp.com/api/webhooks/"
+      ],
+      "page": "https://support.discord.com/hc/articles/228383668"
+    }
+  },
+  "save": {
+    "with": {
+      "embeds": [
+        {
+          "title": "{title}",
+          "description": "{text}\n\n{see}"
+        }
+      ],
+      "allowed_mentions": {
+        "parse": []
+      }
+    },
+    "most": 3500
+  }
+}

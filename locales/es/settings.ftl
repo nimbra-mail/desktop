@@ -12,6 +12,7 @@ settings-tab-reading = Lectura
 settings-tab-composing = Redacción
 settings-tab-notifications = Notificaciones
 settings-tab-privacy = Privacidad y seguridad
+settings-tab-integrations = Integraciones
 settings-tab-assistants = Asistentes MCP
 settings-tab-shortcuts = Atajos
 settings-tab-about = Acerca de

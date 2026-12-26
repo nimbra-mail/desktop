@@ -12,6 +12,7 @@ settings-tab-reading = Läsning
 settings-tab-composing = Skriva
 settings-tab-notifications = Notiser
 settings-tab-privacy = Integritet och säkerhet
+settings-tab-integrations = Integrationer
 settings-tab-assistants = Assistenter MCP
 settings-tab-shortcuts = Kortkommandon
 settings-tab-about = Om

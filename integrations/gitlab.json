@@ -1,0 +1,34 @@
+{
+  "name": "GitLab",
+  "makes": "issue",
+  "color": "#fc6d26",
+  "connect": {
+    "mcp": "https://gitlab.com/api/v4/mcp"
+  },
+  "save": {
+    "tools": [
+      "save_work_item",
+      "create_work_item"
+    ],
+    "with": {
+      "project_id": "{project}",
+      "type_name": "Issue",
+      "title": "{title}",
+      "description": "{text}\n\n{see}"
+    },
+    "choices": [
+      {
+        "id": "project",
+        "tool": "list_projects",
+        "with": {
+          "min_access_level": "reporter",
+          "first": 100
+        },
+        "items": "projects",
+        "value": "id",
+        "name": "name",
+        "needed": true
+      }
+    ]
+  }
+}

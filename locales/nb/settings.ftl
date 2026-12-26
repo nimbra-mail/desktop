@@ -12,6 +12,7 @@ settings-tab-reading = Lesing
 settings-tab-composing = Skriving
 settings-tab-notifications = Varslinger
 settings-tab-privacy = Personvern og sikkerhet
+settings-tab-integrations = Integrasjoner
 settings-tab-assistants = Assistenter MCP
 settings-tab-shortcuts = Snarveier
 settings-tab-about = Om

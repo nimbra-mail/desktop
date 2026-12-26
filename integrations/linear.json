@@ -1,0 +1,47 @@
+{
+  "name": "Linear",
+  "makes": "issue",
+  "color": "#5e6ad2",
+  "connect": {
+    "mcp": "https://mcp.linear.app/mcp"
+  },
+  "save": {
+    "tools": [
+      "CreateIssue"
+    ],
+    "with": {
+      "title": "{title}",
+      "description": "{text}\n\n{see}",
+      "team": {
+        "id": "{team}"
+      }
+    },
+    "choices": [
+      {
+        "id": "team",
+        "tool": "ListTeams",
+        "items": "teams",
+        "value": "id",
+        "name": "name",
+        "needed": true,
+        "with": {
+          "limit": 50
+        }
+      }
+    ],
+    "page": "https://linear.app/issue/{identifier}"
+  },
+  "about": {
+    "tool": "list_issues",
+    "with": {
+      "query": "{from}",
+      "limit": 50
+    },
+    "items": "issues",
+    "title": "{title}",
+    "detail": "{status}",
+    "url": "url",
+    "only": "description",
+    "state": "statusType"
+  }
+}

@@ -1,0 +1,121 @@
+{
+  "name": "HubSpot",
+  "makes": "note",
+  "color": "#ff7a59",
+  "connect": {
+    "api": {
+      "at": "https://api.hubapi.com",
+      "check": "GET /crm/v3/objects/contacts?limit=1",
+      "page": "https://app.hubspot.com/l/private-apps",
+      "needs": "crm.objects.contacts.read, crm.objects.contacts.write, crm.objects.deals.read"
+    }
+  },
+  "save": {
+    "tools": [
+      "POST /crm/v3/objects/notes"
+    ],
+    "with": {
+      "properties": {
+        "hs_timestamp": "{now}",
+        "hs_note_body": "<b>{title_html}</b><br><br>{text_html}<br><br>{see_html}"
+      },
+      "associations": [
+        {
+          "to": {
+            "id": "{contact}"
+          },
+          "types": [
+            {
+              "associationCategory": "HUBSPOT_DEFINED",
+              "associationTypeId": 202
+            }
+          ]
+        }
+      ]
+    },
+    "choices": [
+      {
+        "id": "contact",
+        "tool": "POST /crm/v3/objects/contacts/search",
+        "with": {
+          "filterGroups": [
+            {
+              "filters": [
+                {
+                  "propertyName": "email",
+                  "operator": "EQ",
+                  "value": "{from}"
+                }
+              ]
+            }
+          ],
+          "properties": [
+            "email"
+          ],
+          "limit": 1
+        },
+        "items": "results",
+        "value": "id",
+        "name": "properties.email",
+        "needed": true,
+        "sender": true
+      }
+    ]
+  },
+  "about": {
+    "first": [
+      {
+        "tool": "POST /crm/v3/objects/contacts/search",
+        "with": {
+          "filterGroups": [
+            {
+              "filters": [
+                {
+                  "propertyName": "email",
+                  "operator": "EQ",
+                  "value": "{from}"
+                }
+              ]
+            }
+          ],
+          "properties": [
+            "email"
+          ],
+          "limit": 1
+        },
+        "items": "results",
+        "take": {
+          "contact": "id"
+        }
+      }
+    ],
+    "tool": "POST /crm/v3/objects/deals/search",
+    "with": {
+      "filterGroups": [
+        {
+          "filters": [
+            {
+              "propertyName": "associations.contact",
+              "operator": "EQ",
+              "value": "{contact}"
+            }
+          ]
+        }
+      ],
+      "properties": [
+        "dealname",
+        "amount",
+        "deal_currency_code",
+        "dealstage"
+      ],
+      "limit": 3
+    },
+    "items": "results",
+    "title": "{properties.dealname}",
+    "amount": {
+      "value": "properties.amount",
+      "currency": "properties.deal_currency_code"
+    },
+    "state": "properties.dealstage"
+  }
+}

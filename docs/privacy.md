@@ -5,6 +5,7 @@ What Nimbra keeps, where it keeps it, what it sends, and to whom.
 - [Your mail and your Mac](#your-mail-and-your-mac)
 - [Writing help](#writing-help)
 - [Assistants](#assistants)
+- [Apps you connect](#apps-you-connect)
 - [Telemetry](#telemetry)
 
 ## Your mail and your Mac
@@ -43,6 +44,12 @@ Assistants are off until you turn them on, and are covered in full in [Assistant
 - **Mail an assistant reads leaves your Mac.** With assistants on, the mail of the accounts you allow goes to that assistant's provider (Anthropic for Claude, for example), under its terms. Nimbra never trains on your mail and sends nothing to a server of its own.
 - **Only what you allow.** Each account allows nothing until you choose its level in **Settings › Assistants MCP**: Read, Triage, Drafts or Send. Each new assistant is asked about once, and **Recent activity** lists everything assistants did, without the text of any message.
 - **Nothing sent without you.** A message an assistant wants to send opens in Nimbra, whole, and goes only when you press Send there; you can still undo it for a few seconds after.
+
+## Apps you connect
+
+- **Only what you send.** **Send to an app** sends the title and the text you see in its panel, with a link that opens the email in Nimbra, straight from your computer to that app, when you press the button.
+- **What an app knows about a sender.** With Linear, Stripe, HubSpot or Pipedrive connected, keeping a conversation open for a moment asks that app about its sender, which sends it the sender's address. Nothing is asked about mailing lists (an email with a way to unsubscribe, or that Gmail sorts as promotions, social or forums), your own addresses, or anything in Spam or Trash, and the answers are only kept in memory, never saved. **Sender info** in **Settings › Integrations** turns this off.
+- **Sign-ins.** The sign-ins, tokens and webhook addresses are kept encrypted on this computer, with the key in the system keychain, and a settings backup does not carry them. HubSpot and Pipedrive notes are added to the sender's record, found by their address.
 
 ## Telemetry
 

@@ -1,0 +1,12 @@
+{
+  "name": "Webhook",
+  "makes": "message",
+  "connect": "webhook",
+  "save": {
+    "with": {
+      "title": "{title}",
+      "text": "{text}",
+      "link": "{link}"
+    }
+  }
+}

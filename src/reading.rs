@@ -3078,7 +3078,30 @@ impl Nimbra {
         } else {
             "reading-star"
         };
-        d.when(!self.in_scheduled(), |d| {
+        // The app an email was last sent to.
+        let last = self.send_to.last.clone().filter(|_| self.can_send_to());
+        d.children(last.map(|app| {
+            let label = t!("send-to-app", app = app.name.clone());
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .size(dp(30.))
+                .rounded(dp(8.))
+                .cursor_pointer()
+                .hover(|s| s.bg(t.hover))
+                .child(super::send_to::logo(&app, 16., t.surface, t))
+                .id("send-to-last")
+                .accessibility_id("reader-send-to")
+                .press(t)
+                .role(gpui::Role::Button)
+                .labelled_tip(t.dark, label, "")
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    this.open_send_to(Some(app.clone()), window, cx)
+                }))
+        }))
+        .when(!self.in_scheduled(), |d| {
             d.child(
                 icon_button(t, read_icon)
                     .id("toggle-read")
@@ -4676,6 +4699,8 @@ impl Nimbra {
                         )
                     }),
             )
+            // What the connected apps know about the sender.
+            .children(self.sender_band(t, mail, index, format!("{room_at}/band"), cx))
             // As far from what is over and under it as from the pane's side: 8 is the
             // header's own gap over it, and 12 the gap under the header to the email's line.
             .when(open && !header.from.address.is_empty(), |d| {
@@ -6720,7 +6745,7 @@ impl Nimbra {
 
     /// Keeps the width of the element it is in, as it was last drawn, as `address_room`'s
     /// `key`; drawn again when that changed.
-    fn measure_room(&self, key: String) -> impl IntoElement + use<> {
+    pub(super) fn measure_room(&self, key: String) -> impl IntoElement + use<> {
         let rooms = self.address_room.clone();
         gpui::canvas(
             move |bounds, window, _| {

@@ -12,6 +12,7 @@ settings-tab-reading = Leximi
 settings-tab-composing = Shkrimi
 settings-tab-notifications = Njoftimet
 settings-tab-privacy = Privatësia dhe siguria
+settings-tab-integrations = Integrimet
 settings-tab-assistants = Asistentët MCP
 settings-tab-shortcuts = Shkurtoret
 settings-tab-about = Rreth Nimbra-s
