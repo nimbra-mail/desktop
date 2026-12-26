@@ -9,6 +9,7 @@ Nimbra speaks English, German, French, Spanish, Italian, Portuguese (Brazil and 
 - [Desktop widgets](#desktop-widgets)
 - [Reading](#reading)
 - [Spaces](#spaces)
+- [Set up a phone](#set-up-a-phone)
 - [Organising](#organising)
 - [Snooze and reminders](#snooze-and-reminders)
 - [Blocking senders](#blocking-senders)
@@ -108,6 +109,12 @@ Switch with a click on the switcher, a two-finger swipe across the sidebar, ⌃1
 Every account still gets its mail and notifies, whichever Space is shown. A dot on the switcher shows which other Spaces have unread mail. **Mute notifications** in a Space's right-click menu silences its accounts and leaves them out of the Dock badge; its dot turns grey.
 
 Right-click a Space to rename it, pick its icon and color, mute it or delete it; deleting a Space moves its accounts to the first Space and deletes no mail. **Settings › Spaces** lists them all: drag accounts between Spaces there, and the Spaces into order. An account's page in **Settings › Accounts** also picks its Space. A new, empty Space offers to add an account straight into it, or to move one in from another Space. To hide the switcher before you have Spaces, use Home's right-click menu or **Settings › Spaces**. A backup from **Settings › General** keeps your Spaces, and importing one brings them back.
+
+## Set up a phone
+
+Bring your accounts and settings to Nimbra on your phone without typing them again. On the computer, choose **Set up a phone** in the command palette (⌘K) or **Show code…** in **Settings › General › Backup**. In Nimbra on the phone, choose **Set up from my computer** and point the camera at the code, with both on the same Wi-Fi.
+
+Every account goes unless you turn it off under the code; an account you turn off leaves nothing of itself in what is sent. Passwords and sign-ins never go: sign in to each account on the phone. The code works once, for two minutes, and closing the window ends it; the window says which phone took the settings. What stays behind is what only the computer uses: shortcuts, the folder attachments are saved in, writing help and the tray. If the phone can't find the computer, check that a firewall or the network itself (guest Wi-Fi often keeps devices apart) isn't between them. The first time, Windows may ask whether Nimbra may use the network.
 
 ## Organising
 

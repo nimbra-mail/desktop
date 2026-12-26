@@ -8,6 +8,8 @@
 //! Mac's own permission), Gatekeeper (it holds mail back from the moment it is turned on, and
 //! is kept with each account's mail, as blocked senders are), and state that is no setting
 //! (where windows sit, what was seen).
+//!
+//! A phone set up from this computer (`phone_setup.rs`) is given less: `PhoneExport`.
 
 use super::*;
 use crate::store::Store;
@@ -72,7 +74,46 @@ impl FilterStores {
     }
 }
 
+/// What a phone set up from this computer is given: a backup of the accounts chosen alone,
+/// with only what a phone reads of the app's own part. Their notes and the list's look go;
+/// the shortcuts, where attachments are saved, AI and the tray are this computer's.
+pub(in crate::app) struct PhoneExport {
+    /// With no other account in them (`backup::only_accounts`).
+    settings: nimbra_core::settings::Settings,
+    stores: FilterStores,
+    list: crate::list_look::ListLook,
+}
+
+impl PhoneExport {
+    /// The backup's bytes. Blocking, as `FilterStores::store`.
+    pub(in crate::app) fn bytes(self) -> anyhow::Result<Vec<u8>> {
+        let accounts: Vec<(String, String)> = note_accounts(&self.settings)
+            .map(|(id, email)| (id.to_string(), email.to_string()))
+            .collect();
+        let (filters, _) = self.stores.read(&accounts);
+        let app = app_values(&AppPart {
+            list: Some(self.list),
+            notes: crate::notes::read(|notes| notes.for_backup(note_accounts(&self.settings))),
+            ..Default::default()
+        })?;
+        backup::export_with(&self.settings, app, |id| {
+            filters.get(id).cloned().unwrap_or_default()
+        })
+    }
+}
+
 impl Nimbra {
+    /// What a phone is given with the accounts of these `ids`, to be made off the main
+    /// thread (`PhoneExport::bytes`).
+    pub(in crate::app) fn phone_export(&self, ids: &[String]) -> PhoneExport {
+        let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+        PhoneExport {
+            settings: backup::only_accounts(&self.settings, &ids),
+            stores: self.filter_stores(),
+            list: self.look,
+        }
+    }
+
     /// The accounts' stores, for their filters: those open, and the way to the others.
     fn filter_stores(&self) -> FilterStores {
         FilterStores {
@@ -295,7 +336,38 @@ impl SettingsWindow {
         group(
             t,
             Some(&t!("settings-backup")),
-            vec![stacked_row(t, &title, &detail, buttons)],
+            vec![
+                stacked_row(t, &title, &detail, buttons),
+                self.phone_setup_row(t, cx),
+            ],
+        )
+    }
+
+    /// Set up a phone: the window with the code (`phone_setup.rs`).
+    fn phone_setup_row(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        self.setting_row(
+            t,
+            setting!(
+                General,
+                "phone-setup",
+                "phone-setup-title",
+                "phone-setup-detail",
+                keywords = [
+                    "backup", "mobile", "iphone", "android", "qr", "transfer", "sync"
+                ]
+            ),
+            |id| {
+                let words = t!("phone-setup-show");
+                button(t, ButtonKind::Secondary, &words, None)
+                    .id(id)
+                    .a11y_button(words)
+                    .in_row(&t!("phone-setup-title"), &t!("phone-setup-detail"))
+                    .stop(self.stops.get(id, cx), t)
+                    .press_soft()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.owner.update(cx, |n, cx| n.open_phone_setup(cx))
+                    }))
+            },
         )
     }
 

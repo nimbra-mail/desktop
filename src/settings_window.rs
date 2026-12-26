@@ -2637,21 +2637,30 @@ const ROW_TEXT_MIN: f32 = 240.;
 /// Nothing is kept once a slide is over, and the window redraws only while one moves.
 pub(super) fn switch(t: &Theme, id: impl Into<gpui::ElementId>, on: bool) -> Stateful<Div> {
     let id = id.into();
-    let (at, sliding) = knob(&id, on, Instant::now());
     let clicked = id.clone();
     // A switch for a screen reader, on or off, named by its setting when it is one (a
     // caller names the others, or overrides the words, with `spoken`).
-    let track = switch_at(t, at)
+    switch_face(t, &id, on)
         .id(id.clone())
         .role(Role::Switch)
         .aria_toggled(on.into())
         .spoken_as(&id)
         // Added before the caller's own click handler, which flips the setting.
-        .on_click(move |_, _, _| {
-            if !crate::system::reduces_motion() {
-                flipped(clicked.clone(), on, Instant::now());
-            }
-        });
+        .on_click(move |_, _, _| slide_switch(&clicked, on))
+}
+
+/// The switch `id`, drawn `on`, is being flipped: its knob slides, unless motion is reduced.
+pub(super) fn slide_switch(id: &gpui::ElementId, on: bool) {
+    if !crate::system::reduces_motion() {
+        flipped(id.clone(), on, Instant::now());
+    }
+}
+
+/// A switch's look alone, sliding as `switch` does, for a row that is the switch itself:
+/// the row takes the click, and calls `slide_switch` as it flips.
+pub(super) fn switch_face(t: &Theme, id: &gpui::ElementId, on: bool) -> Div {
+    let (at, sliding) = knob(id, on, Instant::now());
+    let track = switch_at(t, at);
     if !sliding {
         return track;
     }

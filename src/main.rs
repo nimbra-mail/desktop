@@ -71,6 +71,7 @@ mod print;
 mod print_linux;
 #[cfg(not(target_os = "macos"))]
 mod program;
+mod qr;
 mod quick_actions;
 mod quitting;
 mod quoted;
@@ -176,6 +177,7 @@ static ICONS: &[(&str, &[u8])] = icons![
     "palette",
     "bell-off",
     "eye-off",
+    "smartphone",
     "smile",
     "user",
     "rocket",

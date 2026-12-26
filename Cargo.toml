@@ -46,6 +46,8 @@ log = "0.4"
 fluent-bundle = "0.16"
 sys-locale = "0.3"
 unic-langid = { version = "0.9", features = ["macros"] }
+# The QR code of Set up a phone (`src/qr.rs`): encoding alone, with no dependency of its own.
+qrcodegen = "1.8"
 raw-window-handle = "0.6"
 # The MCP server assistants reach Nimbra through (`src/mcp/`), on its own thread: the
 # official Rust SDK, pinned to a minor version (it moves fast), with no transport but a byte

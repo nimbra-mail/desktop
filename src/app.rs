@@ -309,6 +309,9 @@ mod quick_run;
 #[path = "row_people.rs"]
 mod row_people;
 
+#[path = "phone_setup.rs"]
+mod phone_setup;
+use phone_setup::PhoneSetup;
 #[path = "shortcuts_sheet.rs"]
 mod shortcuts_sheet;
 use shortcuts_sheet::ShortcutsSheet;
@@ -2193,6 +2196,8 @@ pub struct Nimbra {
     space_revealed: std::cell::Cell<bool>,
     /// The shortcuts window (?), while it is open.
     shortcuts_window: Option<gpui::WindowHandle<ShortcutsSheet>>,
+    /// The Set up a phone window, while it is open.
+    phone_window: Option<gpui::WindowHandle<PhoneSetup>>,
     /// What the conversation is scrolled to, for Space.
     reader_scroll: gpui::ScrollHandle,
     /// The open conversation's stops for the keyboard: Tab from the list (`reader_keys`).
@@ -3064,6 +3069,7 @@ impl Nimbra {
             reveal_cursor: Default::default(),
             space_revealed: Default::default(),
             shortcuts_window: None,
+            phone_window: None,
             reader_scroll: gpui::ScrollHandle::new(),
             reader_stops: Default::default(),
             stops_now: Default::default(),
@@ -3372,6 +3378,11 @@ impl Nimbra {
         // NIMBRA_SCREEN=about opens the About panel (screenshots).
         if screen == "about" {
             cx.defer(|_| crate::about::show());
+        }
+        // NIMBRA_SCREEN=phone-setup (or -expired, -unconfirmed, -sent, -offline): Set up a phone, on that
+        // state (`phone_setup::pretended`).
+        if screen.starts_with("phone-setup") {
+            this.open_phone_setup(cx);
         }
         // NIMBRA_SCREEN=settings (or settings-<section>, see `settings_window::SCREENS`)
         // opens the Settings window on that section (screenshots). settings-account opens

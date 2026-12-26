@@ -36,6 +36,8 @@ pub(super) enum PaletteRun {
     Quick(String),
     /// New Space (`space_sheet.rs`).
     NewSpace,
+    /// Set up a phone (`phone_setup.rs`).
+    SetUpPhone,
     /// The sample's next new mail, now (`sample_spaces.rs`): only in the sample with Spaces.
     DeliverSample,
     Move(MoveTarget),
@@ -464,6 +466,15 @@ impl Nimbra {
                 ),
             ));
         }
+        app.push((
+            false,
+            row(
+                "smartphone",
+                t!("phone-setup-title").to_string(),
+                SharedString::default(),
+                PaletteRun::SetUpPhone,
+            ),
+        ));
         // The sample with Spaces: its next new mail without waiting for it.
         if self.sample_with_spaces() {
             app.push((
@@ -775,6 +786,7 @@ impl Nimbra {
             PaletteRun::Go(sidebar_row) => self.go_to_row(sidebar_row, cx),
             PaletteRun::GoSpace(id) => self.switch_space(&id, cx),
             PaletteRun::NewSpace => self.open_space_sheet(None, cx),
+            PaletteRun::SetUpPhone => self.open_phone_setup(cx),
             PaletteRun::DeliverSample => {
                 self.deliver_sample_mail(cx);
             }

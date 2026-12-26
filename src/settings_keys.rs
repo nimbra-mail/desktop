@@ -70,6 +70,9 @@ pub(crate) fn bindings() -> Vec<KeyBinding> {
     let mut keys = vec![
         KeyBinding::new("tab", FocusNext, settings),
         KeyBinding::new("shift-tab", FocusPrev, settings),
+        // Set up a phone, a window of its own with the same stops.
+        KeyBinding::new("tab", FocusNext, Some("PhoneSetup")),
+        KeyBinding::new("shift-tab", FocusPrev, Some("PhoneSetup")),
         KeyBinding::new("down", PageNext, sidebar),
         KeyBinding::new("up", PagePrev, sidebar),
         KeyBinding::new("right", IntoPage, sidebar),
