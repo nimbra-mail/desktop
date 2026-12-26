@@ -5954,7 +5954,7 @@ pub(super) fn deliver_new_mail(
     account: &str,
     news: &nimbra_core::notifying::NewMail,
     faces: &[Option<Vec<u8>>],
-    mut show: impl FnMut(&str, &str, &str, bool, Option<crate::notify::Sender<'_>>),
+    mut show: impl FnMut(&str, &str, &str, Option<&str>, bool, Option<crate::notify::Sender<'_>>),
 ) {
     if !settings.notifies_account(account) || news.fresh.is_empty() {
         return;
@@ -5964,6 +5964,7 @@ pub(super) fn deliver_new_mail(
             &format!("acct:{account}:{}", mail.id),
             &mail.sender,
             &mail.subject,
+            code_in(mail).as_deref(),
             settings.notify_sound,
             Some(crate::notify::Sender {
                 name: &mail.sender,
@@ -5977,11 +5978,27 @@ pub(super) fn deliver_new_mail(
             &format!("acct:{account}:more"),
             "Nimbra",
             &t!("app-mailbox-more-new", n = news.more),
+            None,
             settings.notify_sound,
             None,
         );
     }
     eprintln!("nimbra: {} new unread threads", news.fresh.len());
+}
+
+/// The verification code a new mail gives, for its notification: in its subject or the start
+/// of its text, by the rules of the reader's card (never one that failed its sender check).
+fn code_in(mail: &mail::Summary) -> Option<String> {
+    /// A preview about this long may have been cut, and a number it ends with cut short.
+    const MAY_BE_CUT: usize = 180;
+    let mut start = mail.snippet.trim_end();
+    if start.chars().count() >= MAY_BE_CUT {
+        start = start
+            .rsplit_once(char::is_whitespace)
+            .map_or("", |cut| cut.0);
+    }
+    let text = nimbra_core::rich::from_text(vec![start.to_string()]);
+    nimbra_core::codes::offered(&mail.subject, &text, mail.authenticity, None, false)
 }
 
 /// Where notification pictures are looked up, and the sources to ask.
@@ -6791,7 +6808,7 @@ mod filed_mail_tests {
                 account,
                 &news,
                 &faces,
-                |id, _, _, sound, sender| {
+                |id, _, _, _, sound, sender| {
                     shown.push((id.to_owned(), sound, sender.is_some()));
                 },
             );
@@ -6813,6 +6830,40 @@ mod filed_mail_tests {
         settings.notifications = false;
         assert!(alerts(&settings, "team").is_empty());
         assert!(alerts(&settings, "").is_empty());
+    }
+
+    #[test]
+    fn a_notification_offers_the_codes_the_reader_would() {
+        let code = |subject: &str, snippet: &str| {
+            let mut mail = Fake::thread("t", &["INBOX", "UNREAD"], 1);
+            mail.subject = subject.into();
+            mail.snippet = snippet.into();
+            code_in(&mail)
+        };
+        let found = Some("482913".to_string());
+        assert_eq!(code("482913 is your login code", ""), found);
+        assert_eq!(
+            code(
+                "Sign in",
+                "Hi Ann, your verification code is 482913. It expires in 10 minutes."
+            ),
+            found
+        );
+        assert_eq!(code("Sign in", "Your Office365 code is 482 913"), found);
+        assert_eq!(code("Sale", "Use code SAVE20 at checkout"), None);
+        assert_eq!(
+            code("Reminder", "Please verify invoice 48213975 before Friday"),
+            None
+        );
+        // A preview cut inside the code gives none, rather than half of it.
+        let long = format!("{} Your code is 4829", "Hello there. ".repeat(14));
+        assert_eq!(code("Sign in", &long), None);
+
+        let mut forged = Fake::thread("t", &["INBOX", "UNREAD"], 1);
+        forged.snippet = "Your code is 482913".into();
+        assert_eq!(code_in(&forged), found);
+        forged.authenticity = mail::Authenticity::Fail;
+        assert_eq!(code_in(&forged), None);
     }
 
     #[test]
