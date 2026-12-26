@@ -43,16 +43,7 @@ pub(crate) fn save_new(
     bytes: &[u8],
 ) -> anyhow::Result<std::path::PathBuf> {
     use std::io::Write as _;
-    let (stem, ext) = match name.rsplit_once('.') {
-        Some((stem, ext)) if !stem.is_empty() => (stem.to_string(), format!(".{ext}")),
-        _ => (name.to_string(), String::new()),
-    };
-    for n in 1..1000 {
-        let file = if n == 1 {
-            format!("{stem}{ext}")
-        } else {
-            format!("{stem} {n}{ext}")
-        };
+    for file in numbered(name) {
         let path = dir.join(file);
         let mut options = std::fs::OpenOptions::new();
         options.write(true).create_new(true);
@@ -71,6 +62,46 @@ pub(crate) fn save_new(
         return Ok(path);
     }
     anyhow::bail!("too many files with that name in {}", dir.display())
+}
+
+/// "Plan.pdf", then "Plan 2.pdf" and on.
+fn numbered(name: &str) -> impl Iterator<Item = String> {
+    let (stem, ext) = match name.rsplit_once('.') {
+        Some((stem, ext)) if !stem.is_empty() => (stem.to_string(), format!(".{ext}")),
+        _ => (name.to_string(), String::new()),
+    };
+    (1..1000).map(move |n| match n {
+        1 => format!("{stem}{ext}"),
+        n => format!("{stem} {n}{ext}"),
+    })
+}
+
+/// `save_new`, unless the same file is in `dir` already, under the name or a numbered one:
+/// whether it is new. On the disk (or the share) for good when this returns, as the mail it
+/// is from may be put away next.
+pub(super) fn save_unless_there(
+    dir: &std::path::Path,
+    name: &str,
+    bytes: &[u8],
+) -> anyhow::Result<bool> {
+    for file in numbered(name) {
+        let path = dir.join(file);
+        let Ok(found) = std::fs::symlink_metadata(&path) else {
+            break;
+        };
+        if found.is_file()
+            && found.len() == bytes.len() as u64
+            && std::fs::read(&path).is_ok_and(|there| there == bytes)
+        {
+            return Ok(false);
+        }
+    }
+    let path = save_new(dir, name, bytes)?;
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(path)?
+        .sync_all()?;
+    Ok(true)
 }
 
 /// What an attachment is fetched for.

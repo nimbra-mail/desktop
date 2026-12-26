@@ -295,6 +295,9 @@ mod pull_tests;
 #[path = "question_tests.rs"]
 mod question_tests;
 #[cfg(test)]
+#[path = "quick_save_tests.rs"]
+mod quick_save_tests;
+#[cfg(test)]
 #[path = "quick_tests.rs"]
 mod quick_tests;
 #[cfg(test)]
@@ -361,6 +364,8 @@ mod panes;
 mod pictures;
 #[path = "quick_run.rs"]
 mod quick_run;
+#[path = "quick_save.rs"]
+mod quick_save;
 #[path = "row_people.rs"]
 mod row_people;
 
@@ -1943,6 +1948,8 @@ pub struct Nimbra {
     /// Those still being sent that Undo no longer reaches (another mailbox is open by now):
     /// what the server refuses, or a cancel, is taken back from here.
     quick_going: Vec<quick_run::UndoQuick>,
+    /// Conversations a quick action is saving the attachments of (`quick_save`).
+    quick_saving: HashSet<ThreadKey>,
     /// Conversations a quick action could not put in their folder, and why: they do not
     /// leave the inbox (`start_steps`).
     unfiled: HashMap<ThreadKey, anyhow::Error>,
@@ -2951,6 +2958,7 @@ impl Nimbra {
             undo_quick: None,
             quick_behind: Vec::new(),
             quick_going: Vec::new(),
+            quick_saving: HashSet::new(),
             unfiled: HashMap::new(),
             undo_message: None,
             undo_discard: None,

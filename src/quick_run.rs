@@ -299,6 +299,19 @@ impl Nimbra {
         only_remind: &[usize],
         cx: &mut Context<Self>,
     ) {
+        self.run_quick_saved(action, rows, only_remind, None, cx);
+    }
+
+    /// `run_quick`, once the attachments are `saved` when it saves them (`save_then_run`).
+    pub(super) fn run_quick_saved(
+        &mut self,
+        action: &QuickAction,
+        rows: Vec<usize>,
+        only_remind: &[usize],
+        saved: Option<super::quick_save::Saved>,
+        cx: &mut Context<Self>,
+    ) {
+        let given = rows.clone();
         // Everything there is to do, before anything changes.
         let from_inbox = self.leaves_inbox();
         // A message listed on its own is snoozed with its conversation, as Snooze does.
@@ -315,7 +328,7 @@ impl Nimbra {
             ..Default::default()
         };
         let mut plans: Vec<(usize, Plan)> = Vec::new();
-        let mut left: Vec<(Left, String)> = Vec::new();
+        let mut left = saved.as_ref().map_or(Vec::new(), |s| s.left.clone());
         for row in rows {
             let Some(mail) = self.mails.get(row) else {
                 continue;
@@ -373,6 +386,23 @@ impl Nimbra {
                 self.notice = Some(why);
                 cx.notify();
             }
+            return;
+        }
+        if let (Some(folder), None, false) = (&action.save_to, &saved, self.is_demo()) {
+            let saves: Vec<usize> = (plans.iter().map(|(row, _)| *row))
+                .filter(|row| picked.contains(row))
+                .collect();
+            return self.save_then_run(action, folder.clone(), &saves, &given, only_remind, cx);
+        }
+        // What was saved, before what was left.
+        let why = match (&saved, why) {
+            (Some(saved), Some(why)) => Some(format!("{} {why}", saved.said()).into()),
+            (Some(saved), None) => Some(saved.said()),
+            (None, why) => why,
+        };
+        if saved.is_some() && plans.iter().all(|(_, plan)| plan.is_empty()) {
+            self.notice = why;
+            cx.notify();
             return;
         }
         let said = if plans.iter().all(|(_, plan)| plan.is_empty()) {
@@ -486,6 +516,12 @@ impl Nimbra {
                         t!("quick-one-folder", accounts = accounts, count = count)
                     }
                     Left::NoReminders => t!("quick-no-reminders"),
+                    Left::NoSaveFolder(folder) => t!("quick-no-save-folder", folder = folder),
+                    Left::NotSaved(file, error) => {
+                        t!("quick-not-saved", file = file, error = error)
+                    }
+                    Left::NotRead(error) => t!("quick-not-read", error = error),
+                    Left::Locked => t!("quick-locked"),
                     Left::PutAway => t!("quick-put-away"),
                 };
                 t!("quick-left", n = n, why = why.as_ref()).to_string()
