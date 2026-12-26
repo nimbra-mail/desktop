@@ -69,6 +69,7 @@ reading-copy-code = Kopieer code
 reading-quick-look = Snel bekijken
 reading-show-in-folder = Toon in map
 reading-add-to-calendar = Aan agenda toevoegen
+reading-several-events = Dit bestand bevat { $n } afspraken. Voeg elke afspraak toe via de kaart bovenaan het gesprek.
 reading-event-all-day = Hele dag
 reading-event-range = { $start } – { $end }
 reading-event-cancelled = Geannuleerd

@@ -79,7 +79,7 @@ app-delete-forever-body = Se eliminan del servidor para siempre. No se puede des
 app-delete-forever = Eliminar definitivamente
 # An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
 app-allow-assistant-title = ¿Permitir a { $name }?
-app-allow-assistant-body = { $name } quiere usar las herramientas para asistentes de Nimbra. Solo puede acceder a las cuentas que actives en Ajustes › Asistentes MCP, y Nimbra te pregunta antes de enviar nada. El correo que lea va al proveedor de ese asistente.
+app-allow-assistant-body = { $name } quiere usar las herramientas para asistentes de Nimbra. Solo puede acceder a las cuentas y los calendarios que actives en Ajustes › Asistentes MCP, y Nimbra te pregunta antes de enviar nada o cambiar un evento. El correo y los eventos que lea van al proveedor de ese asistente.
 app-allow-assistant = Permitir
 # An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
 app-assistant-send-title = ¿Enviar por { $name }?

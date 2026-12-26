@@ -81,7 +81,7 @@ app-delete-forever-body = Їх буде остаточно видалено із
 app-delete-forever = Видалити назавжди
 # An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
 app-allow-assistant-title = Дозволити застосунку { $name }?
-app-allow-assistant-body = Застосунок { $name } хоче використовувати інструменти асистента Nimbra. Він матиме доступ лише до облікових записів, які ви ввімкнете в «Параметри › Асистенти MCP», а перед будь-яким надсиланням Nimbra запитає вас. Пошта, яку він прочитає, передається провайдеру цього асистента.
+app-allow-assistant-body = Застосунок { $name } хоче використовувати інструменти асистента Nimbra. Він матиме доступ лише до облікових записів і календарів, які ви ввімкнете в «Параметри › Асистенти MCP», а перед будь-яким надсиланням або зміною події Nimbra запитає вас. Пошта й події, які він прочитає, передаються провайдеру цього асистента.
 app-allow-assistant = Дозволити
 # An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
 app-assistant-send-title = Надіслати лист від асистента { $name }?

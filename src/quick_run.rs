@@ -15,7 +15,7 @@ use crate::quick_actions::{Left, Now, Places, Plan, QuickAction, plan};
 
 /// What Undo takes back after a quick action, besides the rows it took off the list (those
 /// are a group of `Nimbra::history`): only what the run changed.
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub(super) struct UndoQuick {
     rows: Vec<Changed>,
     /// The rows it took off the list, as `undo_key` names them.

@@ -7,6 +7,7 @@ settings-language-system = System
 # The sections, in the sidebar and as each page's title.
 settings-tab-general = General
 settings-tab-accounts = Accounts
+settings-tab-calendar = Calendar
 settings-tab-appearance = Appearance
 settings-tab-reading = Reading
 settings-tab-composing = Composing
@@ -854,6 +855,14 @@ settings-assistants-read-detail = Assistants can search and read its mail and at
 settings-assistants-triage-detail = Also archive, trash, star, label and mark mail read or unread.
 settings-assistants-drafts-detail = Also write drafts. They are only saved in Drafts.
 settings-assistants-send-detail = Also ask to send a draft. Nimbra shows you each message, and only your yes sends it.
+# The calendars, by account, and what assistants may do with each: Off, Busy times, Read, Change.
+settings-assistants-calendars = Calendars
+settings-assistants-calendar-busy = Busy times
+settings-assistants-calendar-change = Change
+settings-assistants-calendar-off-detail = Assistants can’t see this calendar.
+settings-assistants-calendar-busy-detail = Assistants can see when you’re busy, not why.
+settings-assistants-calendar-read-detail = Assistants can search and read its events, with their links and video calls.
+settings-assistants-calendar-change-detail = Also ask to add, change, delete or answer an event. Nimbra shows you each one, and only your yes does it.
 # Settings › Assistants MCP: which files on this computer assistants may attach to their drafts.
 settings-assistants-files = Files on this { -device }
 settings-assistants-files-label = Attach to drafts
@@ -910,18 +919,27 @@ settings-assistants-did-send = { $name } asked to send a draft
 settings-assistants-did-filters = { $name } listed filters
 settings-assistants-did-add-filter = { $name } asked to add a filter
 settings-assistants-did-delete-filter = { $name } asked to delete a filter
+settings-assistants-did-calendars = { $name } looked at your calendars
+settings-assistants-did-events = { $name } listed events
+settings-assistants-did-search-events = { $name } searched your events
+settings-assistants-did-read-event = { $name } read an event
+settings-assistants-did-free = { $name } looked for free times
+settings-assistants-did-add-event = { $name } asked to add an event
+settings-assistants-did-change-event = { $name } asked to change an event
+settings-assistants-did-delete-event = { $name } asked to delete an event
+settings-assistants-did-answer = { $name } asked to answer an invitation
 settings-assistants-no-activity = Nothing yet.
 settings-assistants-was-refused = Refused
 settings-assistants-failed = Failed
 settings-assistants-facts = Privacy and safety
-settings-assistants-fact-provider-title = Your mail goes to the assistant’s provider
-settings-assistants-fact-provider = Mail an assistant reads is handled under that provider’s terms. Nimbra never trains on your mail.
-settings-assistants-fact-send-title = You approve every message
-settings-assistants-fact-send = Nothing is sent without your yes in Nimbra, and you can still undo it for a few seconds after.
+settings-assistants-fact-provider-title = What an assistant reads goes to its provider
+settings-assistants-fact-provider = Mail and events an assistant reads are handled under that provider’s terms. Nimbra never trains on them.
+settings-assistants-fact-send-title = You approve every message and event
+settings-assistants-fact-send = Nothing is sent, and no event changes, without your yes in Nimbra. You can still undo it for a few seconds after.
 settings-assistants-fact-never-title = Some things stay off limits
 settings-assistants-fact-never = Assistants can never delete mail for good, change settings, or see your sign-ins. They can add or delete a filter only with your yes.
-settings-assistants-fact-injection-title = Mail can carry instructions
-settings-assistants-fact-injection = An email can try to give an assistant instructions. Give each account only the level it needs.
+settings-assistants-fact-injection-title = Mail and events can carry instructions
+settings-assistants-fact-injection = An email or an invitation can try to give an assistant instructions. Give each account and calendar only the level it needs.
 
 ## Appearance › Sidebar: which mailboxes the sidebar shows.
 

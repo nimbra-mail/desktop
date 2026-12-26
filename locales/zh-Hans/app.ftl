@@ -78,7 +78,7 @@ app-delete-forever-body = 它们将从服务器上永久删除。此操作无法
 app-delete-forever = 永久删除
 # An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
 app-allow-assistant-title = 要允许 { $name } 吗？
-app-allow-assistant-body = { $name } 想要使用 Nimbra 的助手工具。它只能访问你在“设置 › 助手 MCP”中打开的账户，并且在发送任何内容之前，Nimbra 都会先询问你。它读取的邮件会发送给该助手的提供商。
+app-allow-assistant-body = { $name } 想要使用 Nimbra 的助手工具。它只能访问你在“设置 › 助手 MCP”中打开的账户和日历，并且在发送任何内容或更改日程之前，Nimbra 都会先询问你。它读取的邮件和日程会发送给该助手的提供商。
 app-allow-assistant = 允许
 # An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
 app-assistant-send-title = 要代 { $name } 发送吗？

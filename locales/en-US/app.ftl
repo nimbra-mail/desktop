@@ -84,7 +84,7 @@ app-delete-forever-body = They are deleted from the server for good. This can’
 app-delete-forever = Delete forever
 # An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
 app-allow-assistant-title = Allow { $name }?
-app-allow-assistant-body = { $name } wants to use Nimbra’s assistant tools. It can only reach the accounts you turn on in Settings › Assistants MCP, and Nimbra asks you before anything is sent. Mail it reads goes to that assistant’s provider.
+app-allow-assistant-body = { $name } wants to use Nimbra’s assistant tools. It can only reach the accounts and calendars you turn on in Settings › Assistants MCP, and Nimbra asks you before anything is sent or an event changes. Mail and events it reads go to that assistant’s provider.
 app-allow-assistant = Allow
 # An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
 app-assistant-send-title = Send for { $name }?

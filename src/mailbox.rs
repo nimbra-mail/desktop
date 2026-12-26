@@ -1829,6 +1829,7 @@ impl Nimbra {
             Some((account, thread)) => (account.to_string(), thread.to_string()),
             None => (self.account_id.clone(), id),
         };
+        self.close_calendar(cx);
         // The sample's arrivals (`sample_spaces.rs`).
         if self.open_sample_thread(&account, &thread, cx) {
             return;
@@ -5518,6 +5519,7 @@ impl Nimbra {
     /// Checks for mail. With the sample data, everything that was cleared arrives again.
     pub(super) fn reload(&mut self, cx: &mut Context<Self>) {
         self.reload_gen += 1;
+        self.reload_calendars(cx);
         // An invitation that could not be read is read again, the next time it is shown.
         self.invites.retain(|_, events| events.is_some());
         if !self.is_demo() {

@@ -4,6 +4,7 @@ keyboard-tab-triage = Ayıklama
 keyboard-tab-write = Yazma
 keyboard-tab-compose = Oluşturma
 keyboard-tab-window = Pencere
+keyboard-tab-calendar = Takvim
 keyboard-next-thread = Sonraki / önceki görüşme
 keyboard-sidebar = Kenar çubuğuna geç
 keyboard-first-thread = İlk / son görüşme
@@ -61,3 +62,15 @@ keyboard-then = sonra
 # An action with no key set.
 keyboard-no-key = tuş yok
 keyboard-right-click = Sağ tık
+
+# The calendar's tab.
+keyboard-calendar = Takvimi aç / postaya dön
+keyboard-calendar-beside = Gününüz, postanın yanında
+keyboard-calendar-new = Yeni etkinlik
+keyboard-calendar-span = Gün, hafta veya ay
+keyboard-calendar-days = Önceki / sonraki günler veya bugün
+keyboard-calendar-events = Sonraki / önceki etkinlik
+keyboard-calendar-answer = Bir daveti yanıtla: evet, belki veya hayır
+keyboard-calendar-overlap = Bir çakışmayı çöz
+keyboard-calendar-edit = Düzenle, çoğalt, renklendir veya sil
+keyboard-calendar-spaces = Tüm alanlar bir arada

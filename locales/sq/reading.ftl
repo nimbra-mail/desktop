@@ -69,6 +69,7 @@ reading-copy-code = Kopjo kodin
 reading-quick-look = Quick Look
 reading-show-in-folder = Shfaq në dosje
 reading-add-to-calendar = Shto në kalendar
+reading-several-events = Ky skedar ka { $n } ngjarje. Shtojeni secilën nga karta e saj, në krye të bisedës.
 reading-event-all-day = Gjithë ditën
 reading-event-range = { $start } – { $end }
 reading-event-cancelled = Anuluar

@@ -79,7 +79,7 @@ app-delete-forever-body = Fshihen nga serveri përgjithmonë. Ky veprim nuk mund
 app-delete-forever = Fshi përgjithmonë
 # An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
 app-allow-assistant-title = Ta lejoni { $name }?
-app-allow-assistant-body = { $name } dëshiron të përdorë mjetet e asistentit të Nimbra-s. Mund të arrijë vetëm llogaritë që aktivizoni te Preferencat › Asistentët MCP, dhe Nimbra ju pyet para se të dërgohet çdo gjë. Posta që lexon shkon te ofruesi i atij asistenti.
+app-allow-assistant-body = { $name } dëshiron të përdorë mjetet e asistentit të Nimbra-s. Mund të arrijë vetëm llogaritë dhe kalendarët që aktivizoni te Preferencat › Asistentët MCP, dhe Nimbra ju pyet para se të dërgohet çdo gjë ose të ndryshohet një ngjarje. Posta dhe ngjarjet që lexon shkojnë te ofruesi i atij asistenti.
 app-allow-assistant = Lejo
 # An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
 app-assistant-send-title = Ta dërgoni për { $name }?

@@ -79,7 +79,7 @@ app-delete-forever-body = Διαγράφονται οριστικά από το�
 app-delete-forever = Οριστική διαγραφή
 # An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
 app-allow-assistant-title = Να επιτραπεί το { $name };
-app-allow-assistant-body = Το { $name } θέλει να χρησιμοποιήσει τα εργαλεία βοηθών του Nimbra. Έχει πρόσβαση μόνο στους λογαριασμούς που ενεργοποιείτε στις Ρυθμίσεις › Βοηθοί MCP, και το Nimbra σάς ρωτά πριν σταλεί οτιδήποτε. Τα μηνύματα που διαβάζει πηγαίνουν στον πάροχο αυτού του βοηθού.
+app-allow-assistant-body = Το { $name } θέλει να χρησιμοποιήσει τα εργαλεία βοηθών του Nimbra. Έχει πρόσβαση μόνο στους λογαριασμούς και τα ημερολόγια που ενεργοποιείτε στις Ρυθμίσεις › Βοηθοί MCP, και το Nimbra σάς ρωτά πριν σταλεί οτιδήποτε ή αλλάξει κάποιο συμβάν. Τα μηνύματα και τα συμβάντα που διαβάζει πηγαίνουν στον πάροχο αυτού του βοηθού.
 app-allow-assistant = Να επιτρέπεται
 # An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
 app-assistant-send-title = Αποστολή για το { $name };

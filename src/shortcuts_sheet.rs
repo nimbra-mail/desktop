@@ -6,7 +6,7 @@ use crate::keyboard::{Piece, SHORTCUT_TABS, pieces};
 use super::*;
 
 /// The window's width, and the height of one row of the table.
-const CARD_W: f32 = 760.;
+const CARD_W: f32 = 820.;
 const ROW_H: f32 = 42.;
 const TABLE_HEAD: f32 = 34.;
 /// The tab bar's segments: their height, the space around and between them, and the
@@ -542,11 +542,8 @@ mod tests {
         let rows = &tabs.last().unwrap().rows;
         assert_eq!(rows.len(), MOST_ROWS);
         assert_eq!(rows[MOST_ROWS - 1].0, [Piece::Word("+5".into())]);
-        // Side by side within the window, in English and German.
-        for language in [
-            crate::i18n::Language::English,
-            crate::i18n::Language::German,
-        ] {
+        // Side by side within the window, in every language.
+        for language in crate::i18n::Language::ALL {
             let names = SHORTCUT_TABS
                 .iter()
                 .map(|(name, _)| *name)

@@ -572,20 +572,18 @@ pub mod notifications {
             post(Event::Tray(crate::tray::Clicked::Open));
             return;
         }
-        let Some(about) = note.as_deref().and_then(crate::notify::about_note) else {
+        let Some(event) = note
+            .as_deref()
+            .and_then(|id| crate::notify::answer_to(id, action))
+        else {
             return;
         };
-        let action = crate::notify::action_of(action);
         // A button acts in the background: the token the server sent for it must not let
         // something else bring the window forward in the meantime.
-        if !action.brings_forward() {
+        if !crate::notify::brings_nimbra(action) {
             crate::activation::take();
         }
-        post(Event::Notification {
-            account: about.0,
-            thread: about.1,
-            action,
-        });
+        post(event);
     }
 
     /// Whether the server's notification `server` is one of Nimbra's.
@@ -602,13 +600,14 @@ pub mod notifications {
     }
 
     /// Shows a notification `id` (see `notify`), replacing the one shown before under the
-    /// same id. `picture` is a file with the sender's picture; `actions`, whether it has
-    /// the buttons (`notify::buttons`).
+    /// same id. `picture` is a file with the sender's picture; `buttons`, each one's
+    /// identifier and label; `category`, the specification's name for what it is about.
     pub fn show(
         id: &str,
         title: &str,
         body: &str,
-        actions: bool,
+        buttons: Vec<(&'static str, gpui::SharedString)>,
+        category: Option<&'static str>,
         picture: Option<PathBuf>,
         sound: bool,
     ) {
@@ -619,14 +618,6 @@ pub mod notifications {
         let (id, title, body) = (id.to_string(), title.to_string(), body.to_string());
         // The buttons, in the language shown now.
         let open = t!("system-notification-open").to_string();
-        let buttons: Vec<(&str, String)> = if actions {
-            crate::notify::buttons()
-                .into_iter()
-                .map(|(id, label)| (id, label.to_string()))
-                .collect()
-        } else {
-            Vec::new()
-        };
         send(move |bus| {
             let replaces = shown()
                 .lock()
@@ -640,11 +631,13 @@ pub mod notifications {
             let body = if markup { escape(&body) } else { body };
             let mut list = vec!["default", open.as_str()];
             for (id, label) in &buttons {
-                list.extend([*id, label.as_str()]);
+                list.extend([*id, label.as_ref()]);
             }
             let mut hints: HashMap<&str, Variant<'_>> = HashMap::new();
             hints.insert("desktop-entry", Variant::from(APP_ID));
-            hints.insert("category", Variant::from("email.arrived"));
+            if let Some(category) = category {
+                hints.insert("category", Variant::from(category));
+            }
             if let Some(picture) = picture.as_ref().and_then(|p| p.to_str()) {
                 hints.insert("image-path", Variant::from(picture.to_string()));
             }

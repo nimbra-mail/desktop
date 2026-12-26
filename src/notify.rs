@@ -10,6 +10,9 @@
 //! A notification's id is `acct:<account>:<thread>` (older ones: a bare thread id, of the
 //! account shown). Each account's are grouped together; a thread's has Archive and Mark as
 //! Read; answers reach the app as `integration::Event::Notification`.
+//!
+//! A meeting's is `meeting:<hash>` (`show_meeting`), and has Join when there is a call; its
+//! answers are `integration::Event::Meeting`. The two never mix: `answer_to` tells them apart.
 
 #![cfg_attr(
     not(any(target_os = "macos", target_os = "windows", target_os = "linux")),
@@ -33,7 +36,7 @@ pub fn access() -> Access {
         .access
 }
 
-use crate::integration::NoteAction;
+use crate::integration::{Event, MeetingAction, NoteAction};
 use gpui::SharedString;
 use nimbra_core::settings::NotificationAction;
 
@@ -45,8 +48,10 @@ use toasts::read_settings;
 #[cfg(target_os = "windows")]
 pub use toasts::{
     bring_forward, brings_forward, forward, launch_link, preview_sound, request_permission,
-    show_from, show_while_active, welcome_sound, withdraw,
+    show_while_active, welcome_sound, withdraw,
 };
+#[cfg(target_os = "windows")]
+use toasts::{post, withdraw_id};
 
 /// What a notification is about. `thread` is "more" for the summary of several.
 #[derive(Debug, PartialEq, Eq)]
@@ -55,14 +60,47 @@ struct About {
     thread: String,
 }
 
-/// What notification `id` is about, as the account (when known) and the thread.
-#[cfg(target_os = "linux")]
-pub(crate) fn about_note(id: &str) -> Option<(Option<String>, String)> {
-    about(id).map(|about| (about.account, about.thread))
+/// What the app is told when `action` is pressed on the notification `id`, or it is clicked
+/// itself (any other action).
+pub(crate) fn answer_to(id: &str, action: &str) -> Option<Event> {
+    if let Some(meeting) = meeting_of(id) {
+        return Some(Event::Meeting {
+            id: meeting.to_string(),
+            action: match action {
+                JOIN => MeetingAction::Join,
+                _ => MeetingAction::Open,
+            },
+        });
+    }
+    let about = about(id)?;
+    Some(Event::Notification {
+        account: about.account,
+        thread: about.thread,
+        action: action_of(action),
+    })
+}
+
+/// Whether pressing `action` brings Nimbra forward: a notification's buttons act behind.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+pub(crate) fn brings_nimbra(action: &str) -> bool {
+    action != JOIN && action_of(action).brings_forward()
+}
+
+const MEETING: &str = "meeting:";
+
+/// The meeting the notification `id` is about (`reminders`), when it is about one.
+fn meeting_of(id: &str) -> Option<&str> {
+    id.strip_prefix(MEETING).filter(|id| is_meeting(id))
+}
+
+/// Whether `id` is made as a meeting's is: an email's from before accounts were in it could
+/// be anything else.
+pub(crate) fn is_meeting(id: &str) -> bool {
+    id.len() == 32 && id.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 fn about(id: &str) -> Option<About> {
-    if id == "test" {
+    if id == "test" || meeting_of(id).is_some() {
         return None;
     }
     Some(
@@ -90,6 +128,12 @@ fn ids_of(account: &str, thread: &str) -> [String; 2] {
 
 #[cfg_attr(any(target_os = "windows", target_os = "linux"), allow(dead_code))]
 const CATEGORY: &str = "thread";
+/// A meeting's that can be joined, and the group of every meeting's.
+#[cfg_attr(any(target_os = "windows", target_os = "linux"), allow(dead_code))]
+const MEETING_CATEGORY: &str = "meeting";
+#[cfg_attr(target_os = "linux", allow(dead_code))]
+const MEETINGS: &str = "meetings";
+pub(crate) const JOIN: &str = "join";
 pub(crate) const ARCHIVE: &str = "archive";
 pub(crate) const MARK_READ: &str = "read";
 pub(crate) const TRASH: &str = "trash";
@@ -138,6 +182,63 @@ fn buttons_in(bits: u8) -> Vec<(&'static str, SharedString)> {
             NotificationAction::Trash => (TRASH, t!("system-notification-trash")),
         })
         .collect()
+}
+
+/// What is on a notification besides its words.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Buttons {
+    None,
+    Mail,
+    Join,
+}
+
+impl Buttons {
+    /// Those of a mail's notification: "more" stands for several threads, and has none.
+    fn of_mail(id: &str) -> Self {
+        match about(id) {
+            Some(about) if about.thread != "more" => Buttons::Mail,
+            _ => Buttons::None,
+        }
+    }
+
+    /// Each one's identifier and its label, in order.
+    fn list(self) -> Vec<(&'static str, SharedString)> {
+        match self {
+            Buttons::None => Vec::new(),
+            Buttons::Mail => buttons(),
+            Buttons::Join => vec![(JOIN, t!("calendar-join"))],
+        }
+    }
+}
+
+/// Shows the notification of the meeting `id` (`reminders`), with Join when there is a call to
+/// `join`. The link stays in the app: a click only says which meeting.
+pub fn show_meeting(id: &str, title: &str, body: &str, sound: bool, join: bool) {
+    let buttons = if join { Buttons::Join } else { Buttons::None };
+    post(&format!("{MEETING}{id}"), title, body, sound, None, buttons);
+}
+
+/// Takes the notification of the meeting `id` back.
+pub fn withdraw_meeting(id: &str) {
+    withdraw_id(&format!("{MEETING}{id}"));
+}
+
+/// As `show`, for mail from `sender`: with the Mac app's Communication Notifications
+/// entitlement (`communicates`), the sender's picture stands in for the app's icon, as in
+/// Messages; without it, the picture shows beside the text.
+pub fn show_from(id: &str, title: &str, body: &str, sound: bool, sender: Option<Sender<'_>>) {
+    post(id, title, body, sound, sender, Buttons::of_mail(id));
+}
+
+/// Whether the system keeps Nimbra's notifications from showing.
+#[cfg(target_os = "macos")]
+pub fn is_blocked() -> bool {
+    matches!(access(), Access::Denied | Access::Quiet)
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn is_blocked() -> bool {
+    !alerts_allowed()
 }
 
 /// Whether notifications can work in this process.
@@ -371,12 +472,9 @@ pub fn show_while_active() {
                     return;
                 }
                 let id = rust_string(msg_send![request, identifier]);
-                if let Some(about) = id.as_deref().and_then(about) {
-                    crate::integration::post(crate::integration::Event::Notification {
-                        account: about.account,
-                        thread: about.thread,
-                        action: action_of(action.as_deref().unwrap_or_default()),
-                    });
+                let action = action.as_deref().unwrap_or_default();
+                if let Some(event) = id.as_deref().and_then(|id| answer_to(id, action)) {
+                    crate::integration::post(event);
                 }
             });
             if !handler.is_null() {
@@ -426,8 +524,8 @@ pub fn show_while_active() {
     });
 }
 
-/// Gives a mail notification its buttons (`buttons`), in the language shown; again after
-/// the language or the buttons change, so the next notification's follow them.
+/// Gives notifications their buttons (mail's are `buttons`), in the language shown; again
+/// after the language or the buttons change, so the next notification's follow them.
 #[cfg(target_os = "macos")]
 pub fn set_buttons() {
     use objc2::runtime::AnyObject;
@@ -445,25 +543,33 @@ pub fn set_buttons() {
             msg_send![class!(UNNotificationAction),
                 actionWithIdentifier: ns_string(id), title: ns_string(title), options: 0usize]
         };
-        let actions: Vec<*mut AnyObject> = buttons()
-            .iter()
-            .map(|(id, label)| action(id, label))
-            .collect();
-        if actions.iter().any(|a| a.is_null()) {
+        let category = |id: &str, buttons: Buttons| -> *mut AnyObject {
+            let actions: Vec<*mut AnyObject> = buttons
+                .list()
+                .iter()
+                .map(|(id, label)| action(id, label))
+                .collect();
+            if actions.iter().any(|a| a.is_null()) {
+                return std::ptr::null_mut();
+            }
+            let actions: *mut AnyObject = msg_send![class!(NSArray),
+                arrayWithObjects: actions.as_ptr(), count: actions.len()];
+            let intents: *mut AnyObject = msg_send![class!(NSArray), array];
+            msg_send![class!(UNNotificationCategory),
+                categoryWithIdentifier: ns_string(id),
+                               actions: actions,
+                     intentIdentifiers: intents,
+                               options: 0usize]
+        };
+        let categories = [
+            category(CATEGORY, Buttons::Mail),
+            category(MEETING_CATEGORY, Buttons::Join),
+        ];
+        if categories.iter().any(|c| c.is_null()) {
             return;
         }
-        let actions: *mut AnyObject = msg_send![class!(NSArray),
-            arrayWithObjects: actions.as_ptr(), count: actions.len()];
-        let intents: *mut AnyObject = msg_send![class!(NSArray), array];
-        let category: *mut AnyObject = msg_send![class!(UNNotificationCategory),
-            categoryWithIdentifier: ns_string(CATEGORY),
-                           actions: actions,
-                 intentIdentifiers: intents,
-                           options: 0usize];
-        if category.is_null() {
-            return;
-        }
-        let categories: *mut AnyObject = msg_send![class!(NSSet), setWithObject: category];
+        let categories: *mut AnyObject = msg_send![class!(NSSet),
+            setWithObjects: categories.as_ptr(), count: categories.len()];
         let _: () = msg_send![center, setNotificationCategories: categories];
     }
 }
@@ -676,6 +782,7 @@ pub async fn send_test(sound: bool) -> TestStatus {
         &t!("settings-guide-sample"),
         sound,
         None,
+        Buttons::None,
         Some(done),
     );
     answer.await.unwrap_or(TestStatus::Failed)
@@ -693,12 +800,16 @@ pub struct Sender<'a> {
     pub picture: Option<&'a [u8]>,
 }
 
-/// As `show`, for mail from `sender`: with the app's Communication Notifications
-/// entitlement (`communicates`), the sender's picture stands in for the app's icon, as in
-/// Messages; without it, the picture shows beside the text.
 #[cfg(target_os = "macos")]
-pub fn show_from(id: &str, title: &str, body: &str, sound: bool, sender: Option<Sender<'_>>) {
-    submit(id, title, body, sound, sender, None);
+fn post(
+    id: &str,
+    title: &str,
+    body: &str,
+    sound: bool,
+    sender: Option<Sender<'_>>,
+    buttons: Buttons,
+) {
+    submit(id, title, body, sound, sender, buttons, None);
 }
 
 #[cfg(target_os = "macos")]
@@ -708,6 +819,7 @@ fn submit(
     body: &str,
     sound: bool,
     sender: Option<Sender<'_>>,
+    buttons: Buttons,
     done: Option<futures::channel::oneshot::Sender<TestStatus>>,
 ) {
     use objc2::runtime::AnyObject;
@@ -736,12 +848,23 @@ fn submit(
             };
             let _: () = msg_send![content, setSound: sound];
         }
-        if let Some(about) = &about {
-            let group = format!("acct:{}", about.account.as_deref().unwrap_or_default());
+        let group = match &about {
+            Some(about) => Some(format!(
+                "acct:{}",
+                about.account.as_deref().unwrap_or_default()
+            )),
+            None => meeting_of(id).map(|_| MEETINGS.to_string()),
+        };
+        if let Some(group) = group {
             let _: () = msg_send![content, setThreadIdentifier: ns_string(&group)];
-            if about.thread != "more" {
-                let _: () = msg_send![content, setCategoryIdentifier: ns_string(CATEGORY)];
-            }
+        }
+        let category = match buttons {
+            Buttons::None => None,
+            Buttons::Mail => Some(CATEGORY),
+            Buttons::Join => Some(MEETING_CATEGORY),
+        };
+        if let Some(category) = category {
+            let _: () = msg_send![content, setCategoryIdentifier: ns_string(category)];
         }
         let mut shown: *mut AnyObject = content;
         if let Some(sender) = &sender {
@@ -945,6 +1068,16 @@ unsafe fn attach(content: *mut objc2::runtime::AnyObject, picture: &[u8]) {
 /// here). Asynchronous; nothing happens when there is none.
 #[cfg(target_os = "macos")]
 pub fn withdraw(account: &str, thread: &str) {
+    withdraw_ids(&ids_of(account, thread));
+}
+
+#[cfg(target_os = "macos")]
+fn withdraw_id(id: &str) {
+    withdraw_ids(&[id.to_string()]);
+}
+
+#[cfg(target_os = "macos")]
+fn withdraw_ids(ids: &[String]) {
     use objc2::runtime::AnyObject;
     use objc2::{class, msg_send};
     if !available() {
@@ -952,7 +1085,7 @@ pub fn withdraw(account: &str, thread: &str) {
     }
     // SAFETY: main thread, inside an app bundle; the strings and array are autoreleased.
     unsafe {
-        let ids = ids_of(account, thread).map(|id| ns_string(&id));
+        let ids: Vec<_> = ids.iter().map(|id| ns_string(id)).collect();
         let ids: *mut AnyObject =
             msg_send![class!(NSArray), arrayWithObjects: ids.as_ptr(), count: ids.len()];
         if !ids.is_null() {
@@ -973,17 +1106,22 @@ pub fn show_while_active() {}
 pub fn set_buttons() {}
 
 #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
-pub fn show_from(_id: &str, _title: &str, _body: &str, _sound: bool, _sender: Option<Sender<'_>>) {}
+fn post(_: &str, _: &str, _: &str, _: bool, _: Option<Sender<'_>>, _: Buttons) {}
 
 #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 pub fn withdraw(_account: &str, _thread: &str) {}
 
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+fn withdraw_id(_id: &str) {}
+
 #[cfg(target_os = "linux")]
-pub use linux::{play_mail_sound, preview_sound, show_from, welcome_sound, withdraw};
+pub use linux::{play_mail_sound, preview_sound, welcome_sound, withdraw};
+#[cfg(target_os = "linux")]
+use linux::{post, withdraw_id};
 
 #[cfg(target_os = "linux")]
 mod linux {
-    use super::{Sender, about, ids_of};
+    use super::{Buttons, Sender, ids_of};
     use std::path::PathBuf;
 
     const MAIL_SOUND: (&str, &[u8]) = ("mail.wav", include_bytes!("../assets/sounds/mail.wav"));
@@ -993,20 +1131,32 @@ mod linux {
     );
 
     /// Shows a notification for `id` (see the module), replacing the same thread's.
-    pub fn show_from(id: &str, title: &str, body: &str, sound: bool, sender: Option<Sender<'_>>) {
-        let actions = about(id).is_some_and(|about| about.thread != "more");
+    pub(super) fn post(
+        id: &str,
+        title: &str,
+        body: &str,
+        sound: bool,
+        sender: Option<Sender<'_>>,
+        buttons: Buttons,
+    ) {
         let picture = sender
             .as_ref()
             .and_then(|sender| sender.picture)
             .and_then(picture_file);
-        crate::freedesktop::notifications::show(id, title, body, actions, picture, sound);
+        let category = (buttons == Buttons::Mail).then_some("email.arrived");
+        let buttons = buttons.list();
+        crate::freedesktop::notifications::show(id, title, body, buttons, category, picture, sound);
     }
 
     /// Takes a thread's notification away (read, archived or deleted here).
     pub fn withdraw(account: &str, thread: &str) {
         for id in ids_of(account, thread) {
-            crate::freedesktop::notifications::withdraw(&id);
+            withdraw_id(&id);
         }
+    }
+
+    pub(super) fn withdraw_id(id: &str) {
+        crate::freedesktop::notifications::withdraw(id);
     }
 
     pub fn preview_sound() {
@@ -1111,6 +1261,47 @@ mod tests {
             })
         );
         assert_eq!(about("test"), None);
+    }
+
+    #[test]
+    fn a_meetings_notification_and_a_mails_are_told_apart() {
+        let hash = "0123456789abcdef0123456789abcdef";
+        let meeting = format!("{MEETING}{hash}");
+        for (action, asked) in [
+            (JOIN, MeetingAction::Join),
+            ("default", MeetingAction::Open),
+            // A mail's buttons do nothing to a meeting.
+            (ARCHIVE, MeetingAction::Open),
+            (TRASH, MeetingAction::Open),
+        ] {
+            let Some(Event::Meeting { id, action }) = answer_to(&meeting, action) else {
+                panic!("{action} is a meeting's");
+            };
+            assert_eq!((id.as_str(), action), (hash, asked));
+        }
+        assert_eq!(about(&meeting), None);
+        // A thread stays one, whatever its name.
+        for (id, name) in [
+            (format!("acct:a1:{meeting}"), meeting.as_str()),
+            ("meeting:notes".to_string(), "meeting:notes"),
+        ] {
+            for (pressed, does) in [
+                (ARCHIVE, NoteAction::Archive),
+                (MARK_READ, NoteAction::MarkRead),
+                (JOIN, NoteAction::Open),
+            ] {
+                let Some(Event::Notification { thread, action, .. }) = answer_to(&id, pressed)
+                else {
+                    panic!("{id} is a mail's");
+                };
+                assert_eq!((thread.as_str(), action), (name, does));
+            }
+        }
+        assert!(answer_to("test", ARCHIVE).is_none());
+        for behind in [JOIN, ARCHIVE, MARK_READ, TRASH] {
+            assert!(!brings_nimbra(behind), "{behind}");
+        }
+        assert!(brings_nimbra("default"));
     }
 
     #[test]

@@ -40,6 +40,8 @@ pub(super) enum Keyed {
     Account(u64),
     /// A Space in the switcher, by its place.
     Space(usize),
+    /// A calendar's or its account's row in the sidebar.
+    Calendar,
 }
 
 impl Keyed {
@@ -49,17 +51,18 @@ impl Keyed {
             Keyed::Sidebar(_) => 1,
             Keyed::Space(_) => 2,
             Keyed::Account(_) => 3,
+            Keyed::Calendar => 4,
         }
     }
 }
 
 /// Where the item the keys are on was drawn, by kind (`Keyed::slot`).
-type Places = [Option<(Keyed, Bounds<Pixels>)>; 4];
+type Places = [Option<(Keyed, Bounds<Pixels>)>; 5];
 
 thread_local! {
     /// Where each kind's keyed item was last drawn (window pixels): one of each, so it costs
     /// nothing per row.
-    static PLACES: Cell<Places> = const { Cell::new([None; 4]) };
+    static PLACES: Cell<Places> = const { Cell::new([None; 5]) };
 }
 
 /// Laid over the item the keys are on: notes where it is drawn, for its menu.
@@ -234,7 +237,11 @@ impl Nimbra {
             Pane::Sidebar => match self.keyed_sidebar_row() {
                 Some(SidebarRow::Mailbox(view)) => self.open_sidebar_menu_by_keys(view, window, cx),
                 Some(SidebarRow::Account(id)) => self.open_account_menu_by_keys(id, window, cx),
-                _ => {}
+                _ => {
+                    if let Some(about) = self.keyed_calendar() {
+                        self.open_calendar_menu_by_keys(about, window, cx);
+                    }
+                }
             },
             Pane::List => {
                 let index = self.selected;
@@ -268,6 +275,23 @@ impl Nimbra {
         if self.open_sidebar_menu(view, at, window, cx) {
             self.light_first_item(cx);
         }
+    }
+
+    /// A calendar's menu, from a key or a screen reader, at the row the keys are on.
+    pub(super) fn open_calendar_menu_by_keys(
+        &mut self,
+        about: super::calendar::About,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let at = menu_place(Keyed::Calendar, window);
+        self.open_calendar_menu(about, at, window, cx);
+        self.light_first_item(cx);
+    }
+
+    /// The calendar, or the account of some, the sidebar's keys are on.
+    fn keyed_calendar(&self) -> Option<super::calendar::About> {
+        super::calendar::About::row(self.sidebar_now().rows().get(self.sidebar_cursor)?)
     }
 
     /// Opens the menu of account `id`'s row in the sidebar (its colour, Edit account) at

@@ -46,7 +46,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{GUID, HSTRING, PCWSTR, w};
 
-use super::{ALERTS, Sender, about, action_of, buttons};
+use super::{ALERTS, Buttons, MEETINGS, Sender, about, answer_to, brings_nimbra};
 
 /// The id Windows knows Nimbra's toasts and taskbar button by: the Mac app's bundle id.
 /// The installer's Start menu shortcut carries the same one (`windows/installer.iss`).
@@ -171,7 +171,14 @@ fn play(sound: &'static [u8]) {
 
 /// Shows a toast for `id` (see the module above `notify`). A toast already shown for the
 /// same thread is replaced, not stacked.
-pub fn show_from(id: &str, title: &str, body: &str, sound: bool, sender: Option<Sender<'_>>) {
+pub(super) fn post(
+    id: &str,
+    title: &str,
+    body: &str,
+    sound: bool,
+    sender: Option<Sender<'_>>,
+    buttons: Buttons,
+) {
     let Some(notifier) = notifier() else {
         return;
     };
@@ -179,7 +186,6 @@ pub fn show_from(id: &str, title: &str, body: &str, sound: bool, sender: Option<
     if allowed == Some(false) {
         return;
     }
-    let about = about(id);
     let picture = sender
         .as_ref()
         .and_then(|sender| sender.picture)
@@ -188,7 +194,7 @@ pub fn show_from(id: &str, title: &str, body: &str, sound: bool, sender: Option<
         id,
         title,
         body,
-        about.as_ref().is_some_and(|a| a.thread != "more"),
+        buttons,
         picture.as_deref(),
         ACTIVATOR_READY.load(Ordering::Acquire),
     );
@@ -196,9 +202,9 @@ pub fn show_from(id: &str, title: &str, body: &str, sound: bool, sender: Option<
         let document = XmlDocument::new()?;
         document.LoadXml(&HSTRING::from(xml))?;
         let toast = ToastNotification::CreateToastNotification(&document)?;
-        if let Some(about) = &about {
-            toast.SetTag(&HSTRING::from(short_id(&about.thread)))?;
-            toast.SetGroup(&HSTRING::from(group_of(about.account.as_deref())))?;
+        if let Some((tag, group)) = place_of(id) {
+            toast.SetTag(&HSTRING::from(tag))?;
+            toast.SetGroup(&HSTRING::from(group))?;
         }
         notifier.Show(&toast)
     })();
@@ -215,10 +221,35 @@ pub fn show_from(id: &str, title: &str, body: &str, sound: bool, sender: Option<
 
 /// Takes a thread's toast out of the notification center (read, archived or deleted here).
 pub fn withdraw(account: &str, thread: &str) {
+    take_away(short_id(thread), group_of(Some(account)));
+}
+
+/// Takes the toast `id` out of the notification center.
+pub(super) fn withdraw_id(id: &str) {
+    if let Some((tag, group)) = place_of(id) {
+        take_away(tag, group);
+    }
+}
+
+/// The tag and the group a toast is known by: a mail's thread in its account, or a meeting.
+fn place_of(id: &str) -> Option<(String, String)> {
+    if super::meeting_of(id).is_some() {
+        return Some((short_id(id), MEETINGS.to_string()));
+    }
+    let about = about(id)?;
+    let group = group_of(about.account.as_deref());
+    Some((short_id(&about.thread), group))
+}
+
+fn take_away(tag: String, group: String) {
+    // The tests' own never showed, and the installed Nimbra's are not theirs.
+    if cfg!(test) {
+        return;
+    }
     let removed = ToastNotificationManager::History().and_then(|history| {
         history.RemoveGroupedTagWithId(
-            &HSTRING::from(short_id(thread)),
-            &HSTRING::from(group_of(Some(account))),
+            &HSTRING::from(tag),
+            &HSTRING::from(group),
             &HSTRING::from(APP_ID),
         )
     });
@@ -244,15 +275,15 @@ fn accepts_notifications() -> bool {
     unsafe { SHQueryUserNotificationState() }.is_ok_and(|state| state == QUNS_ACCEPTS_NOTIFICATIONS)
 }
 
-/// The toast: sender and subject, the sender's picture, and on a thread's its buttons,
+/// The toast: sender and subject, the sender's picture, and its buttons,
 /// each a `nimbra:` link (see the module). With `called`, Windows hands a click to the
 /// `activator`, the toast itself in front and its buttons in the background; without, it
-/// opens the link. Silent: the chime is played by `show_from`.
+/// opens the link. Silent: the chime is played by `post`.
 fn toast_xml(
     id: &str,
     title: &str,
     body: &str,
-    actions: bool,
+    buttons: Buttons,
     picture: Option<&str>,
     called: bool,
 ) -> String {
@@ -276,7 +307,7 @@ fn toast_xml(
         ));
     }
     xml.push_str("</binding></visual>");
-    let buttons = if actions { buttons() } else { Vec::new() };
+    let buttons = buttons.list();
     if !buttons.is_empty() {
         xml.push_str("<actions>");
         for (action, label) in buttons {
@@ -402,16 +433,11 @@ fn parse(link: &str, key: Option<&str>) -> Option<crate::integration::Event> {
     if !same(given?.as_bytes(), key.as_bytes()) {
         return None;
     }
-    let about = about(&id?)?;
-    Some(crate::integration::Event::Notification {
-        account: about.account,
-        thread: about.thread,
-        action: action_of(action.as_deref().unwrap_or_default()),
-    })
+    answer_to(&id?, action.as_deref().unwrap_or_default())
 }
 
 /// Whether the running Nimbra comes forward for `link`: for all but a notification's
-/// buttons (Archive, Mark as Read, Trash), which act in the background. Asked by the second
+/// buttons (Archive, Mark as Read, Trash, Join), which act in the background. Asked by the second
 /// Nimbra that hands it over (`one_instance`), which has no key: the running one still
 /// checks it before acting.
 pub fn brings_forward(link: &str) -> bool {
@@ -425,7 +451,7 @@ pub fn brings_forward(link: &str) -> bool {
         .query_pairs()
         .find(|(name, _)| name == "action")
         .map(|(_, value)| value.into_owned());
-    action_of(action.as_deref().unwrap_or_default()).brings_forward()
+    brings_nimbra(action.as_deref().unwrap_or_default())
 }
 
 /// Nimbra's main window (GPUI's window class, titled Nimbra), shown if hidden in the tray,
@@ -920,6 +946,23 @@ mod tests {
     }
 
     #[test]
+    fn a_meetings_toast_has_join_alone_and_its_answer_is_not_a_mails() {
+        use crate::integration::MeetingAction;
+        let id = "meeting:0123456789abcdef0123456789abcdef";
+        let xml = toast_xml(id, "Review", "Soon", Buttons::Join, None, true);
+        assert_eq!(xml.matches("<action ").count(), 1);
+        assert!(xml.contains("content=\"Join\"") && !xml.contains("Archive"));
+        assert_eq!(place_of(id), Some((id.to_string(), MEETINGS.to_string())));
+        let link = format!("nimbra:notification?action=join&id={id}&key=k1");
+        assert!(!brings_forward(&link));
+        let Some(Event::Meeting { id: about, action }) = parse(&link, Some("k1")) else {
+            panic!("the link was not taken");
+        };
+        assert_eq!(format!("meeting:{about}"), id);
+        assert_eq!(action, MeetingAction::Join);
+    }
+
+    #[test]
     fn a_link_without_the_right_key_does_nothing() {
         let link = "nimbra:notification?action=archive&id=acct%3Aa%3At&key=wrong";
         assert!(parse(link, Some("k1")).is_none());
@@ -940,25 +983,32 @@ mod tests {
             "acct:a:t",
             "Ann <ann@x>",
             "Q&A \"today\"",
-            true,
+            Buttons::Mail,
             None,
             false,
         );
         assert!(xml.contains("Ann &lt;ann@x&gt;"));
         assert!(xml.contains("Q&amp;A &quot;today&quot;"));
         assert!(xml.contains("content=\"Archive\""));
-        let more = toast_xml("acct:a:more", "Nimbra", "2 more", false, None, false);
+        let more = toast_xml(
+            "acct:a:more",
+            "Nimbra",
+            "2 more",
+            Buttons::None,
+            None,
+            false,
+        );
         assert!(!more.contains("<actions>"));
     }
 
     #[test]
     fn a_click_goes_to_the_activator_once_windows_calls_it_and_else_opens_the_link() {
-        let called = toast_xml("acct:a:t", "Ann", "Hi", true, None, true);
+        let called = toast_xml("acct:a:t", "Ann", "Hi", Buttons::Mail, None, true);
         assert!(called.starts_with("<toast launch=\"nimbra:notification?"));
         assert!(called.contains("activationType=\"foreground\""));
         assert!(called.contains("<action content=\"Archive\" activationType=\"background\""));
         assert!(!called.contains("protocol"));
-        let linked = toast_xml("acct:a:t", "Ann", "Hi", true, None, false);
+        let linked = toast_xml("acct:a:t", "Ann", "Hi", Buttons::Mail, None, false);
         assert!(linked.contains("activationType=\"protocol\""));
         assert!(!linked.contains("foreground") && !linked.contains("background"));
     }

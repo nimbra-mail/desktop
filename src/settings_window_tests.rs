@@ -858,7 +858,7 @@ fn every_section_opens_in_turn() {
         keys(settings, cx, next);
         seen.push(section(settings, cx));
     }
-    // In the order they are drawn: Spaces after Accounts.
+    // In the order they are drawn: Spaces and Calendar after Accounts.
     let drawn: Vec<SharedString> = Tab::DRAWN.iter().map(|tab| tab.label()).collect();
     assert_eq!(seen, drawn);
     // Every section drawn once, and ⌘1 to ⌘9 keep the sections they had (Spaces is 11th).
@@ -1543,6 +1543,57 @@ fn an_accounts_level_for_assistants_is_what_they_are_allowed() {
         "{:?}",
         access_now().levels
     );
+}
+
+#[test]
+fn a_calendars_level_for_assistants_is_its_own() {
+    use crate::app::calendar::assistants::sample_accounts;
+    use crate::mcp::access::{CalendarLevel, Level};
+    let _on = AssistantsOn::with(Default::default());
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    nimbra.update(cx, |n, cx| {
+        n.connect_sample_calendars(sample_accounts(), cx)
+    });
+    cx.run_until_parked();
+    let listed = nimbra.read_with(cx, |n, _| n.calendars_for_assistants());
+    let mut calendars = listed.iter().flat_map(|(_, calendars)| calendars);
+    let at = |name: &str| {
+        let mut all = listed.iter().flat_map(|(_, calendars)| calendars);
+        all.position(|calendar| calendar.key == name).unwrap()
+    };
+    assert!(
+        calendars.all(|calendar| access_now().calendar_level(&calendar.key) == CalendarLevel::Off)
+    );
+    let settings = open_settings(&nimbra, cx);
+    keys(settings, cx, "secondary-8");
+    // The account's mail says nothing of the calendars, nor one calendar of another.
+    press(settings, cx, "mcp-level-0", "right");
+    let id = nimbra.read_with(cx, |n, _| n.settings.accounts[0].id.clone());
+    assert_eq!(access_now().level(&id), Level::Read);
+    assert!(access_now().calendars.is_empty());
+    let mira = super::settings_assistants::calendar_choice_id(at("sample-work/mira"));
+    for level in [
+        CalendarLevel::Busy,
+        CalendarLevel::Read,
+        CalendarLevel::Change,
+    ] {
+        press(settings, cx, mira, "right");
+        assert_eq!(access_now().calendar_level("sample-work/mira"), level);
+        assert_eq!(access_now().calendars.len(), 1);
+    }
+    // One the user only reads goes no further than Read.
+    let key = "sample-home/si#holiday@sample";
+    let holidays = super::settings_assistants::calendar_choice_id(at(key));
+    for _ in 0..3 {
+        press(settings, cx, holidays, "right");
+    }
+    assert!(access_now().calendar_level(key) <= CalendarLevel::Read);
+    // Off again: gone from the record.
+    for _ in 0..3 {
+        press(settings, cx, mira, "left");
+    }
+    assert!(!access_now().calendars.contains_key("sample-work/mira"));
 }
 
 #[test]
@@ -3352,6 +3403,127 @@ fn a_list_stays_on_the_screen() {
     assert_eq!(list_left(50., 600., (0., 500.)), 8.);
     // A window hanging off the left keeps its list with it.
     assert_eq!(list_left(-40., 280., (0., 900.)), -40.);
+}
+
+/// Settings › Calendar on the sample's accounts, in its Spaces.
+fn calendar_page(
+    app: &mut gpui::TestAppContext,
+) -> (
+    crate::app::app_tests::OneApp,
+    Entity<Nimbra>,
+    &mut VisualTestContext,
+    WindowHandle<SettingsWindow>,
+) {
+    let (one, nimbra, cx) = crate::app::app_tests::open(app);
+    nimbra.update(cx, |n, _| n.use_sample_spaces());
+    let settings = open_settings(&nimbra, cx);
+    settings
+        .update(cx, |s, _, cx| {
+            s.tab = Tab::Calendar;
+            cx.notify();
+        })
+        .expect("the Settings window is open");
+    cx.run_until_parked();
+    (one, nimbra, cx, settings)
+}
+
+#[test]
+fn a_calendar_account_is_removed_only_after_a_second_press() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx, settings) = calendar_page(&mut app);
+    let accounts = |cx: &mut VisualTestContext| {
+        nimbra.read_with(cx, |n, _| {
+            let accounts = &n.calendar_prefs().accounts;
+            accounts.iter().map(|a| a.id.clone()).collect::<Vec<_>>()
+        })
+    };
+    let before = accounts(cx);
+    assert_eq!(before.len(), 4);
+    press(settings, cx, ("calendar-remove", 1usize), "enter");
+    assert_eq!(accounts(cx), before);
+    press(settings, cx, ("calendar-keep", 1usize), "enter");
+    assert_eq!(accounts(cx), before);
+    press(settings, cx, ("calendar-remove", 1usize), "enter");
+    press(settings, cx, ("calendar-remove-now", 1usize), "enter");
+    assert_eq!(accounts(cx), [&before[..1], &before[2..]].concat());
+    assert_eq!(nimbra.read_with(cx, |n, _| n.calendars_in(&before[1])), 0);
+}
+
+#[test]
+fn a_calendar_account_goes_to_another_space_from_settings() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx, settings) = calendar_page(&mut app);
+    let (account, before) = nimbra.read_with(cx, |n, _| {
+        let id = n.calendar_prefs().accounts[0].id.clone();
+        let space = n.calendar_space_of(&id);
+        (id, space)
+    });
+    press(
+        settings,
+        cx,
+        SharedString::from("calendar-space/0"),
+        "enter",
+    );
+    let list = settings
+        .read_with(cx, |s, _| s.sig_picker)
+        .expect("the Settings window is open")
+        .expect("the list of Spaces");
+    cx.cx.simulate_keystrokes(list.into(), "down enter");
+    cx.run_until_parked();
+    let now = nimbra.read_with(cx, |n, _| n.calendar_space_of(&account));
+    assert_ne!(now, before);
+}
+
+#[test]
+fn the_notifications_before_meetings_are_turned_off_from_settings() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx, settings) = calendar_page(&mut app);
+    for on in [true, false] {
+        assert_eq!(nimbra.read_with(cx, |n, _| n.calendar_prefs().notifies), on);
+        press(settings, cx, "calendar-notify", "enter");
+    }
+    assert!(nimbra.read_with(cx, |n, _| n.calendar_prefs().notifies));
+}
+
+#[test]
+fn why_a_calendar_did_not_connect_wraps_beside_its_button_in_every_language() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx, settings) = calendar_page(&mut app);
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    for width in [900., 480.] {
+        scx.simulate_resize(gpui::size(crate::ui::to_screen(width), gpui::px(2400.)));
+        for language in crate::i18n::Language::ALL {
+            for key in ["calendar-connect-unticked", "calendar-connect-sample"] {
+                let words = crate::i18n::lookup_in(language, key).expect(key);
+                nimbra.update(&mut scx, |n, cx| {
+                    n.say_not_connected(nimbra_core::calendar::Service::Google, words);
+                    cx.notify();
+                });
+                settle(&mut scx, 2);
+                let said = scx.debug_bounds("calendar-google-detail").unwrap();
+                let button = scx.debug_bounds("calendar-google-button").unwrap();
+                let next = scx.debug_bounds("calendar-microsoft").unwrap();
+                let place = format!("{language:?} {key} at {width}");
+                assert!(!said.intersects(&button), "{place}: over the button");
+                assert!(said.right() <= crate::ui::to_screen(width), "{place}");
+                assert!(said.bottom() < next.top(), "{place}: the row grows");
+            }
+        }
+    }
+}
+
+#[test]
+fn the_sample_connects_no_calendar_and_says_so() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx, settings) = calendar_page(&mut app);
+    for id in ["calendar-google", "calendar-microsoft", "calendar-zoho"] {
+        press(settings, cx, id, "enter");
+        nimbra.read_with(cx, |n, _| {
+            assert!(n.connecting_calendar().is_none(), "{id}");
+            assert!(n.calendar_connect_failed().is_some(), "{id}");
+            assert_eq!(n.calendar_prefs().accounts.len(), 4, "{id}");
+        });
+    }
 }
 
 #[test]

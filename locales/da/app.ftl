@@ -79,7 +79,7 @@ app-delete-forever-body = De slettes permanent fra serveren. Det kan ikke fortry
 app-delete-forever = Slet permanent
 # An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
 app-allow-assistant-title = Tillad { $name }?
-app-allow-assistant-body = { $name } vil bruge Nimbras assistentværktøjer. Den kan kun nå de konti, du slår til i Indstillinger › Assistenter MCP, og Nimbra spørger dig, før noget sendes. Mail, den læser, går til assistentens udbyder.
+app-allow-assistant-body = { $name } vil bruge Nimbras assistentværktøjer. Den kan kun nå de konti og kalendere, du slår til i Indstillinger › Assistenter MCP, og Nimbra spørger dig, før noget sendes eller en begivenhed ændres. Mail og begivenheder, den læser, går til assistentens udbyder.
 app-allow-assistant = Tillad
 # An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
 app-assistant-send-title = Send for { $name }?

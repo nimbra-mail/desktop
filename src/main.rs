@@ -226,6 +226,9 @@ static ICONS: &[(&str, &[u8])] = icons![
     "bell",
     "users",
     "calendar",
+    "day-panel",
+    "repeat",
+    "video",
     "map-pin",
     "phone",
     "news",
@@ -479,15 +482,21 @@ pub fn fixed_keys() -> Vec<(String, SharedString)> {
         .iter()
         .filter(|binding| !binding.action().as_any().is::<gpui::NoAction>())
         .map(|binding| {
-            let key = binding
-                .keystrokes()
-                .iter()
-                .map(|k| k.unparse(crate::shortcuts::OS))
-                .collect::<Vec<_>>()
-                .join(" ");
+            let key = shortcuts::key_of(binding);
             (key, fixed_name(binding.action().name()))
         })
         .collect()
+}
+
+/// The fixed keys the shortcut `id` cannot take: those of `fixed_keys`, and the calendar
+/// page's own for a shortcut that works there too.
+pub fn fixed_keys_for(id: &str) -> Vec<(String, SharedString)> {
+    let mut keys = fixed_keys();
+    if shortcuts::works_on_calendar(id) {
+        let page = app::calendar_page_keys().into_iter();
+        keys.extend(page.map(|key| (key, t!("shortcuts-fixed-calendar"))));
+    }
+    keys
 }
 
 /// `fixed_keys`, and the Spaces' while there are any, for a quick action's key: one does not
@@ -758,9 +767,11 @@ pub fn apply_shortcuts(cx: &mut App) {
     if app::spaces::space_keys_on() {
         cx.bind_keys(app::spaces::space_bindings());
     }
+    cx.bind_keys(app::calendar_key_bindings());
     // Only those no shortcut has now (`quick_actions::key_of`).
     cx.bind_keys(quick_actions::bindings());
     cx.bind_keys(shortcuts::bindings(&shortcuts::current()));
+    cx.bind_keys(app::calendar_page_bindings());
     cx.bind_keys(fixed_bindings());
     cx.set_menus(app_menus());
     cx.set_dock_menu(dock_menu());
@@ -1099,7 +1110,9 @@ mod tests {
         keymap.add_bindings(app::label_sheet_bindings());
         keymap.add_bindings(app::space_sheet_bindings());
         keymap.add_bindings(app::reader_key_bindings());
+        keymap.add_bindings(app::calendar_key_bindings());
         keymap.add_bindings(shortcuts::bindings(&Default::default()));
+        keymap.add_bindings(app::calendar_page_bindings());
         keymap.add_bindings(fixed_bindings());
         keymap
     }
@@ -1231,6 +1244,49 @@ mod tests {
             // app's own focus in it), they answer.
             for path in [&["Composer"][..], &["Composer", shortcuts::EDITOR]] {
                 assert_eq!(run(&keymap, path, &[key]).len(), 1, "{key} {path:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_calendars_page_keeps_its_own_keys() {
+        use shortcuts::{Preset, Taken};
+        let given = shortcuts::parse(br#"{"new-event": ["m"], "reply": ["t"]}"#).unwrap();
+        let mut keymap = Keymap::new(app::calendar_key_bindings());
+        keymap.add_bindings(app::spaces::space_bindings());
+        keymap.add_bindings(shortcuts::bindings(&given));
+        keymap.add_bindings(app::calendar_page_bindings());
+        // Given away before Settings refused it: the page's hints are still true, and in the
+        // mail the key does what the user chose.
+        let first = |path: &str, key: &str| run(&keymap, &[path], &[key]).remove(0);
+        assert_eq!(first("Calendar", "m"), "calendar::EventMaybe");
+        assert_eq!(first("Mail", "m"), "calendar::NewEvent");
+        assert_eq!(first("Mail", "t"), "nimbra::Reply");
+        let space = if cfg!(target_os = "macos") {
+            "ctrl-2"
+        } else {
+            "alt-2"
+        };
+        for page in ["Calendar", "Mail"] {
+            assert!(first(page, space).ends_with("GoSpace"));
+        }
+        let taken = |id: &str, key: &str| {
+            shortcuts::taken(&Default::default(), id, key, &fixed_keys_for(id))
+        };
+        assert!(matches!(taken("new-event", "m"), Taken::Fixed(_)));
+        assert!(matches!(taken("compose", "t"), Taken::Fixed(_)));
+        // Reply is not on the page: T is free for it.
+        assert_eq!(taken("reply", "t"), Taken::Free);
+        for preset in Preset::offered() {
+            let keys = preset.overrides();
+            for shortcut in shortcuts::TABLE {
+                for key in shortcuts::keys_in(&keys, shortcut) {
+                    let fixed = fixed_keys_for(shortcut.id);
+                    let who = shortcuts::taken(&keys, shortcut.id, &key, &fixed);
+                    let by_page = matches!(&who, Taken::Fixed(name)
+                        if *name == t!("shortcuts-fixed-calendar"));
+                    assert!(!by_page, "{}: {key}", shortcut.id);
+                }
             }
         }
     }

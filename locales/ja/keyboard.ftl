@@ -4,6 +4,7 @@ keyboard-tab-triage = 整理
 keyboard-tab-write = 入力
 keyboard-tab-compose = 作成
 keyboard-tab-window = ウインドウ
+keyboard-tab-calendar = カレンダー
 keyboard-next-thread = 次/前の会話
 keyboard-sidebar = サイドバーに移動
 keyboard-first-thread = 最初/最後の会話
@@ -64,3 +65,15 @@ keyboard-then = の次に
 # An action with no key set.
 keyboard-no-key = キーなし
 keyboard-right-click = 右クリック
+
+# The calendar's tab.
+keyboard-calendar = カレンダーを開く/メールに戻る
+keyboard-calendar-beside = メールの横に1日の予定を表示
+keyboard-calendar-new = 新規予定
+keyboard-calendar-span = 日/週/月
+keyboard-calendar-days = 前/次の期間、今日
+keyboard-calendar-events = 次/前の予定
+keyboard-calendar-answer = 招待に回答：出席、未定、欠席
+keyboard-calendar-overlap = 予定の重複を解消
+keyboard-calendar-edit = 予定を編集/複製/色の変更/削除
+keyboard-calendar-spaces = すべてのスペースを一度に表示

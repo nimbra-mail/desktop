@@ -56,7 +56,7 @@ sidebar-hide-folders-inside = 하위 폴더 가리기
 ## The sample mailbox's Split Inbox and labels
 
 sidebar-demo-team = 팀
-sidebar-demo-calendar = 캘린더
+sidebar-demo-calendar = 초대
 sidebar-demo-newsletters = 뉴스레터
 sidebar-demo-other = 기타
 sidebar-demo-product = 제품

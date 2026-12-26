@@ -69,6 +69,7 @@ reading-copy-code = Kód másolása
 reading-quick-look = Gyorsnézet
 reading-show-in-folder = Megjelenítés a mappában
 reading-add-to-calendar = Hozzáadás a naptárhoz
+reading-several-events = Ebben a fájlban { $n } esemény van. Mindegyiket a beszélgetés tetején lévő kártyájáról adhatja hozzá.
 reading-event-all-day = Egész nap
 reading-event-range = { $start } – { $end }
 reading-event-cancelled = Lemondva

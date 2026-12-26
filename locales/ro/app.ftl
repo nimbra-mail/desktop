@@ -80,7 +80,7 @@ app-delete-forever-body = Sunt șterse definitiv de pe server. Acțiunea nu poat
 app-delete-forever = Șterge definitiv
 # An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
 app-allow-assistant-title = Permiteți { $name }?
-app-allow-assistant-body = { $name } vrea să folosească instrumentele Nimbra pentru asistenți. Poate accesa doar conturile pe care le activați în Setări › Asistenți MCP, iar Nimbra vă întreabă înainte de a trimite orice. E-mailurile pe care le citește ajung la furnizorul acelui asistent.
+app-allow-assistant-body = { $name } vrea să folosească instrumentele Nimbra pentru asistenți. Poate accesa doar conturile și calendarele pe care le activați în Setări › Asistenți MCP, iar Nimbra vă întreabă înainte de a trimite orice sau de a modifica un eveniment. E-mailurile și evenimentele pe care le citește ajung la furnizorul acelui asistent.
 app-allow-assistant = Permite
 # An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
 app-assistant-send-title = Trimiteți pentru { $name }?

@@ -14,8 +14,11 @@
 //! for the server.
 
 pub mod access;
+mod calendar;
+#[cfg(test)]
+mod calendar_tests;
 pub mod connect;
-mod drafts;
+pub(crate) mod drafts;
 mod filters;
 pub mod local;
 mod notes;
@@ -39,6 +42,7 @@ use nimbra_core::protection::Protection;
 use nimbra_core::settings::{AccountRef, Settings};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
+use crate::app::calendar::assistants::{Asking, Desk, EventAsked};
 use crate::integration::{self, Event};
 
 /// A signed-in account, as the tools need it.
@@ -128,6 +132,77 @@ fn filter_answer<E>(answer: Result<Result<bool, oneshot::Canceled>, E>) -> Resul
         Ok(Err(_)) => Err("the user didn't agree (declined in Nimbra)".into()),
         Err(_) => Err("the user didn't answer in Nimbra, so nothing was changed".into()),
     }
+}
+
+/// What an assistant is told when the user let a question about an event be.
+pub const NO_ANSWER: &str = "the user didn't answer in Nimbra, so nothing was changed";
+
+/// Asks the user in Nimbra about something to do to an event, and waits for the answer. The
+/// app does it then, as what the user does themselves: what is returned says how it goes on.
+pub async fn ask_event(client: &str, asking: Asking) -> Result<String, String> {
+    let (answer, answered) = oneshot::channel();
+    let asked = EventAsked {
+        client: client.to_string(),
+        asking,
+        answer,
+    };
+    #[cfg(not(test))]
+    integration::post(Event::McpEventAsked(Box::new(asked)));
+    #[cfg(test)]
+    answer_as_test_user(asked);
+    match tokio::time::timeout(SEND_WAIT, answered).await {
+        Ok(Ok(said)) => said,
+        Ok(Err(_)) => Err("the user didn't agree (declined in Nimbra): nothing was changed".into()),
+        Err(_) => Err(NO_ANSWER.into()),
+    }
+}
+
+/// Tests' user: what they answer to what is asked about an event (None: closing the sheet),
+/// and what they were asked, as it is logged.
+#[cfg(test)]
+pub static TEST_EVENT_USER: Mutex<EventUser> = Mutex::new((None, Vec::new()));
+/// The questions on screen, when the tests' user leaves them there.
+#[cfg(test)]
+pub static TEST_HELD: Mutex<Option<Vec<EventAsked>>> = Mutex::new(None);
+#[cfg(test)]
+type EventUser = (Option<Result<String, String>>, Vec<String>);
+
+#[cfg(test)]
+fn answer_as_test_user(asked: EventAsked) {
+    let mut user = TEST_EVENT_USER
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    user.1.push(asked.asking.logged());
+    let mut held = TEST_HELD.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(held) = held.as_mut() {
+        return held.push(asked);
+    }
+    if let Some(said) = user.0.clone() {
+        let _ = asked.answer.send(said);
+    }
+}
+
+/// What the app knows of the calendars.
+#[cfg(not(test))]
+pub async fn calendars() -> Result<Desk, String> {
+    let (answer, answered) = oneshot::channel();
+    integration::post(Event::McpCalendars(answer));
+    match tokio::time::timeout(ACCOUNTS_WAIT, answered).await {
+        Ok(Ok(desk)) => Ok(desk),
+        _ => Err("Nimbra is busy: try again in a moment".into()),
+    }
+}
+
+/// Tests' calendars: how to make what the app would hand over. None connected by default.
+#[cfg(test)]
+pub static TEST_CALENDARS: Mutex<Option<fn() -> Desk>> = Mutex::new(None);
+
+#[cfg(test)]
+pub async fn calendars() -> Result<Desk, String> {
+    let make = *TEST_CALENDARS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner);
+    Ok(make.expect("the tests' calendars")())
 }
 
 /// A conversation on screen in Nimbra, for `get_open`: the account it is in (Nimbra's id,

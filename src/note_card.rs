@@ -469,9 +469,31 @@ impl Nimbra {
 /// is one of `stops`). A click elsewhere on it reaches the card, to change it.
 fn linked(t: &Theme, text: String, account: &str, stops: Option<&Scope>, cx: &App) -> AnyElement {
     let links = notes::links(&text);
+    let account = account.to_string();
+    let open = move |link: &str, window: &mut Window, cx: &mut App| {
+        super::reading::open_mail_link(link, &account, window, cx)
+    };
+    with_links(t, "note-link", text, links, stops, false, open, cx)
+}
+
+/// `text` with its `links`, each opened with `open` by a click or by the keyboard (each is
+/// one of `stops`). `says_where`: a tooltip has the address of the one under the pointer, and
+/// a screen reader is told it.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn with_links(
+    t: &Theme,
+    id: &'static str,
+    text: String,
+    links: Vec<(std::ops::Range<usize>, String)>,
+    stops: Option<&Scope>,
+    says_where: bool,
+    open: impl Fn(&str, &mut Window, &mut App) + 'static,
+    cx: &App,
+) -> AnyElement {
     if links.is_empty() {
         return text.into_any_element();
     }
+    let open = std::rc::Rc::new(open);
     let style = gpui::HighlightStyle {
         color: Some(t.violet),
         underline: Some(gpui::UnderlineStyle {
@@ -489,16 +511,16 @@ fn linked(t: &Theme, text: String, account: &str, stops: Option<&Scope>, cx: &Ap
         .iter()
         .enumerate()
         .filter_map(|(n, (range, url))| {
-            let (url, account) = (url.clone(), account.to_string());
-            let label = words.get(range.clone()).unwrap_or(&url).to_string();
-            let open = move |window: &mut Window, cx: &mut App| {
-                super::reading::open_mail_link(&url, &account, window, cx)
-            };
+            let label = words.get(range.clone()).unwrap_or(url).to_string();
+            let to = says_where.then(|| url.clone().into());
+            let (url, open) = (url.clone(), open.clone());
+            let open = move |window: &mut Window, cx: &mut App| open(&url, window, cx);
             Some(
                 link_stop(
                     stops?,
-                    ("note-link", n).into(),
+                    (id, n).into(),
                     label.into(),
+                    to,
                     range.clone(),
                     layout.clone(),
                     std::rc::Rc::new(open),
@@ -509,17 +531,23 @@ fn linked(t: &Theme, text: String, account: &str, stops: Option<&Scope>, cx: &Ap
             )
         })
         .collect();
-    let (ranges, urls): (Vec<_>, Vec<_>) = links.into_iter().unzip();
-    let account = account.to_string();
+    let (ranges, urls): (Vec<_>, Vec<_>) = links.iter().cloned().unzip();
+    let dark = t.dark;
     div()
         .relative()
-        .child(gpui::InteractiveText::new("note-links", styled).on_click(
-            ranges,
-            move |index, window, cx| {
-                cx.stop_propagation();
-                super::reading::open_mail_link(&urls[index], &account, window, cx);
-            },
-        ))
+        .child(
+            gpui::InteractiveText::new(id, styled)
+                .on_click(ranges, move |index, window, cx| {
+                    cx.stop_propagation();
+                    open(&urls[index], window, cx);
+                })
+                .when(says_where, |text| {
+                    text.tooltip(move |at, window, cx| {
+                        let (_, url) = links.iter().find(|(range, _)| range.contains(&at))?;
+                        Some(crate::ui::tip(dark, url.clone(), "")(window, cx))
+                    })
+                }),
+        )
         .children(link_stops)
         .into_any_element()
 }

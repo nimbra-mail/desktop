@@ -4,6 +4,7 @@ keyboard-tab-triage = Sorter
 keyboard-tab-write = Skriv
 keyboard-tab-compose = Rediger
 keyboard-tab-window = Vindu
+keyboard-tab-calendar = Kalender
 keyboard-next-thread = Neste / forrige samtale
 keyboard-sidebar = Gå til sidepanelet
 keyboard-first-thread = Første / siste samtale
@@ -61,3 +62,15 @@ keyboard-then = så
 # An action with no key set.
 keyboard-no-key = ingen tast
 keyboard-right-click = Høyreklikk
+
+# The calendar's tab.
+keyboard-calendar = Åpne kalenderen, tilbake til e-posten
+keyboard-calendar-beside = Dagen din, ved siden av e-posten
+keyboard-calendar-new = Ny hendelse
+keyboard-calendar-span = Dag, uke eller måned
+keyboard-calendar-days = Dagene før, etter eller i dag
+keyboard-calendar-events = Neste eller forrige hendelse
+keyboard-calendar-answer = Svar på en invitasjon: ja, kanskje eller nei
+keyboard-calendar-overlap = Løs en kollisjon
+keyboard-calendar-edit = Rediger, dupliser, fargelegg eller slett
+keyboard-calendar-spaces = Alle områder på én gang

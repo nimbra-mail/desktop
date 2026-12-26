@@ -36,6 +36,16 @@ pub const FULL_WEEKDAY: Pattern = Pattern {
     template: "EEEE",
     fallback: "date-format-full-weekday",
 };
+/// "Fri".
+pub const SHORT_WEEKDAY: Pattern = Pattern {
+    template: "EEE",
+    fallback: "date-format-short-weekday",
+};
+/// "Fri, Nov 21".
+pub const WEEKDAY_DAY: Pattern = Pattern {
+    template: "EEEMMMd",
+    fallback: "date-format-weekday-day",
+};
 /// "Nov 21".
 pub const DAY_MONTH: Pattern = Pattern {
     template: "MMMd",
@@ -75,6 +85,11 @@ pub const WEEKDAY_DAY_TIME: Pattern = Pattern {
 pub const FULL_DAY: Pattern = Pattern {
     template: "EEEEMMMMd",
     fallback: "date-format-full-day",
+};
+/// "November 21".
+pub const FULL_DATE: Pattern = Pattern {
+    template: "MMMMd",
+    fallback: "date-format-full-date",
 };
 /// "November 2026".
 pub const MONTH_YEAR: Pattern = Pattern {
@@ -192,6 +207,25 @@ pub fn clock(hour: u32, minute: u32, pattern: Pattern) -> String {
         })
         .map(|when| local(when, pattern))
         .unwrap_or_default()
+}
+
+/// Whether the clock has 12 hours, each time saying which half of the day it is in.
+fn is_in_halves() -> bool {
+    !clock(21, 0, TIME).contains("21")
+}
+
+/// An hour's name in a narrow column of them: "9 PM" or "21:00".
+pub fn hour_name(hour: u32) -> String {
+    clock(hour, 0, if is_in_halves() { HOUR } else { TIME })
+}
+
+/// The time beside such a column, which says the half of the day: "9:41" or "21:41".
+pub fn beside_hours(when: DateTime<Local>) -> String {
+    if is_in_halves() {
+        when.format("%-I:%M").to_string()
+    } else {
+        local(when, TIME)
+    }
 }
 
 /// How far off a time ahead is, by the calendar: what `soon` says of it.
@@ -511,6 +545,7 @@ mod tests {
             WEEKDAY_TIME,
             WEEKDAY_DAY_TIME,
             FULL_DAY,
+            FULL_DATE,
             MONTH_YEAR,
             LONG,
             LONG_SECONDS,
@@ -652,6 +687,16 @@ mod tests {
         let text = clock(21, 41, TIME);
         assert!(text.contains("41"), "{text}");
         assert!(text.contains('9') || text.contains("21"), "{text}");
+    }
+
+    #[test]
+    fn a_column_of_hours_is_narrow_on_either_clock() {
+        for hour in 0..24 {
+            let name = hour_name(hour);
+            assert!((1..=8).contains(&name.chars().count()), "{name}");
+        }
+        let when = Local.with_ymd_and_hms(2026, 12, 22, 21, 41, 0).unwrap();
+        assert!(["9:41", "21:41", "21.41"].contains(&beside_hours(when).as_str()));
     }
 
     #[test]

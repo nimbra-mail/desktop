@@ -175,6 +175,7 @@ impl Menu {
             Menu::Label(_) | Menu::EveryLabel(_) => t!("actions-menu-label-a11y"),
             Menu::Row(_) => t!("actions-menu-conversation-a11y"),
             Menu::Mailbox(_) | Menu::Hidden(_) => t!("actions-menu-mailbox-a11y"),
+            Menu::Calendar => t!("calendar-menu-a11y"),
             Menu::Signature => t!("settings-signatures"),
             Menu::Templates => t!("compose-templates"),
             Menu::Answer => t!("compose-answer-tip"),
@@ -220,6 +221,8 @@ pub(super) enum Menu {
     /// The right-click menu of a section's "4 hidden" row: show one of them again, all of
     /// them, or Settings › Appearance › Sidebar.
     Hidden(&'static str),
+    /// A calendar or an account of the calendar's sidebar (`calendar::About`).
+    Calendar,
     /// The From account's signatures, from the handle above the composer's signature.
     Signature,
     /// The composer's templates, Save as template and Manage templates (`templates.rs`).
@@ -3190,6 +3193,7 @@ impl Nimbra {
                 items.push(("settings", t!("actions-menu-sidebar-settings"), t.text2));
                 items
             }
+            Menu::Calendar => self.calendar_menu_items(&t),
             // Hide or show, move, Reset order, then Empty (Trash and Spam).
             Menu::Mailbox(_) => self
                 .side_actions(menu)
@@ -3564,6 +3568,7 @@ impl Nimbra {
             | Menu::Mailbox(_)
             | Menu::Account
             | Menu::Hidden(_)
+            | Menu::Calendar
             | Menu::Signature
             | Menu::Answer
             | Menu::Category(_)
@@ -4499,6 +4504,7 @@ impl Nimbra {
                     self.run_side_action(menu, action, cx);
                 }
             }
+            (Menu::Calendar, index) => self.run_calendar_menu(index, cx),
             (Menu::Account, 1) => self.open_account_page(self.menu_account.clone(), cx),
             (Menu::MoveTo, index) if index == self.move_targets.len() => {
                 self.open_new_label(true, cx)
@@ -5152,6 +5158,22 @@ impl Nimbra {
         .detach();
     }
 
+    /// How far up from the bottom of the main window its notices reach, in design points: 0
+    /// when none shows.
+    pub(super) fn notices_reach(&self, cx: &App) -> f32 {
+        let lift = self.update_lift();
+        let mut reach = if lift > 0. { 24. + lift - 10. } else { 0. };
+        let mut above = 24. + lift;
+        if self.undo_window.is_some() {
+            reach = above + undo_height(self.undo_sending.is_some());
+            above = reach + 10.;
+        }
+        let notice = self.notice_window.as_ref();
+        notice
+            .and_then(|notice| notice.read(cx))
+            .map_or(reach, |notice| above + notice.toast.height)
+    }
+
     /// Shows the current message in a small window at the bottom centre, above the email
     /// (a native view that would cover anything drawn in the main window). It goes away by
     /// itself after a few seconds, longer for longer messages, held while the pointer is
@@ -5652,6 +5674,7 @@ impl Nimbra {
             | Menu::Mailbox(_)
             | Menu::Account
             | Menu::Hidden(_)
+            | Menu::Calendar
             | Menu::Queue
             | Menu::AvatarColor(_) => {
                 return None;

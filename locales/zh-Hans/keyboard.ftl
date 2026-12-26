@@ -4,6 +4,7 @@ keyboard-tab-triage = 处理
 keyboard-tab-write = 写作
 keyboard-tab-compose = 撰写
 keyboard-tab-window = 窗口
+keyboard-tab-calendar = 日历
 keyboard-next-thread = 下一个/上一个对话
 keyboard-sidebar = 移到边栏
 keyboard-first-thread = 第一个/最后一个对话
@@ -61,3 +62,15 @@ keyboard-then = 然后
 # An action with no key set.
 keyboard-no-key = 无按键
 keyboard-right-click = 右键点按
+
+# The calendar's tab.
+keyboard-calendar = 打开日历/返回邮件
+keyboard-calendar-beside = 在邮件旁边显示当天日程
+keyboard-calendar-new = 新建日程
+keyboard-calendar-span = 日、周或月
+keyboard-calendar-days = 之前/之后的日期，或今天
+keyboard-calendar-events = 下一个/上一个日程
+keyboard-calendar-answer = 回复邀请：参加、待定或不参加
+keyboard-calendar-overlap = 解决日程冲突
+keyboard-calendar-edit = 编辑、复制、更改颜色或删除日程
+keyboard-calendar-spaces = 同时显示所有空间

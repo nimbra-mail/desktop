@@ -4,6 +4,7 @@ keyboard-tab-triage = Lajittele
 keyboard-tab-write = Kirjoita
 keyboard-tab-compose = Viesti
 keyboard-tab-window = Ikkuna
+keyboard-tab-calendar = Kalenteri
 keyboard-next-thread = Seuraava / edellinen keskustelu
 keyboard-sidebar = Siirry sivupalkkiin
 keyboard-first-thread = Ensimmäinen / viimeinen keskustelu
@@ -61,3 +62,15 @@ keyboard-then = sitten
 # An action with no key set.
 keyboard-no-key = ei näppäintä
 keyboard-right-click = Oikea painike
+
+# The calendar's tab.
+keyboard-calendar = Avaa kalenteri, takaisin postiin
+keyboard-calendar-beside = Päiväsi postin rinnalla
+keyboard-calendar-new = Uusi tapahtuma
+keyboard-calendar-span = Päivä, viikko tai kuukausi
+keyboard-calendar-days = Edelliset tai seuraavat päivät tai tänään
+keyboard-calendar-events = Seuraava tai edellinen tapahtuma
+keyboard-calendar-answer = Vastaa kutsuun: kyllä, ehkä tai ei
+keyboard-calendar-overlap = Ratkaise päällekkäisyys
+keyboard-calendar-edit = Muokkaa, monista, väritä tai poista
+keyboard-calendar-spaces = Kaikki tilat yhtä aikaa

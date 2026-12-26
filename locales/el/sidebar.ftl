@@ -64,7 +64,7 @@ sidebar-hide-folders-inside = Απόκρυψη των φακέλων που πε
 ## The sample mailbox's Split Inbox and labels
 
 sidebar-demo-team = Ομάδα
-sidebar-demo-calendar = Ημερολόγιο
+sidebar-demo-calendar = Προσκλήσεις
 sidebar-demo-newsletters = Ενημερωτικά δελτία
 sidebar-demo-other = Άλλα
 sidebar-demo-product = Προϊόν

@@ -56,7 +56,7 @@ sidebar-hide-folders-inside = A benne lévő mappák elrejtése
 ## The sample mailbox's Split Inbox and labels
 
 sidebar-demo-team = Csapat
-sidebar-demo-calendar = Naptár
+sidebar-demo-calendar = Meghívók
 sidebar-demo-newsletters = Hírlevelek
 sidebar-demo-other = Egyéb
 sidebar-demo-product = Termék

@@ -4,6 +4,7 @@ keyboard-tab-triage = Smista
 keyboard-tab-write = Scrivi
 keyboard-tab-compose = Componi
 keyboard-tab-window = Finestra
+keyboard-tab-calendar = Calendario
 keyboard-next-thread = Conversazione successiva / precedente
 keyboard-sidebar = Vai alla barra laterale
 keyboard-first-thread = Prima / ultima conversazione
@@ -61,3 +62,15 @@ keyboard-then = poi
 # An action with no key set.
 keyboard-no-key = nessun tasto
 keyboard-right-click = Clic destro
+
+# The calendar's tab.
+keyboard-calendar = Apri il calendario, torna alla posta
+keyboard-calendar-beside = La tua giornata, accanto alla posta
+keyboard-calendar-new = Nuovo evento
+keyboard-calendar-span = Giorno, settimana o mese
+keyboard-calendar-days = Giorni precedenti o successivi, oppure oggi
+keyboard-calendar-events = Evento successivo o precedente
+keyboard-calendar-answer = Rispondi a un invito: sì, forse o no
+keyboard-calendar-overlap = Risolvi una sovrapposizione
+keyboard-calendar-edit = Modifica, duplica, colora o elimina
+keyboard-calendar-spaces = Tutti gli spazi insieme

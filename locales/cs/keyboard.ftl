@@ -4,6 +4,7 @@ keyboard-tab-triage = Třídění
 keyboard-tab-write = Psaní
 keyboard-tab-compose = Nová zpráva
 keyboard-tab-window = Okno
+keyboard-tab-calendar = Kalendář
 keyboard-next-thread = Další / předchozí konverzace
 keyboard-sidebar = Přejít do postranního panelu
 keyboard-first-thread = První / poslední konverzace
@@ -61,3 +62,15 @@ keyboard-then = pak
 # An action with no key set.
 keyboard-no-key = bez klávesy
 keyboard-right-click = Kliknutí pravým
+
+# The calendar's tab.
+keyboard-calendar = Otevřít kalendář / zpět na poštu
+keyboard-calendar-beside = Tvůj den vedle pošty
+keyboard-calendar-new = Nová událost
+keyboard-calendar-span = Den, týden nebo měsíc
+keyboard-calendar-days = Předchozí dny, další dny nebo dnešek
+keyboard-calendar-events = Další nebo předchozí událost
+keyboard-calendar-answer = Odpovědět na pozvánku: ano, možná nebo ne
+keyboard-calendar-overlap = Vyřešit kolizi termínů
+keyboard-calendar-edit = Upravit, duplikovat, obarvit nebo smazat
+keyboard-calendar-spaces = Všechny prostory najednou

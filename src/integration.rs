@@ -32,6 +32,11 @@ pub enum Event {
         thread: String,
         action: NoteAction,
     },
+    /// An answer to the notification of a meeting (`notify::show_meeting`).
+    Meeting {
+        id: String,
+        action: MeetingAction,
+    },
     /// Quitting was put off: it would lose something (see `quitting`).
     QuitPutOff,
     Woke,
@@ -74,6 +79,13 @@ pub enum Event {
     /// An assistant asks to make or delete a filter: Nimbra shows it and asks the user.
     #[cfg_attr(test, allow(dead_code))]
     McpFilter(Box<crate::mcp::FilterAsked>),
+    /// The assistants' server asks what is known of the calendars.
+    #[cfg_attr(test, allow(dead_code))]
+    McpCalendars(oneshot::Sender<crate::app::calendar::assistants::Desk>),
+    /// An assistant asks to add, change, delete or answer an event: Nimbra shows it and asks
+    /// the user.
+    #[cfg_attr(test, allow(dead_code))]
+    McpEventAsked(Box<crate::app::calendar::assistants::EventAsked>),
     /// An assistant connected, or its connection ended.
     McpConnected {
         client: String,
@@ -90,6 +102,15 @@ pub enum NoteAction {
     Archive,
     MarkRead,
     Trash,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub enum MeetingAction {
+    /// Its card, on the calendar.
+    Open,
+    /// The call, in the background: the browser comes forward, not Nimbra.
+    Join,
 }
 
 impl NoteAction {

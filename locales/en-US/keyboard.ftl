@@ -4,6 +4,7 @@ keyboard-tab-triage = Triage
 keyboard-tab-write = Write
 keyboard-tab-compose = Compose
 keyboard-tab-window = Window
+keyboard-tab-calendar = Calendar
 keyboard-next-thread = Next / previous conversation
 keyboard-sidebar = Move to the sidebar
 keyboard-first-thread = First / last conversation
@@ -61,3 +62,15 @@ keyboard-then = then
 # An action with no key set.
 keyboard-no-key = no key
 keyboard-right-click = Right-click
+
+# The calendar's tab.
+keyboard-calendar = Open the calendar, back to the mail
+keyboard-calendar-beside = Your day, beside the mail
+keyboard-calendar-new = New event
+keyboard-calendar-span = Day, week or month
+keyboard-calendar-days = The days before, after, or today
+keyboard-calendar-events = Next or previous event
+keyboard-calendar-answer = Answer an invitation: yes, maybe or no
+keyboard-calendar-overlap = Solve an overlap
+keyboard-calendar-edit = Edit, duplicate, color or delete the event
+keyboard-calendar-spaces = Every Space at once

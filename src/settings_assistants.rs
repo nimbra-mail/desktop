@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::a11y::{live_of, spoken_join, spoken_lines, spoken_sentences};
-use crate::mcp::access::{self, Access, Entry, Level, Outcome};
+use crate::mcp::access::{self, Access, CalendarLevel, Entry, Level, Outcome};
 use crate::mcp::connect::{self, App as ConnectApp};
 use crate::mcp::local::Files;
 use gpui::Role;
@@ -58,6 +58,28 @@ const LEVEL_IDS: [&str; 16] = [
     "mcp-level-14",
     "mcp-level-15",
 ];
+
+/// The same for a calendar.
+const CALENDAR_LEVELS: [CalendarLevel; 4] = [
+    CalendarLevel::Off,
+    CalendarLevel::Busy,
+    CalendarLevel::Read,
+    CalendarLevel::Change,
+];
+
+/// The id of a calendar's choice. Ids are static, and there is no telling how many calendars
+/// someone has: each is made once, for the place it is at.
+pub(super) fn calendar_choice_id(at: usize) -> &'static str {
+    static IDS: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
+    let mut ids = IDS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    while ids.len() <= at {
+        let id = format!("mcp-calendar-{}", ids.len());
+        ids.push(Box::leak(id.into_boxed_str()));
+    }
+    ids[at]
+}
 
 /// The latest activity on the section itself; the rest is on its page.
 const LATEST_ENTRIES: usize = 3;
@@ -183,6 +205,7 @@ impl SettingsWindow {
         )
         .label();
         out.push(group(t, Some(&title), rows));
+        out.extend(self.calendar_groups(t, cx));
         out.push(self.files_group(t, cx));
         if let Some(clients) = self.clients_group(t, cx) {
             out.push(clients);
@@ -190,6 +213,100 @@ impl SettingsWindow {
         out.push(self.activity_group(t, cx));
         out.push(self.assistant_facts(t));
         out
+    }
+
+    /// What each calendar allows, a group for each account that has some, as the mail
+    /// accounts above.
+    fn calendar_groups(&self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let Some(state) = &self.assistants else {
+            return Vec::new();
+        };
+        let title = setting!(
+            Assistants,
+            "mcp-calendars",
+            "settings-assistants-calendars",
+            keywords = [
+                "permissions",
+                "access",
+                "calendar",
+                "events",
+                "busy",
+                "read",
+                "change"
+            ],
+            target_id = |_| "mcp-on".into()
+        )
+        .label();
+        let labels = [
+            t!("settings-assistants-off"),
+            t!("settings-assistants-calendar-busy"),
+            t!("settings-assistants-read"),
+            t!("settings-assistants-calendar-change"),
+        ];
+        let accounts = self.owner.read(cx).calendars_for_assistants();
+        let mut at = 0;
+        let mut groups = Vec::new();
+        for (account, calendars) in accounts {
+            let mut rows = Vec::new();
+            for calendar in calendars {
+                let level = state.access.calendar_level(&calendar.key);
+                // One that takes no change does not offer it.
+                let offered = match calendar.takes_changes || level == CalendarLevel::Change {
+                    true => 4,
+                    false => 3,
+                };
+                let options: Vec<&str> = labels[..offered].iter().map(|l| l.as_ref()).collect();
+                let selected = CALENDAR_LEVELS.iter().position(|l| *l == level);
+                let key = calendar.key.clone();
+                let choice = self.choice_with(
+                    t,
+                    calendar_choice_id(at),
+                    "",
+                    &options,
+                    selected.unwrap_or(0),
+                    cx,
+                    move |this, i, cx| this.set_calendar_level(key.clone(), CALENDAR_LEVELS[i], cx),
+                );
+                // Named for a screen reader by its calendar and account, as a level is above.
+                let detail = calendar_detail(level);
+                let choice = div()
+                    .id(("mcp-calendar-group", at))
+                    .role(Role::Group)
+                    .aria_label(spoken_join([calendar.name.as_str(), account.as_str()]))
+                    .aria_description(detail.clone())
+                    .child(choice);
+                rows.push(stacked_row(t, &calendar.name, &detail, choice));
+                at += 1;
+            }
+            groups.push(group(t, Some(&format!("{title} · {account}")), rows));
+        }
+        groups
+    }
+
+    fn set_calendar_level(
+        &mut self,
+        calendar: String,
+        level: CalendarLevel,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(state) = &mut self.assistants {
+            state.access.set_calendar(calendar.clone(), level);
+            cx.notify();
+        }
+        // From now on, for what an assistant is waiting for too.
+        access::choose_calendars([(calendar, level)]);
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move { access::change(|_| {}) })
+                .await;
+            this.update(cx, |this, cx| {
+                let said = result.err().map(|e| SharedString::from(format!("{e:#}")));
+                this.reload_assistants(said, cx);
+            })
+            .ok();
+        })
+        .detach();
     }
 
     fn load_assistants(&mut self, cx: &mut Context<Self>) {
@@ -201,7 +318,7 @@ impl SettingsWindow {
         let screen = std::env::var("NIMBRA_SCREEN").unwrap_or_default();
         if matches!(
             screen.as_str(),
-            "settings-assistants" | "settings-assistants-files"
+            "settings-assistants" | "settings-assistants-files" | "settings-assistants-calendars"
         ) {
             let accounts: Vec<String> = self
                 .owner
@@ -212,6 +329,10 @@ impl SettingsWindow {
                 .map(|a| a.id.clone())
                 .collect();
             self.assistants = Some(sample(&accounts, screen == "settings-assistants-files"));
+            // Down to the calendars.
+            if screen == "settings-assistants-calendars" {
+                self.focus_setting(calendar_choice_id(3), cx);
+            }
             return;
         }
         cx.spawn(async move |this, cx| {
@@ -906,6 +1027,16 @@ fn level_detail(level: Level) -> String {
     .to_string()
 }
 
+fn calendar_detail(level: CalendarLevel) -> String {
+    match level {
+        CalendarLevel::Off => t!("settings-assistants-calendar-off-detail"),
+        CalendarLevel::Busy => t!("settings-assistants-calendar-busy-detail"),
+        CalendarLevel::Read => t!("settings-assistants-calendar-read-detail"),
+        CalendarLevel::Change => t!("settings-assistants-calendar-change-detail"),
+    }
+    .to_string()
+}
+
 /// Blocking: the switch, the store (the keychain may ask), the apps' settings files.
 /// A row for an assistant set up with a command: its name and what to do, then the command
 /// itself on one line in a well, with the button that copies it.
@@ -1054,13 +1185,14 @@ fn activity_row(t: &Theme, entry: &Entry, full: bool) -> AnyElement {
 }
 
 /// What an entry touched, without the ids of threads, messages and drafts (long runs of
-/// letters and digits no one reads): the recipients, a search, a mailbox stay.
+/// letters and digits no one reads): the recipients, a search, a mailbox, a day stay.
 fn readable(detail: &str) -> String {
     let id = |word: &str| {
         let word = word.trim_matches([',', ';']);
         word.len() >= 10
             && !word.contains(['@', ':', '.'])
             && word.chars().any(|c| c.is_ascii_digit())
+            && word.parse::<chrono::NaiveDate>().is_err()
             && word
                 .chars()
                 .all(|c| c.is_ascii_alphanumeric() || "-_".contains(c))
@@ -1095,6 +1227,16 @@ fn did(name: &str, tool: &str) -> String {
         // Only the user's yes adds or deletes one.
         "create_filter" => t!("settings-assistants-did-add-filter", name = name),
         "delete_filter" => t!("settings-assistants-did-delete-filter", name = name),
+        "list_calendars" => t!("settings-assistants-did-calendars", name = name),
+        "list_events" => t!("settings-assistants-did-events", name = name),
+        "search_events" => t!("settings-assistants-did-search-events", name = name),
+        "read_event" => t!("settings-assistants-did-read-event", name = name),
+        "find_free_times" => t!("settings-assistants-did-free", name = name),
+        // Only the user's yes does any of these.
+        "create_event" => t!("settings-assistants-did-add-event", name = name),
+        "update_event" => t!("settings-assistants-did-change-event", name = name),
+        "delete_event" => t!("settings-assistants-did-delete-event", name = name),
+        "answer_invitation" => t!("settings-assistants-did-answer", name = name),
         _ => return format!("{name} · {tool}"),
     };
     said.to_string()
@@ -1130,6 +1272,9 @@ fn sample(accounts: &[String], any_file: bool) -> Assistants {
     }
     for (account, level) in accounts.iter().zip([Level::Send, Level::Read]) {
         access.levels.insert(account.clone(), level);
+    }
+    for (calendar, level) in crate::app::calendar::assistants::sample_levels() {
+        access.set_calendar(calendar, level);
     }
     access.clients.push(access::Client {
         name: "Claude".into(),
@@ -1175,6 +1320,10 @@ mod tests {
         );
         assert_eq!(readable("18c2f0a9b7e4d311, 18c2f0a9b7e4d312"), "");
         assert_eq!(readable("inbox"), "inbox");
+        assert_eq!(
+            readable("Team, 2026-12-22, all, guests: 2"),
+            "Team, 2026-12-22, all, guests: 2"
+        );
         assert_eq!(readable("from:bo invoice 2026"), "from:bo invoice 2026");
     }
 }

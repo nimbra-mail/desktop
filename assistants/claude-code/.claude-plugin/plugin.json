@@ -1,10 +1,10 @@
 {
   "name": "nimbra",
   "version": "1.0.0",
-  "description": "Search, read and draft email in Nimbra from Claude Code. Nimbra must be installed; it asks before anything is sent.",
+  "description": "Search, read and draft email in Nimbra from Claude Code, and use its calendar. Nimbra must be installed; it asks before anything is sent or changed in the calendar.",
   "author": { "name": "Nimbra", "url": "https://nimbra.me" },
   "homepage": "https://nimbra.me",
   "repository": "https://github.com/nimbra-mail/desktop",
   "license": "GPL-3.0-or-later",
-  "keywords": ["email", "mail", "gmail", "outlook", "imap"]
+  "keywords": ["email", "mail", "gmail", "outlook", "imap", "calendar"]
 }

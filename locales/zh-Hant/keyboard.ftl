@@ -4,6 +4,7 @@ keyboard-tab-triage = 分類處理
 keyboard-tab-write = 撰寫
 keyboard-tab-compose = 撰寫視窗
 keyboard-tab-window = 視窗
+keyboard-tab-calendar = 行事曆
 keyboard-next-thread = 下一個／上一個對話
 keyboard-sidebar = 移到側邊欄
 keyboard-first-thread = 第一個／最後一個對話
@@ -61,3 +62,15 @@ keyboard-then = 然後
 # An action with no key set.
 keyboard-no-key = 無按鍵
 keyboard-right-click = 按右鍵
+
+# The calendar's tab.
+keyboard-calendar = 打開行事曆／返回郵件
+keyboard-calendar-beside = 在郵件旁邊顯示當天行程
+keyboard-calendar-new = 新增行程
+keyboard-calendar-span = 日、週或月
+keyboard-calendar-days = 之前／之後的日期，或今天
+keyboard-calendar-events = 下一個／上一個行程
+keyboard-calendar-answer = 回覆邀請：參加、不確定或不參加
+keyboard-calendar-overlap = 解決行程衝突
+keyboard-calendar-edit = 編輯、複製、變更顏色或刪除行程
+keyboard-calendar-spaces = 同時顯示所有空間

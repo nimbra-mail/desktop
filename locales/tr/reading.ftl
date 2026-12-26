@@ -69,6 +69,7 @@ reading-copy-code = Kodu kopyala
 reading-quick-look = Hızlı Bakış
 reading-show-in-folder = Klasörde Göster
 reading-add-to-calendar = Takvime ekle
+reading-several-events = Bu dosyada { $n } etkinlik var. Her birini konuşmanın üstündeki kartından ekleyin.
 reading-event-all-day = Tüm gün
 reading-event-range = { $start } – { $end }
 reading-event-cancelled = İptal edildi

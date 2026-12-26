@@ -18,7 +18,7 @@ use std::rc::Rc;
 use gpui::{
     App, Bounds, Div, ElementId, FocusHandle, InteractiveElement, IntoElement, KeyBinding,
     ParentElement, Pixels, ScrollHandle, Stateful, StatefulInteractiveElement, Styled, Window,
-    actions, canvas, px,
+    actions, canvas, prelude::FluentBuilder, px,
 };
 
 actions!(
@@ -361,12 +361,14 @@ fn keep_focus(_: &gpui::MouseDownEvent, window: &mut Window, cx: &mut App) {
 /// A link in a paragraph, as a stop of its own: a node with no look laid where the link is
 /// (from the last drawing), taking the keys, followed by Return through `open` (what a click
 /// on it runs), and with the ring round the link's words once the keyboard is on it.
-/// `range` is the link's in `layout`, the paragraph's text.
+/// `range` is the link's in `layout`, the paragraph's text. `to`: where it goes, for a screen
+/// reader, when its words can say another thing.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn link_stop(
     scope: &Scope,
     id: ElementId,
     label: gpui::SharedString,
+    to: Option<gpui::SharedString>,
     range: std::ops::Range<usize>,
     layout: gpui::TextLayout,
     open: Pressed,
@@ -411,6 +413,7 @@ pub(crate) fn link_stop(
                 .id(id)
                 .role(gpui::Role::Link)
                 .aria_label(label)
+                .when_some(to, |d, to| d.aria_description(to))
                 .absolute()
                 .left(at.origin.x)
                 .top(at.origin.y)

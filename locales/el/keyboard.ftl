@@ -4,6 +4,7 @@ keyboard-tab-triage = Διαλογή
 keyboard-tab-write = Γραφή
 keyboard-tab-compose = Σύνταξη
 keyboard-tab-window = Παράθυρο
+keyboard-tab-calendar = Ημερολόγιο
 keyboard-next-thread = Επόμενη / προηγούμενη συζήτηση
 keyboard-sidebar = Μετάβαση στην πλαϊνή στήλη
 keyboard-first-thread = Πρώτη / τελευταία συζήτηση
@@ -61,3 +62,15 @@ keyboard-then = και μετά
 # An action with no key set.
 keyboard-no-key = χωρίς πλήκτρο
 keyboard-right-click = Δεξί κλικ
+
+# The calendar's tab.
+keyboard-calendar = Άνοιγμα του ημερολογίου, επιστροφή στην αλληλογραφία
+keyboard-calendar-beside = Η ημέρα σας, δίπλα στην αλληλογραφία
+keyboard-calendar-new = Νέο συμβάν
+keyboard-calendar-span = Ημέρα, εβδομάδα ή μήνας
+keyboard-calendar-days = Οι προηγούμενες ή οι επόμενες ημέρες, ή σήμερα
+keyboard-calendar-events = Επόμενο ή προηγούμενο συμβάν
+keyboard-calendar-answer = Απάντηση σε πρόσκληση: ναι, ίσως ή όχι
+keyboard-calendar-overlap = Επίλυση επικάλυψης
+keyboard-calendar-edit = Επεξεργασία, αντίγραφο, χρώμα, διαγραφή
+keyboard-calendar-spaces = Όλοι οι χώροι μαζί

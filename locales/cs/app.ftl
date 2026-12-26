@@ -89,7 +89,7 @@ app-delete-forever-body = Ze serveru se smažou natrvalo. Tuto akci nelze vráti
 app-delete-forever = Smazat navždy
 # An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
 app-allow-assistant-title = Povolit aplikaci { $name }?
-app-allow-assistant-body = Aplikace { $name } chce používat asistentské nástroje Nimbry. Dostane se jen k účtům, které zapneš v Nastavení › Asistenti MCP, a Nimbra se tě zeptá, než se cokoli odešle. Pošta, kterou přečte, putuje k poskytovateli daného asistenta.
+app-allow-assistant-body = Aplikace { $name } chce používat asistentské nástroje Nimbry. Dostane se jen k účtům a kalendářům, které zapneš v Nastavení › Asistenti MCP, a Nimbra se tě zeptá, než se cokoli odešle nebo se změní událost. Pošta a události, které přečte, putují k poskytovateli daného asistenta.
 app-allow-assistant = Povolit
 # An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
 app-assistant-send-title = Odeslat zprávu od asistenta { $name }?

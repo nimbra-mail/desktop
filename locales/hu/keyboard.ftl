@@ -4,6 +4,7 @@ keyboard-tab-triage = Rendezés
 keyboard-tab-write = Írás
 keyboard-tab-compose = Szerkesztő
 keyboard-tab-window = Ablak
+keyboard-tab-calendar = Naptár
 keyboard-next-thread = Következő / előző beszélgetés
 keyboard-sidebar = Ugrás az oldalsávra
 keyboard-first-thread = Első / utolsó beszélgetés
@@ -61,3 +62,15 @@ keyboard-then = majd
 # An action with no key set.
 keyboard-no-key = nincs billentyű
 keyboard-right-click = Jobb kattintás
+
+# The calendar's tab.
+keyboard-calendar = Naptár megnyitása, vissza a levelekhez
+keyboard-calendar-beside = Az Ön napja a levelek mellett
+keyboard-calendar-new = Új esemény
+keyboard-calendar-span = Nap, hét vagy hónap
+keyboard-calendar-days = Az előző vagy következő napok, vagy a mai nap
+keyboard-calendar-events = Következő vagy előző esemény
+keyboard-calendar-answer = Válasz egy meghívóra: igen, talán vagy nem
+keyboard-calendar-overlap = Ütközés megoldása
+keyboard-calendar-edit = Szerkesztés, duplikálás, színezés, törlés
+keyboard-calendar-spaces = Az összes tér egyszerre

@@ -56,7 +56,7 @@ sidebar-hide-folders-inside = İçindeki klasörleri gizle
 ## The sample mailbox's Split Inbox and labels
 
 sidebar-demo-team = Ekip
-sidebar-demo-calendar = Takvim
+sidebar-demo-calendar = Davetler
 sidebar-demo-newsletters = Bültenler
 sidebar-demo-other = Diğer
 sidebar-demo-product = Ürün

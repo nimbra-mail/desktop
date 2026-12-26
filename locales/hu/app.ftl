@@ -79,7 +79,7 @@ app-delete-forever-body = Véglegesen törlődnek a szerverről. Ez nem vonható
 app-delete-forever = Végleges törlés
 # An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
 app-allow-assistant-title = { $name } engedélyezése?
-app-allow-assistant-body = { $name } használni szeretné a Nimbra asszisztenseszközeit. Csak azokat a fiókokat érheti el, amelyeket a Beállítások › Asszisztensek MCP részben bekapcsol, és a Nimbra minden küldés előtt megkérdezi Önt. Az általa elolvasott levelek az asszisztens szolgáltatójához kerülnek.
+app-allow-assistant-body = { $name } használni szeretné a Nimbra asszisztenseszközeit. Csak azokat a fiókokat és naptárakat érheti el, amelyeket a Beállítások › Asszisztensek MCP részben bekapcsol, és a Nimbra minden küldés és eseménymódosítás előtt megkérdezi Önt. Az általa elolvasott levelek és események az asszisztens szolgáltatójához kerülnek.
 app-allow-assistant = Engedélyezés
 # An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
 app-assistant-send-title = Küldés { $name } nevében?

@@ -79,7 +79,7 @@ app-delete-forever-body = De raderas från servern för gott. Det går inte att 
 app-delete-forever = Radera för alltid
 # An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
 app-allow-assistant-title = Tillåt { $name }?
-app-allow-assistant-body = { $name } vill använda Nimbras assistentverktyg. Den når bara de konton du slår på i Inställningar › Assistenter MCP, och Nimbra frågar dig innan något skickas. E-post som den läser går till assistentens leverantör.
+app-allow-assistant-body = { $name } vill använda Nimbras assistentverktyg. Den når bara de konton och kalendrar du slår på i Inställningar › Assistenter MCP, och Nimbra frågar dig innan något skickas eller en händelse ändras. E-post och händelser som den läser går till assistentens leverantör.
 app-allow-assistant = Tillåt
 # An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
 app-assistant-send-title = Skicka åt { $name }?

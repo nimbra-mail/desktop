@@ -184,6 +184,15 @@ use list::*;
 
 #[path = "note_card.rs"]
 mod note_card;
+// The calendar: a page of the window, and a day beside the mail.
+#[path = "calendar/mod.rs"]
+pub(crate) mod calendar;
+use calendar::MailEnd;
+pub(crate) use calendar::{
+    ALL_SPACES_KEY, ANYWHERE as ON_THE_CALENDAR, key_bindings as calendar_key_bindings,
+    page_bindings as calendar_page_bindings, page_keys as calendar_page_keys,
+};
+pub(crate) use calendar::{NewEvent, OpenCalendar, ToggleDayPanel};
 
 // Spaces: groups of accounts, and switching between them (`spaces.rs`).
 #[path = "space_menu.rs"]
@@ -487,6 +496,10 @@ pub enum NoticeAction {
     ChooseSent(String),
     /// Brings back a conversation's note just deleted.
     RestoreNote(ThreadKey, crate::notes::Note),
+    /// Opens the event that could not be saved again, as it was written (`calendar`).
+    WriteEvent,
+    /// Signs in again to this calendar account, to allow what it was refused (`calendar`).
+    AllowCalendars(String),
     /// Checks for mail again (accounts whose servers did not answer).
     CheckAgain,
     /// Signs in again to this account, which is not the one shown.
@@ -498,12 +511,15 @@ impl NoticeAction {
     pub fn label(&self) -> SharedString {
         match self {
             NoticeAction::ViewScheduled => t!("app-notice-view"),
-            NoticeAction::SignInToSend(_) | NoticeAction::SignInAgain(_) => {
+            NoticeAction::SignInToSend(_)
+            | NoticeAction::SignInAgain(_)
+            | NoticeAction::AllowCalendars(_) => {
                 t!("settings-account-sign-in-again")
             }
             NoticeAction::CheckAgain => t!("app-status-try-again"),
             NoticeAction::ChooseSent(_) => t!("sending-choose-sent"),
             NoticeAction::RestoreNote(..) => t!("actions-menu-undo"),
+            NoticeAction::WriteEvent => t!("calendar-open-again"),
         }
     }
 }
@@ -542,8 +558,13 @@ enum Ask {
     /// Make or delete a filter an assistant asks for (`mcp`), shown whole: only this yes
     /// does it.
     FilterForAssistant(Arc<AssistantFilter>),
+    /// Add, change, delete or answer an event an assistant asks about (`mcp`), shown whole:
+    /// only this yes does it.
+    EventForAssistant(Arc<calendar::AssistantEvent>),
     /// Delete a Space, by id: its accounts move to the first Space left (`spaces.rs`).
     DeleteSpace(String),
+    /// Delete a whole calendar, with its events (`calendar`).
+    DeleteCalendar(Box<nimbra_core::calendar::Calendar>),
 }
 
 /// An assistant's name as people know it: MCP clients name themselves in lower case
@@ -614,6 +635,15 @@ impl<T> Answer<T> {
         if let Some(sender) = sender {
             let _ = sender.send(yes);
         }
+    }
+
+    /// The assistant still waits for it: it has not hung up, nor given up.
+    pub(crate) fn is_waited_for(&self) -> bool {
+        let sender = self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        sender.as_ref().is_some_and(|sender| !sender.is_canceled())
     }
 }
 
@@ -890,9 +920,14 @@ impl Source {
 /// them out of sight, with nothing to say the text goes on. A line of only characters no one
 /// sees is blank too.
 fn assistant_send_text(draft: &mail::Draft) -> String {
+    without_gaps(&mail::Outgoing::from(draft).body)
+}
+
+/// `body` with blank lines in a row made one: nothing under them is out of sight.
+fn without_gaps(body: &str) -> String {
     let mut text = String::new();
     let mut blank = false;
-    for line in mail::Outgoing::from(draft).body.lines() {
+    for line in body.lines() {
         if crate::mcp::text::clean(line).trim().is_empty() {
             blank = !text.is_empty();
             continue;
@@ -2215,6 +2250,8 @@ pub struct Nimbra {
     /// The message list: shown or hidden, its width, and an in-progress resize
     /// (mouse x at the start, width at the start).
     list_open: bool,
+    /// It was hidden by hand when an event beside the day took its room: it stays so after.
+    list_kept_hidden: bool,
     list_width: f32,
     /// No split and row density (`list_look.rs`).
     look: crate::list_look::ListLook,
@@ -2224,6 +2261,7 @@ pub struct Nimbra {
     swipes: crate::swipe::Swipes,
     /// The desktop's own sidebar preferences (`sidebar_prefs`).
     pub(super) sidebar_prefs: crate::sidebar_prefs::SidebarPrefs,
+    calendar: calendar::CalendarState,
     swiping: swiping::Swiping,
     list_grab: Option<(f32, f32)>,
     /// Dragging the sidebar's right edge: where the pointer started, and the width then.
@@ -3017,11 +3055,13 @@ impl Nimbra {
             recent_moves: Vec::new(),
             dark: std::env::var("NIMBRA_THEME").as_deref() != Ok("light"),
             list_open: std::env::var("NIMBRA_LIST").as_deref() != Ok("closed"),
+            list_kept_hidden: false,
             list_width,
             look: crate::list_look::load(),
             composer_place: crate::composer_place::load(),
             swipes: crate::swipe::load(),
             sidebar_prefs: crate::sidebar_prefs::load(),
+            calendar: calendar::CalendarState::new(demo),
             swiping: Default::default(),
             list_grab: None,
             sidebar_grab: None,
@@ -3376,6 +3416,12 @@ impl Nimbra {
         // NIMBRA_SCREEN=settings (or settings-<section>, see `settings_window::SCREENS`)
         // opens the Settings window on that section (screenshots). settings-account opens
         // it on Add account, settings-remove asks to remove an account.
+        // NIMBRA_SCREEN=settings-calendar-failed: a sign-in to a calendar that did not work.
+        if screen == "settings-calendar-failed" {
+            let service = nimbra_core::calendar::Service::Google;
+            let words = t!("calendar-connect-unticked", service = service.name());
+            this.say_not_connected(service, words);
+        }
         // The Space shown's item in the switcher in view, as it first draws.
         if this.spaces_shown() {
             this.space_band_scroll.reveal(this.space_index());
@@ -3543,6 +3589,8 @@ impl Nimbra {
         this.watch_other_accounts(cx);
         this.watch_upkeep(cx);
         this.watch_system(cx);
+        this.start_calendar(cx);
+        this.show_calendar_screen(&screen, cx);
         // Every way out: ⌘Q, the Dock, logging out.
         cx.on_app_quit(|this, cx| {
             this.finish_before_quit(cx);
@@ -3661,6 +3709,7 @@ impl Nimbra {
         self.account_sheet_over_main()
             || self.confirm.is_some()
             || self.new_label.is_some()
+            || self.calendar_sheet_open()
             || self.space_sheet_here()
             || self.news.is_some()
             || self.raw_source_over_main()
@@ -3807,6 +3856,7 @@ impl Nimbra {
                     t!("spaces-delete-confirm"),
                 )
             }
+            Some(Ask::DeleteCalendar(calendar)) => self.delete_calendar_words(calendar),
             Some(Ask::EmptyBin(bin, accounts)) => {
                 let bin = match bin {
                     mail::Bin::Spam => "spam",
@@ -3901,6 +3951,7 @@ impl Nimbra {
                     )
                 }
             }
+            Some(Ask::EventForAssistant(asked)) => asked.words(),
             None => (
                 SharedString::default(),
                 SharedString::default(),
@@ -3923,6 +3974,7 @@ impl Nimbra {
             Some(Ask::FilterForAssistant(asked)) => {
                 Some(assistant_filter_details(t, asked).into_any_element())
             }
+            Some(Ask::EventForAssistant(asked)) => Some(self.event_for_assistant(t, asked)),
             _ => None,
         };
         let none_picked = matches!(
@@ -3935,7 +3987,8 @@ impl Nimbra {
         let can_edit = sending && self.compose.is_none();
         // Nor is making a filter.
         let primary = sending
-            || matches!(&self.confirm, Some(Ask::FilterForAssistant(asked)) if !asked.delete);
+            || matches!(&self.confirm, Some(Ask::FilterForAssistant(asked)) if !asked.delete)
+            || matches!(&self.confirm, Some(Ask::EventForAssistant(asked)) if !asked.deletes());
         div()
             .id("confirm-scrim")
             .absolute()
@@ -4054,6 +4107,7 @@ impl Nimbra {
             Some(Ask::DeleteForever(ids)) => self.delete_forever(ids, cx),
             Some(Ask::GrantFullAccess(granted)) => self.grant_full_access(granted, cx),
             Some(Ask::DeleteSpace(id)) => self.delete_space(&id, cx),
+            Some(Ask::DeleteCalendar(calendar)) => self.delete_whole_calendar(*calendar, cx),
             Some(Ask::EmptyBin(bin, accounts)) => self.empty_bin(bin, accounts, cx),
             Some(Ask::DeleteLabel(id, _)) => self.delete_label(id, cx),
             Some(Ask::DeleteEveryLabel(_, accounts)) => {
@@ -4066,6 +4120,7 @@ impl Nimbra {
             Some(Ask::AllowAssistant(_, answer)) => answer.give(true),
             Some(Ask::SendForAssistant(send)) => self.send_for_assistant(send, cx),
             Some(Ask::FilterForAssistant(asked)) => asked.answer.give(true),
+            Some(Ask::EventForAssistant(asked)) => self.yes_for_assistant(asked, cx),
             None => {}
         }
         cx.notify();
@@ -4929,7 +4984,7 @@ impl Nimbra {
             if rows.get(self.sidebar_cursor) == Some(&SidebarRow::Spaces)
                 && was != Some(SidebarRow::Spaces)
             {
-                self.space_cursor = self.space_index();
+                self.space_cursor = self.band_lit();
                 self.space_band_scroll.reveal(self.space_cursor);
             }
             self.reveal_cursor.set(true);
@@ -5014,6 +5069,7 @@ impl Nimbra {
             return;
         }
         self.leave_sidebar(cx);
+        self.close_calendar(cx);
         // Under All inboxes, to every account's: G then T goes to every account's Trash.
         let view = if self.every_mode() {
             View::every(view)
@@ -5051,14 +5107,18 @@ impl Nimbra {
     }
 
     fn can_go_back(&self) -> bool {
-        self.back.iter().any(|i| !self.done[*i])
+        self.on_calendar() || self.back.iter().any(|i| !self.done[*i])
     }
 
     fn can_go_forward(&self) -> bool {
-        self.forward.iter().any(|i| !self.done[*i])
+        !self.on_calendar() && self.forward.iter().any(|i| !self.done[*i])
     }
 
     fn go_back(&mut self, cx: &mut Context<Self>) {
+        // From the calendar, the mail is what was there before.
+        if self.on_calendar() {
+            return self.close_calendar(cx);
+        }
         // Skip threads that were marked done in the meantime.
         while let Some(i) = self.back.pop() {
             if !self.done[i] {
@@ -5072,6 +5132,9 @@ impl Nimbra {
     }
 
     fn go_forward(&mut self, cx: &mut Context<Self>) {
+        if self.on_calendar() {
+            return;
+        }
         while let Some(i) = self.forward.pop() {
             if !self.done[i] {
                 self.back.push(self.selected);
@@ -6023,12 +6086,14 @@ impl Nimbra {
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
         self.fit_panes(window, cx);
+        self.bring_plan_along();
         if self._stop_lost.is_none() {
             self._stop_lost = Some(cx.on_focus_lost(window, |this, window, cx| {
-                if window
-                    .focused(cx)
-                    .is_some_and(|f| this.reader_stops.owns(&f) || this.owns_note_field(&f, cx))
-                {
+                if window.focused(cx).is_some_and(|f| {
+                    this.reader_stops.owns(&f)
+                        || this.owns_note_field(&f, cx)
+                        || this.is_card_link(&f)
+                }) {
                     window.focus(&this.focus, cx);
                 }
             }));
@@ -6043,6 +6108,7 @@ impl Nimbra {
                     // Back from another device or Gmail on the web: a draft open here may
                     // have been sent or deleted there.
                     this.recheck_drafts(cx);
+                    this.start_calendar(cx);
                 }
             }));
             // After the first frame: nothing of it waits on the Keychain or Contacts.
@@ -6366,7 +6432,8 @@ impl Nimbra {
         if self.peek.moving() || self.sidebar_sliding() {
             window.request_animation_frame();
         }
-        let empty = !self.any_visible();
+        // The calendar is over whatever the mail shows.
+        let empty = !self.any_visible() && !self.on_calendar();
         // An inbox known to be empty, checked again: the sky, waiting.
         // Also while it opens to what was empty last time.
         let zero_waiting = empty && self.zero_while_loading();
@@ -6393,12 +6460,22 @@ impl Nimbra {
         div()
             .id("nimbra")
             .key_context(
-                if self.modal_open() || (self.naming_template() && !composing_elsewhere) {
+                // An event over the email leaves the mail's keys nothing to act on in sight.
+                if self.modal_open()
+                    || self.day_covers_mail()
+                    || (self.naming_template() && !composing_elsewhere)
+                {
                     crate::shortcuts::MODAL
                 } else if self.compose.is_some() && !composing_elsewhere {
                     "Composer"
+                } else if self.on_calendar() && self.pane == Pane::Sidebar {
+                    "Calendar Sidebar"
+                } else if self.on_calendar() {
+                    "Calendar"
                 } else if self.pane == Pane::Sidebar {
                     "Mail Sidebar"
+                } else if self.is_plan_on_screen() {
+                    calendar::ASKING
                 } else {
                     "Mail"
                 },
@@ -6427,11 +6504,14 @@ impl Nimbra {
             .on_action(cx.listener(|this, _: &FocusSidebar, _, cx| this.focus_sidebar(cx)))
             // The context menu, the Unread filter and the sidebar's order by key.
             .map(|d| keyboard_menus::on_keys(d, cx))
+            .map(|d| Self::on_calendar_keys(d, cx))
             // Tab: into the open conversation and through it (`reader_keys`).
             // The reading pane is drawn again for its ring (it is a cached view).
             .on_action(
                 cx.listener(|this, _: &reader_keys::IntoReader, window, cx| {
-                    if this.reader_stops.enter(true, window, cx) {
+                    if this.enter_card_links(window, cx) {
+                        cx.notify();
+                    } else if this.reader_stops.enter(true, window, cx) {
                         this.notify_reader(cx);
                     }
                 }),
@@ -6444,12 +6524,18 @@ impl Nimbra {
                 }),
             )
             .on_action(cx.listener(|this, _: &reader_keys::StopNext, window, cx| {
+                if this.step_card_links(true, window, cx) {
+                    return;
+                }
                 if !this.reader_stops.step(true, window, cx) {
                     window.focus(&this.focus, cx);
                 }
                 this.notify_reader(cx);
             }))
             .on_action(cx.listener(|this, _: &reader_keys::StopPrev, window, cx| {
+                if this.step_card_links(false, window, cx) {
+                    return;
+                }
                 if !this.reader_stops.step(false, window, cx) {
                     window.focus(&this.focus, cx);
                 }
@@ -6742,6 +6828,7 @@ impl Nimbra {
                 } else if this.compose.is_none() && this.close_reader_ai_card(cx) {
                 } else if this.new_label.is_some() {
                     this.close_new_label(cx);
+                } else if this.close_calendar_sheet(cx) {
                 } else if this.space_menu.is_some() {
                     this.close_space_menu(cx);
                 } else if this.home_menu.is_some() {
@@ -6752,6 +6839,8 @@ impl Nimbra {
                     this.close_news(cx);
                 } else if this.account_sheet_over_main() {
                     this.close_account_sheet(cx);
+                } else if this.dismiss_calendar(cx) {
+                    // What is open over the calendar, then its page.
                 } else if this.dismiss_notice(cx) {
                     // The notice at the bottom, before the panes (`menus::notices`).
                 } else if this.reader_stops.has_focus(window) {
@@ -6890,6 +6979,14 @@ impl Nimbra {
                     .when(afloat > 0., |d| d.bg(t.surface)),
             )
             .map(|d| match self.status {
+                _ if self.on_calendar() => d.child(
+                    div()
+                        .flex_1()
+                        .min_w(dp(0.))
+                        .h_full()
+                        .child(panes::embed(&panes.calendar)),
+                ),
+                _ if self.day_covers_mail() => d,
                 _ if self.in_empty_space() => {
                     d.child(self.empty_space(&t, viewport.0 - self.sidebar_width(0.), cx))
                 }
@@ -6916,6 +7013,7 @@ impl Nimbra {
                 Status::Loading => d.child(self.skeleton(&t, cx)),
                 _ => d.child(self.status_screen(&t, cx)),
             })
+            .children(self.day_panel_slot(&panes.day))
             .when(self.offline && !list_shown && place.is_none(), |d| {
                 // No list and no reload button to carry it.
                 d.child(
@@ -7088,6 +7186,8 @@ impl Nimbra {
             .when(self.new_label.is_some(), |d| {
                 d.child(self.new_label_view(&t, cx))
             })
+            .children(self.calendar_sheet_view(&t, cx))
+            .children(self.calendar_password_view(&t, cx))
             .when(self.space_sheet_here(), |d| {
                 d.child(self.space_sheet_view(&t, cx))
             })
@@ -7109,7 +7209,10 @@ impl Nimbra {
             .when(self.news.is_some(), |d| {
                 d.child(self.news_view(&t, viewport, cx))
             })
-            .when(self.finder_open, |d| d.child(self.finder_view(&t, cx)))
+            .when(self.finder_open, |d| match &self.calendar.search {
+                Some(search) => d.child(self.calendar_search_view(&t, search, cx)),
+                None => d.child(self.finder_view(&t, cx)),
+            })
             // On Linux the notices at the bottom are drawn here, over everything else
             // (`menus::NOTICES_IN_WINDOW`).
             .children(self.inline_notice_views(viewport))

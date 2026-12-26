@@ -79,7 +79,7 @@ app-delete-forever-body = Sunucudan kalıcı olarak silinirler. Bu işlem geri a
 app-delete-forever = Kalıcı olarak sil
 # An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
 app-allow-assistant-title = { $name } uygulamasına izin verilsin mi?
-app-allow-assistant-body = { $name }, Nimbra’nın asistan araçlarını kullanmak istiyor. Yalnızca Ayarlar › Asistanlar MCP bölümünde açtığınız hesaplara erişebilir ve bir şey gönderilmeden önce Nimbra size sorar. Okuduğu postalar o asistanın sağlayıcısına gider.
+app-allow-assistant-body = { $name }, Nimbra’nın asistan araçlarını kullanmak istiyor. Yalnızca Ayarlar › Asistanlar MCP bölümünde açtığınız hesaplara ve takvimlere erişebilir ve bir şey gönderilmeden veya bir etkinlik değiştirilmeden önce Nimbra size sorar. Okuduğu postalar ve etkinlikler o asistanın sağlayıcısına gider.
 app-allow-assistant = İzin ver
 # An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
 app-assistant-send-title = { $name } adına gönderilsin mi?

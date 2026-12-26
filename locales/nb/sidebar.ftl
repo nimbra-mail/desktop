@@ -64,7 +64,7 @@ sidebar-hide-folders-inside = Skjul mapper inni
 ## The sample mailbox's Split Inbox and labels
 
 sidebar-demo-team = Team
-sidebar-demo-calendar = Kalender
+sidebar-demo-calendar = Invitasjoner
 sidebar-demo-newsletters = Nyhetsbrev
 sidebar-demo-other = Annet
 sidebar-demo-product = Produkt

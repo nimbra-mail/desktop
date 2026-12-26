@@ -909,6 +909,23 @@ pub enum ButtonKind {
 /// A text button. Its words are drawn, not read out: give it an id and the same words for
 /// screen readers, `.id("save").a11y_button(label)` (`a11y::Accessible`).
 pub fn button(t: &Theme, kind: ButtonKind, label: &str, key: Option<&str>) -> Div {
+    button_around(t, kind, label.to_string(), key)
+}
+
+/// `button`, for words of any length: on two lines where there is no room for one, and cut
+/// after that, instead of running out of it.
+pub fn button_wrapping(t: &Theme, kind: ButtonKind, label: &str, key: Option<&str>) -> Div {
+    let words = div()
+        .min_w(dp(0.))
+        .text_ellipsis()
+        .line_clamp(2)
+        .child(label.to_string());
+    button_around(t, kind, words, key)
+        .max_w_full()
+        .min_w(dp(0.))
+}
+
+fn button_around(t: &Theme, kind: ButtonKind, words: impl IntoElement, key: Option<&str>) -> Div {
     let base = div()
         .flex()
         .flex_none()
@@ -929,7 +946,7 @@ pub fn button(t: &Theme, kind: ButtonKind, label: &str, key: Option<&str>) -> Di
             // Deeper on hover, eased in and out by `glow`.
             .bg(primary_fill(0.))
             .text_color(crate::theme::primary_words())
-            .child(label.to_string())
+            .child(words)
             .children(key.map(|k| {
                 div()
                     .px(dp(5.))
@@ -944,12 +961,12 @@ pub fn button(t: &Theme, kind: ButtonKind, label: &str, key: Option<&str>) -> Di
             .border_color(edge)
             .hover(move |s| s.bg(selected).border_color(edge))
             .text_color(t.text)
-            .child(label.to_string())
+            .child(words)
             .children(key.map(|k| kbd(t, k))),
         ButtonKind::Ghost => base
             .hover(move |s| s.bg(hover))
             .text_color(t.text)
-            .child(label.to_string())
+            .child(words)
             .children(key.map(|k| kbd(t, k))),
     }
 }

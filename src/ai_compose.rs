@@ -531,27 +531,34 @@ impl Nimbra {
         })
     }
 
-    /// Where the user's own emails are, for an answer written like them: those sent from the
-    /// message's account. `None` while that is off (Settings › AI).
+    /// Where the user's own emails are, for the message being written.
     fn voice_source(&self, settings: &ai_settings::Settings, cx: &App) -> Option<voice::Source> {
-        if !settings.voice {
-            return None;
-        }
         let composer = self.compose.as_ref()?;
         let account = self.compose_from().unwrap_or_default();
         let to = mail::addresses(&composer.recipients(Field::To, cx)).unwrap_or_default();
-        Some(voice::Source {
-            db: self.db_of(&account),
+        self.voice_of(settings, &account, to)
+    }
+
+    /// Where the user's own emails are, for words written like them `to` these people: those
+    /// sent from `account`. `None` while that is off (Settings › AI).
+    pub(super) fn voice_of(
+        &self,
+        settings: &ai_settings::Settings,
+        account: &str,
+        to: Vec<String>,
+    ) -> Option<voice::Source> {
+        settings.voice.then(|| voice::Source {
+            db: self.db_of(account),
             rows: if self.is_demo() {
                 crate::data::sample_sent(&self.account)
             } else {
                 Vec::new()
             },
-            own: self.own_addresses(&account),
+            own: self.own_addresses(account),
             to,
             signatures: self
                 .settings
-                .signatures_of(&account)
+                .signatures_of(account)
                 .map(|signature| signature.html.clone())
                 .collect(),
         })

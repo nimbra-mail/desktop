@@ -172,6 +172,34 @@ pub fn outgoing(
     })
 }
 
+/// A new message from `from` (an alias, or `None` for the account's own address), with its
+/// signature: one the user asked for and read, outside the composer.
+pub fn new_message(
+    settings: &Settings,
+    account: &AccountRef,
+    from: Option<Person>,
+    (to, subject, body): (&str, &str, &str),
+) -> Outgoing {
+    let signature = settings
+        .default_signature_from(&account.id, from.as_ref().map(|p| p.address.as_str()))
+        .map(|s| s.full_html())
+        .filter(|html| !html.trim().is_empty());
+    Outgoing {
+        to: to.to_string(),
+        cc: String::new(),
+        bcc: String::new(),
+        subject: subject.to_string(),
+        body: text_body(body, signature.as_deref(), None),
+        html: Some(html_body(body, signature.as_deref(), None, None)),
+        files: Vec::new(),
+        kept: Vec::new(),
+        reply: None,
+        reply_to: account.reply_to(from.as_ref()),
+        from,
+        protection: Default::default(),
+    }
+}
+
 /// What an assistant changes in its draft: each field given replaces the draft's.
 pub struct Rewrite {
     pub to: Option<Vec<String>>,

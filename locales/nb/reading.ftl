@@ -69,6 +69,7 @@ reading-copy-code = Kopier kode
 reading-quick-look = Hurtigvisning
 reading-show-in-folder = Vis i mappe
 reading-add-to-calendar = Legg til i kalender
+reading-several-events = Filen har { $n } hendelser. Legg til hver av dem fra kortet øverst i samtalen.
 reading-event-all-day = Hele dagen
 reading-event-range = { $start } – { $end }
 reading-event-cancelled = Avlyst

@@ -32,12 +32,30 @@ pub enum Level {
     Send,
 }
 
+/// What an assistant may do with one calendar, apart from what its account's mail allows.
+/// Each level includes the ones before it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+pub enum CalendarLevel {
+    #[default]
+    Off,
+    /// When it is busy: starts and ends, without a word of what is there.
+    Busy,
+    /// Also its events, whole.
+    Read,
+    /// Also ask to add, change, delete or answer one: the user says yes in Nimbra each time.
+    Change,
+}
+
 /// The encrypted record.
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub struct Access {
     /// By account id. Missing: `Off`.
     #[serde(default)]
     pub levels: BTreeMap<String, Level>,
+    /// By calendar: its account's id and its own (`calendar::assistants::key_of`). Missing:
+    /// `Off`. A mail account's level gives nothing here.
+    #[serde(default)]
+    pub calendars: BTreeMap<String, CalendarLevel>,
     /// Assistants the user answered for, by name.
     #[serde(default)]
     pub clients: Vec<Client>,
@@ -67,6 +85,23 @@ impl Access {
     /// The highest level of any account: which tools are offered at all.
     pub fn highest(&self) -> Level {
         self.levels.values().copied().max().unwrap_or_default()
+    }
+
+    pub fn calendar_level(&self, calendar: &str) -> CalendarLevel {
+        self.calendars.get(calendar).copied().unwrap_or_default()
+    }
+
+    /// The highest level of any calendar: which of its tools are offered at all.
+    pub fn highest_calendar(&self) -> CalendarLevel {
+        self.calendars.values().copied().max().unwrap_or_default()
+    }
+
+    /// Sets one calendar's level. `Off` keeps nothing of it.
+    pub fn set_calendar(&mut self, calendar: String, level: CalendarLevel) {
+        match level {
+            CalendarLevel::Off => self.calendars.remove(&calendar),
+            level => self.calendars.insert(calendar, level),
+        };
     }
 
     /// Whether `client` wrote the draft `id` of `account`.
@@ -191,6 +226,46 @@ fn current() -> &'static RwLock<Option<Access>> {
     &CURRENT
 }
 
+/// The levels the user chose for calendars, until they are saved. They hold at once, and the
+/// last one chosen is the one kept, whichever is saved first.
+static CHOSEN: Mutex<BTreeMap<String, CalendarLevel>> = Mutex::new(BTreeMap::new());
+
+/// Sets the levels of calendars from now on. `change` saves them, with whatever else it does.
+pub fn choose_calendars(levels: impl IntoIterator<Item = (String, CalendarLevel)>) {
+    let mut chosen = CHOSEN.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut current = current().write().unwrap_or_else(PoisonError::into_inner);
+    for (calendar, level) in levels {
+        if let Some(access) = current.as_mut() {
+            access.set_calendar(calendar.clone(), level);
+        }
+        chosen.insert(calendar, level);
+    }
+}
+
+/// `access` was saved with the levels `saved`: it is the record now, but for what was chosen
+/// since.
+fn publish(access: &mut Access, saved: &BTreeMap<String, CalendarLevel>) {
+    let mut chosen = CHOSEN.lock().unwrap_or_else(PoisonError::into_inner);
+    chosen.retain(|calendar, level| saved.get(calendar) != Some(level));
+    for (calendar, level) in chosen.iter() {
+        access.set_calendar(calendar.clone(), *level);
+    }
+    *current().write().unwrap_or_else(PoisonError::into_inner) = Some(access.clone());
+}
+
+/// `edit`, then the levels chosen, which are given back.
+fn edited(access: &mut Access, edit: impl FnOnce(&mut Access)) -> BTreeMap<String, CalendarLevel> {
+    edit(access);
+    let chosen = CHOSEN.lock().unwrap_or_else(PoisonError::into_inner);
+    for (calendar, level) in chosen.iter() {
+        access.set_calendar(calendar.clone(), *level);
+    }
+    chosen.clone()
+}
+
+/// One change at a time, until everyone has it.
+static CHANGING: Mutex<()> = Mutex::new(());
+
 /// The store, opened once. Blocking (the keychain may ask): never on the main thread.
 fn store() -> anyhow::Result<Arc<Store>> {
     static STORE: OnceLock<Arc<Store>> = OnceLock::new();
@@ -228,21 +303,41 @@ pub fn loaded() -> Option<Access> {
         .clone()
 }
 
+/// Forgets the levels of the calendars that are gone. Nothing when the record was not read
+/// (assistants are off): what is left in it names calendars nobody has, as an account signed
+/// in to again has another id.
+pub fn forget_calendars(is_gone: impl Fn(&str) -> bool + Send + 'static) {
+    let calendars = loaded().map(|access| access.calendars).unwrap_or_default();
+    let gone: Vec<String> = calendars.into_keys().filter(|key| is_gone(key)).collect();
+    if gone.is_empty() {
+        return;
+    }
+    choose_calendars(gone.into_iter().map(|key| (key, CalendarLevel::Off)));
+    std::thread::spawn(move || {
+        if let Err(error) = change(|access| access.calendars.retain(|key, _| !is_gone(key))) {
+            eprintln!("nimbra: assistants: {error:#}");
+        }
+    });
+}
+
 /// Tests change the record in memory only.
 #[cfg(test)]
 pub fn change(edit: impl FnOnce(&mut Access)) -> anyhow::Result<Access> {
-    let mut current = current().write().unwrap_or_else(PoisonError::into_inner);
-    let access = current.get_or_insert_with(Access::default);
-    edit(access);
-    Ok(access.clone())
+    let _changing = CHANGING.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut access = loaded().unwrap_or_default();
+    let saved = edited(&mut access, edit);
+    publish(&mut access, &saved);
+    Ok(access)
 }
 
 /// Changes the record and saves it. Blocking (the store).
 #[cfg(not(test))]
 pub fn change(edit: impl FnOnce(&mut Access)) -> anyhow::Result<Access> {
     let store = store()?;
-    let access = store.update(RECORD, edit)?;
-    *current().write().unwrap_or_else(PoisonError::into_inner) = Some(access.clone());
+    let _changing = CHANGING.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut saved = BTreeMap::new();
+    let mut access = store.update(RECORD, |access| saved = edited(access, edit))?;
+    publish(&mut access, &saved);
     Ok(access)
 }
 
@@ -329,6 +424,58 @@ mod tests {
         access.levels.insert("".into(), Level::Drafts);
         assert_eq!(access.highest(), Level::Drafts);
         assert_eq!(access.level("other"), Level::Off);
+    }
+
+    #[test]
+    fn a_record_from_before_the_calendar_loads_with_every_calendar_off() {
+        let old = r#"{"levels":{"a1":"Send"},"clients":[{"name":"Claude","allowed":true,"answered_ms":1}]}"#;
+        let access: Access = serde_json::from_str(old).unwrap();
+        assert_eq!(access.level("a1"), Level::Send);
+        assert_eq!(access.allowed("Claude"), Some(true));
+        // Whatever the mail allows.
+        assert_eq!(access.calendar_level("a1/primary"), CalendarLevel::Off);
+        assert_eq!(access.highest_calendar(), CalendarLevel::Off);
+    }
+
+    #[test]
+    fn a_calendars_level_is_its_own() {
+        assert!(CalendarLevel::Change > CalendarLevel::Read);
+        assert!(CalendarLevel::Read > CalendarLevel::Busy);
+        assert!(CalendarLevel::Busy > CalendarLevel::Off);
+        let mut access = Access::default();
+        access.set_calendar("c1/team".into(), CalendarLevel::Busy);
+        access.set_calendar("c1/own".into(), CalendarLevel::Read);
+        assert_eq!(access.calendar_level("c1/team"), CalendarLevel::Busy);
+        assert_eq!(access.calendar_level("c1/other"), CalendarLevel::Off);
+        assert_eq!(access.highest_calendar(), CalendarLevel::Read);
+        assert_eq!(access.highest(), Level::Off, "nor does it give any mail");
+        access.set_calendar("c1/own".into(), CalendarLevel::Off);
+        assert!(!access.calendars.contains_key("c1/own"));
+        let saved = serde_json::to_string(&access).unwrap();
+        let read: Access = serde_json::from_str(&saved).unwrap();
+        assert_eq!(read.calendars, access.calendars);
+    }
+
+    #[test]
+    fn the_last_level_chosen_is_the_one_kept() {
+        let _alone = futures::executor::block_on(crate::mcp::tests_serial());
+        set_loaded(Access::default());
+        let choose = |level| choose_calendars([("c1/own".to_string(), level)]);
+        let level = || loaded().unwrap().calendar_level("c1/own");
+        choose(CalendarLevel::Change);
+        // What is saved has not the one chosen meanwhile, which holds all the same.
+        let mut slow = Access::default();
+        let saved = edited(&mut slow, |_| {});
+        choose(CalendarLevel::Off);
+        assert_eq!(level(), CalendarLevel::Off, "at once");
+        publish(&mut slow, &saved);
+        assert_eq!(level(), CalendarLevel::Off, "whatever is saved late");
+        assert_eq!(
+            change(|_| {}).unwrap().calendar_level("c1/own"),
+            CalendarLevel::Off
+        );
+        assert!(CHOSEN.lock().unwrap().is_empty());
+        set_loaded(Access::default());
     }
 
     #[test]

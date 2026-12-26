@@ -179,6 +179,12 @@ pub struct TextInput {
     multiline: bool,
     wrapped: Vec<WrappedLine>,
     line_h: Pixels,
+    /// The fewest and the most lines it is tall (`lines`): past them its text scrolls, by
+    /// `scroll_y`. The cursor and the width it was last brought in sight for: turned away from
+    /// it by the wheel, the text stays there until the cursor moves.
+    lines: Option<(usize, usize)>,
+    scroll_y: Pixels,
+    in_sight: Option<(usize, SharedString, Pixels)>,
 }
 
 /// How long the cursor stays on and off as it blinks, and how long it holds still after
@@ -230,6 +236,9 @@ impl TextInput {
             multiline: false,
             wrapped: Vec::new(),
             line_h: px(0.),
+            lines: None,
+            scroll_y: px(0.),
+            in_sight: None,
         }
     }
 
@@ -238,6 +247,34 @@ impl TextInput {
     /// out of it, to the parent, past the first and the last).
     pub fn multiline(&mut self) {
         self.multiline = true;
+    }
+
+    /// The same (`multiline`), never shorter than `least` lines nor taller than `most`: a
+    /// longer text scrolls in it.
+    pub fn lines(&mut self, least: usize, most: usize) {
+        self.multiline = true;
+        self.lines = Some((least, most));
+    }
+
+    /// The wheel over a field whose text is taller than it is. At either end, it is left to
+    /// what the field is in.
+    fn wheel(&mut self, event: &gpui::ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
+        let Some(bounds) = self.last_bounds.filter(|_| self.lines.is_some()) else {
+            return;
+        };
+        let most = (self.wrapped_height() - bounds.size.height).max(px(0.));
+        let delta = event.delta.pixel_delta(self.line_h).y;
+        let to = (self.scroll_y - delta).clamp(px(0.), most);
+        if to != self.scroll_y {
+            self.scroll_y = to;
+            cx.stop_propagation();
+            cx.notify();
+        }
+    }
+
+    fn wrapped_height(&self) -> Pixels {
+        let lines = self.wrapped.iter();
+        lines.map(|line| line.size(self.line_h).height).sum()
     }
 
     /// Sized by the text around it, as a search field set in a row of text is (Settings'
@@ -442,6 +479,13 @@ impl TextInput {
             self.placeholder = text.to_string().into();
             cx.notify();
         }
+    }
+
+    /// How far down its text is scrolled, and how tall it is drawn.
+    #[cfg(test)]
+    pub fn scrolled(&self) -> (Pixels, Pixels) {
+        let height = self.last_bounds.map_or(px(0.), |bounds| bounds.size.height);
+        (self.scroll_y, height)
     }
 
     pub fn cursor(&self) -> usize {
@@ -722,7 +766,8 @@ impl TextInput {
             let Some(bounds) = self.last_bounds.as_ref() else {
                 return 0;
             };
-            return wrapped_index(&self.wrapped, self.line_h, position - bounds.origin);
+            let at = position - bounds.origin + point(px(0.), self.scroll_y);
+            return wrapped_index(&self.wrapped, self.line_h, at);
         }
 
         let (Some(bounds), Some(line)) = (self.last_bounds.as_ref(), self.last_layout.as_ref())
@@ -1081,6 +1126,32 @@ struct WrapElement {
 }
 
 impl WrapElement {
+    /// How far the text is scrolled up in a field of this size: as it was, or as little as
+    /// brings the cursor in sight once it moved.
+    fn scrolled(
+        &self,
+        lines: &[WrappedLine],
+        line_h: Pixels,
+        size: gpui::Size<Pixels>,
+        cx: &mut App,
+    ) -> Pixels {
+        let height = lines.iter().map(|l| l.size(line_h).height).sum::<Pixels>();
+        self.input.update(cx, |input, _| {
+            if input.lines.is_none() || input.content.is_empty() {
+                return px(0.);
+            }
+            let cursor = input.cursor_offset();
+            let mut to = input.scroll_y;
+            let now = Some((cursor, input.content.clone(), size.width));
+            if input.in_sight != now {
+                input.in_sight = now;
+                let top = wrapped_point(lines, line_h, cursor).y;
+                to = to.min(top).max(top + line_h - size.height);
+            }
+            to.clamp(px(0.), (height - size.height).max(px(0.)))
+        })
+    }
+
     /// The text shown (or the placeholder) and its runs, as the field is now.
     fn shown(&self, window: &Window, cx: &App) -> (SharedString, Vec<TextRun>, Pixels) {
         let input = self.input.read(cx);
@@ -1123,6 +1194,7 @@ impl Element for WrapElement {
         style.size.width = relative(1.).into();
         let (text, runs, font_size) = self.shown(window, cx);
         let line_h = window.line_height();
+        let limits = self.input.read(cx).lines;
         let layout = window.request_measured_layout(style, move |known, available, window, _| {
             let width = known.width.or(match available.width {
                 gpui::AvailableSpace::Definite(width) => Some(width),
@@ -1133,7 +1205,9 @@ impl Element for WrapElement {
                 .shape_text(text.clone(), font_size, &runs, width, None)
                 .unwrap_or_default();
             let height = lines.iter().map(|l| l.size(line_h).height).sum::<Pixels>();
-            size(width.unwrap_or_default(), height.max(line_h))
+            let (least, most) = limits.unwrap_or((1, usize::MAX));
+            let height = height.max(line_h * least as f32).min(line_h * most as f32);
+            size(width.unwrap_or_default(), height)
         });
         (layout, ())
     }
@@ -1174,6 +1248,7 @@ impl Element for WrapElement {
             input.content.is_empty(),
         );
         let (selected, cursor) = (input.selected_range.clone(), input.cursor_offset());
+        let scrolls = input.lines.is_some();
         if !disabled {
             window.handle_input(
                 &focus_handle,
@@ -1183,53 +1258,59 @@ impl Element for WrapElement {
         }
         let lines = std::mem::take(lines);
         let line_h = window.line_height();
-        let origin = bounds.origin;
-        // The selection, a band on each line it reaches.
-        if !selected.is_empty() && !empty {
-            let (from, to) = (
-                wrapped_point(&lines, line_h, selected.start),
-                wrapped_point(&lines, line_h, selected.end),
-            );
-            let mut y = from.y;
-            while y <= to.y {
-                let left = if y == from.y { from.x } else { px(0.) };
-                let right = if y == to.y { to.x } else { bounds.size.width };
-                window.paint_quad(fill(
-                    Bounds::from_corners(
-                        origin + point(left, y),
-                        origin + point(right, y + line_h),
-                    ),
-                    accent.opacity(0.25),
-                ));
-                y += line_h;
+        let scroll_y = self.scrolled(&lines, line_h, bounds.size, cx);
+        let origin = bounds.origin - point(px(0.), scroll_y);
+        let mask = scrolls.then_some(gpui::ContentMask { bounds });
+        window.with_content_mask(mask, |window| {
+            // The selection, a band on each line it reaches.
+            if !selected.is_empty() && !empty {
+                let (from, to) = (
+                    wrapped_point(&lines, line_h, selected.start),
+                    wrapped_point(&lines, line_h, selected.end),
+                );
+                let mut y = from.y;
+                while y <= to.y {
+                    let left = if y == from.y { from.x } else { px(0.) };
+                    let right = if y == to.y { to.x } else { bounds.size.width };
+                    window.paint_quad(fill(
+                        Bounds::from_corners(
+                            origin + point(left, y),
+                            origin + point(right, y + line_h),
+                        ),
+                        accent.opacity(0.25),
+                    ));
+                    y += line_h;
+                }
             }
-        }
-        let mut y = px(0.);
-        for line in &lines {
-            line.paint(
-                origin + point(px(0.), y),
-                line_h,
-                gpui::TextAlign::Left,
-                None,
-                window,
-                cx,
-            )
-            .ok();
-            y += line.size(line_h).height;
-        }
-        let focused = focus_handle.is_focused(window) && !disabled && window_in_front(window, cx);
-        if focused && shown && selected.is_empty() {
-            let at = if empty {
-                point(px(0.), px(0.))
-            } else {
-                wrapped_point(&lines, line_h, cursor)
-            };
-            window.paint_quad(fill(Bounds::new(origin + at, size(px(2.), line_h)), accent));
-        }
+            let mut y = px(0.);
+            for line in &lines {
+                line.paint(
+                    origin + point(px(0.), y),
+                    line_h,
+                    gpui::TextAlign::Left,
+                    None,
+                    window,
+                    cx,
+                )
+                .ok();
+                y += line.size(line_h).height;
+            }
+            let focused =
+                focus_handle.is_focused(window) && !disabled && window_in_front(window, cx);
+            if focused && shown && selected.is_empty() {
+                let at = if empty {
+                    point(px(0.), px(0.))
+                } else {
+                    wrapped_point(&lines, line_h, cursor)
+                };
+                window.paint_quad(fill(Bounds::new(origin + at, size(px(2.), line_h)), accent));
+            }
+        });
         self.input.update(cx, |input, _| {
             input.wrapped = lines;
             input.line_h = line_h;
             input.last_bounds = Some(bounds);
+            input.scroll_y = scroll_y;
         });
     }
 }
@@ -1511,6 +1592,9 @@ impl Render for TextInput {
             .on_action(cx.listener(Self::tab))
             .on_action(cx.listener(Self::back_tab))
             .w_full()
+            .when(self.lines.is_some(), |d| {
+                d.on_scroll(cx.listener(Self::wheel))
+            })
             .when(self.multiline, |d| {
                 d.child(WrapElement { input: cx.entity() })
             })
