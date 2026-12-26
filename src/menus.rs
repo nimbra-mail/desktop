@@ -106,6 +106,8 @@ pub(super) enum RowAction {
     /// Opens Move to or Labels beside the menu, for the thread (`row_sub`).
     MoveTo,
     Label,
+    /// Opens the quick actions beside the menu, as Move to and Labels are.
+    Quick,
     /// A colour rule for mail like it (`color_rule_sheet.rs`).
     Color,
     /// The thread's note, to write or change (whether it has one), in the reader
@@ -134,6 +136,7 @@ impl RowAction {
             RowAction::ReportSpam => ("ban", t!("actions-menu-report-spam")),
             RowAction::MoveTo => ("folder-input", t!("reading-move-to")),
             RowAction::Label => ("tag", t!("reading-add-label")),
+            RowAction::Quick => ("zap", t!("settings-quick-actions")),
             RowAction::Color => ("palette", t!("shortcuts-action-color-mail")),
             RowAction::Note(false) => ("sticky-note", t!("notes-add")),
             RowAction::Note(true) => ("sticky-note", t!("notes-edit")),
@@ -145,6 +148,16 @@ impl RowAction {
 }
 
 impl RowAction {
+    /// The menu it opens beside the row's (`Nimbra::row_sub`).
+    fn opens(self) -> Option<Menu> {
+        match self {
+            RowAction::MoveTo => Some(Menu::MoveTo),
+            RowAction::Label => Some(Menu::Labels),
+            RowAction::Quick => Some(Menu::Quick),
+            _ => None,
+        }
+    }
+
     /// The key that does the same, as a screen reader is told it (empty for none).
     fn key(self) -> SharedString {
         let id = match self {
@@ -162,6 +175,7 @@ impl RowAction {
             RowAction::Find(super::finder::Related::Subject) => "find-subject",
             RowAction::MoveToInbox
             | RowAction::DeleteForever
+            | RowAction::Quick
             | RowAction::OpenInGmail
             | RowAction::CopyLink => return SharedString::default(),
         };
@@ -3443,6 +3457,9 @@ impl Nimbra {
                         actions.push(RowAction::Label);
                     }
                 }
+                if self.quick_button() {
+                    actions.push(RowAction::Quick);
+                }
                 if !many && self.can_color_mail(index) {
                     actions.push(RowAction::Color);
                 }
@@ -3510,7 +3527,7 @@ impl Nimbra {
                     })
                     .collect();
                 arrows = (0..actions.len())
-                    .filter(|&i| matches!(actions[i], RowAction::MoveTo | RowAction::Label))
+                    .filter(|&i| actions[i].opens().is_some())
                     .collect();
                 self.row_actions = actions;
                 items
@@ -4697,7 +4714,9 @@ impl Nimbra {
         // alone acts as itself, as the menu's other actions do, leaving what is open and
         // picked as it is (`aside`). New label is made in a sheet, after this: for it the
         // row becomes the open one, as a drag's does.
-        if matches!(menu, Menu::Labels | Menu::MoveTo) && std::mem::take(&mut self.row_picker) {
+        if matches!(menu, Menu::Labels | Menu::MoveTo | Menu::Quick)
+            && std::mem::take(&mut self.row_picker)
+        {
             let threads = meant.as_ref().map_or(&[][..], |m| &m.threads[..]);
             let rows: Vec<usize> = threads
                 .iter()
@@ -4709,7 +4728,8 @@ impl Nimbra {
             }
             let new_label = match menu {
                 Menu::Labels => index == self.menu_labels.len(),
-                _ => index == self.move_targets.len(),
+                Menu::MoveTo => index == self.move_targets.len(),
+                _ => false,
             };
             if rows.len() >= 2 || new_label {
                 self.act_on(&rows, cx);
@@ -4966,7 +4986,7 @@ impl Nimbra {
                     return;
                 }
                 // They open a menu beside it instead (`row_sub`).
-                if let RowAction::MoveTo | RowAction::Label = action {
+                if action.opens().is_some() {
                     return;
                 }
                 if meant.threads.len() > 1 {
@@ -5065,14 +5085,12 @@ impl Nimbra {
         }
     }
 
-    /// Move to (or Label) beside a row's menu, for the row's threads, when its row `index`
-    /// is; any other row closes it. `keys`: opened by a click or a key, it takes the
-    /// keyboard.
+    /// Move to, Label or the quick actions beside a row's menu, for the row's threads, when
+    /// its row `index` is; any other row closes it. `keys`: opened by a click or a key, it
+    /// takes the keyboard.
     pub(super) fn row_sub(&mut self, index: usize, keys: bool, cx: &mut Context<Self>) {
-        let menu = match self.row_actions.get(index) {
-            Some(RowAction::MoveTo) => Menu::MoveTo,
-            Some(RowAction::Label) => Menu::Labels,
-            _ => return self.close_sub(cx),
+        let Some(menu) = self.row_actions.get(index).and_then(|a| a.opens()) else {
+            return self.close_sub(cx);
         };
         if self.sub_menu() == Some(menu) {
             self.sub_keys |= keys;
@@ -5126,7 +5144,8 @@ impl Nimbra {
             | RowAction::Note(_)
             | RowAction::Find(_)
             | RowAction::MoveTo
-            | RowAction::Label => {}
+            | RowAction::Label
+            | RowAction::Quick => {}
         }
     }
 
@@ -5172,7 +5191,7 @@ impl Nimbra {
             RowAction::Color => self.color_mail(row, Some(self.menu_at), cx),
             RowAction::Note(_) => self.edit_note(row, cx),
             // Opened from `menu_choice`.
-            RowAction::MoveTo | RowAction::Label => {}
+            RowAction::MoveTo | RowAction::Label | RowAction::Quick => {}
         }
         cx.notify();
     }

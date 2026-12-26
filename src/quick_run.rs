@@ -725,6 +725,8 @@ impl Nimbra {
             self.load_selected(cx);
             return;
         }
+        // From a row's menu on that row alone: nothing else opens (`aside`).
+        let aside = self.aside().is_some();
         let at = visible.iter().position(|row| *row == self.selected);
         let (before, after) = visible.split_at(at.unwrap_or(0));
         let stays = |row: &&usize| !leaving.contains(row);
@@ -735,7 +737,10 @@ impl Nimbra {
             .copied()
             .or_else(|| self.visible().first().copied())
             .unwrap_or(0);
-        self.after_removed(cx);
+        match aside {
+            true => self.load_selected(cx),
+            false => self.after_removed(cx),
+        }
     }
 
     /// The snooze `mail` has now.
