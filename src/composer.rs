@@ -368,7 +368,8 @@ fn recipient_pill(t: &Theme, face: AnyElement, address: &str) -> Div {
         .min_w(dp(0.))
         .gap(dp(4.))
         .pl(dp(2.))
-        .pr(dp(3.))
+        // Its × has the same room on its right as over and under it.
+        .pr(dp(2.))
         .py(dp(1.))
         .rounded_full()
         .bg(t.hover)
@@ -6302,6 +6303,7 @@ impl Nimbra {
                                     // search field's is: a "×" letter sits on the text's
                                     // baseline, a little off the middle.
                                     crate::ui::small_target_face(16.)
+                                        .debug_selector(move || format!("recipient-x-{slot}-{i}"))
                                         .rounded_full()
                                         .group_hover(crate::ui::TARGET_GROUP, move |s| s.bg(hover))
                                         .child(crate::ui::icon("x", 10., t.text3)),

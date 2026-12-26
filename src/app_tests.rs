@@ -7391,3 +7391,40 @@ fn a_very_narrow_rows_pills_keep_one_gap() {
     let one = f32::from(crate::ui::to_screen(8.));
     assert!((gap - one).abs() < 1., "one gap ({one}), not {gap}");
 }
+
+#[test]
+fn a_pills_x_has_the_same_room_on_its_right_as_over_and_under_it() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    nimbra.update(cx, |n, cx| {
+        n.labels = vec![mail::Label::new("L0", "Work")];
+        n.mails[0].row.labels.push("L0".into());
+        let account = n.account_id.clone();
+        let id = n.mails[0].id.clone().expect("an id");
+        assert!(n.open_listed(&account, &id, cx), "it is listed");
+    });
+    cx.run_until_parked();
+    let even = |cx: &mut gpui::VisualTestContext, pill: &'static str, x: &'static str| {
+        let pill = cx.debug_bounds(pill).expect(pill);
+        let x = cx.debug_bounds(x).expect(x);
+        let right = f32::from(pill.right() - x.right());
+        for gap in [x.top() - pill.top(), pill.bottom() - x.bottom()] {
+            let gap = f32::from(gap);
+            assert!(
+                (right - gap).abs() < 0.6,
+                "{right} on the right, {gap} beside"
+            );
+        }
+    };
+    even(cx, "thread-label-0", "thread-label-x-0");
+    nimbra.update(cx, |n, cx| {
+        n.mails[n.selected].header.from = mail::Person {
+            name: String::new(),
+            address: "ana@example.com".into(),
+        };
+        n.open_compose(ComposeKind::Reply, cx)
+    });
+    cx.run_until_parked();
+    even(cx, "recipient-0-0", "recipient-x-0-0");
+}

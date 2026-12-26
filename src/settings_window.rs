@@ -11383,6 +11383,8 @@ impl SettingsWindow {
                                     .items_center()
                                     .justify_center()
                                     .size(dp(20.))
+                                    // As far from the field's right edge as from its top.
+                                    .mr(dp(-3.))
                                     .rounded(dp(5.))
                                     .cursor_pointer()
                                     .hover({
