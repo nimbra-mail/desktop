@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::app::app_tests::{
-    as_gmail_imap, asked_of, inbox, launched_after, launched_with, left_on_all_inboxes,
+    as_gmail_imap, asked_of, inbox, last_job, launched_after, launched_with, left_on_all_inboxes,
     open_the_top, rows, server_with, signed_in, signed_in_to,
 };
 use gpui::VisualTestContext;
@@ -331,6 +331,150 @@ fn undo_of_a_move_to_a_label_takes_it_out_of_the_labels_mailbox_too() {
     nimbra.update(cx, |n, cx| n.select_mailbox(View::Label(work), cx));
     cx.run_until_parked();
     assert!(rows(&nimbra, cx).is_empty());
+}
+
+/// The inbox with conversation t1 at its top, its messages (m1, m2 and so on) with these
+/// labels, and one that is not in Work (`Label_9`) under it.
+fn partly_filed(messages: &[&[&str]]) -> std::sync::Arc<Fake> {
+    let fake = Fake::new("me@example.com");
+    fake.labels
+        .lock()
+        .unwrap()
+        .push(mail::Label::new("Label_9", "Work"));
+    for (n, labels) in messages.iter().enumerate() {
+        fake.add_message("t1", &format!("m{}", n + 1), labels, 2_000 + n as i64);
+    }
+    fake.add_message("t2", "n1", &["INBOX"], 1_000);
+    fake
+}
+
+/// The labels of each message of `thread` on the server, sorted.
+fn each_of(fake: &Fake, thread: &str) -> Vec<Vec<String>> {
+    let sorted = |mut labels: Vec<String>| {
+        labels.sort();
+        labels
+    };
+    let messages = fake.messages_of(thread).into_iter();
+    messages.map(|m| sorted(m.labels)).collect()
+}
+
+/// Moves the open conversation to Work.
+fn move_to_work(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) {
+    nimbra.update(cx, |n, cx| {
+        n.move_selected(MoveTarget::Label("Label_9".into()), cx)
+    });
+}
+
+/// The labels of the row of thread `id`, sorted.
+fn on_row(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext, id: &str) -> Vec<String> {
+    nimbra.read_with(cx, |n, _| {
+        let row = n.mails.iter().find(|m| m.id.as_deref() == Some(id));
+        let mut labels = row.expect("listed").labels.clone();
+        labels.sort();
+        labels
+    })
+}
+
+#[test]
+fn undo_of_a_move_leaves_what_was_in_the_folder_before() {
+    let fake = partly_filed(&[&["Label_9"], &["INBOX"], &["INBOX"]]);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    move_to_work(&nimbra, cx);
+    cx.run_until_parked();
+    assert_eq!(each_of(&fake, "t1"), [["Label_9"]; 3]);
+    cx.simulate_keystrokes("z");
+    cx.run_until_parked();
+    let now = each_of(&fake, "t1");
+    assert!(now[0].contains(&"Label_9".to_string()), "{now:?}");
+    assert_eq!(now[1..], [["INBOX"], ["INBOX"]]);
+    assert_eq!(rows(&nimbra, cx), ["t1", "t2"]);
+    assert_eq!(on_row(&nimbra, cx, "t1"), ["INBOX", "Label_9"]);
+    let off = |id: &str| asked_of(&fake, id).contains(&"relabel +[] -[\"Label_9\"]".to_string());
+    assert!(!off("t1") && !off(&mail::message_row_id("t1", "m1")));
+    assert!(off(&mail::message_row_id("t1", "m2")) && off(&mail::message_row_id("t1", "m3")));
+}
+
+#[test]
+fn undo_of_a_move_of_what_was_all_in_the_folder_takes_nothing_out_of_it() {
+    let fake = partly_filed(&[&["INBOX", "Label_9"], &["INBOX", "Label_9"]]);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    move_to_work(&nimbra, cx);
+    cx.run_until_parked();
+    assert_eq!(each_of(&fake, "t1"), [["Label_9"]; 2]);
+    cx.simulate_keystrokes("z");
+    cx.run_until_parked();
+    assert_eq!(each_of(&fake, "t1"), [["INBOX", "Label_9"]; 2]);
+    assert_eq!(on_row(&nimbra, cx, "t1"), ["INBOX", "Label_9"]);
+}
+
+/// The server does not say which messages were there: off the whole conversation. One with
+/// none there before is not asked about.
+#[test]
+fn undo_of_a_move_takes_the_whole_conversation_out_when_what_was_there_is_not_known() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let fake = partly_filed(&[&["Label_9"], &["INBOX"]]);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    fake.message_rows_fail.store(true, SeqCst);
+    move_to_work(&nimbra, cx);
+    cx.run_until_parked();
+    cx.simulate_keystrokes("z");
+    cx.run_until_parked();
+    assert_eq!(each_of(&fake, "t1"), [["INBOX"], ["INBOX"]]);
+    let last = asked_of(&fake, "t1").pop();
+    assert_eq!(last.as_deref(), Some("relabel +[] -[\"Label_9\"]"));
+    fake.message_rows_fail.store(false, SeqCst);
+    let asked = fake.message_rows_asked.load(SeqCst);
+    let second = nimbra
+        .read_with(cx, |n, _| n.row_of("t2", &n.account_id))
+        .expect("listed");
+    nimbra.update(cx, |n, _| n.selected = second);
+    move_to_work(&nimbra, cx);
+    cx.run_until_parked();
+    assert_eq!(each_of(&fake, "t2"), [["Label_9"]]);
+    assert_eq!(fake.message_rows_asked.load(SeqCst), asked);
+}
+
+#[test]
+fn a_move_cancelled_leaves_what_was_in_the_folder_before() {
+    let fake = partly_filed(&[&["Label_9"], &["INBOX"]]);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    let before = each_of(&fake, "t1");
+    pick(&nimbra, cx, &[0, 1]);
+    move_to_work(&nimbra, cx);
+    let job = last_job(&nimbra, cx);
+    nimbra.update(cx, |n, cx| {
+        n.queue_press(crate::app::queue::Press::Cancel(job), cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(each_of(&fake, "t1"), before);
+    assert_eq!(each_of(&fake, "t2"), [["INBOX"]]);
+    assert_eq!(rows(&nimbra, cx), ["t1", "t2"]);
+    assert_eq!(on_row(&nimbra, cx, "t1"), ["INBOX", "Label_9"]);
+}
+
+/// Messages listed one by one: one that was in the folder already stays there.
+#[test]
+fn undo_of_a_move_of_one_message_leaves_it_in_the_folder_it_was_in() {
+    let fake = partly_filed(&[&["INBOX", "Label_9"]]);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    nimbra.update(cx, |n, cx| n.set_conversations(false, cx));
+    cx.run_until_parked();
+    open_the_top(cx);
+    move_to_work(&nimbra, cx);
+    cx.run_until_parked();
+    assert_eq!(each_of(&fake, "t1"), [["Label_9"]]);
+    cx.simulate_keystrokes("z");
+    cx.run_until_parked();
+    assert_eq!(each_of(&fake, "t1"), [["INBOX", "Label_9"]]);
 }
 
 /// Moved out of Work to the inbox, then to Work again: Undo of the last move alone, which

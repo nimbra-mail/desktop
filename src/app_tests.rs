@@ -2462,7 +2462,7 @@ fn queue_pill(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Opti
 }
 
 /// The action made last.
-fn last_job(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> u64 {
+pub(super) fn last_job(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> u64 {
     nimbra.read_with(cx, |nimbra, _| {
         let rows = nimbra.queue_rows();
         rows.now

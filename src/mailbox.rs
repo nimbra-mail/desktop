@@ -5174,8 +5174,13 @@ impl Nimbra {
                 && let Some(label) = move_label
                 && let Some(row) = self.row_of(&id, &account)
             {
-                self.moved.remove(&(id.clone(), account.clone()));
-                self.remove_label(row, label, cx);
+                let key = (id.clone(), account.clone());
+                self.moved.remove(&key);
+                match self.moved_part.remove(&key).flatten() {
+                    // Some of it was there before: the thread keeps the label.
+                    Some(put) => self.unlabel_moved(&account, put, label, cx),
+                    None => self.remove_label(row, label, cx),
+                }
             }
         } else {
             // As before: a star or a read flag refused alone is left to the next check.
