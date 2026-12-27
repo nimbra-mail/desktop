@@ -87,9 +87,11 @@ Accounts are named by their email address.
 | `search_files`     | Read   | Files you've sent and received, by name, kind and sender, from the mail kept on this computer. |
 | `search_notes`     | Read   | Your private notes on conversations, by words or all of them.   |
 | `list_filters`     | Read   | The account's filters (Settings › Filters): each a search and what it does to new mail. |
+| `show_pile`        | Read   | Shows the mail that matters in the conversation ([The pile](#the-pile)). |
 | `change_threads`   | Triage | Archive, unarchive, trash, untrash, star, unstar, read, unread. |
 | `change_messages`  | Triage | Trash, untrash, star, unstar, read or unread single messages of a thread. |
 | `label_threads`    | Triage | Adds one of the account's labels to threads, or removes it ([Labels](#labels)). |
+| `snooze_threads`   | Triage | Snoozes threads until a time, or cancels their snooze and puts them back in the inbox. |
 | `set_note`         | Triage | Writes your private note on a conversation, or removes it.      |
 | `create_filter`    | Triage | Makes a filter for new mail from now on: archive, mark read, star, add a label, move to a folder, or trash. Asks you first. |
 | `delete_filter`    | Triage | Deletes one of the account's filters. Asks you first.           |
@@ -98,6 +100,23 @@ Accounts are named by their email address.
 | `update_draft`     | Drafts | Changes a draft it wrote, and adds or takes off its files.      |
 | `delete_draft`     | Drafts | Deletes a draft it wrote.                                       |
 | `send_draft`       | Send   | Asks you to send a draft it wrote.                              |
+
+## The pile
+
+Ask an assistant what is important in your mail, and in apps that show views
+([MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview)) Nimbra shows your
+pile in the conversation: the threads that matter, each with what it asks of you in a line,
+and the rest summed up at the bottom. Open one to read it, or archive or snooze it, each with
+an Undo. **Reply** asks the assistant for a draft. Elsewhere, the assistant tells you the
+same in words.
+
+The assistant chooses the threads and writes those lines; Nimbra takes the senders and
+subjects from the mail itself. The view (`src/mcp/pile.html`) loads nothing from the network
+and can do only what the account's level allows. Nimbra must be running to bring snoozed mail
+back.
+
+`scripts/assistant-demo.sh` is the same server on a made-up mailbox, to try it in an
+assistant without any real mail.
 
 ## Labels
 

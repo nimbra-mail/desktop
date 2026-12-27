@@ -681,6 +681,7 @@ impl Nimbra {
             }
             Event::McpSend(asked) => self.ask_to_send_for_assistant(*asked, cx),
             Event::McpFilter(asked) => self.ask_about_filter_for_assistant(*asked, cx),
+            Event::McpSnooze(asked) => self.snooze_for_assistant(*asked, cx),
             Event::McpConnected { client, on } => {
                 if on {
                     self.assistants_connected.push(client);
@@ -2135,6 +2136,37 @@ mod window_tests {
         let linked = answer.try_recv().expect("answered").expect("an answer");
         let emails: Vec<_> = linked.iter().map(|l| l.email.as_str()).collect();
         assert_eq!(emails, ["me@example.com"]);
+    }
+
+    #[test]
+    fn an_assistants_snooze_is_kept_as_the_users_own_until_it_cancels_it() {
+        use crate::mcp::pile::{SnoozeAsked, SnoozeChange};
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        let account = nimbra.read_with(cx, |n, _| n.account_id.clone());
+        let mut row =
+            nimbra_core::listing::Row::from_summary(Fake::thread("t9", &["INBOX"], 1_000));
+        row.account = Some(account.clone());
+        let until = chrono::Utc::now().timestamp_millis() + 3_600_000;
+        let mut ask = |change| {
+            let (answer, mut answered) = futures::channel::oneshot::channel();
+            let asked = SnoozeAsked {
+                account: account.clone(),
+                change,
+                answer,
+            };
+            event(&nimbra, cx, Event::McpSnooze(Box::new(asked)));
+            assert_eq!(answered.try_recv(), Ok(Some(Ok(()))));
+            nimbra.read_with(cx, |n, _| {
+                let kept = n.snoozed.iter().map(|s| (s.thread_id.clone(), s.until_ms));
+                kept.collect::<Vec<_>>()
+            })
+        };
+        // Asked twice, it is kept once, with the last time.
+        ask(SnoozeChange::Put(vec![row.clone()], until));
+        let kept = ask(SnoozeChange::Put(vec![row], until + 1));
+        assert_eq!(kept, [("t9".to_string(), until + 1)]);
+        assert!(ask(SnoozeChange::Forget(vec!["t9".into()])).is_empty());
     }
 
     #[test]

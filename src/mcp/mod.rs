@@ -15,12 +15,15 @@
 
 pub mod access;
 pub mod connect;
+#[cfg(test)]
+mod demo;
 mod drafts;
 mod files;
 mod filters;
 pub mod local;
 mod notes;
 pub(crate) mod peer;
+pub mod pile;
 pub mod place;
 pub mod relay;
 #[cfg(test)]

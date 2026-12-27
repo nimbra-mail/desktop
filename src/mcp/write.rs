@@ -133,7 +133,7 @@ pub struct ChangeOut {
 /// thread at a time took long enough for an assistant to give up. Each thread is named
 /// once, so a repeated id is changed and answered once, where it first came. Blocking
 /// (network).
-fn change_each(
+pub(super) fn change_each(
     ids: &[String],
     change_many: impl FnOnce(&[String]) -> Vec<anyhow::Result<()>>,
 ) -> ChangeOut {

@@ -678,6 +678,44 @@ impl Nimbra {
         }
     }
 
+    /// An assistant snoozes threads of an account, or cancels their snooze: written down here
+    /// as the user's own are. The server (`mcp::pile`) moves the mail itself.
+    pub(super) fn snooze_for_assistant(
+        &mut self,
+        asked: crate::mcp::pile::SnoozeAsked,
+        cx: &mut Context<Self>,
+    ) {
+        use crate::mcp::pile::SnoozeChange;
+        if self.store.is_none() {
+            // It would leave the Inbox with nothing to bring it back.
+            let _ = asked.answer.send(Err(
+                "Nimbra can't keep a snooze right now: try again in a moment".into(),
+            ));
+            return;
+        }
+        match asked.change {
+            SnoozeChange::Put(rows, until_ms) => {
+                let new: Vec<Snooze> = rows
+                    .iter()
+                    .map(|row| Snooze::new(row, until_ms, false))
+                    .collect();
+                let keeper = self.keeper_of(&asked.account);
+                let kept_by = keeper.clone();
+                self.change_snoozed_in(&keeper, move |list| put_owned(list, &kept_by, &new));
+            }
+            SnoozeChange::Forget(ids) => {
+                let threads: Vec<(String, String)> = ids
+                    .into_iter()
+                    .map(|id| (asked.account.clone(), id))
+                    .collect();
+                self.forget_snoozes_of(&threads);
+            }
+        }
+        self.watch_schedule(cx);
+        cx.notify();
+        let _ = asked.answer.send(Ok(()));
+    }
+
     /// Undo for threads snoozed where they stay listed (`undo_in_place`): the snooze is
     /// cancelled, and each that was in its inbox goes back there.
     fn undo_snooze_in_place(&mut self, list: Vec<InPlace>, cx: &mut Context<Self>) {

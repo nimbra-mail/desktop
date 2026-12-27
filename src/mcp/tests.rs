@@ -1306,3 +1306,129 @@ async fn assistants_find_files_in_kept_mail_by_kind_sender_and_name() {
     assert_ne!(got.is_error, Some(true), "{:?}", got.content);
     *super::TEST_KEPT.lock().unwrap() = None;
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_pile_names_senders_itself_and_a_snooze_leaves_the_inbox_until_cancelled() {
+    use rmcp::model::{ReadResourceRequestParams, ResourceContents};
+    let _serial = super::tests_serial().await;
+    super::pile::TEST_SNOOZED.lock().unwrap().clear();
+    let work = Fake::new("work@example.com");
+    for (at, id) in ["t1", "t2", "t3", "t4"].iter().enumerate() {
+        work.add(Fake::thread(id, &["INBOX"], 1_000 + at as i64));
+    }
+    let home = Fake::new("home@example.com");
+    home.add(Fake::thread("h1", &["INBOX"], 3_000));
+    let closed = Fake::new("closed@example.com");
+    closed.add(Fake::thread("c1", &["INBOX"], 3_000));
+    *TEST_ACCOUNTS.lock().unwrap() = vec![
+        (
+            "w".into(),
+            work.email.clone(),
+            work.clone() as Arc<mail::Client>,
+        ),
+        (
+            "h".into(),
+            home.email.clone(),
+            home.clone() as Arc<mail::Client>,
+        ),
+        (
+            "c".into(),
+            closed.email.clone(),
+            closed.clone() as Arc<mail::Client>,
+        ),
+    ];
+    let mut levels = Access::default();
+    levels.levels.insert("w".into(), Level::Triage);
+    levels.levels.insert("h".into(), Level::Read);
+    access::set_loaded(allowing(levels, &["Test"]));
+    let (server_end, client_end) = tokio::io::duplex(1024 * 1024);
+    tokio::spawn(async move {
+        let server = Tools::new("Test").serve(server_end).await.expect("server");
+        let _ = server.waiting().await;
+    });
+    let client = ().serve(client_end).await.expect("client");
+
+    // The tool names its view, and the view is there to read.
+    let tools = client.list_all_tools().await.expect("tools/list");
+    let pile = tools
+        .iter()
+        .find(|t| t.name == "show_pile")
+        .expect("show_pile");
+    let meta = serde_json::to_value(pile.meta.as_ref().expect("_meta")).unwrap();
+    let uri = meta["ui"]["resourceUri"]
+        .as_str()
+        .expect("its view")
+        .to_string();
+    assert_eq!(client.list_all_resources().await.unwrap()[0].uri, uri);
+    let read = client
+        .read_resource(ReadResourceRequestParams::new(uri))
+        .await
+        .expect("resources/read");
+    let ResourceContents::TextResourceContents {
+        mime_type, text, ..
+    } = &read.contents[0]
+    else {
+        panic!("a page");
+    };
+    assert_eq!(mime_type.as_deref(), Some("text/html;profile=mcp-app"));
+    assert!(text.contains("ui/initialize"));
+
+    let asked = json!({
+        "threads": [
+            {"account": "WORK@example.com", "thread_id": "t1", "why": "Wants\u{202e} a date", "needs_reply": true},
+            {"account": "home@example.com", "thread_id": "h1", "why": "Good to know", "needs_reply": false},
+            {"account": "work@example.com", "thread_id": "gone", "why": "?", "needs_reply": false},
+            {"account": "closed@example.com", "thread_id": "c1", "why": "?", "needs_reply": false},
+        ],
+        "rest": [{"account": "work@example.com", "thread_ids": ["t1", "t2", "t3"]}],
+    });
+    let shown = structured(&call(&client, "show_pile", asked.clone()).await);
+    let first = &shown["threads"][0];
+    assert_eq!(first["from"], "Sender t1");
+    assert_eq!(first["from_address"], "t1@example.com");
+    assert_eq!(first["why"], "Wants a date");
+    assert_eq!(first["can_triage"], true);
+    assert_eq!(shown["threads"][1]["can_triage"], false);
+    // One that isn't there, and one of an account that allows nothing, are left out.
+    assert_eq!(shown["threads"].as_array().unwrap().len(), 2);
+    assert_eq!(shown["errors"].as_array().unwrap().len(), 2);
+    // What has its own row is not archived with the rest.
+    assert_eq!(shown["rest"][0]["thread_ids"], json!(["t2", "t3"]));
+    let until = shown["snooze_times"][0]["until"]
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    // Out of the inbox and written down; asked again, the pile says so.
+    let snoozed = |list: &[(String, String, i64)]| -> Vec<String> {
+        list.iter().map(|(a, id, _)| format!("{a}/{id}")).collect()
+    };
+    let snooze = json!({"account": "work@example.com", "thread_ids": ["t1"], "until": until});
+    let out = structured(&call(&client, "snooze_threads", snooze.clone()).await);
+    assert_eq!(out["changed"], json!(["t1"]));
+    assert!(!work.labels_of("t1").contains(&"INBOX".to_string()));
+    assert_eq!(
+        snoozed(&super::pile::TEST_SNOOZED.lock().unwrap()),
+        ["w/t1"]
+    );
+    let shown = structured(&call(&client, "show_pile", asked).await);
+    assert_eq!(shown["threads"][0]["in_inbox"], false);
+
+    // Cancelled: back, and no longer written down.
+    let cancel = json!({"account": "work@example.com", "thread_ids": ["t1"]});
+    structured(&call(&client, "snooze_threads", cancel).await);
+    assert!(work.labels_of("t1").contains(&"INBOX".to_string()));
+    assert!(super::pile::TEST_SNOOZED.lock().unwrap().is_empty());
+
+    // One the server keeps in the inbox is not left written down as snoozed.
+    work.refused_threads.lock().unwrap().push("t1".into());
+    let out = structured(&call(&client, "snooze_threads", snooze.clone()).await);
+    assert_eq!(out["changed"], json!([]));
+    assert!(super::pile::TEST_SNOOZED.lock().unwrap().is_empty());
+
+    // Reading isn't enough to snooze.
+    let read_only = json!({"account": "home@example.com", "thread_ids": ["h1"], "until": until});
+    let refused = call(&client, "snooze_threads", read_only).await;
+    assert_eq!(refused.is_error, Some(true));
+    assert!(home.labels_of("h1").contains(&"INBOX".to_string()));
+}

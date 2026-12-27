@@ -1,0 +1,368 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nimbra</title>
+<style>
+/* The assistant's own colors and font where it gives them (MCP Apps' style variables),
+   Nimbra's otherwise. The ring's colors are the app icon's. */
+:root {
+  color-scheme: light dark;
+  --surface: var(--color-background-primary, light-dark(#fff, #0e0e14));
+  --text: var(--color-text-primary, light-dark(#17161c, #f5f3ef));
+  --text2: var(--color-text-secondary, light-dark(#45434d, #c6c4ce));
+  --text3: var(--color-text-tertiary, light-dark(#6a6872, #9a98a3));
+  --line: var(--color-border-tertiary, light-dark(rgba(0, 0, 0, .08), rgba(255, 255, 255, .08)));
+  --line2: var(--color-border-secondary, light-dark(rgba(0, 0, 0, .14), rgba(255, 255, 255, .15)));
+  --focus: var(--color-ring-primary, light-dark(#6e5cf6, #9d90ff));
+  --hover: light-dark(rgba(0, 0, 0, .045), rgba(255, 255, 255, .06));
+}
+:root[data-theme="light"] { color-scheme: light }
+:root[data-theme="dark"] { color-scheme: dark }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--surface); color: var(--text); font: 400 14px/21px var(--font-sans, system-ui, sans-serif); -webkit-font-smoothing: antialiased; overflow-x: hidden }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: start }
+button:disabled { cursor: default; opacity: .5 }
+svg { display: block; flex: none }
+h2, p { margin: 0 }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px }
+main { container: view / inline-size }
+.head { display: flex; align-items: center; gap: 14px; padding: 18px 18px 14px }
+h2 { font-size: 19px; line-height: 25px; font-weight: 600; letter-spacing: -.012em; text-wrap: balance; overflow-wrap: anywhere }
+.ring { position: relative; width: 44px; height: 44px; flex: none; display: grid; place-items: center; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums }
+.ring svg { position: absolute; inset: 0; transform: rotate(-90deg) }
+.arc { transition: stroke-dashoffset .6s cubic-bezier(.3, .7, .2, 1) }
+.group { padding: 12px 18px 4px; font-size: 13px; color: var(--text3) }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: center; padding: 0 12px 0 18px; overflow: hidden }
+.row:hover { background: var(--hover) }
+.open { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; padding: 11px 0; border-radius: 8px }
+.who { display: flex; gap: 8px; align-items: baseline }
+.who b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.who span { font-size: 12px; color: var(--text3); white-space: nowrap }
+.why { display: block; color: var(--text2); text-wrap: pretty; overflow-wrap: anywhere }
+.face { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 600; color: #fff; margin-top: 3px; flex: none }
+.acts { display: flex; align-items: center; gap: 2px }
+.act { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; min-width: 32px; border-radius: 9px; color: var(--text2); font-weight: 500; font-size: 13px; white-space: nowrap }
+.act.word { padding: 0 11px }
+.act.edge { box-shadow: inset 0 0 0 1px var(--line2); color: var(--text) }
+.act:hover:enabled { background: var(--hover); color: var(--text) }
+.times { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 12px 12px 60px }
+.rest { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 18px; border-top: 1px solid var(--line); margin-top: 8px; color: var(--text2) }
+.rest p, .said p { flex: 1; min-width: 0; overflow-wrap: anywhere }
+.said { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 12px 8px 18px; background: var(--hover); font-size: 13px; color: var(--text2) }
+.leave { animation: leave .26s ease-in forwards }
+@keyframes leave { 60% { opacity: 0; transform: translateX(28px) } to { opacity: 0; transform: translateX(28px); height: 0 } }
+.done { display: grid; justify-items: center; text-align: center; padding: 40px 24px 34px; gap: 4px }
+.eclipse { width: 132px; height: 132px; border-radius: 50%; margin-bottom: 22px; position: relative; background: conic-gradient(from 200deg, #6e5cf6, #b46cff, #ff7ab6, #ff9d5c, #e4528f, #6e5cf6); animation: rise .9s cubic-bezier(.2, .8, .2, 1) }
+.eclipse::before { content: ""; position: absolute; inset: -16px; border-radius: 50%; background: inherit; filter: blur(24px); opacity: .42 }
+.eclipse::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: light-dark(#17161c, #050508) }
+@keyframes rise { from { transform: scale(.33); opacity: 0 } }
+.done p { color: var(--text2) }
+.back { padding: 8px 10px 0 }
+.thread { padding: 8px 24px }
+.thread h2 { font-size: 21px; line-height: 28px; margin-bottom: 14px }
+.message { padding: 14px 0 16px; border-top: 1px solid var(--line) }
+.from { display: flex; gap: 12px; align-items: center }
+.from .face { margin: 0 }
+.from div { flex: 1; min-width: 0; line-height: 19px; overflow-wrap: anywhere }
+.from b { font-weight: 600 }
+.from small, .from time { font-size: 12px; color: var(--text3) }
+.from small { display: block }
+.body { margin: 12px 0 0 42px; font-size: 15px; line-height: 24px; color: var(--text2); white-space: pre-line; max-width: 62ch; overflow-wrap: anywhere }
+.file { margin: 10px 0 0 42px; font-size: 13px; color: var(--text2); overflow-wrap: anywhere }
+.end { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 18px; border-top: 1px solid var(--line) }
+.note { padding: 20px 18px; color: var(--text2) }
+@container view (max-width: 470px) {
+  .row { grid-template-columns: minmax(0, 1fr); padding-inline-end: 18px }
+  .open { padding-bottom: 4px }
+  .acts { padding: 2px 0 10px 42px }
+  .acts .act:not(.word):first-child { margin-inline-start: -8px }
+  .rest { flex-wrap: wrap }
+  .thread { padding-inline: 18px }
+  .body, .file { margin-inline-start: 0 }
+}
+@media (prefers-reduced-motion: reduce) { *, ::before { animation-duration: .01ms !important; transition: none !important } }
+</style>
+<main id="view" aria-live="polite"></main>
+<script>
+'use strict';
+// ----- Words -----
+const WORDS = {
+  en: {
+    waiting: n => n === 0 ? 'Nobody is waiting for your answer' : n === 1 ? 'One person is waiting for your answer' : `${n} people are waiting for your answer`,
+    fyi: 'Good to know', left: n => n === 1 ? '1 email left' : `${n} emails left`,
+    reply: 'Reply', later: 'Later', archive: 'Archive', back: 'Back to the pile', undo: 'Undo', all: 'Archive all',
+    rest: n => n === 1 ? '1 other email that needs nothing' : `${n} other emails that need nothing`,
+    done: 'All done', nothing: 'Nothing is waiting for you.', returns: n => n === 1 ? '1 email comes back later.' : `${n} emails come back later.`,
+    archived: s => `Archived: ${s}`, snoozed: (s, t) => `${s} comes back ${t}`, archivedAll: n => `${n} emails archived`,
+    ask: a => `Reply to ${a}, from the Nimbra pile`, reading: 'Opening…', failed: w => `It didn’t work: ${w}`, cut: 'The end of this email is in Nimbra.',
+    later_today: 'Later today', in_three_hours: 'In three hours', tomorrow_morning: 'Tomorrow morning', this_weekend: 'This weekend', next_week: 'Next week', loading: 'Loading your pile…', noMessage: 'Ask in the conversation to reply to this email.',
+  },
+  fr: {
+    waiting: n => n === 0 ? 'Personne n’attend de réponse' : n === 1 ? 'Une personne attend une réponse' : `${n} personnes attendent une réponse`,
+    fyi: 'À savoir', left: n => n === 1 ? '1 mail à traiter' : `${n} mails à traiter`,
+    reply: 'Répondre', later: 'Plus tard', archive: 'Archiver', back: 'Retour à la pile', undo: 'Annuler', all: 'Tout archiver',
+    rest: n => n === 1 ? '1 autre mail qui ne demande rien' : `${n} autres mails qui ne demandent rien`,
+    done: 'Tout est traité', nothing: 'Plus rien en attente.', returns: n => n === 1 ? '1 mail reviendra plus tard.' : `${n} mails reviendront plus tard.`,
+    archived: s => `Archivé : ${s}`, snoozed: (s, t) => `${s} reviendra ${t}`, archivedAll: n => `${n} mails archivés`,
+    ask: a => `Réponds à ${a}, dans la pile Nimbra`, reading: 'Ouverture…', failed: w => `Ça n’a pas marché : ${w}`, cut: 'La fin de ce mail est dans Nimbra.',
+    later_today: 'Plus tard aujourd’hui', in_three_hours: 'Dans trois heures', tomorrow_morning: 'Demain matin', this_weekend: 'Ce week-end', next_week: 'La semaine prochaine', loading: 'La pile arrive…', noMessage: 'Pour répondre à ce mail, il suffit de le demander dans la conversation.',
+  },
+};
+let locale = navigator.language || 'en', zone, W = WORDS.en;
+const speak = () => { W = WORDS[locale.slice(0, 2).toLowerCase()] || WORDS.en; document.documentElement.lang = W === WORDS.en ? 'en' : locale; };
+
+// ----- The assistant's app (MCP Apps: JSON-RPC with the window around this one) -----
+let asked = 0, host = {};
+const waiting = new Map();
+const post = message => parent.postMessage({ jsonrpc: '2.0', ...message }, '*');
+const request = (method, params) => new Promise((yes, no) => { const id = ++asked; waiting.set(id, { yes, no }); post({ id, method, params }); });
+const notify = (method, params = {}) => post({ method, params });
+
+async function call(name, args) {
+  const result = await request('tools/call', { name, arguments: args });
+  if (result.isError) throw new Error(result.content?.find(c => c.type === 'text')?.text || name);
+  return result.structuredContent ?? JSON.parse(result.content.find(c => c.type === 'text').text);
+}
+
+function wear(context) {
+  if (!context) return;
+  if (context.theme) document.documentElement.dataset.theme = context.theme;
+  for (const [name, value] of Object.entries(context.styles?.variables || {})) if (value && name.startsWith('--')) document.documentElement.style.setProperty(name, value);
+  const fonts = context.styles?.css?.fonts;
+  if (fonts && !document.getElementById('fonts')) { const style = document.createElement('style'); style.id = 'fonts'; style.textContent = fonts; document.head.append(style); }
+  if (context.locale) locale = context.locale;
+  if (context.timeZone) zone = context.timeZone;
+  const inset = context.safeAreaInsets;
+  if (inset) document.body.style.padding = `${inset.top}px ${inset.right}px ${inset.bottom}px ${inset.left}px`;
+  speak();
+  if (pile) draw();
+}
+
+addEventListener('message', event => {
+  if (event.source !== parent) return;
+  const message = event.data;
+  if (!message || message.jsonrpc !== '2.0') return;
+  if (message.method === undefined) {
+    const answer = waiting.get(message.id);
+    waiting.delete(message.id);
+    if (answer) message.error ? answer.no(new Error(message.error.message)) : answer.yes(message.result);
+  } else if (message.method === 'ui/notifications/tool-input') input = message.params.arguments;
+  else if (message.method === 'ui/notifications/tool-result') received(message.params);
+  else if (message.method === 'ui/notifications/host-context-changed') wear(message.params);
+  else if (message.id !== undefined) post(message.method === 'ui/resource-teardown' || message.method === 'ping' ? { id: message.id, result: {} } : { id: message.id, error: { code: -32601, message: 'Method not found' } });
+});
+
+// ----- What is shown -----
+let input, pile, reading, choosing, said, busy = false, drawn = 0;
+const away = new Map();       // Treated here: thread key -> 'archive' or 'snooze'.
+const view = document.getElementById('view');
+const key = t => `${t.account}\n${t.thread_id}`;
+const left = () => pile.threads.filter(t => t.in_inbox && !away.has(key(t)));
+
+function received(result) {
+  if (result.isError || !result.structuredContent) { show(node('p', 'note', result.content?.find(c => c.type === 'text')?.text || '')); return; }
+  pile = result.structuredContent;
+  draw();
+  refresh();
+}
+// The conversation may be opened again much later, with the pile as it was: asked anew,
+// Nimbra says what has left the inbox since.
+async function refresh() {
+  if (!input || !host.serverTools) return;
+  try {
+    const now = await call('show_pile', input), what = p => JSON.stringify([p.threads, p.rest]);
+    // Drawn again only for something new: never under a click for nothing.
+    if (!busy && !away.size && what(now) !== what(pile)) { pile = now; draw(); }
+  } catch { /* As it was. */ }
+}
+
+// Text only: everything here was written by a sender or an assistant.
+function node(tag, name, ...inside) {
+  const made = document.createElement(tag);
+  if (name) made.className = name;
+  made.append(...inside.filter(i => i !== null && i !== undefined && i !== false));
+  return made;
+}
+const ICONS = {
+  back: '<path d="m15 18-6-6 6-6"/>',
+  later: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
+};
+function icon(name) {
+  const box = document.createElement('template');
+  box.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+  return box.content.firstChild;
+}
+function button(label, run, { sign, word = true, edge } = {}) {
+  const made = node('button', `act${word ? ' word' : ''}${edge ? ' edge' : ''}`, sign && icon(sign), word && label);
+  if (!word) { made.title = label; made.ariaLabel = label; }
+  made.disabled = busy;
+  made.onclick = run;
+  return made;
+}
+const COLORS = [['#7a69f0', '#4c39cf'], ['#1c9d70', '#0b6a4a'], ['#c8701f', '#97430f'], ['#3b86d6', '#17539c'], ['#cf4c86', '#96204f'], ['#6d6c78', '#2a2a33']];
+function face(name, address) {
+  const words = name.replace(/[^\p{L}\p{N}\s]/gu, '').trim().split(/\s+/).filter(Boolean);
+  const letters = words.length > 1 ? [...words[0]][0] + [...words.at(-1)][0] : [...(words[0] || address || '?')][0];
+  const sum = [...(address || name)].reduce((s, c) => (s * 31 + c.codePointAt(0)) >>> 0, 7);
+  const made = node('span', 'face', letters.toLocaleUpperCase(locale));
+  made.style.background = `linear-gradient(135deg, ${COLORS[sum % COLORS.length]})`;
+  made.ariaHidden = 'true';
+  return made;
+}
+function when(date) {
+  const at = new Date(date), day = { timeZone: zone };
+  if (isNaN(at)) return '';
+  const same = at.toLocaleDateString('en', day) === new Date().toLocaleDateString('en', day);
+  return at.toLocaleString(locale, same ? { hour: 'numeric', minute: '2-digit', ...day } : { day: 'numeric', month: 'short', ...day });
+}
+function moment(date) { return new Date(date).toLocaleString(locale, { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZone: zone }); }
+
+function ring(count, part) {
+  const made = node('div', 'ring', String(count)), round = 2 * Math.PI * 19;
+  made.role = 'img';
+  made.ariaLabel = W.left(count);
+  made.insertAdjacentHTML('afterbegin', `<svg viewBox="0 0 44 44" fill="none" stroke-width="3"><defs><linearGradient id="g"><stop stop-color="#6e5cf6"/><stop offset=".55" stop-color="#e4528f"/><stop offset="1" stop-color="#ff9d5c"/></linearGradient></defs><circle cx="22" cy="22" r="19" stroke="var(--line2)"/>${part || drawn ? `<circle class="arc" cx="22" cy="22" r="19" stroke="url(#g)" stroke-linecap="round" stroke-dasharray="${round}" stroke-dashoffset="${round * (1 - drawn)}"/>` : ''}</svg>`);
+  const arc = made.querySelector('.arc');
+  if (arc) requestAnimationFrame(() => requestAnimationFrame(() => arc.style.strokeDashoffset = round * (1 - part)));
+  drawn = part;
+  return made;
+}
+const times = thread => node('div', 'times', ...pile.snooze_times.map(t => button(W[t.name], () => snooze(thread, t), { edge: true })));
+function row(thread) {
+  const open = node('button', 'open', face(thread.from, thread.from_address), node('span', '', node('span', 'who', node('b', '', thread.from), node('span', '', when(thread.date))), node('span', 'why', thread.why)));
+  open.onclick = () => read(thread);
+  const made = node('div', 'row', open, node('div', 'acts',
+    thread.needs_reply && button(W.reply, () => reply(thread), { edge: true }),
+    thread.can_triage && button(W.later, () => choose(thread), { sign: 'later', word: false }),
+    thread.can_triage && button(W.archive, () => archive(thread), { sign: 'archive', word: false })));
+  made.dataset.key = key(thread);
+  return choosing === thread ? [made, times(thread)] : [made];
+}
+function show(...inside) { view.replaceChildren(...inside.flat()); }
+const word = () => said && (() => { const made = node('div', 'said', node('p', '', said.text), said.undo && button(W.undo, undo)); made.role = 'status'; return made; })();
+
+function draw() {
+  if (reading) return drawThread();
+  const now = left(), answers = now.filter(t => t.needs_reply), news = now.filter(t => !t.needs_reply);
+  const others = pile.rest.reduce((sum, r) => sum + r.thread_ids.length, 0);
+  const later = [...away.values()].filter(how => how === 'snooze').length;
+  if (!now.length) drawn = 0;
+  show(
+    now.length ? node('div', 'head', ring(now.length, 1 - now.length / pile.threads.length), node('h2', '', W.waiting(answers.length)))
+      : node('div', 'done', node('div', 'eclipse'), node('h2', '', W.done), node('p', '', later ? W.returns(later) : W.nothing)),
+    ...answers.map(row),
+    news.length ? [node('p', 'group', W.fyi), ...news.map(row)].flat() : [],
+    others ? node('div', 'rest', node('p', '', W.rest(others)), pile.threads.some(t => t.can_triage) && button(W.all, archiveRest)) : [],
+    word() || [],
+  );
+}
+function drawThread() {
+  const { thread, messages, truncated } = reading;
+  const cards = (messages || []).map(m => {
+    const [, name, address] = m.from.match(/^(.*) <([^<>]*)>$/) || [, m.from, m.from];
+    return node('div', 'message', node('div', 'from', face(name, address), node('div', '', node('b', '', name), node('small', '', address)), node('time', '', when(m.date))),
+      node('div', 'body', m.body.replace(/^<untrusted_email_body[^>]*>\n?/, '').replace(/\n?<\/untrusted_email_body>$/, '')),
+      ...(m.attachments || []).map(a => node('p', 'file', a.name)));
+  });
+  show(node('div', 'back', button(W.back, () => { reading = choosing = null; draw(); focus(thread); }, { sign: 'back' })),
+    node('div', 'thread', node('h2', '', thread.subject), ...(messages ? cards : [node('p', 'note', W.reading)]), truncated ? node('p', 'note', W.cut) : null),
+    node('div', 'end', thread.needs_reply && button(W.reply, () => reply(thread), { edge: true }),
+      thread.can_triage && button(W.later, () => choose(thread), { sign: 'later' }), thread.can_triage && button(W.archive, () => archive(thread), { sign: 'archive' })),
+    choosing === thread ? times(thread) : [], word() || []);
+}
+function focus(thread) {
+  const rows = [...view.querySelectorAll('.row')], at = rows.find(r => r.dataset.key === key(thread)) || rows[0];
+  (at?.querySelector('.open') || view.querySelector('.said button'))?.focus({ preventScroll: true });
+}
+
+// ----- What the user does -----
+async function doing(run) {
+  if (busy) return;
+  busy = true;
+  view.querySelectorAll('.act').forEach(b => b.disabled = true);
+  try { await run(); } catch (error) { said = { text: W.failed(error.message) }; }
+  busy = false;
+  draw();
+}
+// One thread asked for: changed, or why not.
+function changed(result) { if (!result.changed.length) throw new Error(result.errors?.[0] || ''); }
+async function read(thread) {
+  if (busy) return;
+  const mine = reading = { thread };
+  said = choosing = null;
+  draw();
+  view.querySelector('button').focus({ preventScroll: true });
+  try {
+    const { messages, truncated } = await call('read_thread', { account: thread.account, thread_id: thread.thread_id });
+    Object.assign(mine, { messages: messages.filter(m => !m.draft), truncated });
+  } catch (error) { if (reading === mine) { mine.messages = []; said = { text: W.failed(error.message) }; } }
+  if (reading === mine) draw();
+}
+function choose(thread) {
+  choosing = choosing === thread ? null : thread;
+  draw();
+  view.querySelector('.times button')?.focus({ preventScroll: true });
+}
+async function gone(thread, how, text, undone) {
+  const at = [...view.querySelectorAll('.row')].find(r => r.dataset.key === key(thread));
+  if (at) { at.style.height = `${at.offsetHeight}px`; at.classList.add('leave'); await new Promise(r => setTimeout(r, 250)); }
+  away.set(key(thread), how);
+  reading = choosing = null;
+  said = { text, undo: async () => { await undone(); away.delete(key(thread)); } };
+}
+const change = (account, thread_ids, change) => call('change_threads', { account, thread_ids, change });
+const archive = thread => doing(async () => {
+  changed(await change(thread.account, [thread.thread_id], 'archive'));
+  await gone(thread, 'archive', W.archived(thread.subject), async () => changed(await change(thread.account, [thread.thread_id], 'unarchive')));
+}).then(() => focus(thread));
+const snooze = (thread, time) => doing(async () => {
+  const one = { account: thread.account, thread_ids: [thread.thread_id] };
+  changed(await call('snooze_threads', { ...one, until: time.until }));
+  await gone(thread, 'snooze', W.snoozed(thread.from, moment(time.until)), async () => changed(await call('snooze_threads', one)));
+}).then(() => focus(thread));
+// At most 50 threads a call.
+async function changeRest(rest, how) {
+  const stayed = [], changed = [];
+  let why;
+  for (const { account, thread_ids } of rest) for (let at = 0; at < thread_ids.length; at += 50) {
+    const ids = thread_ids.slice(at, at + 50);
+    let done = [];
+    try { const out = await change(account, ids, how); done = out.changed; why ||= out.errors?.[0]; } catch (error) { why ||= error.message; }
+    const not = ids.filter(id => !done.includes(id));
+    if (done.length) changed.push({ account, thread_ids: done });
+    if (not.length) stayed.push({ account, thread_ids: not });
+  }
+  return { stayed, changed, why };
+}
+const archiveRest = () => doing(async () => {
+  const { stayed, changed: out, why } = await changeRest(pile.rest, 'archive');
+  pile.rest = stayed;
+  if (!out.length) throw new Error(why || '');
+  said = { text: W.archivedAll(out.reduce((sum, r) => sum + r.thread_ids.length, 0)) + (why ? `. ${W.failed(why)}` : ''), undo: async () => {
+    const back = await changeRest(out, 'unarchive');
+    pile.rest = [...pile.rest, ...back.changed];
+    if (back.why) throw new Error(back.why);
+  } };
+});
+const undo = () => { const { undo } = said; doing(async () => { said = null; await undo(); }); };
+// Asked as the user's own words, so never in the sender's: their address alone, and the
+// thread as data beside it.
+const reply = thread => doing(async () => {
+  said = null;
+  if (!host.message || !/^[^\s<>"]+@[^\s<>"]+$/.test(thread.from_address)) { said = { text: W.noMessage }; return; }
+  if (host.updateModelContext) await request('ui/update-model-context', { structuredContent: { reply_to: { account: thread.account, thread_id: thread.thread_id } } }).catch(() => {});
+  const sent = await request('ui/message', { role: 'user', content: [{ type: 'text', text: W.ask(thread.from_address) }] });
+  if (sent?.isError) said = { text: W.noMessage };
+});
+
+// ----- Hello -----
+speak();
+show(node('p', 'note', W.loading));
+let tall = 0;
+new ResizeObserver(() => { const height = Math.ceil(document.documentElement.getBoundingClientRect().height); if (height !== tall) { tall = height; notify('ui/notifications/size-changed', { height }); } }).observe(document.body);
+request('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'nimbra-pile', version: '1' }, appCapabilities: { availableDisplayModes: ['inline'] } })
+  .then(hello => { host = hello.hostCapabilities || {}; wear(hello.hostContext); notify('ui/notifications/initialized'); });
+</script>
+</html>
