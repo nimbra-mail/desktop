@@ -262,12 +262,7 @@ impl Nimbra {
                 }
             }
             None => {
-                let id = self
-                    .settings
-                    .add_space(&t!("spaces-first-name"), &name, icon, color);
-                for account in &accounts {
-                    self.settings.set_account_space(account, &id);
-                }
+                let id = self.make_space(&name, icon, color, &accounts);
                 self.save_settings(cx);
                 if !accounts.is_empty() {
                     self.spaces_changed(false, cx);

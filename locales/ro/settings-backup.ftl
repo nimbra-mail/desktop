@@ -69,6 +69,7 @@ settings-backup-replace-missing =
 settings-backup-replace-added = Adaugă și { $accounts }, deconectat: conectați-vă după ce se termină.
 settings-backup-replace-spaces =
     { $n ->
+        [one] Spațiul său ({ $n }) le înlocuiește pe ale dvs.
         [few] Cele { $n } spații ale sale le înlocuiesc pe ale dvs.
        *[other] Cele { $n } de spații ale sale le înlocuiesc pe ale dvs.
     }

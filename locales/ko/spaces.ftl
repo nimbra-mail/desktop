@@ -8,7 +8,7 @@ spaces-new = 새로운 스페이스
 spaces-home = 홈
 spaces-home-a11y = 홈, 모든 계정
 spaces-hide-switcher = 스페이스 전환기 숨기기
-# The name of the first Space, which holds every account, made with the second one.
+# The name of the Space the other accounts are in when the first Space is made.
 spaces-first-name = 개인
 # A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
 spaces-new-name = 스페이스 { $n }
@@ -137,7 +137,7 @@ settings-spaces-intro-short = 각 스페이스에는 자체 받은편지함, 검
 settings-spaces-switcher = 스페이스 전환기 표시
 settings-spaces-switcher-detail = 스페이스를 만들기 전에도 사이드바 하단에 표시됩니다.
 # The same setting while there are Spaces: then the switcher always shows.
-settings-spaces-switcher-detail-on = 스페이스가 두 개 이상이면 항상 표시됩니다. 끄면 스페이스가 없는 동안 숨겨집니다.
+settings-spaces-switcher-detail-on = 스페이스가 하나 이상이면 항상 표시됩니다. 끄면 스페이스가 없는 동안 숨겨집니다.
 settings-spaces-count =
     { $n ->
         [0] 계정 없음

@@ -75,7 +75,7 @@ pub struct Sidebar<'a> {
     /// those are listed under Shared (`shared_groups`), never among the labels. Empty
     /// under All inboxes, whose labels are every account's own.
     pub label_shared: Vec<Option<Shared>>,
-    /// Two Spaces or more: their switcher is a stop of its own, before Settings.
+    /// One Space or more: their switcher is a stop of its own, before Settings.
     pub spaces: bool,
     /// The account shown keeps tags (IMAP keywords): its Tags section shows with none yet,
     /// to make the first. Never under All inboxes.
