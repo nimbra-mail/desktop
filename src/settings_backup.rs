@@ -1064,7 +1064,7 @@ mod tests {
     #[test]
     fn the_dialog_says_the_files_spaces_replace_these_only_when_it_has_some() {
         assert_eq!(spaces_in(&with_spaces(&[])), 0);
-        // One Space is none: this computer's stay, as the engine leaves them.
+        // One Space is enough: it replaces this computer's, as the engine does.
         assert_eq!(spaces_in(&with_spaces(&["a"])), 1);
         assert_eq!(spaces_in(&with_spaces(&["a", "b", "c"])), 3);
         assert_eq!(spaces_in(&with_spaces(&["a", "b", "a"])), 2);
