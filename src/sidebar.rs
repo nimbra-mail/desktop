@@ -3073,7 +3073,7 @@ impl Nimbra {
                     .on_mouse_down(MouseButton::Left, drag_or_zoom),
             )
             .child(page)
-            // The switcher, between the rows and the footer: with two Spaces or more, and
+            // The switcher, between the rows and the footer: with Spaces, and
             // before there are any unless hidden (Home and +).
             .children(self.space_switcher(t, cx))
             .child(footer)
@@ -3398,6 +3398,25 @@ pub(super) fn folding_row(
             d.h(dp(height * shown)).opacity(shown.powi(3))
         })
         .into_any_element()
+}
+
+/// The ground behind a folding section's heading, fading as its rows do (`folding_row`)
+/// while they fold (`moving`, the fold's id).
+pub(super) fn folding_ground(
+    ground: Div,
+    moving: Option<(&'static str, usize)>,
+    open: bool,
+) -> AnyElement {
+    match moving {
+        Some(id) => ground
+            .with_animation(id, Animation::new(FOLD), move |d, delta| {
+                let eased = super::reading::ease_in_out(delta);
+                let shown = if open { eased } else { 1. - eased };
+                d.opacity(shown.powi(3))
+            })
+            .into_any_element(),
+        None => ground.into_any_element(),
+    }
 }
 
 /// The arrow after a section's title or a label with labels inside: down when open,

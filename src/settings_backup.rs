@@ -692,13 +692,12 @@ fn account_to_open<'a>(
     settings.default_account()
 }
 
-/// How many Spaces a file brings: none unless it has two or more (`Backup::apply` keeps
-/// this computer's then), and no more than the engine reads.
+/// How many Spaces a file brings: no more than the engine reads (with none,
+/// `Backup::apply` keeps this computer's).
 fn spaces_in(backup: &Backup) -> usize {
     let ids: std::collections::HashSet<&str> =
         backup.spaces.iter().map(|s| s.id.as_str()).collect();
-    let n = ids.len().min(50);
-    if n >= 2 { n } else { 0 }
+    ids.len().min(50)
 }
 
 /// What the dialog says a file named `name` would replace, by its `plan`, and the `spaces`
@@ -1065,8 +1064,8 @@ mod tests {
     #[test]
     fn the_dialog_says_the_files_spaces_replace_these_only_when_it_has_some() {
         assert_eq!(spaces_in(&with_spaces(&[])), 0);
-        // One Space is none: this computer's stay, as the engine leaves them.
-        assert_eq!(spaces_in(&with_spaces(&["a"])), 0);
+        // One Space is enough: it replaces this computer's, as the engine does.
+        assert_eq!(spaces_in(&with_spaces(&["a"])), 1);
         assert_eq!(spaces_in(&with_spaces(&["a", "b", "c"])), 3);
         assert_eq!(spaces_in(&with_spaces(&["a", "b", "a"])), 2);
         let none = replace_detail(&plan(&[], &[], &[]), "b.json", 0);

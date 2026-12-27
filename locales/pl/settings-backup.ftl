@@ -71,6 +71,7 @@ settings-backup-replace-missing =
 settings-backup-replace-added = Doda też konta { $accounts }, bez zalogowania: zaloguj się po zakończeniu.
 settings-backup-replace-spaces =
     { $n ->
+        [one] Jego { $n } przestrzeń zastąpi Twoje.
         [few] Jego { $n } przestrzenie zastąpią Twoje.
        *[other] Jego { $n } przestrzeni zastąpi Twoje.
     }

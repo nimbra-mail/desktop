@@ -10,8 +10,8 @@ pub struct SidebarPrefs {
     /// show them for now. Off, they come back from Settings › Appearance › Sidebar, or a
     /// right-click on the row while it is there.
     pub hidden_row: bool,
-    /// The Space switcher at the bottom of the sidebar while there are fewer than two
-    /// Spaces: Home (every account) and +, to make one. With two Spaces or more it always
+    /// The Space switcher at the bottom of the sidebar while there are no
+    /// Spaces: Home (every account) and +, to make one. With Spaces it always
     /// shows. Off, the sidebar is as it was before Spaces; back on from Settings › Spaces.
     pub show_space_switcher: bool,
     /// The titles of the sections scrolled out of view wait at the top and bottom of the

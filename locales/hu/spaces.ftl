@@ -8,7 +8,7 @@ spaces-new = Új tér
 spaces-home = Kezdőlap
 spaces-home-a11y = Kezdőlap, összes fiók
 spaces-hide-switcher = Térváltó elrejtése
-# The name of the first Space, which holds every account, made with the second one.
+# The name of the Space the other accounts are in when the first Space is made.
 spaces-first-name = Személyes
 # A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
 spaces-new-name = { $n }. tér
@@ -140,7 +140,7 @@ settings-spaces-intro-short = Minden térnek saját beérkezett mappája, keres�
 settings-spaces-switcher = Térváltó megjelenítése
 settings-spaces-switcher-detail = Az oldalsáv alján látszik, még mielőtt teret hozna létre.
 # The same setting while there are Spaces: then the switcher always shows.
-settings-spaces-switcher-detail-on = Két vagy több térnél mindig látszik. Kikapcsolva elrejtőzik, amíg nincs egy tér sem.
+settings-spaces-switcher-detail-on = Egy vagy több térnél mindig látszik. Kikapcsolva elrejtőzik, amíg nincs egy tér sem.
 settings-spaces-count =
     { $n ->
         [0] Nincs fiók

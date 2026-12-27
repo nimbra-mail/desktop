@@ -101,13 +101,13 @@ Nimbra opens emails saved as `.eml` files: choose Nimbra in your file manager's 
 
 ## Spaces
 
-A Space is a group of accounts, such as Work and Personal, and the sidebar shows one Space at a time. Its sidebar, All inboxes, search and the From menu show only its own accounts, and its color tints the sidebar. Until you make a Space nothing changes: the switcher at the bottom of the sidebar shows **Home**, standing for all your accounts, and a **+** to make the first one. Making your first Space also makes **Personal**, which holds every account, and moves the accounts you check into the new one; an account is in one Space at a time.
+A Space is a group of accounts, such as Work and Personal, and the sidebar shows one Space at a time. Its sidebar, All inboxes, search and the From menu show only its own accounts, and its color tints the sidebar. Until you make a Space nothing changes: the switcher at the bottom of the sidebar shows **Home**, standing for all your accounts, and a **+** to make the first one. Making your first Space moves the accounts you check into it, and the others go in a second one, **Personal**; if you check them all, there is only yours. An account is in one Space at a time.
 
 Switch with a click on the switcher, a two-finger swipe across the sidebar, ⌃1 to ⌃9 for the Space at that place (Alt+1 to Alt+9 on Windows and Linux), ⌃⇥ and ⌃⇧⇥ for the next and the one before, or **Go to Space** in the command palette (⌘K). Switching is instant and opens the Space where you left it: the same account, mailbox and scroll.
 
 Every account still gets its mail and notifies, whichever Space is shown. A dot on the switcher shows which other Spaces have unread mail. **Mute notifications** in a Space's right-click menu silences its accounts and leaves them out of the Dock badge; its dot turns grey.
 
-Right-click a Space to rename it, pick its icon and color, mute it or delete it; deleting a Space moves its accounts to the first Space and deletes no mail. **Settings › Spaces** lists them all: drag accounts between Spaces there, and the Spaces into order. An account's page in **Settings › Accounts** also picks its Space. A new, empty Space offers to add an account straight into it, or to move one in from another Space. To hide the switcher before you have Spaces, use Home's right-click menu or **Settings › Spaces**. A backup from **Settings › General** keeps your Spaces, and importing one brings them back.
+Right-click a Space to rename it, pick its icon and color, mute it or delete it; deleting a Space moves its accounts to the first Space left and deletes no mail. One Space can stand alone; delete it too and you are back to **Home**. **Settings › Spaces** lists them all: drag accounts between Spaces there, and the Spaces into order. An account's page in **Settings › Accounts** also picks its Space. A new, empty Space offers to add an account straight into it, or to move one in from another Space. To hide the switcher before you have Spaces, use Home's right-click menu or **Settings › Spaces**. A backup from **Settings › General** keeps your Spaces, and importing one brings them back.
 
 ## Organising
 

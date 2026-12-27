@@ -252,6 +252,23 @@ fn new_senders_have_a_line_over_the_inbox_until_they_are_answered() {
 }
 
 #[test]
+fn the_new_senders_ground_keeps_off_the_header_and_goes_when_folded() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _fake, nimbra, cx) = screened(&mut app);
+    let list = nimbra.read_with(cx, |n, _| n.list_scroll.bounds());
+    // The last piece painted: the lines', under the heading's.
+    let ground = cx.debug_bounds("senders-ground").expect("open");
+    let over = from_screen(ground.top() - list.top());
+    assert_eq!(over, super::list::GROUND_ROOM + super::list::HEADER_H);
+    nimbra.update(cx, |n, cx| {
+        n.settings.collapsed.push("list:senders".into());
+        cx.notify();
+    });
+    settle(cx);
+    assert_eq!(cx.debug_bounds("senders-ground"), None);
+}
+
+#[test]
 fn mail_let_in_goes_through_the_accounts_filters() {
     let mut app = gpui::TestAppContext::single();
     let (_one, fake, nimbra, cx) = screened(&mut app);

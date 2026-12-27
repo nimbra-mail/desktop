@@ -3283,7 +3283,10 @@ fn deleting_a_space_is_answered_from_the_keyboard() {
     release(settings, cx, "space");
     assert!(settings.read_with(cx, |s, _| s.dialog_open()).unwrap());
     keys(settings, cx, "enter");
-    // Down to one, there are none any more (`delete_space`).
+    // The other one stays, and can be deleted in turn.
+    assert_eq!(spaces(cx), 1);
+    press(settings, cx, ("space-delete", 0usize), "space");
+    keys(settings, cx, "enter");
     assert_eq!(spaces(cx), 0);
 }
 
