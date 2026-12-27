@@ -23,6 +23,8 @@
 - Deleting one of two Spaces no longer deletes the other. The one left keeps every account, and deleting it too brings you back to Home. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - The tinted background behind New senders no longer touches the line under the header, and it goes away when you fold the section. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - Bright buttons keep their color in the dark theme. In emails with a dark design of their own, a white-on-blue button could lose its background and looked like plain text.
+- After you change the language or the theme, the times in the list, the command palette, the composer's hints and the colors of open fields follow at once. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- Snoozed, Reminders and Scheduled keep showing when an email comes back or goes out after midnight. They could switch to when it came in.
 
 ## [0.1.88] - 2026-12-27
 
