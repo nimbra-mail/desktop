@@ -49,8 +49,8 @@ impl Drop for Scheduled {
     }
 }
 
-async fn call(
-    client: &rmcp::service::RunningService<rmcp::RoleClient, ()>,
+async fn call<S: rmcp::Service<rmcp::RoleClient>>(
+    client: &rmcp::service::RunningService<rmcp::RoleClient, S>,
     tool: &str,
     arguments: Value,
 ) -> CallToolResult {
@@ -1592,6 +1592,8 @@ async fn an_app_that_shows_the_draft_is_told_not_to_repeat_it() {
     let mut levels = Access::default();
     levels.levels.insert("".into(), Level::Send);
     access::set_loaded(allowing(levels, &["Writer"]));
+    let (user, mut questions) = tokio::sync::mpsc::unbounded_channel();
+    *super::write::TEST_SENDS.lock().unwrap() = Some(user);
     for (views, told) in [(true, true), (false, false)] {
         let (server_end, client_end) = tokio::io::duplex(1024 * 1024);
         tokio::spawn(async move {
@@ -1622,5 +1624,39 @@ async fn an_app_that_shows_the_draft_is_told_not_to_repeat_it() {
         assert_eq!(made["can_send"], true);
         let note = made["note"].as_str().unwrap();
         assert_eq!(note.contains("don't repeat"), told, "{note}");
+        // Send in a view: what is on the user's screen goes to Nimbra's question, and
+        // Drafts keeps what it had. An app without views has no such button.
+        let ask = json!({"account": "me@example.com", "draft_id": made["draft_id"], "body": "Hi Ana", "if_written": "Hi"});
+        let asked = call(&client, "ask_to_send", ask.clone()).await;
+        if !views {
+            assert_eq!(asked.is_error, Some(true));
+            continue;
+        }
+        assert_eq!(structured(&asked)["state"], "asked");
+        let question = questions.recv().await.expect("a question");
+        assert!(question.edited);
+        assert_eq!(question.draft.body, "Hi Ana");
+        assert_eq!(question.draft.to, "ana@example.com");
+        let which = json!({"account": "me@example.com", "draft_id": made["draft_id"]});
+        let now = structured(&call(&client, "read_draft", which.clone()).await);
+        assert_eq!(now["draft"]["written"], "Hi");
+        drop(question); // closed: the user's no
+        let answer = structured(&call(&client, "send_answer", which.clone()).await);
+        assert_eq!(answer, json!({"state": "not_sent"}));
+        // Changed elsewhere since: the user sees that first.
+        let mut late = ask.clone();
+        late["if_written"] = json!("Hello");
+        assert_eq!(
+            call(&client, "ask_to_send", late).await.is_error,
+            Some(true)
+        );
+        structured(&call(&client, "ask_to_send", ask).await);
+        let question = questions.recv().await.expect("a question");
+        let _ = question.answer.send(Ok("Queued".into()));
+        let answer = structured(&call(&client, "send_answer", which.clone()).await);
+        assert_eq!(answer, json!({"state": "sent"}));
+        let now = structured(&call(&client, "read_draft", which).await);
+        assert_eq!(now["state"], "gone");
     }
+    *super::write::TEST_SENDS.lock().unwrap() = None;
 }

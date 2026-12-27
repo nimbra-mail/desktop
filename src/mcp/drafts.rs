@@ -229,6 +229,32 @@ pub fn rewritten(
     }
 }
 
+/// A draft with these changes, saved nowhere: for the user to look at in Nimbra.
+pub fn changed(
+    settings: &Settings,
+    account: &AccountRef,
+    draft: mail::Draft,
+    asked: Rewrite,
+) -> mail::Draft {
+    let body = asked.body.clone();
+    let out = rewritten(settings, account, &draft, asked);
+    let signature = signature(settings, account, sender(account, &draft).as_ref());
+    // The text left alone keeps the formatting it was saved with.
+    let (body, html) = match body {
+        Some(written) => (text_body(&written, signature.as_deref(), None), out.html),
+        None => (draft.body, draft.html),
+    };
+    mail::Draft {
+        to: out.to,
+        cc: out.cc,
+        bcc: out.bcc,
+        subject: out.subject,
+        body,
+        html,
+        ..draft
+    }
+}
+
 /// Who a draft is from, when that is one of the account's addresses.
 fn sender(account: &AccountRef, draft: &mail::Draft) -> Option<Person> {
     draft

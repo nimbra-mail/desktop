@@ -2193,6 +2193,7 @@ mod window_tests {
         let asked = crate::mcp::OpenAsked {
             account,
             draft: mail.draft(&id).unwrap(),
+            edited: false,
             answer,
         };
         event(&nimbra, cx, Event::McpOpenDraft(Box::new(asked)));
@@ -2201,6 +2202,58 @@ mod window_tests {
             let composer = n.compose.as_ref().expect("the composer");
             assert_eq!(composer.subject.read(cx).text(), "Lunch");
         });
+    }
+
+    #[test]
+    fn undoing_a_send_from_the_conversation_keeps_what_was_changed_there() {
+        use nimbra_core::mail::Provider as _;
+        let mut app = gpui::TestAppContext::single();
+        let mail = Fake::new("me@example.com");
+        let (_one, nimbra, cx) = signed_in(&mut app, mail.clone());
+        let account = nimbra.read_with(cx, |n, _| n.account_id.clone());
+        nimbra.update(cx, |n, _| n.settings.undo_send = 10);
+        let out = nimbra_core::mail::Outgoing {
+            to: "ana@example.com".into(),
+            subject: "Lunch".into(),
+            body: "Friday?".into(),
+            ..Default::default()
+        };
+        let id = mail.save_draft(None, &out).unwrap().id;
+        let mut draft = mail.draft(&id).unwrap();
+        draft.body = "Saturday?".into();
+        let (answer, mut answered) = futures::channel::oneshot::channel();
+        let asked = crate::mcp::SendAsked {
+            client: "Claude".into(),
+            account,
+            email: "me@example.com".into(),
+            draft,
+            edited: true,
+            answer,
+        };
+        event(&nimbra, cx, Event::McpSend(Box::new(asked)));
+        // Asked, nothing has changed yet.
+        assert_eq!(mail.draft(&id).unwrap().body, "Friday?");
+        nimbra.update(cx, |n, cx| {
+            let Some(super::super::Ask::SendForAssistant(send)) = n.confirm.take() else {
+                panic!("the question");
+            };
+            n.send_for_assistant(send, cx);
+            assert!(n.undo_assistant_send(cx));
+        });
+        assert!(matches!(answered.try_recv(), Ok(Some(Ok(_)))));
+        let bodies = || -> Vec<String> {
+            let drafts = mail.drafts.lock().unwrap();
+            drafts.values().map(|d| d.body.clone()).collect()
+        };
+        for _ in 0..500 {
+            crate::app::app_tests::wait(cx, std::time::Duration::from_millis(10));
+            if bodies() == ["Saturday?"] {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_eq!(bodies(), ["Saturday?"]);
+        assert!(nimbra.read_with(cx, |n, _| n.sends.is_empty()));
     }
 
     #[test]

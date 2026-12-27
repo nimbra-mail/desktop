@@ -2760,6 +2760,7 @@ impl Nimbra {
             account: asked.account,
             email: asked.email,
             draft,
+            edited: asked.edited,
             unknown,
             answer: Answer::new(asked.answer),
         })));
@@ -2823,7 +2824,9 @@ impl Nimbra {
             ));
             return;
         }
-        self.edit_draft(asked.draft, Some(asked.account), cx);
+        if self.edit_draft(asked.draft, Some(asked.account), cx) && asked.edited {
+            self.composer_changed(cx); // saved as any change made there
+        }
         // Nimbra may be behind the assistant's window.
         cx.activate(true);
         let _ = asked.answer.send(Ok(()));
@@ -2853,7 +2856,9 @@ impl Nimbra {
             reply: d.reply.clone(),
             protection: d.protection,
         };
-        self.edit_draft(draft, Some(send.account.clone()), cx);
+        if self.edit_draft(draft, Some(send.account.clone()), cx) && send.edited {
+            self.composer_changed(cx); // saved as any change made there
+        }
     }
 
     /// The user said yes to an assistant's message: it goes out as anything written here
@@ -2907,6 +2912,7 @@ impl Nimbra {
             return;
         }
         self.assistant_held = Some(serial);
+        self.assistant_held_edited = send.edited;
         self.offer_undo_for(
             t!("app-assistant-sending", name = short(&send.client, 30)),
             Some((serial, hold)),
@@ -2928,19 +2934,62 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// Undo while an assistant's message waits: it isn't sent, and its draft stays.
+    /// Undo while an assistant's message waits: it isn't sent, and its draft stays, with
+    /// what the user changed in the conversation.
     /// Whether there was one.
     pub(super) fn undo_assistant_send(&mut self, cx: &mut Context<Self>) -> bool {
         let Some(serial) = self.assistant_held.take() else {
             return false;
         };
         if let Some(at) = self.sends.iter().position(|j| j.composer == Some(serial)) {
-            self.sends.remove(at).forget();
+            let job = self.sends.remove(at);
+            if self.assistant_held_edited && job.call_back() {
+                self.save_unsent(job, cx);
+            } else {
+                job.forget();
+            }
         }
         self.close_undo(cx);
         self.notice = Some(t!("app-assistant-unsent"));
         cx.notify();
         true
+    }
+
+    /// Puts an assistant's message called back over its draft; on disk until that works.
+    fn save_unsent(&mut self, job: Arc<Job>, cx: &mut Context<Self>) {
+        let working = self.writes.begin();
+        cx.spawn(async move |this, cx| {
+            let saving = job.clone();
+            let (before, saved) = cx
+                .background_executor()
+                .spawn(async move {
+                    let _working = working;
+                    saving.keep();
+                    (saving.mail().0, saving.save_draft())
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                match saved {
+                    Ok(now) => {
+                        this.draft_resaved(&job.account, before.as_deref(), &now, cx);
+                        this.drafts_changed(&job.account, cx);
+                    }
+                    Err(_) => {
+                        let why = t!("app-assistant-unsent").to_string();
+                        let said = if job.kept() {
+                            t!("sending-why-kept", why = why)
+                        } else {
+                            this.stranded.push(job);
+                            t!("sending-why-lost", why = why)
+                        };
+                        this.tell_failure(said);
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// Send now, on the pill of a message being sent: that message goes without waiting

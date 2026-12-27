@@ -603,6 +603,8 @@ pub(crate) struct AssistantSend {
     pub(crate) account: String,
     pub(crate) email: String,
     pub(crate) draft: mail::Draft,
+    /// It says more than what is in Drafts (`mcp::SendAsked`).
+    pub(crate) edited: bool,
     /// Recipients the account has never written with: worth a second look.
     pub(crate) unknown: Vec<String>,
     pub(crate) answer: Answer<Result<String, String>>,
@@ -1495,6 +1497,8 @@ pub struct Nimbra {
     /// The serial of a message an assistant sent (`mcp`) while Undo can still stop it, and
     /// the last serial given to one (from `ASSISTANT_SERIALS`, never a composer's).
     assistant_held: Option<u64>,
+    /// That message says more than its draft: Undo saves it there.
+    assistant_held_edited: bool,
     assistant_serial: u64,
     /// The assistants connected now (`mcp`), by name, once per connection.
     pub(super) assistants_connected: Vec<String>,
@@ -2651,6 +2655,7 @@ impl Nimbra {
             no_network: false,
             sends: Vec::new(),
             assistant_held: None,
+            assistant_held_edited: false,
             assistant_serial: 0,
             assistants_connected: Vec::new(),
             stranded: Vec::new(),

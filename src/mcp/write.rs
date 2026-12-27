@@ -14,6 +14,7 @@ use rmcp::service::RequestContext;
 use rmcp::{Json, RoleServer, tool, tool_router};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
+use tokio::sync::watch;
 
 use super::access::{self, Level, Outcome};
 use super::drafts::{self, Asked, Kind};
@@ -263,6 +264,37 @@ pub struct DraftIn {
     pub draft_id: String,
 }
 
+/// A draft and what the user changed of it in a view, saved nowhere yet.
+#[derive(Deserialize, JsonSchema)]
+pub struct EditedIn {
+    /// The account's email address.
+    pub account: String,
+    /// A draft this assistant wrote.
+    pub draft_id: String,
+    #[serde(default)]
+    pub to: Option<Vec<String>>,
+    #[serde(default)]
+    pub cc: Option<Vec<String>>,
+    #[serde(default)]
+    pub bcc: Option<Vec<String>>,
+    #[serde(default)]
+    pub subject: Option<String>,
+    #[serde(default)]
+    pub body: Option<String>,
+    /// The text the change was made from: refused if the draft says something else now.
+    #[serde(default)]
+    pub if_written: Option<String>,
+}
+
+#[derive(Clone, Serialize, JsonSchema)]
+pub struct AskedOut {
+    /// asked: the user is looking at it in Nimbra. sent: they said yes. not_sent: they
+    /// didn't, or it couldn't go (why).
+    pub state: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub why: Option<String>,
+}
+
 #[derive(Serialize, JsonSchema)]
 pub struct DraftOut {
     pub account: String,
@@ -335,6 +367,15 @@ fn draft_note(context: &RequestContext<RoleServer>) -> &'static str {
         DRAFT_NOTE
     }
 }
+
+/// What became of the messages shown to the user from a view (`ask_to_send`), by assistant,
+/// account and draft: a view asks (`send_answer`), as it may be drawn again meanwhile.
+type Asking = std::collections::HashMap<(String, String, String), watch::Receiver<AskedOut>>;
+static ASKING: std::sync::LazyLock<std::sync::Mutex<Asking>> =
+    std::sync::LazyLock::new(Default::default);
+/// How long `send_answer` waits before it says the user is still looking: apps give up on a
+/// call after a minute.
+const ANSWER_WAIT: std::time::Duration = std::time::Duration::from_secs(40);
 
 /// One change of a draft at a time: each reads the draft, then saves it, maybe under a new
 /// id (the assistant and its view may both be at it).
@@ -639,6 +680,55 @@ pub(super) async fn fetched(
     );
     let bytes = blocking(move || client.download(&message_id, &attachment_id)).await?;
     Ok((attachment, bytes))
+}
+
+/// Tests' user, who takes the questions there instead of a window.
+#[cfg(test)]
+pub(super) static TEST_SENDS: std::sync::Mutex<
+    Option<tokio::sync::mpsc::UnboundedSender<SendAsked>>,
+> = std::sync::Mutex::new(None);
+
+/// Shows the user a message to send, in Nimbra.
+fn show_send(asked: SendAsked) {
+    #[cfg(test)]
+    if let Some(user) = &*TEST_SENDS.lock().unwrap() {
+        let _ = user.send(asked);
+        return;
+    }
+    integration::post(Event::McpSend(Box::new(asked)));
+}
+
+/// A draft with what the user changed in a view, and whether they changed anything.
+async fn edited(
+    linked: &super::Linked,
+    id: &str,
+    input: &EditedIn,
+) -> Result<(mail::Draft, bool), String> {
+    let lists =
+        [&input.to, &input.cc, &input.bcc].map(|l| l.clone().map(|l| drafts::addresses(Some(l))));
+    for list in lists.iter().flatten() {
+        drafts::check_addresses(list)?;
+    }
+    let (client, id) = (linked.client.clone(), id.to_string());
+    let draft = blocking(move || client.draft(&id)).await?;
+    let written = drafts::written(&linked.settings, &linked.account, &draft);
+    if let Some(expected) = &input.if_written
+        && !drafts::same_text(expected, &written)
+    {
+        return Err("the draft has changed since: read_draft gives it as it is now".into());
+    }
+    let edited =
+        lists.iter().any(Option::is_some) || input.subject.is_some() || input.body.is_some();
+    let [to, cc, bcc] = lists;
+    let asked = drafts::Rewrite {
+        to,
+        cc,
+        bcc,
+        subject: input.subject.clone(),
+        body: input.body.clone(),
+    };
+    let draft = drafts::changed(&linked.settings, &linked.account, draft, asked);
+    Ok((draft, edited))
 }
 
 #[tool_router(router = write_router, vis = "pub(super)")]
@@ -1173,7 +1263,7 @@ impl Tools {
     )]
     async fn open_draft(
         &self,
-        Parameters(input): Parameters<DraftIn>,
+        Parameters(input): Parameters<EditedIn>,
     ) -> Result<Json<OpenedOut>, String> {
         let detail = input.draft_id.clone();
         let result = async {
@@ -1181,13 +1271,12 @@ impl Tools {
                 .own_draft(&input.account, &input.draft_id, Level::Drafts)
                 .await?;
             within_limit(&linked.email, "open", 10)?;
-            let client = linked.client.clone();
-            let reading = id.clone();
-            let draft = blocking(move || client.draft(&reading)).await?;
+            let (draft, edited) = edited(&linked, &id, &input).await?;
             let (answer, answered) = oneshot::channel();
             integration::post(Event::McpOpenDraft(Box::new(OpenAsked {
                 account: linked.id.clone(),
                 draft,
+                edited,
                 answer,
             })));
             match tokio::time::timeout(std::time::Duration::from_secs(10), answered).await {
@@ -1227,13 +1316,14 @@ impl Tools {
                 input.draft_id, draft.to, draft.cc, draft.bcc
             );
             let (answer, answered) = oneshot::channel();
-            integration::post(Event::McpSend(Box::new(SendAsked {
+            show_send(SendAsked {
                 client: self.client.to_string(),
                 account: linked.id.clone(),
                 email: linked.email.clone(),
                 draft,
+                edited: false,
                 answer,
-            })));
+            });
             match tokio::time::timeout(super::SEND_WAIT, answered).await {
                 Ok(Ok(Ok(status))) => {
                     let (account, id) = (linked.id.clone(), current);
@@ -1253,6 +1343,109 @@ impl Tools {
         };
         self.log("send_draft", &input.account, detail, outcome);
         result
+    }
+
+    // The two halves of a view's Send. The first only opens Nimbra's question, with the
+    // words on the user's screen, saved nowhere; the user's yes there is what sends.
+    #[tool(
+        description = "Opens Nimbra's window on a draft, for the user to send it from there or not. Only for Nimbra's own views: send_draft is yours.",
+        annotations(read_only_hint = true, open_world_hint = false),
+        meta = views::for_views()
+    )]
+    async fn ask_to_send(
+        &self,
+        Parameters(input): Parameters<EditedIn>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<Json<AskedOut>, String> {
+        let mut detail = input.draft_id.clone();
+        let result = async {
+            if !views::shown_by(&context) {
+                return Err("only for Nimbra's own views: use send_draft".to_string());
+            }
+            let (linked, current) = self
+                .own_draft(&input.account, &input.draft_id, Level::Send)
+                .await?;
+            within_limit(&linked.email, "send", 10)?;
+            let (draft, edited) = edited(&linked, &current, &input).await?;
+            // The log keeps who it goes to, never what it says.
+            detail = format!(
+                "{} to: {} {} {}",
+                input.draft_id, draft.to, draft.cc, draft.bcc
+            );
+            let (answer, answered) = oneshot::channel();
+            let asked = AskedOut {
+                state: "asked",
+                why: None,
+            };
+            let (tell, told) = watch::channel(asked.clone());
+            let key = (
+                self.client.to_string(),
+                linked.id.clone(),
+                input.draft_id.clone(),
+            );
+            {
+                let mut asking = ASKING.lock().unwrap_or_else(|e| e.into_inner());
+                // Those answered a while ago have nobody left to ask about them.
+                if asking.len() > 100 {
+                    asking.retain(|_, told| told.borrow().state == "asked");
+                }
+                asking.insert(key, told);
+            }
+            show_send(SendAsked {
+                client: self.client.to_string(),
+                account: linked.id.clone(),
+                email: linked.email.clone(),
+                draft,
+                edited,
+                answer,
+            });
+            let account = linked.id.clone();
+            tokio::spawn(async move {
+                let answer = match answered.await {
+                    Ok(Ok(_)) => {
+                        record(move |a| a.forget_draft(&account, &current)).await;
+                        AskedOut {
+                            state: "sent",
+                            why: None,
+                        }
+                    }
+                    Ok(Err(why)) => AskedOut {
+                        state: "not_sent",
+                        why: Some(why),
+                    },
+                    // The question closed: the user's no.
+                    Err(_) => AskedOut {
+                        state: "not_sent",
+                        why: None,
+                    },
+                };
+                let _ = tell.send(answer);
+            });
+            Ok(Json(asked))
+        }
+        .await;
+        self.logged("ask_to_send", &input.account, detail, result)
+    }
+
+    #[tool(
+        description = "What the user answered in Nimbra about a draft shown by ask_to_send. Only for Nimbra's own views.",
+        annotations(read_only_hint = true, open_world_hint = false),
+        meta = views::for_views()
+    )]
+    async fn send_answer(
+        &self,
+        Parameters(input): Parameters<DraftIn>,
+    ) -> Result<Json<AskedOut>, String> {
+        let linked = self.account(&input.account, Level::Send).await?;
+        let key = (self.client.to_string(), linked.id, input.draft_id);
+        let told = {
+            let asking = ASKING.lock().unwrap_or_else(|e| e.into_inner());
+            asking.get(&key).cloned()
+        };
+        let mut told = told.ok_or("nothing was asked about that draft")?;
+        let _ = tokio::time::timeout(ANSWER_WAIT, told.wait_for(|a| a.state != "asked")).await;
+        let answer = told.borrow().clone();
+        Ok(Json(answer))
     }
 }
 

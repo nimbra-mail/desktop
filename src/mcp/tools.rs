@@ -165,7 +165,7 @@ fn named_level(tool: &str) -> Option<Level> {
         "create_draft" | "read_draft" | "update_draft" | "delete_draft" | "open_draft" => {
             Level::Drafts
         }
-        "send_draft" => Level::Send,
+        "send_draft" | "ask_to_send" | "send_answer" => Level::Send,
         _ => return None,
     })
 }

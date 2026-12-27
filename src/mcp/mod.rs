@@ -74,6 +74,8 @@ pub struct SendAsked {
     pub account: String,
     pub email: String,
     pub draft: mail::Draft,
+    /// It says more than what is in Drafts: changes made in the conversation.
+    pub edited: bool,
     pub answer: oneshot::Sender<Result<String, String>>,
 }
 
@@ -81,6 +83,8 @@ pub struct SendAsked {
 pub struct OpenAsked {
     pub account: String,
     pub draft: mail::Draft,
+    /// It says more than what is in Drafts: changes made in the conversation.
+    pub edited: bool,
     pub answer: oneshot::Sender<Result<(), String>>,
 }
 
