@@ -64,6 +64,29 @@ pub(super) fn sign_in_of(account: &str) -> Option<Arc<mail::Client>> {
     Some(client.clone())
 }
 
+/// The addresses a test's mail servers know, each with its password: what the sign-in form
+/// is answered (`add_account::find_and_check`), without a network.
+static PASSWORDS: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
+
+/// `email`'s servers take `password` alone from now on, and `client` is what it signs in to.
+pub(super) fn takes_password(email: &str, password: &str, client: Arc<mail::Client>) {
+    let mut passwords = PASSWORDS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    passwords.retain(|(known, _)| known != email);
+    passwords.push((email.into(), password.into()));
+    sign_in_anew(email, client);
+}
+
+/// Whether `password` is `email`'s, for an address a test gave one (`takes_password`).
+pub(super) fn password_taken(email: &str, password: &str) -> Option<bool> {
+    let passwords = PASSWORDS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let (_, right) = passwords.iter().find(|(known, _)| known == email)?;
+    Some(right == password)
+}
+
 /// An account of the settings, with `servers` for one with its own (IMAP), or none for
 /// Gmail.
 pub(super) fn account(
@@ -212,6 +235,10 @@ pub(super) fn one_app() -> OneApp {
     // The AI keys' store was in the folder just emptied: opened again when next used.
     crate::ai::settings::forget_store();
     sign_ins().clear();
+    PASSWORDS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .clear();
     // Keys a test changed in Settings › Shortcuts are the process's own: back to the defaults.
     crate::shortcuts::set_current(Default::default());
     crate::quick_actions::set_current(Default::default());

@@ -534,7 +534,7 @@ impl Nimbra {
         let label = |when: chrono::DateTime<chrono::Local>| {
             crate::when::local(when, crate::when::WEEKDAY_DAY_TIME)
         };
-        nimbra_core::snooze::menu_times(chrono::Local::now())
+        nimbra_core::snooze::menu_times(super::composer::now_local())
             .into_iter()
             .map(|(kind, when)| {
                 let (icon, name) = match kind {
@@ -960,7 +960,7 @@ impl Nimbra {
         let mut due = due_to_wake(
             &self.snoozed,
             &keeper,
-            chrono::Utc::now().timestamp_millis(),
+            super::composer::now_ms(),
             &self.waking,
             &self.wake_failures,
             std::time::Instant::now(),
@@ -2911,7 +2911,7 @@ pub(super) fn snooze_time(until_ms: i64) -> SharedString {
         return SharedString::default();
     };
     let when = when.with_timezone(&chrono::Local);
-    let soon = when - chrono::Local::now() < chrono::Duration::days(6);
+    let soon = when - super::composer::now_local() < chrono::Duration::days(6);
     crate::when::local(
         when,
         if soon {
@@ -2964,7 +2964,7 @@ pub(super) fn snooze_day(until_ms: i64) -> SharedString {
         return SharedString::default();
     };
     let when = when.with_timezone(&chrono::Local);
-    let today = when.date_naive() == chrono::Local::now().date_naive();
+    let today = when.date_naive() == super::composer::now_local().date_naive();
     crate::when::local(
         when,
         if today {

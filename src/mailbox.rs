@@ -2730,8 +2730,7 @@ impl Nimbra {
             let mut woken = Vec::new();
             if let Some(store) = &store {
                 use nimbra_core::snooze;
-                for item in snooze::due(&snooze::list(store), chrono::Utc::now().timestamp_millis())
-                {
+                for item in snooze::due(&snooze::list(store), composer::now_ms()) {
                     let whose = item.mail.account.as_ref().unwrap_or(&account);
                     let Some(client) = connected.get(whose) else {
                         continue; // not connected: later

@@ -447,6 +447,28 @@ fn control_edge_alpha(ink: u32, hover: f32, grounds: &[Hsla]) -> f32 {
         .unwrap_or(1.)
 }
 
+/// `control_edge_alpha`, worked out once for the colours it is asked for again: a theme is
+/// made many times a frame.
+fn control_edge_once(ink: u32, hover: f32, grounds: [u32; 3]) -> f32 {
+    type Kept = Vec<((u32, u32, [u32; 3]), f32)>;
+    thread_local! {
+        static KEPT: std::cell::RefCell<Kept> = const { std::cell::RefCell::new(Vec::new()) };
+    }
+    let key = (ink, hover.to_bits(), grounds);
+    KEPT.with_borrow_mut(|kept| {
+        if let Some((_, alpha)) = kept.iter().find(|(of, _)| *of == key) {
+            return *alpha;
+        }
+        // The light and dark of a few themes, as they are looked through in Settings.
+        if kept.len() == 16 {
+            kept.remove(0);
+        }
+        let alpha = control_edge_alpha(ink, hover, &grounds.map(|hex| c(hex, 1.)));
+        kept.push((key, alpha));
+        alpha
+    })
+}
+
 thread_local! {
     /// The last theme heightened, by what it was made from: it is asked for many times a
     /// frame, and working it out takes a few thousand contrast sums.
@@ -765,6 +787,11 @@ pub fn set_dark(dark: bool) {
     SHOWN_DARK.store(dark, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// Whether the windows are dark now (`set_dark`).
+pub fn shown_dark() -> bool {
+    SHOWN_DARK.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 static SHOWN_DARK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// The brand's gradient, as `0xRRGGBB` (glows, the progress bar): a preset's in both
@@ -773,7 +800,7 @@ static SHOWN_DARK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool
 pub fn primary() -> (u32, u32) {
     match colors() {
         Colors::Custom => {
-            let dark = SHOWN_DARK.load(std::sync::atomic::Ordering::Relaxed);
+            let dark = shown_dark();
             let hexes = custom_hexes(&custom_side(dark), dark);
             (hexes[4], hexes[5])
         }
@@ -971,11 +998,7 @@ impl Theme {
             focus,
             control_edge: c(
                 ink,
-                control_edge_alpha(
-                    ink,
-                    hover,
-                    &[p.surface, p.raised, p.sidebar].map(|hex| c(hex, 1.)),
-                ),
+                control_edge_once(ink, hover, [p.surface, p.raised, p.sidebar]),
             ),
             rose,
             error: c(p.error, 1.),

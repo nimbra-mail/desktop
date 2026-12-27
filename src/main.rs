@@ -102,6 +102,8 @@ mod system_contacts;
 mod tally;
 #[cfg(target_os = "windows")]
 mod taskbar;
+#[cfg(test)]
+mod test_memory;
 mod theme;
 mod theme_json;
 mod toast;
@@ -304,6 +306,24 @@ static ICONS: &[(&str, &[u8])] = icons![
     "key-left",
     "key-right",
 ];
+
+/// The fonts Nimbra brings with it.
+fn bundled_fonts() -> Vec<Cow<'static, [u8]>> {
+    vec![
+        Cow::Borrowed(include_bytes!("../assets/fonts/Geist-Regular.ttf").as_slice()),
+        Cow::Borrowed(include_bytes!("../assets/fonts/Geist-Medium.ttf").as_slice()),
+        Cow::Borrowed(include_bytes!("../assets/fonts/Geist-SemiBold.ttf").as_slice()),
+        // Italic and bold italic, for the text the app draws itself (the reader):
+        // without them it is upright.
+        Cow::Borrowed(include_bytes!("../assets/fonts/Geist-Italic.ttf").as_slice()),
+        Cow::Borrowed(include_bytes!("../assets/fonts/Geist-SemiBoldItalic.ttf").as_slice()),
+        Cow::Borrowed(include_bytes!("../assets/fonts/GeistMono-Regular.ttf").as_slice()),
+        Cow::Borrowed(include_bytes!("../assets/fonts/GeistMono-Medium.ttf").as_slice()),
+        // Only for Inbox zero's Classic headline and line of the day (`theme::serif`).
+        Cow::Borrowed(include_bytes!("../assets/fonts/InstrumentSerif-Regular.ttf").as_slice()),
+        Cow::Borrowed(include_bytes!("../assets/fonts/InstrumentSerif-Italic.ttf").as_slice()),
+    ]
+}
 
 struct Assets;
 
@@ -893,26 +913,7 @@ fn main() {
         app_icon::restore();
         app::install_system_actions(cx);
         cx.text_system()
-            .add_fonts(vec![
-                Cow::Borrowed(include_bytes!("../assets/fonts/Geist-Regular.ttf").as_slice()),
-                Cow::Borrowed(include_bytes!("../assets/fonts/Geist-Medium.ttf").as_slice()),
-                Cow::Borrowed(include_bytes!("../assets/fonts/Geist-SemiBold.ttf").as_slice()),
-                // Italic and bold italic, for the text the app draws itself (the reader):
-                // without them it is upright.
-                Cow::Borrowed(include_bytes!("../assets/fonts/Geist-Italic.ttf").as_slice()),
-                Cow::Borrowed(
-                    include_bytes!("../assets/fonts/Geist-SemiBoldItalic.ttf").as_slice(),
-                ),
-                Cow::Borrowed(include_bytes!("../assets/fonts/GeistMono-Regular.ttf").as_slice()),
-                Cow::Borrowed(include_bytes!("../assets/fonts/GeistMono-Medium.ttf").as_slice()),
-                // Only for Inbox zero's Classic headline and line of the day (`theme::serif`).
-                Cow::Borrowed(
-                    include_bytes!("../assets/fonts/InstrumentSerif-Regular.ttf").as_slice(),
-                ),
-                Cow::Borrowed(
-                    include_bytes!("../assets/fonts/InstrumentSerif-Italic.ttf").as_slice(),
-                ),
-            ])
+            .add_fonts(bundled_fonts())
             .expect("bundled fonts should load");
 
         // Arrows and the like go to a web view that has the keyboard, not through GPUI.

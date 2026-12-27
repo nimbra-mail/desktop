@@ -1465,6 +1465,11 @@ impl Nimbra {
             // No web view on this platform: the native reader.
             self.original = false;
             self.mail_views.clear();
+            // The user flows have no web view, which their pictures need not say.
+            #[cfg(test)]
+            if flow_tests::playing() {
+                return;
+            }
             self.notice = Some(t!("reading-original-unavailable"));
             return;
         }
@@ -6792,7 +6797,8 @@ impl Nimbra {
                 let width = from_screen(bounds.size.width);
                 let old = rooms.borrow_mut().insert(key, width);
                 if old.is_none_or(|old| (old - width).abs() > 0.5) {
-                    window.refresh();
+                    // Asked while drawing, `refresh` alone would be for nothing.
+                    window.on_next_frame(|window, _| window.refresh());
                 }
             },
             |_, _, _, _| {},

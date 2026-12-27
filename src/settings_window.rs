@@ -223,7 +223,7 @@ impl Tab {
         Tab::Diagnostics,
     ];
 
-    fn label(self) -> SharedString {
+    pub(super) fn label(self) -> SharedString {
         crate::i18n::lookup(self.key(), None)
     }
 

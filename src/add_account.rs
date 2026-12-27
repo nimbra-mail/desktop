@@ -2348,6 +2348,18 @@ fn find_and_check(
     typed: Option<Servers>,
     jmap_allowed: bool,
 ) -> Checked {
+    #[cfg(test)]
+    if let Some(taken) = super::app_tests::password_taken(email, typed_password) {
+        let servers = typed.unwrap_or_else(|| super::app_tests::imap_servers(email));
+        return if taken {
+            Checked::Works(servers, typed_password.into(), None)
+        } else {
+            let refused = mail::SignedOut {
+                account: String::new(),
+            };
+            failed(email, servers, &refused.into(), "incoming")
+        };
+    }
     // An address with JMAP goes on over it: Fastmail's with an API token when no password
     // is typed (one typed goes on over IMAP: a Fastmail app password, say), any other with
     // the password. Never for servers typed in, nor once "Use IMAP instead" was chosen
@@ -2747,6 +2759,10 @@ fn icloud_wants_its_address(
 /// shared mailboxes, kept in its settings, beside its own again. Nothing is asked of the
 /// server.
 fn signed_in(account: &AccountRef, credential: Credential) -> Option<Arc<mail::Client>> {
+    #[cfg(test)]
+    if let Some(client) = super::app_tests::sign_in_of(&account.email) {
+        return Some(client);
+    }
     nimbra_core::accounts::imap_connection(account, Some(credential))
 }
 

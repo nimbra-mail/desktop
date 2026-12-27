@@ -1524,7 +1524,13 @@ fn undo_height(sending: bool) -> f32 {
 
 /// How wide the Undo pill is to show `says` whole beside its `undo` button: 300 at least.
 /// A bulk action's has `cancel` too; a message's (`sending`), Send now.
-fn undo_width(says: &str, undo: &str, cancel: Option<&str>, sending: bool, cx: &App) -> f32 {
+pub(super) fn undo_width(
+    says: &str,
+    undo: &str,
+    cancel: Option<&str>,
+    sending: bool,
+    cx: &App,
+) -> f32 {
     use super::reading::{button_width, key_width};
     let undo = button_width(undo, cx) + key_width(&t!("actions-menu-undo-key"), cx);
     // The padding, the gaps and a little air; an action's ring and rule, Send now's icon.
@@ -1839,6 +1845,20 @@ impl MenuPopup {
         } else {
             self.dismiss(window, cx);
         }
+    }
+
+    #[cfg(test)]
+    pub(super) fn words(&self) -> Vec<SharedString> {
+        self.items
+            .iter()
+            .map(|(_, words, _)| words.clone())
+            .collect()
+    }
+
+    /// Its rows' words and colours, for the user flows to draw it in another look.
+    #[cfg(test)]
+    pub(super) fn rows(&mut self) -> (&mut Vec<(&'static str, SharedString, Hsla)>, &mut bool) {
+        (&mut self.items, &mut self.dark)
     }
 
     /// The owner has a submenu open beside this menu (`keys`: one that has the keyboard).

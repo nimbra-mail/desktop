@@ -1627,7 +1627,7 @@ impl Nimbra {
     pub(super) fn send_later_choices() -> Vec<(String, String, i64)> {
         use crate::scheduled::Later;
         use crate::when::{DAY_MONTH, TIME, WEEKDAY_TIME, local};
-        crate::scheduled::later_times(chrono::Local::now())
+        crate::scheduled::later_times(super::composer::now_local())
             .into_iter()
             .map(|(kind, when)| {
                 let (label, hint) = match kind {
@@ -1729,7 +1729,7 @@ impl Nimbra {
         if added {
             let when = chrono::TimeZone::timestamp_millis_opt(&chrono::Local, at)
                 .single()
-                .map(|when| crate::when::soon(when, chrono::Local::now()))
+                .map(|when| crate::when::soon(when, super::composer::now_local()))
                 .unwrap_or_else(|| long_date(at));
             let text: SharedString = scheduled_notice(&when).into();
             // With View, which opens Scheduled.
@@ -1814,7 +1814,7 @@ impl Nimbra {
     /// Sends the scheduled messages that are due: the account shown's and every other
     /// account's, each from its own store, whichever account is on screen.
     fn send_due(&mut self, cx: &mut Context<Self>) {
-        let now = chrono::Utc::now().timestamp_millis();
+        let now = super::composer::now_ms();
         let mut due = Vec::new();
         if let (Some(store), Some(_)) = (&self.store, &self.connection) {
             for item in due_now(&self.scheduled, now) {

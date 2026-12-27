@@ -613,8 +613,12 @@ mod platform {
     }
 
     /// `Some(dark)` makes the app's own panels, menus and window buttons light or dark;
-    /// `None` lets them follow the Mac again. Main thread.
+    /// `None` lets them follow the Mac again. Main thread. Not in tests, which have none of
+    /// them: asking for the app makes the test process known to the Mac as one.
     pub fn set_app_appearance(dark: Option<bool>) {
+        if cfg!(test) {
+            return;
+        }
         // SAFETY: main thread; NSApp and the named appearances live as long as the app.
         unsafe {
             let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
@@ -670,8 +674,12 @@ mod platform {
     }
 
     /// Puts a check mark on the item titled `checked` in the menu bar submenu at `path`
-    /// (titles), and takes it off the others. Main thread.
+    /// (titles), and takes it off the others. Main thread. Not in tests, which have no menu
+    /// bar: asking for it would start AppKit's app in the test process.
     pub fn set_menu_check(path: &[&str], checked: &str) {
+        if cfg!(test) {
+            return;
+        }
         // SAFETY: main thread; every menu and item is checked for null before use, and
         // titles are compared as NSStrings made here.
         unsafe {
@@ -708,8 +716,15 @@ mod platform {
         }
     }
 
-    /// Thread-safe: `URLForApplicationToOpenURL:` may be called from any thread.
+    /// Thread-safe: `URLForApplicationToOpenURL:` may be called from any thread. Apple's in
+    /// tests, whatever this Mac's is.
     pub fn default_mail_app() -> Option<MailApp> {
+        if cfg!(test) {
+            return Some(MailApp {
+                ours: false,
+                name: "Mail".into(),
+            });
+        }
         objc2::rc::autoreleasepool(|_| {
             // SAFETY: inside an autorelease pool; each object is checked for null.
             unsafe {

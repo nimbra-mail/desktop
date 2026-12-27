@@ -325,6 +325,9 @@ pub(super) fn window_of(settings: &crate::settings::Settings, account: &str) -> 
 pub(super) fn fill_hint(progress: &mailstore::Progress) -> Option<String> {
     if progress.done {
         let oldest = progress.oldest_ms?;
+        // As far from the fixed day of the user flows' pictures as it is from today.
+        #[cfg(test)]
+        let oldest = oldest - (chrono::Utc::now().timestamp_millis() - composer::now_ms());
         let date = crate::when::millis(oldest, crate::when::MONTH_YEAR);
         if date.is_empty() {
             return None;
@@ -401,6 +404,12 @@ pub(super) fn paused_note(
         Some(at) => {
             let at: chrono::DateTime<chrono::Local> = at.into();
             let now = chrono::Local::now();
+            // As long after the fixed day of the user flows' pictures as it is from now.
+            #[cfg(test)]
+            let (at, now) = match composer::now_local() {
+                day if flow_tests::playing() => (day + (at - now), day),
+                _ => (at, now),
+            };
             // Past midnight (a daily limit's wait, say), with the day: "tomorrow at 9:41 AM".
             if crate::when::Ahead::of(at, now) == crate::when::Ahead::Today {
                 let time = crate::when::local(at, crate::when::TIME);

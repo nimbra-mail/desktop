@@ -549,7 +549,8 @@ pub(super) fn once_more<T>(
 const SAVED_DRAFTS_KEPT: usize = 256;
 
 /// How long a draft asked for just after a save waits before it is asked for again.
-const ONCE_MORE_AFTER: Duration = Duration::from_millis(1500);
+/// The tests' servers are in memory: what they have not now, they will not have later.
+const ONCE_MORE_AFTER: Duration = Duration::from_millis(if cfg!(test) { 0 } else { 1500 });
 
 /// Reply or Reply all, for a reply being written (`Composer::answer`).
 pub(super) struct ReplyChoice {
@@ -1251,6 +1252,9 @@ impl Nimbra {
             let mut input = TextInput::new(cx, &placeholder, t.faint, t.violet);
             // Named for a screen reader by its field (its placeholder is an example address,
             // or nothing): each plain line is the message's.
+            if field == Field::Subject {
+                input.set_hint(|| t!("compose-subject"));
+            }
             input.set_label(match field {
                 Field::To => t!("compose-to"),
                 Field::Cc => t!("compose-cc"),
@@ -1416,6 +1420,9 @@ impl Nimbra {
         let (to, s1) = self.new_field(Field::To, "name@example.com", cx);
         let (subject, s2) = self.new_field(Field::Subject, &t!("compose-subject"), cx);
         let (line, s3) = self.new_field(Field::Line(0), &t!("compose-body-placeholder"), cx);
+        line.update(cx, |line, _| {
+            line.set_hint(|| t!("compose-body-placeholder"))
+        });
         let (cc, s4) = self.new_field(Field::Cc, "", cx);
         let (bcc, s5) = self.new_field(Field::Bcc, "", cx);
         self.composer_serial += 1;
@@ -3299,7 +3306,7 @@ impl Nimbra {
             authenticity: mail::Authenticity::Unknown,
             subject: out.subject.trim().to_string(),
             snippet: snippet.chars().take(200).collect(),
-            timestamp_ms: chrono::Utc::now().timestamp_millis(),
+            timestamp_ms: now_ms(),
             received_ms: None,
             arrived_ms: None,
             message_count: 1,
@@ -8785,11 +8792,7 @@ fn save_or_redraft(
     }
 }
 
-pub(super) fn now_ms() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_millis() as i64)
-}
+pub(super) use crate::when::{now_local, now_ms};
 
 /// An edited quote's HTML, still marked as the quote block (`editor::draft_parts` finds it
 /// there when the draft is opened again), even once the editor took its outer block away.

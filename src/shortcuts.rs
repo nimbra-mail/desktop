@@ -1181,9 +1181,18 @@ impl Preset {
     /// The preset `overrides` are closest to, and how many actions' keys differ from it
     /// (0: exactly it). Nimbra's on a tie.
     pub fn nearest(overrides: &Overrides) -> (Preset, usize) {
-        Preset::offered()
+        // Reading the presets' keys takes longer than comparing them, and Settings asks at
+        // each frame.
+        static OFFERED: std::sync::LazyLock<Vec<(Preset, Overrides)>> =
+            std::sync::LazyLock::new(|| {
+                let offered = Preset::offered().iter();
+                offered
+                    .map(|preset| (*preset, preset.overrides()))
+                    .collect()
+            });
+        OFFERED
             .iter()
-            .map(|&preset| (preset, differences(&preset.overrides(), overrides)))
+            .map(|(preset, keys)| (*preset, differences(keys, overrides)))
             .min_by_key(|&(_, differ)| differ)
             .unwrap_or((Preset::Nimbra, overrides.len()))
     }

@@ -136,9 +136,12 @@ pub struct TextInput {
     /// Whether the field's suggestions are open, for a field that offers them
     /// (`set_expanded`): a screen reader then hears it as a combo box.
     expanded: Option<bool>,
-    /// Colours for the placeholder, the cursor and the selection.
+    /// Colours for the placeholder, the cursor and the selection, as they were given: see
+    /// `tones`.
     pub muted: Hsla,
     pub accent: Hsla,
+    /// They are the theme's of when the field was made: light then, or dark.
+    made_dark: Option<bool>,
     selected_range: Range<usize>,
     selection_reversed: bool,
     marked_range: Option<Range<usize>>,
@@ -208,6 +211,11 @@ impl TextInput {
             expanded: None,
             muted,
             accent,
+            made_dark: {
+                let dark = crate::theme::shown_dark();
+                let t = crate::theme::Theme::of(dark);
+                ([t.faint, t.text3].contains(&muted) && accent == t.violet).then_some(dark)
+            },
             selected_range: 0..0,
             selection_reversed: false,
             marked_range: None,
@@ -365,6 +373,26 @@ impl TextInput {
         let mut input = Self::new(cx, &hint(), muted, accent);
         input.hint = Some(hint);
         input
+    }
+
+    /// The placeholder's colour and the cursor's: a field that was there before the window
+    /// turned light or dark has those it would be made with now.
+    fn tones(&self) -> (Hsla, Hsla) {
+        use crate::theme::Theme;
+        let dark = crate::theme::shown_dark();
+        match self.made_dark {
+            Some(made) if made != dark => {
+                let now = Theme::of(dark);
+                let faint = self.muted == Theme::of(made).faint;
+                (if faint { now.faint } else { now.text3 }, now.violet)
+            }
+            _ => (self.muted, self.accent),
+        }
+    }
+
+    /// Follows Settings › Language from now on, as `translated`: the placeholder is `hint`.
+    pub fn set_hint(&mut self, hint: fn() -> SharedString) {
+        self.hint = Some(hint);
     }
 
     /// What a screen reader calls the field ("To", "Search"), a `t!` message. Without one it
@@ -1090,7 +1118,7 @@ impl WrapElement {
                 input
                     .hint
                     .map_or_else(|| input.placeholder.clone(), |hint| hint()),
-                input.muted,
+                input.tones().0,
             )
         } else {
             (input.content.clone(), style.color)
@@ -1170,7 +1198,7 @@ impl Element for WrapElement {
         let (disabled, shown, accent, empty) = (
             input.disabled,
             input.cursor_shown,
-            input.accent,
+            input.tones().1,
             input.content.is_empty(),
         );
         let (selected, cursor) = (input.selected_range.clone(), input.cursor_offset());
@@ -1292,7 +1320,7 @@ impl Element for TextElement {
                 input
                     .hint
                     .map_or_else(|| input.placeholder.clone(), |hint| hint()),
-                input.muted,
+                input.tones().0,
             )
         } else {
             (content, style.color)
@@ -1340,7 +1368,7 @@ impl Element for TextElement {
                             size(px(2.), h),
                         )
                     },
-                    input.accent,
+                    input.tones().1,
                 )),
             )
         } else {
@@ -1350,7 +1378,7 @@ impl Element for TextElement {
                         point(left + line.x_for_index(selected_range.start), bounds.top()),
                         point(left + line.x_for_index(selected_range.end), bounds.bottom()),
                     ),
-                    input.accent.opacity(0.25),
+                    input.tones().1.opacity(0.25),
                 )),
                 None,
             )

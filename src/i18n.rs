@@ -39,7 +39,7 @@ macro_rules! t {
 }
 
 /// The languages Nimbra speaks.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[repr(usize)]
 pub enum Language {
     English,
@@ -476,6 +476,92 @@ pub fn os() -> &'static str {
 
 /// The message `key` in the language shown (`t!`), else in English, else the key.
 pub fn lookup(key: &str, args: Option<&FluentArgs>) -> SharedString {
+    let text = looked_up(key, args);
+    #[cfg(test)]
+    said::note(&text, key, args);
+    text
+}
+
+/// What each text shown was made of, for the user flows (`flow_tests`): what the app keeps
+/// as it was first said (a notice) can then be said in the other languages it is drawn in.
+#[cfg(test)]
+pub mod said {
+    use super::*;
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+
+    /// What each text was made of: several messages may read the same.
+    type Said = HashMap<String, Vec<(String, Vec<(String, FluentValue<'static>)>)>>;
+    thread_local! {
+        static SAID: RefCell<Option<Said>> = const { RefCell::new(None) };
+        static IN: std::cell::Cell<Option<Language>> = const { std::cell::Cell::new(None) };
+    }
+
+    /// Notes what is said in `language` on this thread from now on.
+    pub fn listen(language: Language) {
+        IN.set(Some(language));
+        SAID.with_borrow_mut(|said| *said = Some(Said::new()));
+    }
+
+    pub(super) fn note(text: &str, key: &str, args: Option<&FluentArgs>) {
+        if IN.get() != Some(language()) {
+            return;
+        }
+        SAID.with_borrow_mut(|said| {
+            let Some(said) = said else { return };
+            if !said.contains_key(text) {
+                said.insert(text.into(), Vec::new());
+            }
+            let Some(made) = said.get_mut(text) else {
+                return;
+            };
+            if made.iter().all(|(known, _)| known != key) {
+                let args = args.into_iter().flat_map(|args| args.iter());
+                let args = args.map(|(name, value)| (name.to_string(), value.clone().into_owned()));
+                made.push((key.into(), args.collect()));
+            }
+        });
+    }
+
+    /// `text`, said in the language noted (`listen`), in the one shown now.
+    pub fn again(text: &str) -> SharedString {
+        again_of(text, "")
+    }
+
+    /// The same, where several messages read as `text`: the one whose key starts so.
+    pub fn again_of(text: &str, start: &str) -> SharedString {
+        let made = SAID.with_borrow(|said| {
+            let made = said.as_ref()?.get(text)?;
+            let meant = made.iter().find(|(key, _)| key.starts_with(start));
+            meant.or(made.first()).cloned()
+        });
+        let Some((key, args)) = made else {
+            // Two sentences put one after the other.
+            let is_said = |text: &str| {
+                SAID.with_borrow(|said| said.as_ref().is_some_and(|said| said.contains_key(text)))
+            };
+            let two = text
+                .match_indices(". ")
+                .map(|(at, _)| (&text[..at + 1], &text[at + 2..]))
+                .find(|(one, other)| is_said(one) && is_said(other));
+            return match two {
+                Some((one, other)) => format!("{} {}", again(one), again(other)).into(),
+                None => text.to_string().into(),
+            };
+        };
+        let mut given = FluentArgs::new();
+        for (name, value) in args {
+            let value = match value {
+                FluentValue::String(words) => FluentValue::from(again(&words).to_string()),
+                other => other,
+            };
+            given.set(name, value);
+        }
+        looked_up(&key, Some(&given))
+    }
+}
+
+fn looked_up(key: &str, args: Option<&FluentArgs>) -> SharedString {
     let mut given = FluentArgs::new();
     given.set("os", FluentValue::from(os()));
     for (name, value) in args.into_iter().flat_map(|args| args.iter()) {

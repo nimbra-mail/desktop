@@ -75,9 +75,25 @@ pub fn measure(accounts: Vec<AccountFiles>) -> Usage {
         }
         let bytes = store.as_deref().map_or(0, Store::size_on_disk);
         let kept = db.and_then(|db| db.kept().ok());
+        // What a file weighs hangs on when SQLite last tidied it: always the same in the user
+        // flows' pictures.
+        #[cfg(test)]
+        let bytes = if crate::app::flow_tests::playing() {
+            48_000_000
+        } else {
+            bytes
+        };
         usage.accounts.insert(id, AccountUse { bytes, kept });
     }
-    usage.drive = crate::folders::data().and_then(|dir| drive(&dir));
+    // Asking the Mac what it can make room for takes a while: a test has a drive of its own.
+    usage.drive = if cfg!(test) {
+        Some(Drive {
+            total: 500_000_000_000,
+            free: 120_000_000_000,
+        })
+    } else {
+        crate::folders::data().and_then(|dir| drive(&dir))
+    };
     usage
 }
 

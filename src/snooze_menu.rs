@@ -148,7 +148,7 @@ impl Mode {
 /// How a time reads in the menu: the weekday and time within the week, the date after that,
 /// with the year when it is not this one.
 fn when_text(when: chrono::DateTime<Local>) -> String {
-    let now = Local::now();
+    let now = super::composer::now_local();
     let days = (when.date_naive() - now.date_naive()).num_days();
     match days {
         0 => t!(
@@ -176,7 +176,7 @@ fn choice(icon: &'static str, label: SharedString, when: chrono::DateTime<Local>
 /// (`snooze::quick_times`), as the menu shows them.
 pub(super) fn quick_times() -> Vec<SnoozeChoice> {
     use nimbra_core::snooze::Quick;
-    nimbra_core::snooze::quick_times(Local::now())
+    nimbra_core::snooze::quick_times(super::composer::now_local())
         .into_iter()
         .map(|(kind, when)| match kind {
             Quick::LaterToday => choice("clock", t!("snooze-menu-later-today"), when),
@@ -192,7 +192,7 @@ pub(super) fn quick_times() -> Vec<SnoozeChoice> {
 /// When a day picked in the calendar comes back: at the time chosen under it. None for a
 /// time already gone by.
 fn day_time(date: NaiveDate, time: (u32, u32)) -> Option<chrono::DateTime<Local>> {
-    nimbra_core::snooze::day_time(date, time, Local::now())
+    nimbra_core::snooze::day_time(date, time, super::composer::now_local())
 }
 
 // A time typed in (the engine's: both apps read them the same way).
@@ -200,7 +200,7 @@ use nimbra_core::snooze::parse_time;
 
 /// The day the calendar starts on: today if the time is still ahead today, else tomorrow.
 fn first_open_day(time: (u32, u32)) -> NaiveDate {
-    nimbra_core::snooze::first_open_day(time, Local::now())
+    nimbra_core::snooze::first_open_day(time, super::composer::now_local())
 }
 
 /// "9:00 AM", or "09:00" on a 24-hour Mac.
@@ -397,7 +397,7 @@ impl SnoozeMenu {
                 self.sel = Some(0);
             }
         } else {
-            self.guess = Guess::of(trimmed, Local::now());
+            self.guess = Guess::of(trimmed, super::composer::now_local());
             // The guess is lit first; text that is not a time lights nothing, so Enter
             // doesn't pick Later today for it.
             self.sel = self.guess.is_some().then_some(0);
@@ -412,7 +412,7 @@ impl SnoozeMenu {
         let Some(shown) = self.guess.as_ref() else {
             return;
         };
-        let now = Local::now();
+        let now = super::composer::now_local();
         let still_ahead = shown.choice.until_ms > now.timestamp_millis();
         let text = self.query.read(cx).text();
         match Guess::of(text.trim(), now) {
@@ -605,7 +605,7 @@ impl SnoozeMenu {
         {
             self.pick(choice, window, cx);
         } else if index == self.pick_date_index() {
-            let today = Local::now().date_naive();
+            let today = super::composer::now_local().date_naive();
             self.calendar(today.with_day(1).unwrap_or(today), false, window, cx);
         } else if self.purpose.has_switch() {
             self.toggle_alert(cx);
@@ -648,7 +648,7 @@ impl SnoozeMenu {
 
     /// Whether the month before `first` can be shown: not before this month.
     fn can_go_back(&self, first: NaiveDate) -> bool {
-        let today = Local::now().date_naive();
+        let today = super::composer::now_local().date_naive();
         first > month_of(today)
     }
 
@@ -658,7 +658,7 @@ impl SnoozeMenu {
         if month_of(self.day) == first {
             self.day
         } else {
-            first.max(Local::now().date_naive())
+            first.max(super::composer::now_local().date_naive())
         }
     }
 
@@ -672,7 +672,7 @@ impl SnoozeMenu {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let today = Local::now().date_naive();
+        let today = super::composer::now_local().date_naive();
         let from = self.cursor(first);
         let day = match key {
             "left" => moved_day(from, -1, today),
@@ -879,7 +879,7 @@ impl SnoozeMenu {
         // Under the field, always the same height: the guess, or what can be typed.
         let hint = t!(
             "snooze-menu-type-hint",
-            examples = parse::examples(false, Local::now())
+            examples = parse::examples(false, super::composer::now_local())
         );
         let slot = match self.guess.as_ref() {
             Some(guess) => {
@@ -1052,7 +1052,7 @@ impl SnoozeMenu {
         cx: &mut Context<Self>,
     ) -> Div {
         let time = self.time;
-        let today = Local::now().date_naive();
+        let today = super::composer::now_local().date_naive();
         let (hover, selected) = (t.hover, t.selected);
         let prev = first
             .checked_sub_months(chrono::Months::new(1))
@@ -1718,7 +1718,7 @@ impl Nimbra {
     /// A Send later time was picked: the open message is scheduled for it.
     fn send_later_picked(&mut self, at: i64, cx: &mut Context<Self>) {
         self.snooze_window = None;
-        if at > chrono::Utc::now().timestamp_millis() {
+        if at > super::composer::now_ms() {
             self.schedule_send(at, cx);
         }
     }
@@ -1787,10 +1787,10 @@ impl Nimbra {
         // Where the keyboard was before the menu changed (its month, its hours, back to the
         // list), if a key had moved it.
         let keys = self.snooze_keys.take();
-        let today = Local::now().date_naive();
+        let today = super::composer::now_local().date_naive();
         let day = self
             .snooze_day
-            .filter(|d| *d >= Local::now().date_naive())
+            .filter(|d| *d >= super::composer::now_local().date_naive())
             .unwrap_or_else(|| first_open_day(time));
         // Kept on its display as it grows (the hours open downwards). `origin` is relative
         // to that display, as the bounds of the window it was placed by are.
@@ -1809,7 +1809,7 @@ impl Nimbra {
                 let focus = cx.focus_handle();
                 let t = Theme::of(dark);
                 let query = cx.new(|cx| {
-                    let examples = parse::examples(true, Local::now());
+                    let examples = parse::examples(true, super::composer::now_local());
                     let mut input = crate::input::TextInput::new(
                         cx,
                         &t!("snooze-menu-type-placeholder", examples = examples),

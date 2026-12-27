@@ -71,7 +71,8 @@ pub(super) fn theme_label(choice: ThemeChoice) -> SharedString {
 /// defaults.
 pub(super) fn system_is_dark(cx: &App) -> bool {
     let forced = APPLIED.with(|applied| applied.get()).flatten().is_some();
-    if cfg!(target_os = "macos") && forced {
+    // Never the Mac's own in tests: it may turn dark at night.
+    if cfg!(target_os = "macos") && forced && !cfg!(test) {
         crate::integration::mac_is_dark()
     } else {
         matches!(
@@ -1067,7 +1068,10 @@ impl Nimbra {
         };
         let on_dock = if dock { count } else { 0 };
         if self.badge != Some(on_dock) {
-            crate::system::set_badge(on_dock);
+            // A test's app has no icon there, and asking for one makes it known to the Mac.
+            if !cfg!(test) {
+                crate::system::set_badge(on_dock);
+            }
             self.badge = Some(on_dock);
         }
         crate::tray::set_count(if menu_bar {
@@ -1258,6 +1262,12 @@ impl Nimbra {
     pub(super) fn set_language(&mut self, language: Option<String>, cx: &mut Context<Self>) {
         self.settings.language = language;
         crate::i18n::set(crate::i18n::resolve(self.settings.language.as_deref()));
+        if !self.is_demo() {
+            self.relabel_times();
+        }
+        if self.palette {
+            self.palette_language_changed(cx);
+        }
         // Menus and toasts are their own windows, drawn in the language they opened in.
         self.close_menu_window(cx);
         crate::apply_shortcuts(cx);

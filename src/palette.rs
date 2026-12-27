@@ -274,14 +274,35 @@ impl Nimbra {
         }
     }
 
+    /// What its field says while it is empty.
+    fn palette_placeholder(&self) -> SharedString {
+        // How many are moving, now that the footer is the search panel's.
+        match (self.palette_mode, self.targets().len()) {
+            (PaletteMode::Commands, _) => t!("palette-placeholder"),
+            (PaletteMode::Move, n) => t!("palette-move-placeholder", n = n),
+        }
+    }
+
+    /// The same rows in the language now shown, with the same one lit.
+    pub(super) fn palette_language_changed(&mut self, cx: &mut Context<Self>) {
+        let placeholder = self.palette_placeholder();
+        self.palette_input
+            .update(cx, |input, cx| input.set_placeholder(&placeholder, cx));
+        let lit = self.palette_sel;
+        self.palette_changed(cx);
+        self.light_palette_row(lit);
+    }
+
+    /// Lights the row `lit`, or the last when there are fewer.
+    pub(super) fn light_palette_row(&mut self, lit: usize) {
+        self.palette_sel = lit.min(self.palette_rows.len().saturating_sub(1));
+        super::finder::reveal_row(&self.palette_scroll, self.palette_sel, PALETTE_PAD);
+    }
+
     /// Lists another kind of row, from an empty field.
     fn set_palette_mode(&mut self, mode: PaletteMode, cx: &mut Context<Self>) {
         self.palette_mode = mode;
-        // How many are moving, now that the footer is the search panel's.
-        let placeholder = match (mode, self.targets().len()) {
-            (PaletteMode::Commands, _) => t!("palette-placeholder"),
-            (PaletteMode::Move, n) => t!("palette-move-placeholder", n = n),
-        };
+        let placeholder = self.palette_placeholder();
         self.palette_input.update(cx, |input, cx| {
             input.set(String::new(), 0, cx);
             input.set_placeholder(&placeholder, cx);

@@ -236,6 +236,9 @@ mod files_view_tests;
 #[path = "first_sync_tests.rs"]
 mod first_sync_tests;
 #[cfg(test)]
+#[path = "flow_tests.rs"]
+pub(crate) mod flow_tests;
+#[cfg(test)]
 #[path = "kept_rows_tests.rs"]
 mod kept_rows_tests;
 #[cfg(test)]
@@ -647,6 +650,10 @@ enum PhotoAnswer {
 
 /// How long a sent or discarded message can still be taken back.
 const UNDO_DELAY: Duration = Duration::from_secs(6);
+
+/// How small the Settings window goes.
+const SETTINGS_MIN_SIZE: (f32, f32) = (720., 480.);
+
 /// The longest quitting waits for what is on its way to Gmail. That is on disk as well.
 const QUIT_WAIT: Duration = Duration::from_secs(30);
 /// How long quitting waits for changes to threads still on their way, which are on disk
@@ -4667,7 +4674,7 @@ impl Nimbra {
             let me = owner.clone();
             let opened = cx.open_window_sync(
                 gpui::WindowOptions {
-                    window_min_size: Some(crate::ui::window_size((720., 480.), cx)),
+                    window_min_size: Some(crate::ui::window_size(SETTINGS_MIN_SIZE, cx)),
                     ..crate::ui::app_window(
                         t!("app-settings-window"),
                         gpui::WindowBounds::Windowed(bounds),

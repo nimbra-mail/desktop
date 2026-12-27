@@ -652,7 +652,7 @@ impl Nimbra {
         let Some((account, draft_id)) = self.rescheduling.take() else {
             return;
         };
-        if at <= chrono::Utc::now().timestamp_millis() {
+        if at <= super::composer::now_ms() {
             return;
         }
         let Some(w) = self
