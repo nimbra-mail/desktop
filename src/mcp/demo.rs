@@ -1,6 +1,7 @@
 //! A made-up mailbox behind the real tools, to try the assistants' views in an assistant
-//! without touching anyone's mail: `scripts/assistant-demo.sh`. Two accounts in memory, at
-//! the Drafts level: nothing can be sent. A test, as the server in memory and the accounts
+//! without touching anyone's mail: `scripts/assistant-demo.sh`. Two accounts in memory:
+//! nothing leaves this computer. The first lets the assistant ask to send, with a plain
+//! dialog in place of Nimbra's (`answer_sends`); the second stops at drafts. A test, as the server in memory and the accounts
 //! and levels set by hand exist only there.
 
 use std::collections::HashMap;
@@ -39,6 +40,14 @@ impl mail::Provider for Told {
         }
         Ok(messages)
     }
+    /// With what it quotes on its own, as a real server's drafts come.
+    fn draft(&self, id: &str) -> anyhow::Result<mail::Draft> {
+        let mut draft = self.inner.draft(id)?;
+        if let Some(at) = draft.body.find("\n\nOn ") {
+            draft.quoted = Some(draft.body.split_off(at).trim_start().to_string());
+        }
+        Ok(draft)
+    }
     fn count_clock(&self) -> Option<&nimbra_core::listing::CountClock> {
         self.inner.count_clock()
     }
@@ -54,7 +63,6 @@ impl mail::Provider for Told {
         fn download(message_id: &str, attachment_id: &str) -> anyhow::Result<Vec<u8>>;
         fn change(id: &str, change: mail::Change) -> anyhow::Result<()>;
         fn draft_for_thread(thread_id: &str) -> anyhow::Result<mail::Draft>;
-        fn draft(id: &str) -> anyhow::Result<mail::Draft>;
         fn save_draft(id: Option<&str>, outgoing: &mail::Outgoing) -> anyhow::Result<mail::SavedDraft>;
         fn send_draft(id: &str, outgoing: &mail::Outgoing) -> anyhow::Result<()>;
         fn keep_as_draft(id: Option<&str>, outgoing: &mail::Outgoing) -> anyhow::Result<mail::SavedDraft>;
@@ -189,6 +197,65 @@ fn mailbox(email: &str, letters: &[Letter]) -> Arc<mail::Client> {
     Arc::new(Told { inner, bodies })
 }
 
+/// Asks what Nimbra's own window would, in a plain dialog (on a Mac), or answers what
+/// `NIMBRA_ASSISTANT_DEMO_ANSWER` says ("yes", or anything else for no). A yes only takes
+/// the draft away.
+#[cfg(unix)]
+async fn answer_sends() {
+    const DIALOG: &str = "on run argv
+        display dialog (item 1 of argv) with title \"Nimbra (demo, nothing is sent)\" \
+            buttons {\"Don't send\", \"Send\"} default button \"Send\" cancel button \"Don't send\"
+    end run";
+    let mut events = crate::integration::take_events().expect("the events");
+    while let Some(event) = events.next().await {
+        let asked = match event {
+            crate::integration::Event::McpSend(asked) => asked,
+            // There is no composer here.
+            crate::integration::Event::McpOpenDraft(asked) => {
+                let _ = asked.answer.send(Ok(()));
+                continue;
+            }
+            _ => continue,
+        };
+        tokio::spawn(async move {
+            let yes = match std::env::var("NIMBRA_ASSISTANT_DEMO_ANSWER") {
+                Ok(answer) => {
+                    tokio::time::sleep(std::time::Duration::from_millis(1200)).await;
+                    answer == "yes"
+                }
+                Err(_) => {
+                    let text = format!(
+                        "{}\n{}\n\n{}",
+                        asked.draft.to, asked.draft.subject, asked.draft.body
+                    );
+                    let dialog = move || {
+                        std::process::Command::new("osascript")
+                            .args(["-e", DIALOG, &text])
+                            .output()
+                            .is_ok_and(|out| out.status.success())
+                    };
+                    tokio::task::spawn_blocking(dialog).await.unwrap_or(false)
+                }
+            };
+            if !yes {
+                return; // The answer dropped: the user said no.
+            }
+            let client = TEST_ACCOUNTS
+                .lock()
+                .unwrap()
+                .iter()
+                .find(|(id, _, _)| *id == asked.account)
+                .map(|(_, _, client)| client.clone());
+            if let Some(client) = client {
+                let _ = client.delete_draft(&asked.draft.id);
+            }
+            let _ = asked
+                .answer
+                .send(Ok("Sent: the user said yes in Nimbra.".into()));
+        });
+    }
+}
+
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "a server to try by hand: scripts/assistant-demo.sh"]
@@ -209,7 +276,7 @@ async fn assistant_demo() {
         ),
     ];
     let mut levels = Access::default();
-    levels.levels.insert("home".into(), Level::Drafts);
+    levels.levels.insert("home".into(), Level::Send);
     levels.levels.insert("work".into(), Level::Drafts);
     levels.clients.push(access::Client {
         name: "Demo".into(),
@@ -219,6 +286,7 @@ async fn assistant_demo() {
     });
     access::set_loaded(levels);
     let listener = tokio::net::UnixListener::bind(&path).expect("listen");
+    tokio::spawn(answer_sends());
     let busy = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     // Gone a while after the last assistant hung up.
     let idle = std::time::Duration::from_secs(600);

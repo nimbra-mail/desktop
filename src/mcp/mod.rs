@@ -28,6 +28,7 @@ pub mod place;
 pub mod relay;
 #[cfg(test)]
 mod tests;
+mod views;
 // Also how the writing help (`ai::context`) reads mail.
 pub(crate) mod text;
 mod tools;
@@ -74,6 +75,13 @@ pub struct SendAsked {
     pub email: String,
     pub draft: mail::Draft,
     pub answer: oneshot::Sender<Result<String, String>>,
+}
+
+/// An assistant's draft the user opens in Nimbra from the conversation.
+pub struct OpenAsked {
+    pub account: String,
+    pub draft: mail::Draft,
+    pub answer: oneshot::Sender<Result<(), String>>,
 }
 
 /// A filter an assistant wants made or deleted, for the user to look at in Nimbra. Only a

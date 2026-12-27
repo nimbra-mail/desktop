@@ -1359,7 +1359,8 @@ async fn the_pile_names_senders_itself_and_a_snooze_leaves_the_inbox_until_cance
         .as_str()
         .expect("its view")
         .to_string();
-    assert_eq!(client.list_all_resources().await.unwrap()[0].uri, uri);
+    let views = client.list_all_resources().await.unwrap();
+    assert!(views.iter().any(|view| view.uri == uri));
     let read = client
         .read_resource(ReadResourceRequestParams::new(uri))
         .await
@@ -1431,4 +1432,149 @@ async fn the_pile_names_senders_itself_and_a_snooze_leaves_the_inbox_until_cance
     let refused = call(&client, "snooze_threads", read_only).await;
     assert_eq!(refused.is_error, Some(true));
     assert!(home.labels_of("h1").contains(&"INBOX".to_string()));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_draft_is_edited_from_the_conversation_without_losing_a_change() {
+    let _serial = super::tests_serial().await;
+    let mail = Fake::new("me@example.com");
+    mail.add(Fake::thread("t1", &["INBOX"], 1_000));
+    // As an IMAP server: each save is a new message, with a new id.
+    mail.new_draft_each_save
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    *TEST_ACCOUNTS.lock().unwrap() = vec![(
+        "".into(),
+        mail.email.clone(),
+        mail.clone() as Arc<mail::Client>,
+    )];
+    let mut levels = Access::default();
+    levels.levels.insert("".into(), Level::Drafts);
+    access::set_loaded(allowing(levels, &["Writer", "Other"]));
+    let connect = |name: &'static str| async move {
+        let (server_end, client_end) = tokio::io::duplex(1024 * 1024);
+        tokio::spawn(async move {
+            let server = Tools::new(name).serve(server_end).await.expect("server");
+            let _ = server.waiting().await;
+        });
+        ().serve(client_end).await.expect("client")
+    };
+    let writer = connect("Writer").await;
+    let other = connect("Other").await;
+    let tools = writer.list_all_tools().await.unwrap();
+    for name in ["create_draft", "update_draft"] {
+        let tool = tools.iter().find(|t| t.name == name).unwrap();
+        let meta = serde_json::to_value(tool.meta.as_ref().expect("_meta")).unwrap();
+        assert_eq!(meta["ui"]["resourceUri"], super::views::DRAFT);
+    }
+
+    let made = structured(
+        &call(
+            &writer,
+            "create_draft",
+            json!({"account": "me@example.com", "to": ["ana@example.com"], "subject": "Lunch", "body": "Tomorrow?\n"}),
+        )
+        .await,
+    );
+    assert_eq!(made["written"], "Tomorrow?");
+    assert_eq!(made["quotes"], false);
+    assert_eq!(made["can_send"], false);
+    let first = made["draft_id"].as_str().unwrap().to_string();
+    let edit = |id: &str, was: &str, body: &str| json!({"account": "me@example.com", "draft_id": id, "if_written": was, "body": body});
+
+    // Changed twice by the id it first had, its text compared but for its spaces.
+    let changed = structured(
+        &call(
+            &writer,
+            "update_draft",
+            edit(&first, "Tomorrow?", "Friday? 👩‍🍳"),
+        )
+        .await,
+    );
+    assert_ne!(changed["draft_id"], first.as_str());
+    assert_eq!(changed["written"], "Friday? 👩‍🍳");
+    let changed = structured(
+        &call(
+            &writer,
+            "update_draft",
+            edit(&first, "Friday?\r\n👩‍🍳 ", "Saturday?"),
+        )
+        .await,
+    );
+    assert_eq!(mail.drafts.lock().unwrap().len(), 1);
+
+    // One that didn't see the last change doesn't write over it.
+    let late = call(
+        &writer,
+        "update_draft",
+        edit(&first, "Tomorrow?", "Monday?"),
+    )
+    .await;
+    assert_eq!(late.is_error, Some(true));
+    assert!(
+        format!("{:?}", late.content).contains("changed since"),
+        "{late:?}"
+    );
+    let which = json!({"account": "me@example.com", "draft_id": first});
+    let now = structured(&call(&writer, "read_draft", which.clone()).await);
+    assert_eq!(now["state"], "draft");
+    assert_eq!(now["draft"]["written"], "Saturday?");
+    assert_eq!(now["draft"]["draft_id"], changed["draft_id"]);
+
+    // Another assistant's draft is not there for it.
+    let hidden = structured(&call(&other, "read_draft", which.clone()).await);
+    assert_eq!(hidden, json!({"state": "gone"}));
+
+    let id = changed["draft_id"].as_str().unwrap().to_string();
+    let scheduled = Scheduled::set(vec![id]);
+    let now = structured(&call(&writer, "read_draft", which.clone()).await);
+    assert_eq!(now["state"], "scheduled");
+    let refused = call(&writer, "update_draft", edit(&first, "Saturday?", "Pay")).await;
+    assert_eq!(refused.is_error, Some(true));
+    drop(scheduled);
+
+    structured(&call(&writer, "delete_draft", which.clone()).await);
+    assert!(mail.drafts.lock().unwrap().is_empty());
+    let now = structured(&call(&writer, "read_draft", which).await);
+    assert_eq!(now["state"], "gone");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_app_that_shows_the_draft_is_told_not_to_repeat_it() {
+    let _serial = super::tests_serial().await;
+    let mail = Fake::new("me@example.com");
+    *TEST_ACCOUNTS.lock().unwrap() = vec![("".into(), mail.email.clone(), mail as _)];
+    let mut levels = Access::default();
+    levels.levels.insert("".into(), Level::Send);
+    access::set_loaded(allowing(levels, &["Writer"]));
+    for (views, told) in [(true, true), (false, false)] {
+        let (server_end, client_end) = tokio::io::duplex(1024 * 1024);
+        tokio::spawn(async move {
+            let server = Tools::new("Writer")
+                .serve(server_end)
+                .await
+                .expect("server");
+            let _ = server.waiting().await;
+        });
+        let mut hello = rmcp::model::ClientConfig::default();
+        if views {
+            hello.capabilities = serde_json::from_value(
+                json!({"extensions": {"io.modelcontextprotocol/ui": {"mimeTypes": ["text/html;profile=mcp-app"]}}}),
+            )
+            .unwrap();
+        }
+        let client = hello.serve(client_end).await.expect("client");
+        let arguments =
+            json!({"account": "me@example.com", "to": ["ana@example.com"], "body": "Hi"});
+        let made = client
+            .call_tool(
+                CallToolRequestParams::new("create_draft")
+                    .with_arguments(arguments.as_object().cloned().unwrap()),
+            )
+            .await
+            .unwrap();
+        let made = structured(&made);
+        assert_eq!(made["can_send"], true);
+        let note = made["note"].as_str().unwrap();
+        assert_eq!(note.contains("don't repeat"), told, "{note}");
+    }
 }

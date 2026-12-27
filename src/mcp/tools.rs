@@ -162,7 +162,9 @@ fn named_level(tool: &str) -> Option<Level> {
         | "snooze_threads"
         | "create_filter"
         | "delete_filter" => Level::Triage,
-        "create_draft" | "update_draft" | "delete_draft" => Level::Drafts,
+        "create_draft" | "read_draft" | "update_draft" | "delete_draft" | "open_draft" => {
+            Level::Drafts
+        }
         "send_draft" => Level::Send,
         _ => return None,
     })
@@ -982,7 +984,7 @@ impl ServerHandler for Tools {
         _: Option<PaginatedRequestParams>,
         _: RequestContext<RoleServer>,
     ) -> Result<ListResourcesResult, ErrorData> {
-        Ok(super::pile::views())
+        Ok(super::views::list())
     }
 
     /// The views only, which hold no mail: what they show comes from the tools.
@@ -991,7 +993,7 @@ impl ServerHandler for Tools {
         request: ReadResourceRequestParams,
         _: RequestContext<RoleServer>,
     ) -> Result<ReadResourceResponse, ErrorData> {
-        super::pile::view(&request.uri).map(Into::into)
+        super::views::read(&request.uri).map(Into::into)
     }
 }
 

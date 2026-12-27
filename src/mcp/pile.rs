@@ -4,31 +4,22 @@
 //! Nimbra names the senders and subjects itself, from the mail, so an assistant misled by
 //! an email can't pass one sender for another.
 //!
-//! The view (`pile.html`) is one page with nothing from the network. It has no rights of
-//! its own: it calls the same tools as the assistant, at the same levels.
+//! Its view is `pile.html` (`views`).
 
 use std::collections::HashMap;
 
 use nimbra_core::listing::Row;
 use nimbra_core::mail;
 use rmcp::handler::server::wrapper::Parameters;
-use rmcp::model::{
-    ListResourcesResult, MetaObject, ReadResourceResult, Resource, ResourceContents,
-};
-use rmcp::{ErrorData, Json, tool, tool_router};
+use rmcp::{Json, tool, tool_router};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use serde_json::json;
 
 use super::access::{self, Level};
 use super::text;
 use super::tools::{Tools, UNTRUSTED, blocking, date, within_limit};
+use super::views;
 use super::write::{ChangeOut, change_each};
-
-/// The view's address, and its type: what tells an assistant's app it can be shown.
-pub(super) const VIEW: &str = "ui://nimbra/pile.html";
-const VIEW_TYPE: &str = "text/html;profile=mcp-app";
-const VIEW_HTML: &str = include_str!("pile.html");
 
 /// The most threads a pile shows one by one.
 const MOST_SHOWN: usize = 20;
@@ -176,37 +167,6 @@ async fn change_snoozes(account: &str, change: SnoozeChange) -> Result<(), Strin
     Ok(())
 }
 
-/// The `_meta` that ties `show_pile` to its view.
-fn view_meta() -> MetaObject {
-    let mut meta = MetaObject::default();
-    meta.0.insert("ui".into(), json!({ "resourceUri": VIEW }));
-    // Its first name, which some apps still read.
-    meta.0.insert("ui/resourceUri".into(), json!(VIEW));
-    meta
-}
-
-pub(super) fn views() -> ListResourcesResult {
-    let mut view = Resource::new(VIEW, "Nimbra pile");
-    view.mime_type = Some(VIEW_TYPE.into());
-    ListResourcesResult::with_all_items(vec![view])
-}
-
-pub(super) fn view(uri: &str) -> Result<ReadResourceResult, ErrorData> {
-    if uri != VIEW {
-        return Err(ErrorData::resource_not_found("no such view", None));
-    }
-    let mut meta = MetaObject::default();
-    meta.0.insert("ui".into(), json!({ "prefersBorder": true }));
-    Ok(ReadResourceResult::new(vec![
-        ResourceContents::TextResourceContents {
-            uri: VIEW.into(),
-            mime_type: Some(VIEW_TYPE.into()),
-            text: VIEW_HTML.into(),
-            meta: Some(meta),
-        },
-    ]))
-}
-
 /// The times the Snooze menu offers now, without its reminders.
 fn snooze_times() -> Vec<SnoozeTime> {
     use nimbra_core::snooze::MenuTime;
@@ -272,7 +232,7 @@ impl Tools {
     #[tool(
         description = "Shows the user their pile in the conversation: the mail that matters now, as a view where they read, answer, snooze and archive each thread with a click. Use it when they ask what is important, what is new, or to go through their mail. First list the inbox of each account (list_threads) and read what seems to matter (read_thread); then call this once with the threads worth their attention, each with what it asks of them, and the ids of the rest. Don't repeat in your answer what the pile shows: one short sentence is enough. Where views can't be shown, tell the user from the result instead.",
         annotations(read_only_hint = true, open_world_hint = false),
-        meta = view_meta()
+        meta = views::meta(views::PILE)
     )]
     async fn show_pile(
         &self,
@@ -493,16 +453,5 @@ mod tests {
         assert!(until_of(&at(now), now).is_err());
         assert!(until_of(&at(now + 400 * 24 * 60 * 60 * 1000), now).is_err());
         assert!(until_of("tomorrow", now).is_err());
-    }
-
-    #[test]
-    fn the_view_takes_nothing_from_the_network() {
-        for outside in ["http://", "https://", "src=\"", "@import", "url("] {
-            // Its own gradient is in it.
-            let page = VIEW_HTML.replace("url(#g)", "");
-            assert!(!page.contains(outside), "{outside} in the view");
-        }
-        assert!(view("ui://nimbra/other.html").is_err());
-        assert_eq!(views().resources[0].uri, VIEW);
     }
 }

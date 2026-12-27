@@ -4,31 +4,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nimbra</title>
 <style>
-/* The assistant's own colors and font where it gives them (MCP Apps' style variables),
-   Nimbra's otherwise. The ring's colors are the app icon's. */
-:root {
-  color-scheme: light dark;
-  --surface: var(--color-background-primary, light-dark(#fff, #0e0e14));
-  --text: var(--color-text-primary, light-dark(#17161c, #f5f3ef));
-  --text2: var(--color-text-secondary, light-dark(#45434d, #c6c4ce));
-  --text3: var(--color-text-tertiary, light-dark(#6a6872, #9a98a3));
-  --line: var(--color-border-tertiary, light-dark(rgba(0, 0, 0, .08), rgba(255, 255, 255, .08)));
-  --line2: var(--color-border-secondary, light-dark(rgba(0, 0, 0, .14), rgba(255, 255, 255, .15)));
-  --focus: var(--color-ring-primary, light-dark(#6e5cf6, #9d90ff));
-  --hover: light-dark(rgba(0, 0, 0, .045), rgba(255, 255, 255, .06));
-}
-:root[data-theme="light"] { color-scheme: light }
-:root[data-theme="dark"] { color-scheme: dark }
-* { box-sizing: border-box }
-body { margin: 0; background: var(--surface); color: var(--text); font: 400 14px/21px var(--font-sans, system-ui, sans-serif); -webkit-font-smoothing: antialiased; overflow-x: hidden }
-button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: start }
-button:disabled { cursor: default; opacity: .5 }
-svg { display: block; flex: none }
-h2, p { margin: 0 }
-:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px }
-main { container: view / inline-size }
+/*VIEW.CSS*/
 .head { display: flex; align-items: center; gap: 14px; padding: 18px 18px 14px }
-h2 { font-size: 19px; line-height: 25px; font-weight: 600; letter-spacing: -.012em; text-wrap: balance; overflow-wrap: anywhere }
 .ring { position: relative; width: 44px; height: 44px; flex: none; display: grid; place-items: center; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums }
 .ring svg { position: absolute; inset: 0; transform: rotate(-90deg) }
 .arc { transition: stroke-dashoffset .6s cubic-bezier(.3, .7, .2, 1) }
@@ -40,16 +17,10 @@ h2 { font-size: 19px; line-height: 25px; font-weight: 600; letter-spacing: -.012
 .who b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .who span { font-size: 12px; color: var(--text3); white-space: nowrap }
 .why { display: block; color: var(--text2); text-wrap: pretty; overflow-wrap: anywhere }
-.face { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 600; color: #fff; margin-top: 3px; flex: none }
 .acts { display: flex; align-items: center; gap: 2px }
-.act { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 32px; min-width: 32px; border-radius: 9px; color: var(--text2); font-weight: 500; font-size: 13px; white-space: nowrap }
-.act.word { padding: 0 11px }
-.act.edge { box-shadow: inset 0 0 0 1px var(--line2); color: var(--text) }
-.act:hover:enabled { background: var(--hover); color: var(--text) }
 .times { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 12px 12px 60px }
 .rest { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 18px; border-top: 1px solid var(--line); margin-top: 8px; color: var(--text2) }
-.rest p, .said p { flex: 1; min-width: 0; overflow-wrap: anywhere }
-.said { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 8px 12px 8px 18px; background: var(--hover); font-size: 13px; color: var(--text2) }
+.rest p { flex: 1; min-width: 0; overflow-wrap: anywhere }
 .leave { animation: leave .26s ease-in forwards }
 @keyframes leave { 60% { opacity: 0; transform: translateX(28px) } to { opacity: 0; transform: translateX(28px); height: 0 } }
 .done { display: grid; justify-items: center; text-align: center; padding: 40px 24px 34px; gap: 4px }
@@ -70,8 +41,6 @@ h2 { font-size: 19px; line-height: 25px; font-weight: 600; letter-spacing: -.012
 .from small { display: block }
 .body { margin: 12px 0 0 42px; font-size: 15px; line-height: 24px; color: var(--text2); white-space: pre-line; max-width: 62ch; overflow-wrap: anywhere }
 .file { margin: 10px 0 0 42px; font-size: 13px; color: var(--text2); overflow-wrap: anywhere }
-.end { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 18px; border-top: 1px solid var(--line) }
-.note { padding: 20px 18px; color: var(--text2) }
 @container view (max-width: 470px) {
   .row { grid-template-columns: minmax(0, 1fr); padding-inline-end: 18px }
   .open { padding-bottom: 4px }
@@ -81,7 +50,6 @@ h2 { font-size: 19px; line-height: 25px; font-weight: 600; letter-spacing: -.012
   .thread { padding-inline: 18px }
   .body, .file { margin-inline-start: 0 }
 }
-@media (prefers-reduced-motion: reduce) { *, ::before { animation-duration: .01ms !important; transition: none !important } }
 </style>
 <main id="view" aria-live="polite"></main>
 <script>
@@ -109,60 +77,23 @@ const WORDS = {
     later_today: 'Plus tard aujourd’hui', in_three_hours: 'Dans trois heures', tomorrow_morning: 'Demain matin', this_weekend: 'Ce week-end', next_week: 'La semaine prochaine', loading: 'La pile arrive…', noMessage: 'Pour répondre à ce mail, il suffit de le demander dans la conversation.',
   },
 };
-let locale = navigator.language || 'en', zone, W = WORDS.en;
-const speak = () => { W = WORDS[locale.slice(0, 2).toLowerCase()] || WORDS.en; document.documentElement.lang = W === WORDS.en ? 'en' : locale; };
-
-// ----- The assistant's app (MCP Apps: JSON-RPC with the window around this one) -----
-let asked = 0, host = {};
-const waiting = new Map();
-const post = message => parent.postMessage({ jsonrpc: '2.0', ...message }, '*');
-const request = (method, params) => new Promise((yes, no) => { const id = ++asked; waiting.set(id, { yes, no }); post({ id, method, params }); });
-const notify = (method, params = {}) => post({ method, params });
-
-async function call(name, args) {
-  const result = await request('tools/call', { name, arguments: args });
-  if (result.isError) throw new Error(result.content?.find(c => c.type === 'text')?.text || name);
-  return result.structuredContent ?? JSON.parse(result.content.find(c => c.type === 'text').text);
-}
-
-function wear(context) {
-  if (!context) return;
-  if (context.theme) document.documentElement.dataset.theme = context.theme;
-  for (const [name, value] of Object.entries(context.styles?.variables || {})) if (value && name.startsWith('--')) document.documentElement.style.setProperty(name, value);
-  const fonts = context.styles?.css?.fonts;
-  if (fonts && !document.getElementById('fonts')) { const style = document.createElement('style'); style.id = 'fonts'; style.textContent = fonts; document.head.append(style); }
-  if (context.locale) locale = context.locale;
-  if (context.timeZone) zone = context.timeZone;
-  const inset = context.safeAreaInsets;
-  if (inset) document.body.style.padding = `${inset.top}px ${inset.right}px ${inset.bottom}px ${inset.left}px`;
-  speak();
-  if (pile) draw();
-}
-
-addEventListener('message', event => {
-  if (event.source !== parent) return;
-  const message = event.data;
-  if (!message || message.jsonrpc !== '2.0') return;
-  if (message.method === undefined) {
-    const answer = waiting.get(message.id);
-    waiting.delete(message.id);
-    if (answer) message.error ? answer.no(new Error(message.error.message)) : answer.yes(message.result);
-  } else if (message.method === 'ui/notifications/tool-input') input = message.params.arguments;
-  else if (message.method === 'ui/notifications/tool-result') received(message.params);
-  else if (message.method === 'ui/notifications/host-context-changed') wear(message.params);
-  else if (message.id !== undefined) post(message.method === 'ui/resource-teardown' || message.method === 'ping' ? { id: message.id, result: {} } : { id: message.id, error: { code: -32601, message: 'Method not found' } });
-});
+const ICONS = {
+  back: '<path d="m15 18-6-6 6-6"/>',
+  later: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
+};
+/*VIEW.JS*/
 
 // ----- What is shown -----
-let input, pile, reading, choosing, said, busy = false, drawn = 0;
+let pile, reading, choosing, said, drawn = 0;
 const away = new Map();       // Treated here: thread key -> 'archive' or 'snooze'.
-const view = document.getElementById('view');
 const key = t => `${t.account}\n${t.thread_id}`;
 const left = () => pile.threads.filter(t => t.in_inbox && !away.has(key(t)));
 
 function received(result) {
   if (result.isError || !result.structuredContent) { show(node('p', 'note', result.content?.find(c => c.type === 'text')?.text || '')); return; }
   pile = result.structuredContent;
+  shown = true;
   draw();
   refresh();
 }
@@ -177,46 +108,6 @@ async function refresh() {
   } catch { /* As it was. */ }
 }
 
-// Text only: everything here was written by a sender or an assistant.
-function node(tag, name, ...inside) {
-  const made = document.createElement(tag);
-  if (name) made.className = name;
-  made.append(...inside.filter(i => i !== null && i !== undefined && i !== false));
-  return made;
-}
-const ICONS = {
-  back: '<path d="m15 18-6-6 6-6"/>',
-  later: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
-  archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
-};
-function icon(name) {
-  const box = document.createElement('template');
-  box.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
-  return box.content.firstChild;
-}
-function button(label, run, { sign, word = true, edge } = {}) {
-  const made = node('button', `act${word ? ' word' : ''}${edge ? ' edge' : ''}`, sign && icon(sign), word && label);
-  if (!word) { made.title = label; made.ariaLabel = label; }
-  made.disabled = busy;
-  made.onclick = run;
-  return made;
-}
-const COLORS = [['#7a69f0', '#4c39cf'], ['#1c9d70', '#0b6a4a'], ['#c8701f', '#97430f'], ['#3b86d6', '#17539c'], ['#cf4c86', '#96204f'], ['#6d6c78', '#2a2a33']];
-function face(name, address) {
-  const words = name.replace(/[^\p{L}\p{N}\s]/gu, '').trim().split(/\s+/).filter(Boolean);
-  const letters = words.length > 1 ? [...words[0]][0] + [...words.at(-1)][0] : [...(words[0] || address || '?')][0];
-  const sum = [...(address || name)].reduce((s, c) => (s * 31 + c.codePointAt(0)) >>> 0, 7);
-  const made = node('span', 'face', letters.toLocaleUpperCase(locale));
-  made.style.background = `linear-gradient(135deg, ${COLORS[sum % COLORS.length]})`;
-  made.ariaHidden = 'true';
-  return made;
-}
-function when(date) {
-  const at = new Date(date), day = { timeZone: zone };
-  if (isNaN(at)) return '';
-  const same = at.toLocaleDateString('en', day) === new Date().toLocaleDateString('en', day);
-  return at.toLocaleString(locale, same ? { hour: 'numeric', minute: '2-digit', ...day } : { day: 'numeric', month: 'short', ...day });
-}
 function moment(date) { return new Date(date).toLocaleString(locale, { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZone: zone }); }
 
 function ring(count, part) {
@@ -240,7 +131,6 @@ function row(thread) {
   made.dataset.key = key(thread);
   return choosing === thread ? [made, times(thread)] : [made];
 }
-function show(...inside) { view.replaceChildren(...inside.flat()); }
 const word = () => said && (() => { const made = node('div', 'said', node('p', '', said.text), said.undo && button(W.undo, undo)); made.role = 'status'; return made; })();
 
 function draw() {
@@ -358,11 +248,6 @@ const reply = thread => doing(async () => {
 });
 
 // ----- Hello -----
-speak();
 show(node('p', 'note', W.loading));
-let tall = 0;
-new ResizeObserver(() => { const height = Math.ceil(document.documentElement.getBoundingClientRect().height); if (height !== tall) { tall = height; notify('ui/notifications/size-changed', { height }); } }).observe(document.body);
-request('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'nimbra-pile', version: '1' }, appCapabilities: { availableDisplayModes: ['inline'] } })
-  .then(hello => { host = hello.hostCapabilities || {}; wear(hello.hostContext); notify('ui/notifications/initialized'); });
 </script>
 </html>

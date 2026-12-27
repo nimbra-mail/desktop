@@ -1,0 +1,93 @@
+// Each view defines WORDS and ICONS before this, and after it: `received(result)`, what its
+// tool answered; `draw()`, the view again; and, if it has one, `writing(arguments)`, what
+// the assistant is still writing.
+let input, shown = false, busy = false, writing;
+const view = document.getElementById('view');
+let locale = navigator.language || 'en', zone, W = WORDS.en;
+const speak = () => { W = WORDS[locale.slice(0, 2).toLowerCase()] || WORDS.en; document.documentElement.lang = W === WORDS.en ? 'en' : locale; };
+
+// ----- The assistant's app (MCP Apps: JSON-RPC with the window around this one) -----
+let asked = 0, host = {};
+const waiting = new Map();
+const post = message => parent.postMessage({ jsonrpc: '2.0', ...message }, '*');
+const request = (method, params) => new Promise((yes, no) => { const id = ++asked; waiting.set(id, { yes, no }); post({ id, method, params }); });
+const notify = (method, params = {}) => post({ method, params });
+
+async function call(name, args) {
+  const result = await request('tools/call', { name, arguments: args });
+  if (result.isError) throw new Error(result.content?.find(c => c.type === 'text')?.text || name);
+  return result.structuredContent ?? JSON.parse(result.content.find(c => c.type === 'text').text);
+}
+
+function wear(context) {
+  if (!context) return;
+  if (context.theme) document.documentElement.dataset.theme = context.theme;
+  for (const [name, value] of Object.entries(context.styles?.variables || {})) if (value && name.startsWith('--')) document.documentElement.style.setProperty(name, value);
+  const fonts = context.styles?.css?.fonts;
+  if (fonts && !document.getElementById('fonts')) { const style = document.createElement('style'); style.id = 'fonts'; style.textContent = fonts; document.head.append(style); }
+  if (context.locale) locale = context.locale;
+  if (context.timeZone) zone = context.timeZone;
+  const inset = context.safeAreaInsets;
+  if (inset) document.body.style.padding = `${inset.top}px ${inset.right}px ${inset.bottom}px ${inset.left}px`;
+  speak();
+  if (shown) draw();
+}
+
+addEventListener('message', event => {
+  if (event.source !== parent) return;
+  const message = event.data;
+  if (!message || message.jsonrpc !== '2.0') return;
+  if (message.method === undefined) {
+    const answer = waiting.get(message.id);
+    waiting.delete(message.id);
+    if (answer) message.error ? answer.no(new Error(message.error.message)) : answer.yes(message.result);
+  } else if (message.method === 'ui/notifications/tool-input') { input = message.params.arguments; writing?.(input); }
+  else if (message.method === 'ui/notifications/tool-input-partial') writing?.(message.params.arguments);
+  else if (message.method === 'ui/notifications/tool-result') received(message.params);
+  else if (message.method === 'ui/notifications/host-context-changed') wear(message.params);
+  else if (message.id !== undefined) post(message.method === 'ui/resource-teardown' || message.method === 'ping' ? { id: message.id, result: {} } : { id: message.id, error: { code: -32601, message: 'Method not found' } });
+});
+
+// Text only: everything here was written by a sender or an assistant.
+function node(tag, name, ...inside) {
+  const made = document.createElement(tag);
+  if (name) made.className = name;
+  made.append(...inside.filter(i => i !== null && i !== undefined && i !== false));
+  return made;
+}
+function icon(name) {
+  const box = document.createElement('template');
+  box.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name]}</svg>`;
+  return box.content.firstChild;
+}
+function button(label, run, { sign, word = true, edge } = {}) {
+  const made = node('button', `act${word ? ' word' : ''}${edge ? ' edge' : ''}`, sign && icon(sign), word && label);
+  if (!word) { made.title = label; made.ariaLabel = label; }
+  made.disabled = busy;
+  made.onclick = run;
+  return made;
+}
+const COLORS = [['#7a69f0', '#4c39cf'], ['#1c9d70', '#0b6a4a'], ['#c8701f', '#97430f'], ['#3b86d6', '#17539c'], ['#cf4c86', '#96204f'], ['#6d6c78', '#2a2a33']];
+function face(name, address) {
+  const words = name.replace(/[^\p{L}\p{N}\s]/gu, '').trim().split(/\s+/).filter(Boolean);
+  const letters = words.length > 1 ? [...words[0]][0] + [...words.at(-1)][0] : [...(words[0] || address || '?')][0];
+  const sum = [...(address || name)].reduce((s, c) => (s * 31 + c.codePointAt(0)) >>> 0, 7);
+  const made = node('span', 'face', letters.toLocaleUpperCase(locale));
+  made.style.background = `linear-gradient(135deg, ${COLORS[sum % COLORS.length]})`;
+  made.ariaHidden = 'true';
+  return made;
+}
+function when(date) {
+  const at = new Date(date), day = { timeZone: zone };
+  if (isNaN(at)) return '';
+  const same = at.toLocaleDateString('en', day) === new Date().toLocaleDateString('en', day);
+  return at.toLocaleString(locale, same ? { hour: 'numeric', minute: '2-digit', ...day } : { day: 'numeric', month: 'short', ...day });
+}
+function show(...inside) { view.replaceChildren(...inside.flat()); }
+
+// Told of its height, the window around fits it. Answers come after the whole script has run.
+let tall = 0;
+speak();
+new ResizeObserver(() => { const height = Math.ceil(document.documentElement.getBoundingClientRect().height); if (height !== tall) { tall = height; notify('ui/notifications/size-changed', { height }); } }).observe(document.body);
+request('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'nimbra', version: '1' }, appCapabilities: { availableDisplayModes: ['inline'] } })
+  .then(hello => { host = hello.hostCapabilities || {}; wear(hello.hostContext); notify('ui/notifications/initialized'); });

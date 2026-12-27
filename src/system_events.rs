@@ -680,6 +680,7 @@ impl Nimbra {
                 cx.notify();
             }
             Event::McpSend(asked) => self.ask_to_send_for_assistant(*asked, cx),
+            Event::McpOpenDraft(asked) => self.open_draft_for_assistant(*asked, cx),
             Event::McpFilter(asked) => self.ask_about_filter_for_assistant(*asked, cx),
             Event::McpSnooze(asked) => self.snooze_for_assistant(*asked, cx),
             Event::McpConnected { client, on } => {
@@ -2167,6 +2168,34 @@ mod window_tests {
         let kept = ask(SnoozeChange::Put(vec![row], until + 1));
         assert_eq!(kept, [("t9".to_string(), until + 1)]);
         assert!(ask(SnoozeChange::Forget(vec!["t9".into()])).is_empty());
+    }
+
+    #[test]
+    fn a_draft_opened_from_the_conversation_is_in_the_composer() {
+        use nimbra_core::mail::Provider as _;
+        let mut app = gpui::TestAppContext::single();
+        let mail = Fake::new("me@example.com");
+        let (_one, nimbra, cx) = signed_in(&mut app, mail.clone());
+        let account = nimbra.read_with(cx, |n, _| n.account_id.clone());
+        let out = nimbra_core::mail::Outgoing {
+            to: "ana@example.com".into(),
+            subject: "Lunch".into(),
+            body: "Friday?".into(),
+            ..Default::default()
+        };
+        let id = mail.save_draft(None, &out).unwrap().id;
+        let (answer, mut answered) = futures::channel::oneshot::channel();
+        let asked = crate::mcp::OpenAsked {
+            account,
+            draft: mail.draft(&id).unwrap(),
+            answer,
+        };
+        event(&nimbra, cx, Event::McpOpenDraft(Box::new(asked)));
+        assert_eq!(answered.try_recv(), Ok(Some(Ok(()))));
+        nimbra.read_with(cx, |n, cx| {
+            let composer = n.compose.as_ref().expect("the composer");
+            assert_eq!(composer.subject.read(cx).text(), "Lunch");
+        });
     }
 
     #[test]

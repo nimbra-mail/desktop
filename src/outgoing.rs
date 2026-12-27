@@ -2810,6 +2810,26 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// The user opens an assistant's draft from the conversation: in the composer, from its
+    /// account, or forward where it is open already.
+    pub(super) fn open_draft_for_assistant(
+        &mut self,
+        asked: crate::mcp::OpenAsked,
+        cx: &mut Context<Self>,
+    ) {
+        if self.is_demo() || self.confirm.is_some() {
+            let _ = asked.answer.send(Err(
+                "Nimbra can't open it right now: look at what it is showing".into(),
+            ));
+            return;
+        }
+        self.edit_draft(asked.draft, Some(asked.account), cx);
+        // Nimbra may be behind the assistant's window.
+        cx.activate(true);
+        let _ = asked.answer.send(Ok(()));
+        cx.notify();
+    }
+
     /// The user chose to edit an assistant's message: it opens in the composer from its
     /// account, and the assistant hears it was not sent (the user sends it, or not).
     pub(super) fn edit_for_assistant(&mut self, send: Arc<AssistantSend>, cx: &mut Context<Self>) {

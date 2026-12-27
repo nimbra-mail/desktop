@@ -97,8 +97,10 @@ Accounts are named by their email address.
 | `delete_filter`    | Triage | Deletes one of the account's filters. Asks you first.           |
 | `set_sender_category` | Triage | Puts a sender's mail in an inbox category from now on, or back to automatic. On a Gmail account, only with **Sort on Gmail too** turned on. |
 | `create_draft`     | Drafts | A new message, reply, reply-all or forward, as the composer makes it, with files ([Files](#files)). |
+| `read_draft`       | Drafts | A draft it wrote, as it is now: you may have changed it since. Says when it is scheduled or gone. |
 | `update_draft`     | Drafts | Changes a draft it wrote, and adds or takes off its files.      |
 | `delete_draft`     | Drafts | Deletes a draft it wrote.                                       |
+| `open_draft`       | Drafts | Opens a draft it wrote in Nimbra's composer, when you ask ([The draft](#the-draft)). |
 | `send_draft`       | Send   | Asks you to send a draft it wrote.                              |
 
 ## The pile
@@ -111,12 +113,21 @@ an Undo. **Reply** asks the assistant for a draft. Elsewhere, the assistant tell
 same in words.
 
 The assistant chooses the threads and writes those lines; Nimbra takes the senders and
-subjects from the mail itself. The view (`src/mcp/pile.html`) loads nothing from the network
-and can do only what the account's level allows. Nimbra must be running to bring snoozed mail
+subjects from the mail itself. Nimbra must be running to bring snoozed mail
 back.
 
-`scripts/assistant-demo.sh` is the same server on a made-up mailbox, to try it in an
-assistant without any real mail.
+## The draft
+
+In the same apps, a draft an assistant writes shows in the conversation as a message you can
+change there: the people it goes to, its subject and its text. What you change is saved in
+Drafts as you type, and the assistant is told. If the draft changed elsewhere in the
+meantime, you choose which version to keep. **Open** goes on in Nimbra's composer. **Send**
+is there on accounts at the Send level, and Nimbra asks you as for any send
+([Sending](#sending)).
+
+The two views (`src/mcp/pile.html`, `src/mcp/draft.html`) load nothing from the network and
+can do only what the account's level allows. `scripts/assistant-demo.sh` is the same server
+on a made-up mailbox, to try them in an assistant without any real mail.
 
 ## Labels
 
