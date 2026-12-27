@@ -2211,7 +2211,7 @@ impl Nimbra {
     ) -> impl IntoElement {
         let pull = self.pull_indicator(t);
         let row_h = self.row_height();
-        let lead = self.pull_lead();
+        let lead = self.pull_lead() + self.ground_room();
         let view_h = from_screen(self.list_scroll.bounds().size.height);
         // The row lit for Space (`space_start`), found once here, not for every row.
         let start = self.space_start_in(slots);
@@ -2366,7 +2366,7 @@ impl Nimbra {
                             cx.stop_propagation();
                         }
                     }))
-                    .child(div().flex_none().h(dp(above)))
+                    .child(div().flex_none().h(dp(self.ground_room() + above)))
                     .children(slots[range].iter().enumerate().map(|(n, slot)| {
                         if let Slot::Section(next) = *slot {
                             section = Some(next);
@@ -2430,6 +2430,16 @@ impl Nimbra {
                                 .bg(senders_tint(t))
                                 .when(starts, |d| d.rounded_t(round))
                                 .when(ends, |d| d.rounded_b(round))
+                        })
+                        // The heading's comes and goes with the lines under it.
+                        .map(|ground| match *slot {
+                            Slot::Section(section) => super::sidebar::folding_ground(
+                                ground,
+                                self.fold_moving(section.fold_key())
+                                    .map(|fold| ("list-fold-ground", fold)),
+                                !self.folded(section),
+                            ),
+                            _ => ground.into_any_element(),
                         });
                         // A lit row has an edge of its own: no line over or under it.
                         let line = match (*slot, (first + n).checked_sub(1).map(|k| slots[k])) {
@@ -2662,7 +2672,7 @@ impl Nimbra {
         }
         let slots = self.list_slots(&self.visible());
         let row_h = self.row_height();
-        let lead = self.pull_lead();
+        let lead = self.pull_lead() + self.ground_room();
         let scroll = -from_screen(self.list_scroll.offset().y) - lead;
         let k = anchor_slot(&slots, self.selected, scroll, height, row_h)?;
         let Slot::Row(row) = slots[k] else {
@@ -2670,7 +2680,7 @@ impl Nimbra {
         };
         Some((
             self.thread_key(&self.mails[row]),
-            slot_top(&slots, k, row_h),
+            self.ground_room() + slot_top(&slots, k, row_h),
         ))
     }
 
@@ -2684,7 +2694,7 @@ impl Nimbra {
         else {
             return;
         };
-        let moved = slot_top(&slots, k, self.row_height()) - top;
+        let moved = self.ground_room() + slot_top(&slots, k, self.row_height()) - top;
         if moved.abs() < 0.5 {
             return;
         }
@@ -2707,6 +2717,16 @@ impl Nimbra {
     /// the strip, so the rows end exactly where they were before the pull.
     fn pull_lead(&self) -> f32 {
         self.pull_height().map_or(0., |h| h + pull_gap(h))
+    }
+
+    /// The room over the list's first entry, so the new senders' ground (or Gatekeeper's)
+    /// does not touch the header. Kept while the section is folded: its heading stays put.
+    fn ground_room(&self) -> f32 {
+        if self.in_screener() || self.shows_new_senders() {
+            GROUND_ROOM
+        } else {
+            0.
+        }
     }
 
     /// A search's own line above its results: what was searched for (the search field in
@@ -3815,6 +3835,8 @@ impl RowText {
 pub(super) const HEADER_H: f32 = 14. + 12. + 6.;
 const WAITING_H: f32 = 14. + 3. + 9. + 8. + 9. + 14.;
 pub(super) const SLOT_GAP: f32 = 2.;
+/// The room between the header and the new senders' ground (`ground_room`).
+pub(super) const GROUND_ROOM: f32 = 8.;
 /// How far below a pinned heading the rows fade out.
 pub(super) const PINNED_FADE: f32 = 24.;
 /// How far past the visible rows they are built, so a fast scroll never shows a gap.
@@ -3902,11 +3924,12 @@ fn senders_tint(t: &Theme) -> Hsla {
 }
 
 /// Whether entry `k` is on the new senders' tinted ground, and whether the ground starts
-/// and ends with it: their heading, and the lines under it unless folded away.
+/// and ends with it: their heading and the lines under it. Folded away, the heading is as
+/// the other sections' are, with no ground.
 fn senders_ground(slots: &[Slot], k: usize) -> Option<(bool, bool)> {
     match slots[k] {
         Slot::Section(Section::Senders) => {
-            Some((true, !matches!(slots.get(k + 1), Some(Slot::Senders(_)))))
+            matches!(slots.get(k + 1), Some(Slot::Senders(_))).then_some((true, false))
         }
         Slot::Senders(_) => Some((false, true)),
         _ => None,
@@ -4936,7 +4959,7 @@ mod tests {
         );
         let grounds: Vec<_> = (0..3).map(|k| senders_ground(&open, k)).collect();
         assert_eq!(grounds, [Some((true, false)), Some((false, true)), None]);
-        // Without Starred first, and folded: its heading, round all over, then the rest.
+        // Without Starred first, and folded: its heading, on no ground, then the rest.
         let folded = sectioned(
             rows[..1].iter().copied(),
             Some(52.),
@@ -4951,7 +4974,7 @@ mod tests {
                 Slot::Section(Section::Rest)
             ]
         );
-        assert_eq!(senders_ground(&folded, 0), Some((true, true)));
+        assert_eq!(senders_ground(&folded, 0), None);
     }
 
     #[test]
