@@ -12,6 +12,7 @@
 - Loading more mail or sending a message in one account no longer holds up the download of older mail in the others.
 - Making your first Space with every account in it no longer adds an empty Personal beside it. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **AI summaries keep the details that matter.** They start with where things stand and what you need to do, by when, with names, amounts and dates kept, and warn you when an email looks like a scam. Points show as bullets and to-dos in bold, and the summary is in the language you use Nimbra in. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- Gatekeeper has an icon of its own, a hat and glasses, in the sidebar, the command palette and over a waiting conversation. The eye now only means Quick look and show or hide. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
 ### Fixed
 

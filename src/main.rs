@@ -282,6 +282,7 @@ static ICONS: &[(&str, &[u8])] = icons![
     "cloud-off",
     "pulse",
     "eye",
+    "hat-glasses",
     "lock",
     "key",
     "external",

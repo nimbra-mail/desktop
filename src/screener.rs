@@ -701,7 +701,7 @@ impl Nimbra {
             .bg(t.hover)
             .text_size(dp(13.))
             .line_height(dp(18.))
-            .child(icon("eye", 16., t.text3))
+            .child(icon("hat-glasses", 16., t.text3))
             .child(
                 div()
                     .flex_1()

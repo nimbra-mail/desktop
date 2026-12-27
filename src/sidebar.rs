@@ -2177,7 +2177,7 @@ impl Nimbra {
             // Every account's: summed over the accounts (Done has none).
             if view.base() == View::Screener {
                 let waiting = self.new_sender_count();
-                return ("eye", (waiting > 0).then(|| waiting.to_string()));
+                return ("hat-glasses", (waiting > 0).then(|| waiting.to_string()));
             }
             if view.base() == View::Scheduled {
                 return (
