@@ -562,35 +562,6 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// Makes a Space with `accounts` in it, and returns its id. The first one made leaves the
-    /// other accounts where they were: in Home, now a Space of its own with the same icon.
-    /// With no account left for it, the new Space stands alone.
-    pub(super) fn make_space(
-        &mut self,
-        name: &str,
-        icon: Option<String>,
-        color: Option<String>,
-        accounts: &[String],
-    ) -> String {
-        let first = self.settings.spaces.is_empty();
-        let id = self
-            .settings
-            .add_space(&t!("spaces-first-name"), name, icon, color);
-        for account in accounts {
-            self.settings.set_account_space(account, &id);
-        }
-        if first {
-            let home = self.settings.spaces[0].id.clone();
-            if self.settings.accounts_in_space(&home).next().is_none() {
-                self.settings.remove_space(&home);
-            } else {
-                self.settings
-                    .update_space(&home, None, Some(Some("house".into())), None);
-            }
-        }
-        id
-    }
-
     /// Where a Space's accounts go once it is deleted, by name: the first Space left, or
     /// Home (every account) when it is the last.
     pub(super) fn space_heir(&self, id: &str) -> String {
