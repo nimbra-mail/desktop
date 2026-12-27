@@ -177,6 +177,8 @@ pub enum Event {
     /// A click in that view's email began: the reader lets go of what it picked, and the
     /// email's own selection may be dragged from there (`MailViews::follow_press`).
     Pressed(u64),
+    /// The pointer has been on a link, or off it, for long enough (`Peek::follows`).
+    LinkSettled,
     /// No email has been shown for `REST`.
     Rested,
 }
@@ -187,11 +189,44 @@ pub enum Event {
 pub struct Peek {
     /// The view it is in, and where it goes.
     link: Option<(u64, String)>,
+    /// The link the pointer is on now, which `link` follows, on Windows a moment later
+    /// (`LINK_SHOWS`, `LINK_STAYS`).
+    under: Option<(u64, String)>,
+    /// Until `link` follows. Let go of, it no longer does.
+    follows: Option<gpui::Task<()>>,
+    /// `LINK_SHOWS` and `LINK_STAYS`.
+    waits: (std::time::Duration, std::time::Duration),
     /// Where it was last drawn (window pixels), set as it is drawn.
     pub drawn: Rc<Cell<Option<gpui::Bounds<gpui::Pixels>>>>,
     /// The app heard the pointer move under an email: on the Mac it hears every move,
     /// over the emails too (`pointer_moved`).
     over_email: Rc<Cell<bool>>,
+}
+
+impl Peek {
+    /// How long until `link` follows `under`. From one link to another, at once: the address
+    /// shown is never another link's than the one under the pointer.
+    fn wait(&self) -> std::time::Duration {
+        match (&self.link, &self.under) {
+            (None, Some(_)) => self.waits.0,
+            (Some(_), None) => self.waits.1,
+            _ => std::time::Duration::ZERO,
+        }
+    }
+
+    /// `link` is the one under the pointer. True when that changed it.
+    fn settle(&mut self) -> bool {
+        self.follows = None;
+        if self.link == self.under {
+            return false;
+        }
+        // Shown anew: no hole where the last one was, before this one has its own place.
+        if self.link.is_none() {
+            self.drawn.set(None);
+        }
+        self.link.clone_from(&self.under);
+        true
+    }
 }
 
 /// A picture of an email as drawn, and the size it was drawn at (`Slot::snapshot`).
@@ -337,6 +372,16 @@ pub struct Slot {
     handed: Cell<bool>,
     tell: UnboundedSender<Event>,
 }
+
+/// How long the pointer is on a link before the window shows where it goes, and how long that
+/// stays once the pointer has left it. On Windows an email is a window of its own over the
+/// app's, and the hole cut in it for the address (`peek_hole`) has Windows draw it again
+/// under the pointer, which stops for a moment: passing over a link, or along its edge, cuts
+/// none. No wait elsewhere, where the hole costs nothing.
+const LINK_SHOWS: std::time::Duration =
+    std::time::Duration::from_millis(if cfg!(target_os = "windows") { 150 } else { 0 });
+const LINK_STAYS: std::time::Duration =
+    std::time::Duration::from_millis(if cfg!(target_os = "windows") { 300 } else { 0 });
 
 /// How long an email may take to get its height before the reader stops waiting for it
 /// and offers to try again (`Slot::failed`).
@@ -801,7 +846,10 @@ impl MailViews {
                 kept: None,
                 deferred: false,
                 lit: Vec::new(),
-                peek: Peek::default(),
+                peek: Peek {
+                    waits: (LINK_SHOWS, LINK_STAYS),
+                    ..Peek::default()
+                },
                 notches: Vec::new(),
                 pressed: None,
                 press: Rc::default(),
@@ -859,11 +907,13 @@ impl MailViews {
         // The link under the pointer goes with its email: when that one is opened again, the
         // pointer may be elsewhere.
         let slots = &self.slots;
-        self.peek.link.take_if(|(id, _)| {
-            !wanted
-                .iter()
-                .any(|w| w.open && slots.get(&w.key).is_some_and(|slot| slot.id == *id))
-        });
+        for link in [&mut self.peek.link, &mut self.peek.under] {
+            link.take_if(|(id, _)| {
+                !wanted
+                    .iter()
+                    .any(|w| w.open && slots.get(&w.key).is_some_and(|slot| slot.id == *id))
+            });
+        }
         // Nothing else of the app's over the emails: a hole where the link shows.
         let cover = cover.or_else(|| self.peek_hole());
         // Left now: hidden, and kept if among the last `KEEP_LEFT` left; older ones go.
@@ -1168,9 +1218,15 @@ impl MailViews {
         self.slots.get(key).cloned()
     }
 
-    /// The link under the pointer in an email on screen.
+    /// The link the window shows the address of: the one under the pointer in an email on
+    /// screen, a moment later on Windows (`LINK_SHOWS`).
     pub fn link(&self) -> Option<&str> {
-        let (id, link) = self.peek.link.as_ref()?;
+        self.on_screen(&self.peek.link)
+    }
+
+    /// `link`, while its email is on screen.
+    fn on_screen<'a>(&self, link: &'a Option<(u64, String)>) -> Option<&'a str> {
+        let (id, link) = link.as_ref()?;
         let open = self
             .slots
             .values()
@@ -1201,7 +1257,9 @@ impl MailViews {
         let over = self.peek.over_email.clone();
         frame
             .on_mouse_move(move |_, _, _| over.set(true))
-            .when(self.link().is_some(), |d| d.cursor_pointer())
+            .when(self.on_screen(&self.peek.under).is_some(), |d| {
+                d.cursor_pointer()
+            })
     }
 
     /// The pointer moved over the app's window, after the emails' places heard it: off
@@ -1214,11 +1272,16 @@ impl MailViews {
             .get()
             .is_some_and(|drawn| drawn.contains(&at));
         let over_email = self.peek.over_email.replace(false);
-        !on_it && !over_email && self.peek.link.take().is_some()
+        if on_it || over_email {
+            return false;
+        }
+        self.peek.under = None;
+        self.peek.follows = None;
+        self.peek.link.take().is_some()
     }
 
     /// Takes an event in; true when a height changed, so the column is laid out again.
-    pub fn handle(&mut self, event: Event) -> bool {
+    pub fn handle(&mut self, event: Event, cx: &gpui::App) -> bool {
         match event {
             // Followed from the next frame, which has the window. (What the reader picked is
             // its own to let go of: `Nimbra::clear_reader_selection`.)
@@ -1293,14 +1356,26 @@ impl MailViews {
             }
             Event::Link(id, link) => {
                 // Only its own view takes it away: the next one may have said first.
-                let ours = self.peek.link.as_ref().is_none_or(|(at, _)| *at == id);
+                let ours = self.peek.under.as_ref().is_none_or(|(at, _)| *at == id);
                 let next = link.map(|link| (id, link));
-                let changed = (next.is_some() || ours) && self.peek.link != next;
-                if changed {
-                    self.peek.link = next;
+                if (next.is_none() && !ours) || self.peek.under == next {
+                    return false;
                 }
-                changed
+                self.peek.under = next;
+                let wait = self.peek.wait();
+                if wait.is_zero() {
+                    return self.peek.settle();
+                }
+                let (timer, tell) = (cx.background_executor(), self.tell.clone());
+                let over = timer.timer(wait);
+                self.peek.follows = Some(timer.spawn(async move {
+                    over.await;
+                    let _ = tell.unbounded_send(Event::LinkSettled);
+                }));
+                false
             }
+            // Not when the pointer went back meanwhile.
+            Event::LinkSettled => self.peek.follows.is_some() && self.peek.settle(),
             Event::Links(id, links) => {
                 let Some(slot) = self.slots.values().find(|s| s.id == id) else {
                     return false;
@@ -2135,12 +2210,51 @@ mod tests {
     #[gpui::test]
     fn the_link_under_the_pointer_goes_with_its_email(cx: &mut gpui::TestAppContext) {
         let (mut views, _events) = MailViews::new();
-        views.handle(Event::Link(7, Some("https://example.com/".into())));
+        views.peek.waits = Default::default();
+        cx.update(|cx| views.handle(Event::Link(7, Some("https://example.com/".into())), cx));
         assert!(views.peek.link.is_some());
         // A plain mail opened: the next email starts with no link.
         cx.add_empty_window()
             .update(|window, cx| views.rest(window, cx));
-        assert!(views.peek.link.is_none());
+        assert!(views.peek.link.is_none() && views.peek.under.is_none());
+    }
+
+    /// On Windows each change of the address cuts the email's window again (`LINK_SHOWS`).
+    #[gpui::test]
+    fn passing_along_a_links_edge_shows_its_address_once(cx: &mut gpui::TestAppContext) {
+        use std::time::Duration;
+        let (mut views, mut events) = MailViews::new();
+        views.peek.waits = (Duration::from_millis(150), Duration::from_millis(300));
+        // The pointer on `link` (or off all) for `ms`: how often the address changed.
+        let mut at = |link: Option<&str>, ms: u64, cx: &mut gpui::TestAppContext| {
+            let link = link.map(String::from);
+            let mut changes = cx.update(|cx| views.handle(Event::Link(7, link), cx)) as usize;
+            cx.executor().advance_clock(Duration::from_millis(ms));
+            cx.run_until_parked();
+            while let Ok(event) = events.try_recv() {
+                changes += cx.update(|cx| views.handle(event, cx)) as usize;
+            }
+            (
+                changes,
+                views.peek.link.as_ref().map(|(_, link)| link.clone()),
+            )
+        };
+        let (one, two) = ("https://one.example/", "https://two.example/");
+        // Passed over, again and again: nothing shows.
+        for _ in 0..5 {
+            assert_eq!(at(Some(one), 100, cx), (0, None));
+            assert_eq!(at(None, 100, cx), (0, None));
+        }
+        // Rested on: shown, and it stays while the pointer goes back and forth over its edge.
+        assert_eq!(at(Some(one), 200, cx), (1, Some(one.into())));
+        for _ in 0..5 {
+            assert_eq!(at(None, 200, cx), (0, Some(one.into())));
+            assert_eq!(at(Some(one), 200, cx), (0, Some(one.into())));
+        }
+        // Another link: its own address at once, never the last one's.
+        assert_eq!(at(Some(two), 0, cx), (1, Some(two.into())));
+        // Left for good: gone.
+        assert_eq!(at(None, 400, cx), (1, None));
     }
 
     #[test]

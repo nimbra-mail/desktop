@@ -25,6 +25,7 @@
 - **Undoing a move leaves emails where they were before it.** If some of a conversation's emails were in the folder already, Undo took them out too. Thanks, [kurrat](https://github.com/kurrat).
 - **A reply stays in its conversation on IMAP accounts.** Some replies were listed as a conversation of their own. Those already split are joined the first time you open this version. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Deleting a label on Fastmail no longer says it is removed from Gmail.** On Fastmail and other JMAP accounts, the question now names your mail server, and says that mail only in that label moves to Done.
+- **Moving the pointer over links in emails is smoother on Windows.** It could catch for a moment on a link, or on the edge of a linked picture. A link's address now shows once you rest on the link.
 
 ## [0.1.87] - 2026-12-26
 

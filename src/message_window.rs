@@ -105,7 +105,7 @@ impl MessageWindow {
                         if matches!(event, crate::mail_views::Event::Pressed(_)) {
                             this.owner.update(cx, |n, cx| n.clear_reader_selection(cx));
                         }
-                        this.mail_views.handle(event)
+                        this.mail_views.handle(event, cx)
                     })
                     .unwrap_or(false);
                 if changed {
