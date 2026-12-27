@@ -552,8 +552,9 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) {
         let pointer = event.event.position;
+        let (scroll, zoom) = (&self.sidebar_scroll, crate::ui::zoom());
         let scrolls = event.bounds.contains(&pointer)
-            && crate::edge_scroll::scrolls(&self.sidebar_scroll, pointer.y, crate::ui::zoom());
+            && crate::edge_scroll::scrolls(scroll, self.undocked_view(), pointer.y, zoom);
         if !scrolls {
             self.sidebar_edge = None;
         } else if self.sidebar_edge.is_none() {
@@ -591,12 +592,13 @@ impl Nimbra {
         };
         let (now, pointer) = (std::time::Instant::now(), window.mouse_position());
         let zoom = crate::ui::zoom();
-        let moved = crate::edge_scroll::step(&self.sidebar_scroll, pointer.y, zoom, now - edge.at);
+        let (scroll, view) = (&self.sidebar_scroll, self.undocked_view());
+        let moved = crate::edge_scroll::step(scroll, view, pointer.y, zoom, now - edge.at);
         if edge.own {
             crate::glide::scrolled(moved, pointer);
         }
         // At the list's end it is over, until the pointer moves again.
-        if crate::edge_scroll::scrolls(&self.sidebar_scroll, pointer.y, zoom) {
+        if crate::edge_scroll::scrolls(scroll, self.undocked_view(), pointer.y, zoom) {
             self.sidebar_edge = Some(EdgeScroll { at: now, ..edge });
             self.sidebar_frame(window);
         }

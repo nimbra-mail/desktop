@@ -619,8 +619,44 @@ fn the_wheel_scrolls_the_rows_over_a_docked_title_and_stops_its_glide(
             nimbra.sidebar_glide.is_some(),
         )
     });
-    assert!(at <= px(-100.), "{at:?}");
+    // The wheel's way, and no more than the glide's first steps with it.
+    assert!(at <= px(-100.) && at > px(-200.), "{at:?}");
     assert!(!gliding);
+}
+
+#[gpui::test]
+fn a_row_held_at_the_docked_titles_scrolls_the_rows_beside_them(app: &mut gpui::TestAppContext) {
+    use gpui::MouseButton;
+    let (_one, nimbra, cx) = with_labels(app, labels_and_a_tag());
+    let none = Modifiers::none();
+    scroll_to(&nimbra, cx, px(700.));
+    frames(cx, 2);
+    let (labels, tags) = (docked(cx, "labels"), docked(cx, "tags"));
+    let (labels, tags) = (labels.expect("docked"), tags.expect("docked"));
+    let middle = labels.bottom() + (tags.top() - labels.bottom()) / 2.;
+    let from = point(labels.center().x, middle);
+    cx.simulate_mouse_down(from, MouseButton::Left, none);
+    cx.simulate_mouse_move(from + point(px(0.), px(6.)), MouseButton::Left, none);
+    assert!(cx.update(|_, cx| cx.has_active_drag()), "a label drags");
+    frames(cx, 3);
+    let at = |cx: &mut VisualTestContext| {
+        nimbra.read_with(cx, |nimbra, _| nimbra.sidebar_scroll.offset().y)
+    };
+    let start = at(cx);
+    assert_eq!(start, px(-700.), "it holds still in the middle");
+    // Over the last row before the titles at the bottom, then the first after those on top.
+    cx.simulate_mouse_move(point(from.x, tags.top() - px(6.)), MouseButton::Left, none);
+    frames(cx, 10);
+    let down = at(cx);
+    assert!(down < start, "{down:?}");
+    cx.simulate_mouse_move(
+        point(from.x, labels.bottom() + px(6.)),
+        MouseButton::Left,
+        none,
+    );
+    frames(cx, 10);
+    assert!(at(cx) > down, "{:?}", at(cx));
+    cx.simulate_mouse_up(from, MouseButton::Left, none);
 }
 
 #[gpui::test]

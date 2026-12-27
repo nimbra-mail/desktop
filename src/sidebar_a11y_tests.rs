@@ -118,6 +118,33 @@ fn nested_labels_are_a_level_in_and_fold_under_theirs() {
 }
 
 #[test]
+fn a_title_docked_in_view_is_in_the_tree_once() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched_accessible(&mut app);
+    nimbra.update(cx, |nimbra, _| {
+        nimbra.labels = (0..80)
+            .map(|i| mail::Label::new(format!("L{i}"), format!("Label {i:03}")))
+            .collect();
+    });
+    redraw(cx);
+    nimbra.update(cx, |nimbra, _| {
+        let to = gpui::point(px(0.), px(-700.));
+        nimbra.sidebar_scroll.set_offset(to);
+    });
+    redraw(cx);
+    redraw(cx);
+    assert!(cx.debug_bounds("docked-mailbox").is_some(), "it is docked");
+    let tree = A11yTree::of(cx);
+    let name = t!("sidebar-section-mailbox");
+    let rows = tree.expect("Tree", &t!("sidebar-tree-a11y"));
+    let titles = tree.descendants(&rows);
+    let titles = titles.iter().filter(|n| n.label() == Some(&*name)).count();
+    assert_eq!(titles, 1, "{}", tree.dump());
+    // Its own, which folds the section, wherever it is scrolled to.
+    assert_eq!(item(&tree, &name).expanded(), Some(true));
+}
+
+#[test]
 fn labels_scrolled_out_of_view_are_in_the_tree_too() {
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = launched_accessible(&mut app);

@@ -125,6 +125,24 @@ impl Nimbra {
         )
     }
 
+    /// Where the sidebar's rows show: between the titles docked now. Something dragged near
+    /// its top or bottom scrolls them (`drag_over_sidebar`).
+    pub(super) fn undocked_view(&self) -> gpui::Bounds<gpui::Pixels> {
+        let mut view = self.sidebar_scroll.bounds();
+        if !self.sidebar_prefs.titles_in_view {
+            return view;
+        }
+        let Some(tops) = self.title_tops(&self.sidebar_now().titles()) else {
+            return view;
+        };
+        let (scroll, height) = self.sidebar_view();
+        let docks = docks(&tops, scroll, height);
+        let above = to_screen(docks.above as f32 * DOCK_H);
+        view.origin.y += above;
+        view.size.height -= above + to_screen(docks.below as f32 * DOCK_H);
+        view
+    }
+
     /// The room docked titles take at most at the top and bottom with `row` in view: those of
     /// its section and before it, and those after it (`sidebar_margins`).
     pub(super) fn docked_around(&self, row: &SidebarRow) -> (f32, f32) {
