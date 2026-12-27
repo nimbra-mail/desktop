@@ -1,0 +1,41 @@
+{
+  "name": "monday.com",
+  "makes": "task",
+  "color": "#ff3d57",
+  "connect": {
+    "mcp": "https://mcp.monday.com/mcp"
+  },
+  "save": {
+    "tools": [
+      "create_item"
+    ],
+    "with": {
+      "boardId": "{#board}",
+      "name": "{title}",
+      "columnValues": "{}"
+    },
+    "then": {
+      "tools": [
+        "create_update"
+      ],
+      "with": {
+        "itemId": "{#made}",
+        "body": "{text_html}<br><br>{see_html}"
+      }
+    },
+    "choices": [
+      {
+        "id": "board",
+        "tool": "all_monday_api",
+        "with": {
+          "query": "query { boards(limit: 100, state: active, order_by: used_at) { id name } }",
+          "variables": "{}"
+        },
+        "items": "boards",
+        "value": "id",
+        "name": "name",
+        "needed": true
+      }
+    ]
+  }
+}

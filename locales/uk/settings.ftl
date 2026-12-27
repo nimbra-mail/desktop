@@ -12,6 +12,7 @@ settings-tab-reading = Читання
 settings-tab-composing = Написання
 settings-tab-notifications = Сповіщення
 settings-tab-privacy = Приватність і безпека
+settings-tab-integrations = Інтеграції
 settings-tab-assistants = Асистенти MCP
 settings-tab-filters = Фільтри
 settings-tab-shortcuts = Скорочення

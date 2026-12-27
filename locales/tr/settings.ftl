@@ -12,6 +12,7 @@ settings-tab-reading = Okuma
 settings-tab-composing = Yazma
 settings-tab-notifications = Bildirimler
 settings-tab-privacy = Gizlilik ve Güvenlik
+settings-tab-integrations = Entegrasyonlar
 settings-tab-assistants = Asistanlar MCP
 settings-tab-filters = Filtreler
 settings-tab-shortcuts = Kısayollar

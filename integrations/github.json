@@ -1,0 +1,31 @@
+{
+  "name": "GitHub",
+  "makes": "issue",
+  "connect": {
+    "api": {
+      "at": "https://api.github.com",
+      "check": "GET /user",
+      "page": "https://github.com/settings/personal-access-tokens/new?name=Nimbra&issues=write",
+      "needs": "Issues (read and write)"
+    }
+  },
+  "save": {
+    "tools": [
+      "POST /repos/{repo}/issues"
+    ],
+    "with": {
+      "title": "{title}",
+      "body": "{text}\n\n{see}"
+    },
+    "choices": [
+      {
+        "id": "repo",
+        "tool": "GET /user/repos?per_page=100&sort=pushed",
+        "items": "",
+        "value": "full_name",
+        "name": "full_name",
+        "needed": true
+      }
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "name": "Notion",
+  "makes": "page",
+  "connect": { "mcp": "https://mcp.notion.com/mcp" },
+  "save": {
+    "tools": ["notion-create-pages"],
+    "with": {
+      "pages": [{ "properties": { "title": "{title}" }, "content": "{text}\n\n{see}" }]
+    }
+  }
+}

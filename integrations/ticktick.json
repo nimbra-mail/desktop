@@ -1,0 +1,29 @@
+{
+  "name": "TickTick",
+  "makes": "task",
+  "color": "#4772fa",
+  "connect": {
+    "mcp": "https://mcp.ticktick.com"
+  },
+  "save": {
+    "tools": [
+      "create_task"
+    ],
+    "with": {
+      "task": {
+        "title": "{title}",
+        "content": "{text}\n\n{see}",
+        "projectId": "{project}"
+      }
+    },
+    "choices": [
+      {
+        "id": "project",
+        "tool": "list_projects",
+        "items": "projects",
+        "value": "id",
+        "name": "name"
+      }
+    ]
+  }
+}

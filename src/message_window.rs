@@ -32,6 +32,8 @@ pub(super) struct MessageWindow {
     had_source: bool,
     /// A reply was docked under the conversation at the last draw.
     had_dock: bool,
+    /// Open for a moment: the apps are asked about its sender (`sender_facts`).
+    settled: bool,
     /// A note was being written here at the last draw (`note_card.rs`).
     had_note: bool,
     /// The text blocks as last drawn here, for selecting (`selection.rs`).
@@ -114,6 +116,17 @@ impl MessageWindow {
             }
         })
         .detach();
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(super::sender_facts::SETTLES)
+                .await;
+            this.update(cx, |this, cx| {
+                this.settled = true;
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
         // A note being written here goes on in the main window's reader (`note_card.rs`).
         cx.on_release(|this, cx| {
             let place = this.place();
@@ -134,6 +147,7 @@ impl MessageWindow {
             had_reply: false,
             had_source: false,
             had_dock: false,
+            settled: false,
             had_note: false,
             layouts: Default::default(),
             fold_lead: Default::default(),
@@ -639,6 +653,10 @@ impl Render for MessageWindow {
         };
         let t = Theme::of(dark);
         window.set_window_title(&m.shown_subject());
+        if self.settled {
+            self.owner
+                .update(cx, |n, cx| n.sender_follow_in_window(&m, cx));
+        }
         // A reply written here covers the message (and its web view, which is native).
         let compose = self.owner.update(cx, |n, cx| n.hosted_compose(window, cx));
         // A reply floating here: the email's web view (native, so above everything the app

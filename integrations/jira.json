@@ -1,0 +1,56 @@
+{
+  "name": "Jira",
+  "makes": "issue",
+  "color": "#2684ff",
+  "connect": {
+    "mcp": "https://mcp.atlassian.com/v1/mcp"
+  },
+  "save": {
+    "tools": [
+      "createJiraIssue"
+    ],
+    "with": {
+      "cloudId": "{site}",
+      "projectKey": "{project}",
+      "issueType": "{type}",
+      "issueTypeName": "{type}",
+      "summary": "{title}",
+      "description": "{text}\n\n{see}"
+    },
+    "choices": [
+      {
+        "id": "site",
+        "tool": "getAccessibleAtlassianResources",
+        "items": "resources",
+        "value": "id",
+        "name": "name",
+        "needed": true
+      },
+      {
+        "id": "project",
+        "tool": "listJiraProjects",
+        "with": {
+          "cloudId": "{site}",
+          "action": "create"
+        },
+        "items": "values",
+        "value": "key",
+        "name": "name",
+        "needed": true
+      },
+      {
+        "id": "type",
+        "tool": "listJiraProjectIssueTypesMetadata",
+        "with": {
+          "cloudId": "{site}",
+          "projectIdOrKey": "{project}",
+          "projectKey": "{project}"
+        },
+        "items": "issueTypes",
+        "value": "name",
+        "name": "name",
+        "needed": true
+      }
+    ]
+  }
+}

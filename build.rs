@@ -1,4 +1,5 @@
-//! Embeds the translations (`locales/<id>/**/*.ftl`, read by `src/i18n.rs`), builds Linux's
+//! Embeds the translations (`locales/<id>/**/*.ftl`, read by `src/i18n.rs`) and the
+//! integrations (`integrations/*.json`, read by `src/integrations/`), builds Linux's
 //! WPE WebKit glue (`wpe_glue`), and on Windows gives nimbra.exe its icon and version
 //! details (what Explorer, the taskbar and Settings > Apps show).
 
@@ -8,6 +9,7 @@ use std::path::{Path, PathBuf};
 
 fn main() {
     embed_locales();
+    embed_integrations();
     wpe_glue();
     println!("cargo:rerun-if-changed=assets/windows/nimbra.ico");
     #[cfg(windows)]
@@ -80,6 +82,45 @@ fn embed_locales() {
     );
     let out = Path::new(&std::env::var("OUT_DIR").expect("cargo's OUT_DIR")).join("locales.rs");
     std::fs::write(out, source).expect("locales.rs written");
+}
+
+/// Writes `OUT_DIR/integrations.rs`: `SOURCES`, each app's description by its file's name.
+fn embed_integrations() {
+    let manifest = std::env::var("CARGO_MANIFEST_DIR").expect("cargo's CARGO_MANIFEST_DIR");
+    let root = Path::new(&manifest).join("integrations");
+    println!("cargo:rerun-if-changed=integrations");
+    let mut files: Vec<PathBuf> = std::fs::read_dir(&root)
+        .expect("the integrations folder")
+        .filter_map(|entry| entry.ok().map(|entry| entry.path()))
+        .filter(|path| path.extension().is_some_and(|kind| kind == "json"))
+        .collect();
+    files.sort();
+    let icons = Path::new(&manifest).join("assets/icons");
+    let (mut rows, mut logos) = (String::new(), String::new());
+    for file in files {
+        println!("cargo:rerun-if-changed={}", file.display());
+        let id = file
+            .file_stem()
+            .and_then(|n| n.to_str())
+            .expect("an app's id");
+        let path = file.display().to_string();
+        writeln!(rows, "    ({id:?}, include_str!({path:?})),").unwrap();
+        // A webhook has none; a test checks that every other app has.
+        let logo = icons.join(format!("app-{id}.svg"));
+        println!("cargo:rerun-if-changed={}", logo.display());
+        if logo.is_file() {
+            let (name, path) = (format!("icons/app-{id}.svg"), logo.display().to_string());
+            writeln!(logos, "    ({name:?}, include_bytes!({path:?})),").unwrap();
+        }
+    }
+    let source = format!(
+        "static SOURCES: &[(&str, &str)] = &[\n{rows}];\n\
+         /// The apps' logos, by their asset path (`Assets`).\n\
+         pub static LOGOS: &[(&str, &[u8])] = &[\n{logos}];\n"
+    );
+    let out = std::env::var("OUT_DIR").expect("cargo's OUT_DIR");
+    std::fs::write(Path::new(&out).join("integrations.rs"), source)
+        .expect("integrations.rs written");
 }
 
 /// Every `.ftl` file under `dir`, in its subfolders too.

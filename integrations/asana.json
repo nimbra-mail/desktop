@@ -1,0 +1,44 @@
+{
+  "name": "Asana",
+  "makes": "task",
+  "color": "#f06a6a",
+  "connect": {
+    "api": {
+      "at": "https://app.asana.com/api/1.0",
+      "check": "GET /users/me",
+      "page": "https://app.asana.com/0/my-apps"
+    }
+  },
+  "save": {
+    "tools": [
+      "POST /tasks"
+    ],
+    "with": {
+      "data": {
+        "name": "{title}",
+        "notes": "{text}\n\n{link}",
+        "projects": [
+          "{project}"
+        ]
+      }
+    },
+    "choices": [
+      {
+        "id": "workspace",
+        "tool": "GET /workspaces?limit=100",
+        "items": "data",
+        "value": "gid",
+        "name": "name",
+        "needed": true
+      },
+      {
+        "id": "project",
+        "tool": "GET /projects?workspace={workspace}&archived=false&limit=100",
+        "items": "data",
+        "value": "gid",
+        "name": "name",
+        "needed": true
+      }
+    ]
+  }
+}

@@ -785,6 +785,7 @@ impl Nimbra {
             NoticeAction::ChooseSent(account) => self.open_sent_setting(account, cx),
             NoticeAction::RestoreNote(key, note) => self.restore_note(key, note),
             NoticeAction::CheckAgain => self.reload(cx),
+            NoticeAction::OpenLink(link) => cx.open_url(&link),
             NoticeAction::SignInAgain(account) => self.sign_in_from_notice(account, cx),
         }
         cx.notify();

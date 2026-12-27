@@ -297,3 +297,15 @@ fn args(n: i32) -> FluentArgs<'static> {
     args.set("n", FluentValue::from(n));
     args
 }
+
+#[test]
+fn money_reads_as_each_language_writes_it() {
+    let says = |language, value, currency| money_in(language, value, currency, 2);
+    assert_eq!(says(Language::English, 1029.5, "USD"), "$1,029.50");
+    assert_eq!(says(Language::English, 29., "CHF"), "CHF\u{a0}29.00");
+    assert_eq!(says(Language::French, 29., "EUR"), "29,00\u{a0}€");
+    assert_eq!(says(Language::Dutch, 29., "EUR"), "€\u{a0}29,00");
+    assert_eq!(says(Language::Turkish, -5., "TRY"), "-₺5,00");
+    assert_eq!(money_in(Language::Japanese, 2900., "JPY", 0), "¥2,900");
+    assert_eq!(says(Language::German, 1.5, ""), "1,50");
+}

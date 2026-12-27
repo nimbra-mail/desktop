@@ -12,6 +12,7 @@ settings-tab-reading = Læsning
 settings-tab-composing = Skrivning
 settings-tab-notifications = Notifikationer
 settings-tab-privacy = Anonymitet og sikkerhed
+settings-tab-integrations = Integrationer
 settings-tab-assistants = Assistenter MCP
 settings-tab-filters = Filtre
 settings-tab-shortcuts = Genveje

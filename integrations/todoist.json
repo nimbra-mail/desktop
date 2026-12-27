@@ -1,0 +1,18 @@
+{
+  "name": "Todoist",
+  "makes": "task",
+  "color": "#e44332",
+  "connect": { "mcp": "https://ai.todoist.net/mcp" },
+  "save": {
+    "tools": ["add-tasks"],
+    "page": "https://app.todoist.com/app/task/{id}",
+    "with": {
+      "tasks": [
+        { "content": "{title}", "description": "{text}\n\n{see}", "projectId": "{project}" }
+      ]
+    },
+    "choices": [
+      { "id": "project", "tool": "find-projects", "items": "projects", "value": "id", "name": "name" }
+    ]
+  }
+}

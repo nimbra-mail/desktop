@@ -83,6 +83,7 @@ pub(super) fn all() -> impl Iterator<Item = &'static SettingMeta> {
         .into_iter()
         .copied()
         .chain(SHORTCUTS.iter())
+        .chain(std::iter::once(&*super::apps::INTEGRATIONS))
 }
 
 /// The row and search share one definition: `setting!(Section, "control-id",

@@ -1,0 +1,54 @@
+{
+  "name": "Pipedrive",
+  "makes": "note",
+  "color": "#1f8a4c",
+  "connect": {
+    "api": {
+      "at": "https://api.pipedrive.com",
+      "header": "x-api-token",
+      "before": "",
+      "check": "GET /v1/users/me",
+      "page": "https://app.pipedrive.com/settings/api"
+    }
+  },
+  "save": {
+    "tools": [
+      "POST /v1/notes"
+    ],
+    "with": {
+      "person_id": "{#person}",
+      "content": "<b>{title_html}</b><br><br>{text_html}<br><br>{see_html}"
+    },
+    "choices": [
+      {
+        "id": "person",
+        "tool": "GET /api/v2/persons/search?term={from}&fields=email&exact_match=true",
+        "items": "items",
+        "value": "item.id",
+        "name": "item.name",
+        "needed": true,
+        "sender": true
+      }
+    ]
+  },
+  "about": {
+    "first": [
+      {
+        "tool": "GET /api/v2/persons/search?term={from}&fields=email&exact_match=true",
+        "items": "items",
+        "take": {
+          "person": "item.id"
+        }
+      }
+    ],
+    "tool": "GET /api/v2/deals?person_id={person}&limit=3",
+    "items": "data",
+    "title": "{title}",
+    "detail": "{status}",
+    "amount": {
+      "value": "value",
+      "currency": "currency"
+    },
+    "state": "status"
+  }
+}

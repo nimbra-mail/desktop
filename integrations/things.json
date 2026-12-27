@@ -1,0 +1,10 @@
+{
+  "name": "Things",
+  "makes": "task",
+  "color": "#3d86e8",
+  "only": "macos",
+  "connect": { "open": "things:///add" },
+  "save": {
+    "with": { "title": "{title}", "notes": "{text}\n\n{see}" }
+  }
+}

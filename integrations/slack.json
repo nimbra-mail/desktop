@@ -1,0 +1,58 @@
+{
+  "name": "Slack",
+  "makes": "message",
+  "color": "#e01e5a",
+  "connect": {
+    "hook": {
+      "starts": [
+        "https://hooks.slack.com/"
+      ],
+      "page": "https://api.slack.com/apps?new_app=1&manifest_json=%7B%22display_information%22%3A%7B%22name%22%3A%22Nimbra%22%7D%2C%22features%22%3A%7B%22bot_user%22%3A%7B%22display_name%22%3A%22Nimbra%22%7D%7D%2C%22oauth_config%22%3A%7B%22scopes%22%3A%7B%22bot%22%3A%5B%22incoming-webhook%22%5D%7D%7D%7D"
+    }
+  },
+  "save": {
+    "with": {
+      "blocks": [
+        {
+          "type": "rich_text",
+          "elements": [
+            {
+              "type": "rich_text_section",
+              "elements": [
+                {
+                  "type": "text",
+                  "text": "{title}",
+                  "style": {
+                    "bold": true
+                  }
+                }
+              ]
+            },
+            {
+              "if": "text",
+              "type": "rich_text_section",
+              "elements": [
+                {
+                  "type": "text",
+                  "text": "{text}"
+                }
+              ]
+            },
+            {
+              "if": "link",
+              "type": "rich_text_section",
+              "elements": [
+                {
+                  "type": "link",
+                  "url": "{link}",
+                  "text": "{link_words}"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "most": 8000
+  }
+}

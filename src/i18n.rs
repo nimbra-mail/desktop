@@ -339,6 +339,61 @@ pub fn number(n: u64) -> String {
     number_in(language(), n)
 }
 
+/// "29,00 €": an amount of money as the language writes it. `currency` is its code, shown as
+/// such where it has no sign everyone knows; `digits` how many follow the decimal mark.
+pub fn money(value: f64, currency: &str, digits: usize) -> String {
+    money_in(language(), value, currency, digits)
+}
+
+fn money_in(language: Language, value: f64, currency: &str, digits: usize) -> String {
+    let point = matches!(
+        language,
+        Language::English
+            | Language::Japanese
+            | Language::Korean
+            | Language::ChineseSimplified
+            | Language::ChineseTraditional
+    );
+    let plain = format!("{:.digits$}", value.abs());
+    let (whole, cents) = plain.split_once('.').unwrap_or((&plain, ""));
+    let mut amount = whole
+        .parse()
+        .map_or_else(|_| whole.to_string(), |n| number_in(language, n));
+    if !cents.is_empty() {
+        amount.push(if point { '.' } else { ',' });
+        amount.push_str(cents);
+    }
+    let sign = match currency {
+        "EUR" => "€",
+        "USD" => "$",
+        "GBP" => "£",
+        "JPY" => "¥",
+        "INR" => "₹",
+        "KRW" => "₩",
+        "BRL" => "R$",
+        "TRY" => "₺",
+        "UAH" => "₴",
+        "PLN" => "zł",
+        "CZK" => "Kč",
+        code => code,
+    };
+    let minus = if value < 0. { "-" } else { "" };
+    let first = point
+        || matches!(
+            language,
+            Language::PortugueseBrazil | Language::Dutch | Language::Turkish
+        );
+    // A code, and a sign in these languages, stands apart from the amount.
+    let apart =
+        sign == currency || matches!(language, Language::PortugueseBrazil | Language::Dutch);
+    match (sign.is_empty(), first, apart) {
+        (true, ..) => format!("{minus}{amount}"),
+        (_, true, true) => format!("{minus}{sign}\u{a0}{amount}"),
+        (_, true, false) => format!("{minus}{sign}{amount}"),
+        _ => format!("{minus}{amount}\u{a0}{sign}"),
+    }
+}
+
 fn number_in(language: Language, n: u64) -> String {
     let (mark, from) = match language {
         Language::English => (",", 4),

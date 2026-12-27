@@ -1434,13 +1434,17 @@ impl Render for TextInput {
                 .flex()
                 .track_focus(&self.focus_handle(cx))
                 .w_full()
-                .when(!self.fits_text, |d| d.line_height(px(24.)))
-                .child(
-                    div()
-                        .when(!self.fits_text, |d| d.h(px(24.)))
-                        .w_full()
-                        .child(TextElement { input: cx.entity() }),
-                )
+                .when(self.multiline, |d| {
+                    d.child(WrapElement { input: cx.entity() })
+                })
+                .when(!self.multiline, |d| {
+                    d.when(!self.fits_text, |d| d.line_height(px(24.))).child(
+                        div()
+                            .when(!self.fits_text, |d| d.h(px(24.)))
+                            .w_full()
+                            .child(TextElement { input: cx.entity() }),
+                    )
+                })
                 .into_any_element();
         }
         self.window = Some(window.window_handle());
@@ -2370,5 +2374,38 @@ mod tests {
         cx.update(|window, _| window.activate_window());
         cx.run_until_parked();
         assert!(blinking(cx));
+    }
+
+    /// A field of several lines keeps them while it is off (its email being sent), as tall
+    /// as it was.
+    #[test]
+    fn a_field_of_several_lines_keeps_them_while_it_is_off() {
+        let mut app = gpui::TestAppContext::single();
+        let (input, cx) = app.add_window_view(|_, cx| {
+            let mut input = TextInput::new(
+                cx,
+                "Text",
+                gpui::hsla(0., 0., 0.5, 1.),
+                gpui::hsla(0., 0., 1., 1.),
+            );
+            input.multiline();
+            input.set("one\ntwo\n\nthree".into(), 0, cx);
+            input
+        });
+        cx.run_until_parked();
+        let drawn = |cx: &mut gpui::VisualTestContext| {
+            input.read_with(cx, |i, _| (i.wrapped.len(), i.last_bounds))
+        };
+        let on = drawn(cx);
+        assert_eq!(on.0, 4);
+
+        input.update(cx, |input, cx| {
+            // So what is read next was drawn while it is off.
+            input.wrapped.clear();
+            input.last_bounds = None;
+            input.set_disabled(true, cx);
+        });
+        cx.run_until_parked();
+        assert_eq!(drawn(cx), on);
     }
 }
