@@ -67,6 +67,7 @@ settings-backup-replace-missing =
 settings-backup-replace-added = Також буде додано { $accounts }, без входу: увійдіть, коли імпорт завершиться.
 settings-backup-replace-spaces =
     { $n ->
+        [one] Його { $n } простір замінить ваші.
         [few] Його { $n } простори замінять ваші.
        *[other] Його { $n } просторів замінять ваші.
     }

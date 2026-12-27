@@ -62,7 +62,11 @@ settings-backup-replace-missing =
 # Follows the sentences above. { $accounts } lists the accounts the file adds to this
 # device, signed out ("a, b and c"): passwords and sign-ins are never in the file.
 settings-backup-replace-added = Den tilføjer også { $accounts }, logget ud: log ind, når den er færdig.
-settings-backup-replace-spaces = Dens { $n } områder erstatter dine.
+settings-backup-replace-spaces =
+    { $n ->
+        [one] Dens { $n } område erstatter dine.
+       *[other] Dens { $n } områder erstatter dine.
+    }
 settings-backup-replace-templates =
     { $n ->
         [one] Den føjer { $n } skabelon til dine.

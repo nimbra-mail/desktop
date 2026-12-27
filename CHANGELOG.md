@@ -1,5 +1,16 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Changed
+
+- Making your first Space with every account in it no longer adds an empty Personal beside it. Thanks, [corentinclichy](https://github.com/corentinclichy).
+
+### Fixed
+
+- Deleting one of two Spaces no longer deletes the other. The one left keeps every account, and deleting it too brings you back to Home. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- The tinted background behind New senders no longer touches the line under the header, and it goes away when you fold the section. Thanks, [corentinclichy](https://github.com/corentinclichy).
+
 ## [0.1.88] - 2026-12-27
 
 ### New

@@ -69,9 +69,13 @@ settings-backup-replace-missing =
 # Follows the sentences above. { $accounts } lists the accounts the file adds to this
 # device, signed out ("a, b and c"): passwords and sign-ins are never in the file.
 settings-backup-replace-added = It also adds { $accounts }, signed out: sign in once it is done.
-# Follows the sentences above, when the file has Spaces (two or more): they replace this
+# Follows the sentences above, when the file has Spaces: they replace this
 # device's. { $n } is how many.
-settings-backup-replace-spaces = Its { $n } Spaces replace yours.
+settings-backup-replace-spaces =
+    { $n ->
+        [one] Its { $n } Space replaces yours.
+       *[other] Its { $n } Spaces replace yours.
+    }
 # Follows the sentences above, when the file has templates this device does not: they are
 # added, and this device's stay. { $n } is how many.
 settings-backup-replace-templates =

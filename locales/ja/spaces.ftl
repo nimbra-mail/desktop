@@ -8,7 +8,7 @@ spaces-new = 新規スペース
 spaces-home = ホーム
 spaces-home-a11y = ホーム、すべてのアカウント
 spaces-hide-switcher = スペースの切り替えを非表示
-# The name of the first Space, which holds every account, made with the second one.
+# The name of the Space the other accounts are in when the first Space is made.
 spaces-first-name = プライベート
 # A new Space's name until it is renamed (made from Settings). { $n } is its place in the list.
 spaces-new-name = スペース{ $n }
@@ -137,7 +137,7 @@ settings-spaces-intro-short = スペースごとに専用の受信トレイ、�
 settings-spaces-switcher = スペースの切り替えを表示
 settings-spaces-switcher-detail = スペースを作成する前から、サイドバーの下部に表示されます。
 # The same setting while there are Spaces: then the switcher always shows.
-settings-spaces-switcher-detail-on = スペースが2つ以上あるときは常に表示されます。オフにすると、スペースがない間は表示されません。
+settings-spaces-switcher-detail-on = スペースが1つ以上あるときは常に表示されます。オフにすると、スペースがない間は表示されません。
 settings-spaces-count =
     { $n ->
         [0] アカウントなし

@@ -55,7 +55,11 @@ settings-backup-replace-missing =
 # Follows the sentences above. { $accounts } lists the accounts the file adds to this
 # device, signed out ("a, b and c"): passwords and sign-ins are never in the file.
 settings-backup-replace-added = Se lisää myös tilit { $accounts } kirjautumatta: kirjaudu sisään, kun tuonti on valmis.
-settings-backup-replace-spaces = Sen { $n } tilaa korvaavat omasi.
+settings-backup-replace-spaces =
+    { $n ->
+        [one] Sen { $n } tila korvaa omasi.
+       *[other] Sen { $n } tilaa korvaavat omasi.
+    }
 settings-backup-replace-templates =
     { $n ->
         [one] Se lisää { $n } mallipohjan omiesi rinnalle.
