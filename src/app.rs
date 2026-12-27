@@ -3311,7 +3311,7 @@ impl Nimbra {
                         if matches!(event, crate::mail_views::Event::Pressed(_)) {
                             this.clear_reader_selection(cx);
                         }
-                        this.mail_views.handle(event, cx)
+                        this.mail_views.handle(event)
                     })
                     .unwrap_or(false);
                 if changed {
@@ -6232,6 +6232,7 @@ impl Nimbra {
         self.roll_day(cx);
         self.pictures.drain_dropped(window);
         self.with_held(|this| this.sync_html_view(window, cx));
+        self.mail_views.settle_link(window, cx);
         // An email kept for a return goes with its account.
         let (shown, settings) = (&self.account_id, &self.settings);
         self.mail_views

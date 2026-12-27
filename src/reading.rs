@@ -408,12 +408,17 @@ fn clipped_note(
 /// stands out from the rest. `bottom` is how far up it sits: over a reply docked under
 /// the conversation, never on it.
 pub(super) fn link_peek(t: &Theme, link: &str, bottom: f32) -> Div {
-    let (before, host, after) = link_parts(link);
-    div()
+    link_pill(t, link)
         .absolute()
         .left(dp(8.))
         .bottom(dp(bottom))
         .max_w(gpui::relative(0.8))
+}
+
+/// The address itself, wherever it is drawn (`link_peek`, `link_window`).
+pub(crate) fn link_pill(t: &Theme, link: &str) -> Div {
+    let (before, host, after) = link_parts(link);
+    div()
         .flex()
         .overflow_hidden()
         .px(dp(10.))
@@ -431,18 +436,24 @@ pub(super) fn link_peek(t: &Theme, link: &str, bottom: f32) -> Div {
 }
 
 /// `link_peek` for the link under the pointer in an email in its own formatting, noting
-/// where it is drawn, for the hole the email leaves there.
+/// where it is drawn, for the window over the email that shows it (`link_window`) or the
+/// hole the email leaves there.
 pub(super) fn emails_link_peek(
     t: &Theme,
     views: &crate::mail_views::MailViews,
     bottom: f32,
 ) -> Option<Div> {
-    let drawn = views.peek.drawn.clone();
+    let link = views.link()?;
+    let (drawn, over) = (views.peek.drawn.clone(), views.peek.window.clone());
+    let (goes_to, dark) = (link.to_string(), t.dark);
     Some(
-        link_peek(t, views.link()?, bottom).child(
+        link_peek(t, link, bottom).child(
             gpui::canvas(
                 // Moved: the hole follows at the next frame.
-                move |bounds, window, _| {
+                move |bounds, window, cx| {
+                    // All of the pill: `bounds` is what is inside its border.
+                    let pill = bounds.dilate(px(1.));
+                    crate::link_window::show(&over, Some((&goes_to, dark, pill)), window, cx);
                     if drawn.replace(Some(bounds)) != Some(bounds) {
                         window.request_animation_frame();
                     }

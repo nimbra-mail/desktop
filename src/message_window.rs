@@ -105,7 +105,7 @@ impl MessageWindow {
                         if matches!(event, crate::mail_views::Event::Pressed(_)) {
                             this.owner.update(cx, |n, cx| n.clear_reader_selection(cx));
                         }
-                        this.mail_views.handle(event, cx)
+                        this.mail_views.handle(event)
                     })
                     .unwrap_or(false);
                 if changed {
@@ -712,6 +712,7 @@ impl Render for MessageWindow {
             self.original = false;
             self.mail_views.clear();
         }
+        self.mail_views.settle_link(window, cx);
         // Each email shows once its text is laid out, without waiting for its images.
         self.mail_views.measure_waiting();
         self.mail_views.follow_press(&self.scroll, window);
