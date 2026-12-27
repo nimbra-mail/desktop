@@ -53,11 +53,15 @@ accounts-add-account = Shto llogari
 accounts-card-google = Gmail dhe Google Workspace. Hyni në faqen e Google.
 accounts-card-google-app-password = Gmail, me një fjalëkalim aplikacioni nga llogaria juaj Google.
 accounts-card-microsoft = Outlook.com, Hotmail dhe Microsoft 365. Hyni në faqen e Microsoft.
+accounts-card-proton = Me Proton Mail Bridge në këtë kompjuter. Kërkon një plan Proton me pagesë.
 accounts-card-other = Fastmail, iCloud, Zoho ose domeni juaj. Nimbra i gjen serverët.
 accounts-fastmail-title = Fastmail hyn me një token API
 accounts-fastmail-body = Krijoni një të tillë te preferencat e Fastmail, me qasje te Mail dhe te Email submission, që Nimbra të mund të dërgojë. Fjalëkalimi juaj mbetet te Fastmail.
 accounts-jmap-title = Ky server ka JMAP
 accounts-jmap-body = Hyni me fjalëkalimin tuaj. Nëse ofruesi juaj krijon fjalëkalime aplikacioni ose çelësa API, edhe ato funksionojnë.
+accounts-proton-title = Proton Mail ka nevojë për Proton Mail Bridge
+accounts-proton-body = Hapni Bridge dhe hyni në Proton. Pastaj kopjoni fjalëkalimin që Bridge tregon për aplikacionet e postës. Fjalëkalimi juaj i Proton mbetet te Proton.
+accounts-proton-get-bridge = Merrni Proton Mail Bridge
 accounts-jmap-foreign = Serveri JMAP i treguar për { $asked } është { $name }, që i përket një organizate tjetër. Dikush mund të hiqet si ofruesi juaj për të marrë fjalëkalimin tuaj. Vazhdoni me këtë server vetëm nëse jua ka dhënë ofruesi juaj.
 accounts-make-api-token = Krijo një token API
 accounts-google-review-title = Google ende po e shqyrton Nimbra-n
@@ -81,6 +85,7 @@ accounts-manual-setup = Konfiguro manualisht
 accounts-email = Email
 accounts-password = Fjalëkalimi
 accounts-app-password = Fjalëkalimi i aplikacionit
+accounts-proton-password = Fjalëkalimi i Bridge
 accounts-api-token = Token API
 accounts-user-name = Emri i përdoruesit
 accounts-jmap-server = Serveri JMAP
@@ -93,6 +98,7 @@ accounts-password-hint = Fjalëkalim ose fjalëkalim aplikacioni
 accounts-username-hint = Zakonisht adresa juaj
 # The Gmail form’s app password field.
 accounts-app-password-hint = 16 shkronja nga Google
+accounts-proton-password-hint = Ai i Bridge, jo ai i Proton
 accounts-token-hint = Ngjiteni tokenin këtu
 accounts-secret-hint = Fjalëkalim, fjalëkalim aplikacioni ose çelës API
 accounts-back = Prapa
@@ -121,6 +127,11 @@ accounts-kept-password = Ruhet { $os ->
         [windows] te Menaxheri i kredencialeve të Windows
        *[linux] te unaza e çelësave të hyrjes
     }. Hyrja me dy hapa kërkon një fjalëkalim aplikacioni.
+accounts-proton-kept = Ruhet { $os ->
+        [macos] në Keychain të Mac-ut tuaj
+        [windows] te Menaxheri i kredencialeve të Windows
+       *[linux] te unaza e çelësave të hyrjes
+    }.
 
 ## What went wrong while adding an account.
 
@@ -128,6 +139,10 @@ accounts-servers-not-found = Nimbra nuk i gjeti dot serverët e kësaj llogarie.
 accounts-whole-address = Shkruani adresën e plotë të emailit.
 accounts-paste-token = Ngjitni tokenin API.
 accounts-type-password = Shkruani fjalëkalimin e llogarisë.
+accounts-proton-type-password = Shkruani fjalëkalimin që Bridge tregon për këtë adresë.
+accounts-proton-refused = Bridge nuk e pranoi këtë fjalëkalim. Kopjoni atë që tregon për këtë adresë, jo fjalëkalimin tuaj të Proton.
+accounts-proton-not-reached = Nimbra nuk arriti të lidhej me Proton Mail Bridge. Hapeni, pastaj kontrolloni që portat më sipër të jenë ato që tregon.
+accounts-proton-local = Proton Mail Bridge punon në këtë kompjuter: përdorni 127.0.0.1 për të dy serverët.
 accounts-smtp-login-missing = Shkruani emrin e përdoruesit dhe fjalëkalimin e serverit dalës.
 accounts-smtp-login-refused = Serveri dalës (SMTP) nuk e pranoi emrin e tij të përdoruesit dhe fjalëkalimin.
 # { $provider } is a provider’s name, such as Yahoo.

@@ -53,11 +53,15 @@ accounts-add-account = Tilføj konto
 accounts-card-google = Gmail og Google Workspace. Log ind på Googles side.
 accounts-card-google-app-password = Gmail, med en app-adgangskode fra din Google-konto.
 accounts-card-microsoft = Outlook.com, Hotmail og Microsoft 365. Log ind på Microsofts side.
+accounts-card-proton = Via Proton Mail Bridge på denne computer. Kræver et betalt Proton-abonnement.
 accounts-card-other = Fastmail, iCloud, Zoho eller dit eget domæne. Nimbra finder serverne.
 accounts-fastmail-title = Fastmail logger ind med et API-token
 accounts-fastmail-body = Lav et i Fastmails indstillinger med adgang til Mail og til Email submission, så Nimbra kan sende. Din adgangskode bliver hos Fastmail.
 accounts-jmap-title = Denne server har JMAP
 accounts-jmap-body = Log ind med din adgangskode. Hvis din udbyder laver app-adgangskoder eller API-nøgler, virker en af dem også.
+accounts-proton-title = Proton Mail kræver Proton Mail Bridge
+accounts-proton-body = Åbn Bridge, og log ind på Proton. Kopiér derefter den adgangskode, Bridge viser til mailapps. Din Proton-adgangskode bliver hos Proton.
+accounts-proton-get-bridge = Hent Proton Mail Bridge
 accounts-jmap-foreign = JMAP-serveren angivet for { $asked } er { $name }, som tilhører en anden organisation. Nogen udgiver sig måske for at være din udbyder for at få din adgangskode. Fortsæt kun med den server, hvis din udbyder har givet dig den.
 accounts-make-api-token = Lav et API-token
 accounts-google-review-title = Google gennemgår stadig Nimbra
@@ -81,6 +85,7 @@ accounts-manual-setup = Konfigurer manuelt
 accounts-email = E-mail
 accounts-password = Adgangskode
 accounts-app-password = App-adgangskode
+accounts-proton-password = Bridge-adgangskode
 accounts-api-token = API-token
 accounts-user-name = Brugernavn
 accounts-jmap-server = JMAP-server
@@ -93,6 +98,7 @@ accounts-password-hint = Adgangskode eller app-adgangskode
 accounts-username-hint = Som regel din adresse
 # The Gmail form’s app password field.
 accounts-app-password-hint = 16 bogstaver fra Google
+accounts-proton-password-hint = Den fra Bridge, ikke fra Proton
 accounts-token-hint = Indsæt tokenet her
 accounts-secret-hint = Adgangskode, app-adgangskode eller API-nøgle
 accounts-back = Tilbage
@@ -121,6 +127,11 @@ accounts-kept-password = Gemmes i { $os ->
         [windows] Windows Legitimationsstyring
        *[linux] din login-nøglering
     }. Totrinslogin kræver en app-adgangskode.
+accounts-proton-kept = Gemmes i { $os ->
+        [macos] din Macs nøglering
+        [windows] Windows Legitimationsstyring
+       *[linux] din login-nøglering
+    }.
 
 ## What went wrong while adding an account.
 
@@ -128,6 +139,10 @@ accounts-servers-not-found = Nimbra kunne ikke finde kontoens servere. Tjek dem 
 accounts-whole-address = Skriv hele din e-mailadresse.
 accounts-paste-token = Indsæt API-tokenet.
 accounts-type-password = Skriv kontoens adgangskode.
+accounts-proton-type-password = Skriv den adgangskode, Bridge viser for denne adresse.
+accounts-proton-refused = Bridge godtog ikke adgangskoden. Kopiér den, Bridge viser for denne adresse, ikke din Proton-adgangskode.
+accounts-proton-not-reached = Nimbra kunne ikke få forbindelse til Proton Mail Bridge. Åbn Bridge, og tjek, at portene ovenfor er dem, den viser.
+accounts-proton-local = Proton Mail Bridge kører på denne computer: Brug 127.0.0.1 til begge servere.
 accounts-smtp-login-missing = Skriv den udgående servers brugernavn og adgangskode.
 accounts-smtp-login-refused = Den udgående (SMTP) server godtog ikke sit brugernavn og sin adgangskode.
 # { $provider } is a provider’s name, such as Yahoo.

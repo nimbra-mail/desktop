@@ -7,8 +7,9 @@
 //! no password typed. Fastmail, and any server with JMAP, signs in with an API token in
 //! the same form: once the address is typed (it leaves its field) and found to have JMAP,
 //! the password field takes a token instead, with "Use a password instead" to go on over
-//! IMAP. A new account starts at the cards (Google, Microsoft, another address); the
-//! forms are behind them.
+//! IMAP. Proton Mail goes through Proton Mail Bridge on this computer (`proton`). A new
+//! account starts at the cards (Google, Microsoft, Proton Mail, another address); the forms
+//! are behind them.
 
 use super::*;
 use crate::discover::Found;
@@ -26,6 +27,8 @@ mod convert;
 mod foreign;
 #[path = "add_account/jmap_url.rs"]
 mod jmap_url;
+#[path = "add_account/proton.rs"]
+mod proton;
 pub(super) use convert::{finish_interrupted_switch, upgrade_domain};
 use jmap_url::{FASTMAIL_SESSION, JmapUrlError, normalize_jmap_url};
 
@@ -84,11 +87,13 @@ pub(super) struct AccountSheet {
     /// The first step, for a new account: Google, Microsoft or another address, as cards.
     /// Another address shows the form, with Back.
     choosing: bool,
-    /// The cards' Tab stops (Google, Microsoft, another address).
-    choices: [FocusHandle; 3],
+    /// The cards' Tab stops, by `Choice::index`.
+    choices: [FocusHandle; 4],
     /// The form is for Gmail with an app password (the Google card, while Google's own
     /// sign-in is closed to new accounts).
     gmail: bool,
+    /// The form is for Proton Mail, through Bridge on this computer (`proton`).
+    proton: bool,
     /// The form is for a JMAP account: an address found to have JMAP, or signing in again to
     /// a JMAP account. Fastmail's takes an API token in the password field; any other
     /// server's takes the password, or an API key where the server makes them.
@@ -149,7 +154,8 @@ pub(super) struct AccountSheet {
     error: Option<Problem>,
     /// The button that opens the page for making an app password: a Tab stop.
     how: FocusHandle,
-    /// The Gmail callout's "Step by step" link to the help page: a Tab stop after `how`.
+    /// The Gmail callout's "Step by step" link to the help page, a Tab stop after `how`, or
+    /// the Proton Mail callout's button (`how` is then a certificate's).
     steps: FocusHandle,
     /// The link under the form (Use a password instead, Use Google sign-in): the last Tab
     /// stop, when it shows.
@@ -396,6 +402,7 @@ impl Nimbra {
             cx.focus_handle().tab_stop(true),
             cx.focus_handle().tab_stop(true),
             cx.focus_handle().tab_stop(true),
+            cx.focus_handle().tab_stop(true),
         ];
         // A new account starts at the cards, the first of them taking the keyboard.
         let choosing = for_account.is_none();
@@ -415,6 +422,7 @@ impl Nimbra {
             choosing,
             choices,
             gmail: false,
+            proton: false,
             jmap,
             conversion: None,
             fastmail,
@@ -478,6 +486,11 @@ impl Nimbra {
         sheet.choosing = false;
         sheet.error = Some(t!("accounts-servers-not-found").into());
         cx.notify();
+    }
+
+    /// Shows Proton Mail's form (screenshots).
+    pub(super) fn show_account_proton(&mut self, cx: &mut Context<Self>) {
+        self.choose_account(Choice::Proton, cx);
     }
 
     /// Tab over the main window: the keyboard goes round the cards, or round the form's
@@ -590,7 +603,18 @@ impl Nimbra {
                 fingerprint,
                 ..
             } => {
-                if incoming {
+                if sheet.proton {
+                    // Bridge shows the same certificate on both its ports: asked about
+                    // once. A different one on the other is still refused, and asked about,
+                    // without forgetting the first.
+                    let (this, other) = if incoming {
+                        (&mut sheet.certificates.0, &mut sheet.certificates.1)
+                    } else {
+                        (&mut sheet.certificates.1, &mut sheet.certificates.0)
+                    };
+                    other.get_or_insert_with(|| fingerprint.clone());
+                    *this = Some(fingerprint);
+                } else if incoming {
                     sheet.certificates.0 = Some(fingerprint);
                 } else {
                     sheet.certificates.1 = Some(fingerprint);
@@ -625,6 +649,13 @@ impl Nimbra {
             && let Some(why) = already_here(&self.settings, &email, kind)
         {
             sheet.error = Some(why.into());
+            cx.notify();
+            return;
+        }
+        // A Proton address typed under Another address: its form, which says what it needs.
+        if sheet.may_switch_to_token() && proton::is_address(&email) {
+            sheet.use_proton(cx);
+            sheet.retype_password(&mut self.pending_focus, cx);
             cx.notify();
             return;
         }
@@ -734,14 +765,24 @@ impl Nimbra {
         // in the browser, and an address with JMAP takes an API token); typed servers
         // always need one.
         let chose_password = sheet.chose_password.as_deref() == Some(&email.to_lowercase());
-        if password.is_empty() && (sheet.manual || chose_password) {
-            sheet.error = Some(t!("accounts-type-password").into());
+        if password.is_empty() && (sheet.manual || sheet.proton || chose_password) {
+            sheet.error = Some(if sheet.proton {
+                t!("accounts-proton-type-password").into()
+            } else {
+                t!("accounts-type-password").into()
+            });
             sheet.retype_password(&mut self.pending_focus, cx);
             cx.notify();
             return;
         }
         let typed = if sheet.manual {
             match typed_servers(sheet, cx) {
+                // Bridge's password is for this computer only.
+                Ok(servers) if sheet.proton && !proton::on_this_computer(&servers) => {
+                    sheet.error = Some(t!("accounts-proton-local").into());
+                    cx.notify();
+                    return;
+                }
                 Ok(servers) => Some(servers),
                 Err(error) => {
                     sheet.error = Some(error_text(&error).into());
@@ -749,6 +790,8 @@ impl Nimbra {
                     return;
                 }
             }
+        } else if sheet.proton {
+            Some(proton::servers(&email, &sheet.certificates))
         } else {
             None
         };
@@ -837,6 +880,7 @@ impl Nimbra {
                 servers,
                 why,
                 refused,
+                offline,
                 app_password,
                 ask_username,
                 outgoing_login,
@@ -856,11 +900,20 @@ impl Nimbra {
                         input.set_placeholder("you@icloud.com", cx);
                     });
                 } else if !sheet.manual
+                    // Bridge's are right too, unless nothing answers there: it may use
+                    // other ports.
+                    && !(sheet.proton && (refused || fix.is_some()))
                     && !(refused && (servers.is_gmail() || app_password.is_some()))
                 {
                     fill(sheet, &servers, cx);
                     sheet.manual = true;
                 }
+                let why = match () {
+                    _ if !sheet.proton || fix.is_some() || outgoing_login => why,
+                    _ if refused => t!("accounts-proton-refused"),
+                    _ if offline => t!("accounts-proton-not-reached"),
+                    _ => why,
+                };
                 sheet.error = Some(Problem {
                     text: why,
                     app_password,
@@ -1352,6 +1405,7 @@ impl Nimbra {
             match () {
                 _ if asking_again => t!("app-status-sign-in-again"),
                 _ if sheet.gmail => "Gmail".into(),
+                _ if sheet.proton => proton::NAME.into(),
                 _ if sheet.jmap && sheet.fastmail => "Fastmail".into(),
                 _ if sheet.jmap && !sheet.manual => "JMAP".into(),
                 _ => t!("accounts-another-address"),
@@ -1537,6 +1591,7 @@ impl Nimbra {
             _ if sheet.for_account.is_some() => (accounts, t!("app-status-sign-in-again")),
             _ if sheet.choosing => (accounts, add),
             _ if sheet.gmail => (add, "Gmail".into()),
+            _ if sheet.proton => (add, proton::NAME.into()),
             _ if sheet.jmap && sheet.fastmail => (add, "Fastmail".into()),
             _ if sheet.jmap && !sheet.manual => (add, "JMAP".into()),
             _ => (add, t!("accounts-another-address")),
@@ -1566,6 +1621,7 @@ impl Nimbra {
         let asking_again = sheet.for_account.is_some();
         let password_label = match () {
             _ if sheet.gmail => t!("accounts-app-password"),
+            _ if sheet.proton => t!("accounts-proton-password"),
             _ if sheet.jmap && sheet.fastmail => t!("accounts-api-token"),
             _ => t!("accounts-password"),
         };
@@ -1794,7 +1850,7 @@ impl Nimbra {
             })
             .child(field(&password_label, &sheet.password))
             .when(sheet.manual, |d| {
-                d.when(!asking_again && !sheet.gmail, |d| {
+                d.when(!asking_again && !sheet.gmail && !sheet.proton, |d| {
                     d.child(self.protocol_switch(t, cx))
                 })
                 .when(sheet.jmap, |d| {
@@ -1882,6 +1938,7 @@ impl Nimbra {
                         _ if sheet.busy => t!("accounts-checking-password"),
                         _ if sheet.jmap && sheet.fastmail => t!("accounts-kept-token"),
                         _ if sheet.jmap => t!("accounts-kept-jmap"),
+                        _ if sheet.proton => t!("accounts-proton-kept"),
                         _ => t!("accounts-kept-password"),
                     };
                     meta(status.clone(), t.text3)
@@ -1936,10 +1993,11 @@ impl Nimbra {
                         // Next to Add, help with app passwords: on the section for the
                         // address's provider, when it is one the page covers.
                         (!sheet.microsoft && sheet.conversion.is_none()).then(|| {
-                            let url = help_for(
-                                &sheet.email.read(cx).text(),
-                                sheet.jmap && sheet.fastmail,
-                            );
+                            let url = if sheet.proton {
+                                proton::HELP.to_string()
+                            } else {
+                                help_for(&sheet.email.read(cx).text(), sheet.jmap && sheet.fastmail)
+                            };
                             stop(
                                 button(t, ButtonKind::Ghost, &t!("accounts-help"), None)
                                     .id("account-help")
@@ -2194,11 +2252,21 @@ impl Nimbra {
         sheet.error = None;
         let email = sheet.email.read(cx).text().trim().to_string();
         if !sheet.jmap
+            && !sheet.proton
             && mail::is_address(&email)
             && sheet.imap_host.read(cx).text().trim().is_empty()
             && sheet.smtp_host.read(cx).text().trim().is_empty()
         {
             fill(sheet, &guess(&email), cx);
+        }
+        if sheet.proton {
+            // Bridge's usual ports, to change to the ones it shows. No protocol to pick.
+            let servers = proton::servers(&email, &sheet.certificates);
+            fill(sheet, &servers, cx);
+            let username = sheet.username.read(cx).focus_handle(cx);
+            self.account_sheet_focus(username);
+            cx.notify();
+            return;
         }
         let protocol = sheet.protocol.clone();
         self.account_sheet_focus(protocol);
@@ -2311,6 +2379,8 @@ enum Checked {
         servers: Servers,
         why: SharedString,
         refused: bool,
+        /// Nothing answered there.
+        offline: bool,
         app_password: Option<AppPasswordProvider>,
         /// iCloud refused a custom domain's address as the user name: it wants the
         /// account's iCloud address there (`icloud_wants_its_address`).
@@ -2554,6 +2624,7 @@ fn failed(email: &str, servers: Servers, error: &anyhow::Error, which: &str) -> 
             None => explain(error, which, servers.is_gmail()),
         },
         refused: refused(error),
+        offline: error.is::<mail::Offline>(),
         app_password,
         ask_username,
         outgoing_login,
@@ -3349,6 +3420,7 @@ fn back_on(settings: &Settings, email: &str, kind: Kind) -> Option<String> {
 enum Choice {
     Google,
     Microsoft,
+    Proton,
     Other,
 }
 
@@ -3358,7 +3430,8 @@ impl Choice {
         match self {
             Choice::Google => 0,
             Choice::Microsoft => 1,
-            Choice::Other => 2,
+            Choice::Proton => 2,
+            Choice::Other => 3,
         }
     }
 }
@@ -3380,6 +3453,7 @@ impl Nimbra {
         if self.microsoft.is_some() {
             choices.push(Choice::Microsoft);
         }
+        choices.push(Choice::Proton);
         choices.push(Choice::Other);
         choices
     }
@@ -3432,6 +3506,13 @@ impl Nimbra {
                 cx.notify();
             }
             Choice::Microsoft => self.continue_with_microsoft(cx),
+            Choice::Proton => {
+                sheet.choosing = false;
+                sheet.use_proton(cx);
+                let email = sheet.email.read(cx).focus_handle(cx);
+                self.account_sheet_focus(email);
+                cx.notify();
+            }
             Choice::Other => {
                 sheet.choosing = false;
                 sheet.error = None;
@@ -3509,8 +3590,11 @@ impl Nimbra {
         sheet.looked_up = None;
         sheet.discovered_jmap = None;
         sheet.chose_password = None;
-        if sheet.gmail || sheet.jmap {
+        // A certificate trusted for the form left is not for the next one.
+        sheet.certificates = (None, None);
+        if sheet.gmail || sheet.proton || sheet.jmap {
             sheet.gmail = false;
+            sheet.proton = false;
             sheet.use_password(cx);
         }
         if sheet.busy {
@@ -3566,6 +3650,11 @@ impl Nimbra {
                         "Microsoft".into(),
                         t!("accounts-card-microsoft"),
                         microsoft_logo(9.).into_any_element(),
+                    ),
+                    Choice::Proton => (
+                        proton::NAME.into(),
+                        t!("accounts-card-proton"),
+                        icon("proton-mail", 19., proton::purple()).into_any_element(),
                     ),
                     Choice::Other => (
                         t!("accounts-another-address"),
@@ -3686,6 +3775,21 @@ impl Nimbra {
             };
             return key_callout(t, &title, &body, actions);
         }
+        if sheet.proton {
+            return key_callout(
+                t,
+                &t!("accounts-proton-title"),
+                &t!("accounts-proton-body"),
+                Some(link_button(
+                    t,
+                    "account-proton-bridge",
+                    t!("accounts-proton-get-bridge"),
+                    proton::BRIDGE.into(),
+                    &sheet.steps,
+                    cx,
+                )),
+            );
+        }
         if !sheet.gmail {
             return meta(t!("accounts-card-other"), t.text3)
                 .id("account-lede")
@@ -3744,6 +3848,12 @@ impl Nimbra {
         }
         let email = sheet.email.read(cx).text().trim().to_lowercase();
         if !mail::is_address(&email) || sheet.looked_up.as_deref() == Some(email.as_str()) {
+            return;
+        }
+        // Proton's addresses go through Bridge: nothing to ask anyone.
+        if proton::is_address(&email) {
+            sheet.use_proton(cx);
+            cx.notify();
             return;
         }
         sheet.looked_up = Some(email.clone());
@@ -4009,7 +4119,7 @@ impl AccountSheet {
             order.insert(0, focus(&self.email));
         }
         if self.manual {
-            if self.for_account.is_none() && !self.gmail {
+            if self.for_account.is_none() && !self.gmail && !self.proton {
                 order.push(self.protocol.clone());
             }
             if self.jmap {
@@ -4032,6 +4142,11 @@ impl AccountSheet {
         }
         if self.gmail {
             order.extend([self.how.clone(), self.steps.clone()]);
+        } else if self.proton {
+            order.push(self.steps.clone());
+            if self.certificate_fix().is_some() {
+                order.push(self.how.clone());
+            }
         } else if (self.jmap && self.fastmail)
             || self.app_password().is_some()
             || self.certificate_fix().is_some()
@@ -4084,7 +4199,31 @@ impl AccountSheet {
     /// A new account's address form, not waiting on a check: where finding JMAP for the
     /// address typed may turn the password field into an API token.
     fn may_switch_to_token(&self) -> bool {
-        self.for_account.is_none() && !self.choosing && !self.gmail && !self.manual && !self.busy
+        self.for_account.is_none()
+            && !self.choosing
+            && !self.gmail
+            && !self.proton
+            && !self.manual
+            && !self.busy
+    }
+
+    /// Turns the form into Proton Mail's (`proton`). The address typed stays; a password
+    /// typed goes, as Bridge takes its own, not the account's.
+    fn use_proton(&mut self, cx: &mut Context<Nimbra>) {
+        self.proton = true;
+        self.jmap = false;
+        self.fastmail = false;
+        // Nothing found for an address typed before offers its way back from here.
+        self.chose_password = None;
+        self.discovered_jmap = None;
+        self.looked_up = None;
+        self.error = None;
+        self.email
+            .update(cx, |input, cx| input.set_placeholder("you@proton.me", cx));
+        self.password.update(cx, |input, cx| {
+            input.set(String::new(), 0, cx);
+            input.set_placeholder(&t!("accounts-proton-password-hint"), cx);
+        });
     }
 
     /// Back to the password form from the JMAP one: the address stays, a token typed goes.
@@ -5005,6 +5144,7 @@ mod window_tests {
             servers: here(),
             why: SharedString::from(why.to_string()),
             refused,
+            offline: false,
             app_password: None,
             ask_username: false,
             outgoing_login: false,
@@ -5120,6 +5260,191 @@ mod window_tests {
             (Some(t!("accounts-type-password").to_string()), false)
         );
         assert_eq!(accounts(&nimbra, cx), ids.len());
+    }
+
+    /// Proton Mail's form with an address and Bridge's password typed, as a check of it
+    /// is under way. Gives the check's attempt.
+    fn proton_typed(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> u64 {
+        nimbra.update(cx, |nimbra, cx| {
+            nimbra.open_account_sheet(None, cx);
+            nimbra.choose_account(Choice::Proton, cx);
+            let sheet = nimbra.account_sheet.as_mut().unwrap();
+            sheet.email.update(cx, |input, cx| {
+                input.set("ana@proton.me".into(), usize::MAX, cx)
+            });
+            sheet
+                .password
+                .update(cx, |input, cx| input.set("bridge".into(), usize::MAX, cx));
+            sheet.busy = true;
+            sheet.attempt = next_attempt();
+            sheet.attempt
+        })
+    }
+
+    fn proton_failure(refused: bool, offline: bool, fix: Option<CertificateFix>) -> Checked {
+        Checked::Failed {
+            servers: proton::servers("ana@proton.me", &(None, None)),
+            why: "the engine's words".into(),
+            refused,
+            offline,
+            app_password: None,
+            ask_username: false,
+            outgoing_login: false,
+            fix,
+        }
+    }
+
+    #[test]
+    fn a_proton_address_under_another_address_goes_to_protons_form() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, _, nimbra, cx) =
+            launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+        add(&nimbra, cx, "ana@proton.me");
+        nimbra.read_with(cx, |nimbra, cx| {
+            let sheet = nimbra.account_sheet.as_ref().unwrap();
+            assert!(sheet.proton && !sheet.busy && !sheet.manual);
+            assert_eq!(sheet.email.read(cx).text(), "ana@proton.me");
+            // The account's own password, typed before the form said whose it wants.
+            assert_eq!(sheet.password.read(cx).text(), "");
+        });
+        // Without Bridge's password, that is what is asked for.
+        nimbra.update(cx, |nimbra, cx| nimbra.account_sheet_continue(cx));
+        assert_eq!(
+            sheet(&nimbra, cx).0.as_deref(),
+            Some(t!("accounts-proton-type-password").as_ref())
+        );
+    }
+
+    #[test]
+    fn bridge_not_running_says_so_and_shows_its_ports() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, _, nimbra, cx) =
+            launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+        let attempt = proton_typed(&nimbra, cx);
+        nimbra.update(cx, |nimbra, cx| {
+            let failure = proton_failure(false, true, None);
+            nimbra.account_checked(attempt, "ana@proton.me".into(), failure, cx);
+            let sheet = nimbra.account_sheet.as_ref().unwrap();
+            assert!(sheet.manual);
+            assert_eq!(sheet.imap_port.read(cx).text(), "1143");
+            assert_eq!(
+                sheet.error.as_ref().unwrap().text,
+                t!("accounts-proton-not-reached")
+            );
+        });
+    }
+
+    #[test]
+    fn a_password_bridge_refuses_is_asked_for_again_without_the_servers() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, _, nimbra, cx) =
+            launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+        let attempt = proton_typed(&nimbra, cx);
+        nimbra.update(cx, |nimbra, cx| {
+            let failure = proton_failure(true, false, None);
+            nimbra.account_checked(attempt, "ana@proton.me".into(), failure, cx);
+            let sheet = nimbra.account_sheet.as_ref().unwrap();
+            assert!(!sheet.manual);
+            assert_eq!(
+                sheet.error.as_ref().unwrap().text,
+                t!("accounts-proton-refused")
+            );
+        });
+    }
+
+    #[test]
+    fn bridges_certificate_is_trusted_once_for_both_servers_only_when_asked() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, _, nimbra, cx) =
+            launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+        let attempt = proton_typed(&nimbra, cx);
+        nimbra.update(cx, |nimbra, cx| {
+            let failure = proton_failure(
+                false,
+                false,
+                Some(CertificateFix::Trust {
+                    incoming: true,
+                    host: "127.0.0.1".into(),
+                    fingerprint: "ab".into(),
+                }),
+            );
+            nimbra.account_checked(attempt, "ana@proton.me".into(), failure, cx);
+            let sheet = nimbra.account_sheet.as_ref().unwrap();
+            assert!(!sheet.manual);
+            assert_eq!(sheet.certificates, (None, None));
+            nimbra.apply_certificate_fix(cx);
+            let sheet = nimbra.account_sheet.as_ref().unwrap();
+            assert!(sheet.busy);
+            assert_eq!(sheet.certificates, (Some("ab".into()), Some("ab".into())));
+        });
+    }
+
+    #[test]
+    fn two_bridge_certificates_are_each_trusted_for_their_own_server() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, _, nimbra, cx) =
+            launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+        let mut attempt = proton_typed(&nimbra, cx);
+        for (incoming, fingerprint) in [(true, "ab"), (false, "cd")] {
+            attempt = nimbra.update(cx, |nimbra, cx| {
+                let fix = CertificateFix::Trust {
+                    incoming,
+                    host: "127.0.0.1".into(),
+                    fingerprint: fingerprint.into(),
+                };
+                let failure = proton_failure(false, false, Some(fix));
+                nimbra.account_checked(attempt, "ana@proton.me".into(), failure, cx);
+                nimbra.apply_certificate_fix(cx);
+                nimbra.account_sheet.as_ref().unwrap().attempt
+            });
+        }
+        nimbra.read_with(cx, |nimbra, _| {
+            let sheet = nimbra.account_sheet.as_ref().unwrap();
+            assert_eq!(sheet.certificates, (Some("ab".into()), Some("cd".into())));
+        });
+    }
+
+    #[test]
+    fn bridges_password_goes_to_no_other_computer() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, _, nimbra, cx) =
+            launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+        let attempt = proton_typed(&nimbra, cx);
+        nimbra.update(cx, |nimbra, cx| {
+            let failure = proton_failure(false, true, None);
+            nimbra.account_checked(attempt, "ana@proton.me".into(), failure, cx);
+            let sheet = nimbra.account_sheet.as_ref().unwrap();
+            sheet.smtp_host.update(cx, |input, cx| {
+                input.set("smtp.example.com".into(), usize::MAX, cx)
+            });
+            nimbra.account_sheet_continue(cx);
+            let sheet = nimbra.account_sheet.as_ref().unwrap();
+            assert!(!sheet.busy);
+            assert_eq!(
+                sheet.error.as_ref().unwrap().text,
+                t!("accounts-proton-local")
+            );
+        });
+    }
+
+    #[test]
+    fn protons_form_forgets_the_password_chosen_over_jmap_before() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, _, nimbra, cx) =
+            launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+        nimbra.update(cx, |nimbra, cx| {
+            nimbra.open_account_sheet(None, cx);
+            nimbra.choose_account(Choice::Other, cx);
+            let sheet = nimbra.account_sheet.as_mut().unwrap();
+            sheet.chose_password = Some("me@jmap.example".into());
+            sheet.email.update(cx, |input, cx| {
+                input.set("ana@proton.me".into(), usize::MAX, cx)
+            });
+            nimbra.look_up_jmap(cx);
+            let sheet = nimbra.account_sheet.as_ref().unwrap();
+            assert!(sheet.proton && !sheet.jmap);
+            assert_eq!(sheet.chose_password, None);
+        });
     }
 
     #[test]
@@ -5532,6 +5857,55 @@ mod a11y_tests {
         nimbra.read_with(cx, |n, _| {
             assert!(!n.account_sheet.as_ref().expect("the sheet").choosing)
         });
+    }
+
+    #[test]
+    fn proton_mails_card_opens_a_form_for_bridges_password() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = launched_accessible(&mut app);
+        nimbra.update(cx, |n, cx| n.open_account_sheet(None, cx));
+        redraw(cx);
+        let card = A11yTree::of(cx).expect("Button", proton::NAME);
+        assert_eq!(
+            card.description(),
+            Some(t!("accounts-card-proton").as_ref())
+        );
+        press(cx, &card);
+        redraw(cx);
+        let tree = A11yTree::of(cx);
+        tree.expect("Dialog", proton::NAME);
+        let email = tree.expect("TextInput", &t!("accounts-email"));
+        assert_eq!(email.placeholder(), Some("you@proton.me"));
+        tree.expect("PasswordInput", &t!("accounts-proton-password"));
+        tree.expect("Group", &t!("accounts-proton-title"));
+        tree.expect("Link", &t!("accounts-proton-get-bridge"));
+        tree.expect("Status", &t!("accounts-proton-kept"));
+
+        // Set up manually: Bridge's own servers, and no protocol to pick.
+        nimbra.update(cx, |n, cx| n.open_manual_setup(cx));
+        redraw(cx);
+        let tree = A11yTree::of(cx);
+        assert!(
+            tree.find("RadioGroup", &t!("accounts-protocol")).is_none(),
+            "{}",
+            tree.dump()
+        );
+        nimbra.read_with(cx, |n, cx| {
+            let sheet = n.account_sheet.as_ref().expect("the sheet");
+            assert_eq!(sheet.imap_host.read(cx).text(), "127.0.0.1");
+            assert_eq!(sheet.imap_port.read(cx).text(), "1143");
+            assert_eq!(sheet.smtp_port.read(cx).text(), "1025");
+        });
+
+        // Back: the next form is another address's, with nothing of Proton's left.
+        nimbra.update(cx, |n, cx| {
+            n.back_to_account_choices(cx);
+            n.choose_account(Choice::Other, cx);
+        });
+        redraw(cx);
+        let tree = A11yTree::of(cx);
+        tree.expect("Dialog", &t!("accounts-another-address"));
+        tree.expect("PasswordInput", &t!("accounts-password"));
     }
 
     #[test]

@@ -73,11 +73,15 @@ accounts-add-account = Přidat účet
 accounts-card-google = Gmail a Google Workspace. Přihlášení na stránce Googlu.
 accounts-card-google-app-password = Gmail s heslem aplikace z tvého účtu Google.
 accounts-card-microsoft = Outlook.com, Hotmail a Microsoft 365. Přihlášení na stránce Microsoftu.
+accounts-card-proton = Přes Proton Mail Bridge v tomto počítači. Vyžaduje placený tarif Proton.
 accounts-card-other = Fastmail, iCloud, Zoho nebo vlastní doména. Nimbra najde servery sama.
 accounts-fastmail-title = Fastmail se přihlašuje tokenem API
 accounts-fastmail-body = Vytvoř ho v nastavení Fastmailu s přístupem k poště a k odesílání e-mailů, aby Nimbra mohla odesílat. Tvé heslo zůstane u Fastmailu.
 accounts-jmap-title = Tento server podporuje JMAP
 accounts-jmap-body = Přihlas se heslem. Pokud tvůj poskytovatel vydává hesla aplikací nebo klíče API, funguje i ono.
+accounts-proton-title = Proton Mail potřebuje Proton Mail Bridge
+accounts-proton-body = Otevřete Bridge a přihlaste se v něm k Protonu. Pak zkopírujte heslo, které Bridge zobrazuje pro poštovní aplikace. Vaše heslo k Protonu zůstává u Protonu.
+accounts-proton-get-bridge = Získat Proton Mail Bridge
 accounts-jmap-foreign = Server JMAP uvedený pro { $asked } je { $name }, který patří jiné organizaci. Někdo se možná vydává za tvého poskytovatele, aby získal tvé heslo. Pokračuj s tímto serverem, jen pokud ti ho dal tvůj poskytovatel.
 accounts-make-api-token = Vytvořit token API
 accounts-google-review-title = Google Nimbru ještě posuzuje
@@ -101,6 +105,7 @@ accounts-manual-setup = Nastavit ručně
 accounts-email = E-mail
 accounts-password = Heslo
 accounts-app-password = Heslo aplikace
+accounts-proton-password = Heslo Bridge
 accounts-api-token = Token API
 accounts-user-name = Uživatelské jméno
 accounts-jmap-server = Server JMAP
@@ -113,6 +118,7 @@ accounts-password-hint = Heslo nebo heslo aplikace
 accounts-username-hint = Obvykle tvá adresa
 # The Gmail form’s app password field.
 accounts-app-password-hint = 16 písmen od Googlu
+accounts-proton-password-hint = To z Bridge, ne z Protonu
 accounts-token-hint = Sem vlož token
 accounts-secret-hint = Heslo, heslo aplikace nebo klíč API
 accounts-back = Zpět
@@ -141,6 +147,11 @@ accounts-kept-password = Uloženo { $os ->
         [windows] ve Správci pověření Windows
        *[linux] v tvé přihlašovací klíčence
     }. Dvoufázové přihlášení vyžaduje heslo aplikace.
+accounts-proton-kept = Uloženo { $os ->
+        [macos] v Klíčence tvého Macu
+        [windows] ve Správci pověření Windows
+       *[linux] v tvé přihlašovací klíčence
+    }.
 
 ## What went wrong while adding an account.
 
@@ -148,6 +159,10 @@ accounts-servers-not-found = Nimbra nenašla servery tohoto účtu. Zkontroluj j
 accounts-whole-address = Zadej celou e-mailovou adresu.
 accounts-paste-token = Vlož token API.
 accounts-type-password = Zadej heslo k účtu.
+accounts-proton-type-password = Zadejte heslo, které Bridge zobrazuje pro tuto adresu.
+accounts-proton-refused = Bridge toto heslo nepřijal. Zkopírujte to, které zobrazuje pro tuto adresu, ne své heslo k Protonu.
+accounts-proton-not-reached = Nimbra se nemohla spojit s Proton Mail Bridge. Otevřete ho a zkontrolujte, že porty výše odpovídají těm, které zobrazuje.
+accounts-proton-local = Proton Mail Bridge běží na tomto počítači: pro oba servery použijte 127.0.0.1.
 accounts-smtp-login-missing = Zadej uživatelské jméno a heslo odchozího serveru.
 accounts-smtp-login-refused = Odchozí server (SMTP) nepřijal své uživatelské jméno a heslo.
 # { $provider } is a provider’s name, such as Yahoo.

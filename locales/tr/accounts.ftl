@@ -53,11 +53,15 @@ accounts-add-account = Hesap ekle
 accounts-card-google = Gmail ve Google Workspace. Google’ın sayfasında oturum açın.
 accounts-card-google-app-password = Gmail, Google Hesabınızdan alınan bir uygulama parolasıyla.
 accounts-card-microsoft = Outlook.com, Hotmail ve Microsoft 365. Microsoft’un sayfasında oturum açın.
+accounts-card-proton = Bu bilgisayardaki Proton Mail Bridge ile. Ücretli bir Proton planı gerektirir.
 accounts-card-other = Fastmail, iCloud, Zoho veya kendi alan adınız. Nimbra sunucuları bulur.
 accounts-fastmail-title = Fastmail, API belirteciyle oturum açar
 accounts-fastmail-body = Fastmail ayarlarında, Posta erişimi ve Nimbra’nın gönderebilmesi için E-posta gönderimi erişimi olan bir belirteç oluşturun. Parolanız Fastmail’de kalır.
 accounts-jmap-title = Bu sunucuda JMAP var
 accounts-jmap-body = Parolanızla oturum açın. Sağlayıcınız uygulama parolası veya API anahtarı sunuyorsa bunlar da olur.
+accounts-proton-title = Proton Mail için Proton Mail Bridge gerekir
+accounts-proton-body = Bridge’i açıp Proton’a giriş yapın. Ardından Bridge’in e-posta uygulamaları için gösterdiği parolayı kopyalayın. Proton parolanız Proton’da kalır.
+accounts-proton-get-bridge = Proton Mail Bridge’i edinin
 accounts-jmap-foreign = { $asked } için belirtilen JMAP sunucusu, başka bir kuruluşa ait olan { $name }. Birisi parolanızı almak için sağlayıcınız gibi davranıyor olabilir. Bu sunucuyla yalnızca sağlayıcınız size verdiyse devam edin.
 accounts-make-api-token = API belirteci oluştur
 accounts-google-review-title = Google, Nimbra’yı hâlâ inceliyor
@@ -81,6 +85,7 @@ accounts-manual-setup = Elle ayarla
 accounts-email = E-posta
 accounts-password = Parola
 accounts-app-password = Uygulama parolası
+accounts-proton-password = Bridge parolası
 accounts-api-token = API belirteci
 accounts-user-name = Kullanıcı adı
 accounts-jmap-server = JMAP sunucusu
@@ -93,6 +98,7 @@ accounts-password-hint = Parola veya uygulama parolası
 accounts-username-hint = Genellikle adresiniz
 # The Gmail form’s app password field.
 accounts-app-password-hint = Google’dan 16 harf
+accounts-proton-password-hint = Proton’un değil, Bridge’in parolası
 accounts-token-hint = Belirteci buraya yapıştırın
 accounts-secret-hint = Parola, uygulama parolası veya API anahtarı
 accounts-back = Geri
@@ -121,6 +127,11 @@ accounts-kept-password = { $os ->
         [windows] Windows Kimlik Bilgileri Yöneticisi’nde
        *[linux] Oturum açma anahtarlığınızda
     } tutulur. İki adımlı oturum açma için uygulama parolası gerekir.
+accounts-proton-kept = { $os ->
+        [macos] Mac’inizin anahtar zincirinde
+        [windows] Windows Kimlik Bilgileri Yöneticisi’nde
+       *[linux] Oturum açma anahtarlığınızda
+    } tutulur.
 
 ## What went wrong while adding an account.
 
@@ -128,6 +139,10 @@ accounts-servers-not-found = Nimbra bu hesabın sunucularını bulamadı. Yukar�
 accounts-whole-address = E-posta adresinizin tamamını yazın.
 accounts-paste-token = API belirtecini yapıştırın.
 accounts-type-password = Hesabın parolasını yazın.
+accounts-proton-type-password = Bridge’in bu adres için gösterdiği parolayı yazın.
+accounts-proton-refused = Bridge bu parolayı kabul etmedi. Proton parolanızı değil, Bridge’in bu adres için gösterdiği parolayı kopyalayın.
+accounts-proton-not-reached = Nimbra, Proton Mail Bridge’e ulaşamadı. Bridge’i açın, sonra yukarıdaki bağlantı noktalarının orada gösterilenlerle aynı olduğunu kontrol edin.
+accounts-proton-local = Proton Mail Bridge bu bilgisayarda çalışır: her iki sunucu için de 127.0.0.1 kullanın.
 accounts-smtp-login-missing = Giden sunucunun kullanıcı adını ve parolasını yazın.
 accounts-smtp-login-refused = Giden (SMTP) sunucusu kendi kullanıcı adını ve parolasını kabul etmedi.
 # { $provider } is a provider’s name, such as Yahoo.

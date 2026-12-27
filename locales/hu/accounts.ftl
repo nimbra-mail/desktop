@@ -53,11 +53,15 @@ accounts-add-account = Fiók hozzáadása
 accounts-card-google = Gmail és Google Workspace. Bejelentkezés a Google oldalán.
 accounts-card-google-app-password = Gmail, a Google-fiókjában létrehozott alkalmazásjelszóval.
 accounts-card-microsoft = Outlook.com, Hotmail és Microsoft 365. Bejelentkezés a Microsoft oldalán.
+accounts-card-proton = A Proton Mail Bridge segítségével ezen a számítógépen. Fizetős Proton-előfizetés kell hozzá.
 accounts-card-other = Fastmail, iCloud, Zoho vagy saját domain. A Nimbra megkeresi a szervereket.
 accounts-fastmail-title = A Fastmail API-tokennel jelentkezik be
 accounts-fastmail-body = Hozzon létre egyet a Fastmail beállításaiban, hozzáféréssel a Mail és az Email submission részhez, hogy a Nimbra küldeni is tudjon. A jelszava a Fastmailnél marad.
 accounts-jmap-title = Ez a szerver támogatja a JMAP-ot
 accounts-jmap-body = Jelentkezzen be a jelszavával. Ha a szolgáltatója alkalmazásjelszót vagy API-kulcsot ad, azokkal is működik.
+accounts-proton-title = A Proton Mailhez Proton Mail Bridge kell
+accounts-proton-body = Nyisd meg a Bridge-et, és jelentkezz be a Protonba. Ezután másold ki a jelszót, amelyet a Bridge a levelezőappokhoz mutat. A Proton-jelszavad a Protonnál marad.
+accounts-proton-get-bridge = A Proton Mail Bridge letöltése
 accounts-jmap-foreign = A(z) { $asked } címhez megadott JMAP-szerver a(z) { $name }, amely egy másik szervezeté. Lehet, hogy valaki az Ön szolgáltatójának adja ki magát, hogy megszerezze a jelszavát. Csak akkor folytassa ezzel a szerverrel, ha a szolgáltatója adta meg.
 accounts-make-api-token = API-token létrehozása
 accounts-google-review-title = A Google még ellenőrzi a Nimbrát
@@ -81,6 +85,7 @@ accounts-manual-setup = Kézi beállítás
 accounts-email = E-mail
 accounts-password = Jelszó
 accounts-app-password = Alkalmazásjelszó
+accounts-proton-password = Bridge-jelszó
 accounts-api-token = API-token
 accounts-user-name = Felhasználónév
 accounts-jmap-server = JMAP-szerver
@@ -93,6 +98,7 @@ accounts-password-hint = Jelszó vagy alkalmazásjelszó
 accounts-username-hint = Általában az e-mail-cím
 # The Gmail form’s app password field.
 accounts-app-password-hint = 16 betű a Google-tól
+accounts-proton-password-hint = A Bridge jelszava, nem a Protoné
 accounts-token-hint = Illessze be ide a tokent
 accounts-secret-hint = Jelszó, alkalmazásjelszó vagy API-kulcs
 accounts-back = Vissza
@@ -121,6 +127,11 @@ accounts-kept-password = Tárolás helye: { $os ->
         [windows] Windows Hitelesítőadat-kezelő
        *[linux] a bejelentkezési kulcstartó
     }. A kétlépcsős bejelentkezéshez alkalmazásjelszó kell.
+accounts-proton-kept = Tárolás helye: { $os ->
+        [macos] a Mac kulcskarikája
+        [windows] Windows Hitelesítőadat-kezelő
+       *[linux] a bejelentkezési kulcstartó
+    }.
 
 ## What went wrong while adding an account.
 
@@ -128,6 +139,10 @@ accounts-servers-not-found = A Nimbra nem találta a fiók szervereit. Ellenőri
 accounts-whole-address = Írja be a teljes e-mail-címét.
 accounts-paste-token = Illessze be az API-tokent.
 accounts-type-password = Írja be a fiók jelszavát.
+accounts-proton-type-password = Írd be a jelszót, amelyet a Bridge ehhez a címhez mutat.
+accounts-proton-refused = A Bridge nem fogadta el ezt a jelszót. Azt másold ki, amelyet ehhez a címhez mutat, ne a Proton-jelszavadat.
+accounts-proton-not-reached = A Nimbra nem érte el a Proton Mail Bridge-et. Nyisd meg, majd ellenőrizd, hogy a fenti portok egyeznek-e az ott láthatókkal.
+accounts-proton-local = A Proton Mail Bridge ezen a számítógépen fut: mindkét kiszolgálónál a 127.0.0.1 címet használd.
 accounts-smtp-login-missing = Írja be a kimenő szerver felhasználónevét és jelszavát.
 accounts-smtp-login-refused = A kimenő (SMTP) szerver nem fogadta el a felhasználónevét és a jelszavát.
 # { $provider } is a provider’s name, such as Yahoo.

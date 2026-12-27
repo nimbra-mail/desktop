@@ -53,11 +53,15 @@ accounts-add-account = Προσθήκη λογαριασμού
 accounts-card-google = Gmail και Google Workspace. Σύνδεση στη σελίδα της Google.
 accounts-card-google-app-password = Gmail, με συνθηματικό εφαρμογής από τον Λογαριασμό Google σας.
 accounts-card-microsoft = Outlook.com, Hotmail και Microsoft 365. Σύνδεση στη σελίδα της Microsoft.
+accounts-card-proton = Μέσω του Proton Mail Bridge σε αυτόν τον υπολογιστή. Απαιτεί συνδρομή Proton επί πληρωμή.
 accounts-card-other = Fastmail, iCloud, Zoho ή δικός σας τομέας. Το Nimbra βρίσκει τους διακομιστές.
 accounts-fastmail-title = Το Fastmail συνδέεται με διακριτικό API
 accounts-fastmail-body = Δημιουργήστε ένα στις ρυθμίσεις του Fastmail με πρόσβαση στο Mail και στο Email submission, ώστε το Nimbra να μπορεί να στέλνει. Το συνθηματικό σας μένει στο Fastmail.
 accounts-jmap-title = Αυτός ο διακομιστής υποστηρίζει JMAP
 accounts-jmap-body = Συνδεθείτε με το συνθηματικό σας. Αν ο πάροχός σας δημιουργεί συνθηματικά εφαρμογών ή κλειδιά API, λειτουργούν κι αυτά.
+accounts-proton-title = Το Proton Mail χρειάζεται το Proton Mail Bridge
+accounts-proton-body = Ανοίξτε το Bridge και συνδεθείτε στο Proton. Μετά αντιγράψτε το συνθηματικό που δείχνει το Bridge για εφαρμογές email. Το συνθηματικό σας στο Proton μένει στο Proton.
+accounts-proton-get-bridge = Λήψη του Proton Mail Bridge
 accounts-jmap-foreign = Ο διακομιστής JMAP που δηλώνεται για το { $asked } είναι ο { $name }, που ανήκει σε άλλον οργανισμό. Ίσως κάποιος παριστάνει τον πάροχό σας για να πάρει τον κωδικό σας. Συνεχίστε με αυτόν τον διακομιστή μόνο αν σας τον έδωσε ο πάροχός σας.
 accounts-make-api-token = Δημιουργία διακριτικού API
 accounts-google-review-title = Η Google εξετάζει ακόμη το Nimbra
@@ -81,6 +85,7 @@ accounts-manual-setup = Χειροκίνητη ρύθμιση
 accounts-email = Email
 accounts-password = Συνθηματικό
 accounts-app-password = Συνθηματικό εφαρμογής
+accounts-proton-password = Συνθηματικό Bridge
 accounts-api-token = Διακριτικό API
 accounts-user-name = Όνομα χρήστη
 accounts-jmap-server = Διακομιστής JMAP
@@ -93,6 +98,7 @@ accounts-password-hint = Συνθηματικό ή συνθηματικό εφα
 accounts-username-hint = Συνήθως η διεύθυνσή σας
 # The Gmail form’s app password field.
 accounts-app-password-hint = 16 γράμματα από την Google
+accounts-proton-password-hint = Του Bridge, όχι του Proton
 accounts-token-hint = Επικολλήστε εδώ το διακριτικό
 accounts-secret-hint = Συνθηματικό, συνθηματικό εφαρμογής ή κλειδί API
 accounts-back = Πίσω
@@ -121,6 +127,11 @@ accounts-kept-password = Φυλάσσεται { $os ->
         [windows] στη Διαχείριση διαπιστευτηρίων των Windows
        *[linux] στην κλειδοθήκη σύνδεσης
     }. Η σύνδεση σε δύο βήματα χρειάζεται συνθηματικό εφαρμογής.
+accounts-proton-kept = Φυλάσσεται { $os ->
+        [macos] στην Κλειδοθήκη του Mac σας
+        [windows] στη Διαχείριση διαπιστευτηρίων των Windows
+       *[linux] στην κλειδοθήκη σύνδεσης
+    }.
 
 ## What went wrong while adding an account.
 
@@ -128,6 +139,10 @@ accounts-servers-not-found = Το Nimbra δεν βρήκε τους διακομ
 accounts-whole-address = Πληκτρολογήστε ολόκληρη τη διεύθυνση email σας.
 accounts-paste-token = Επικολλήστε το διακριτικό API.
 accounts-type-password = Πληκτρολογήστε το συνθηματικό του λογαριασμού.
+accounts-proton-type-password = Πληκτρολογήστε το συνθηματικό που δείχνει το Bridge για αυτή τη διεύθυνση.
+accounts-proton-refused = Το Bridge δεν δέχτηκε αυτό το συνθηματικό. Αντιγράψτε αυτό που δείχνει για αυτή τη διεύθυνση, όχι το συνθηματικό σας στο Proton.
+accounts-proton-not-reached = Το Nimbra δεν μπόρεσε να συνδεθεί με το Proton Mail Bridge. Ανοίξτε το και ελέγξτε ότι οι παραπάνω θύρες είναι αυτές που δείχνει.
+accounts-proton-local = Το Proton Mail Bridge εκτελείται σε αυτόν τον υπολογιστή: χρησιμοποιήστε 127.0.0.1 και για τους δύο διακομιστές.
 accounts-smtp-login-missing = Πληκτρολογήστε το όνομα χρήστη και το συνθηματικό του διακομιστή εξερχομένων.
 accounts-smtp-login-refused = Ο διακομιστής εξερχομένων (SMTP) δεν δέχτηκε το όνομα χρήστη και το συνθηματικό του.
 # { $provider } is a provider’s name, such as Yahoo.

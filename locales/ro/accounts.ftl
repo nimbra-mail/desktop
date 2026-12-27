@@ -53,11 +53,15 @@ accounts-add-account = Adaugă un cont
 accounts-card-google = Gmail și Google Workspace. Conectare pe pagina Google.
 accounts-card-google-app-password = Gmail, cu o parolă de aplicație din contul Google.
 accounts-card-microsoft = Outlook.com, Hotmail și Microsoft 365. Conectare pe pagina Microsoft.
+accounts-card-proton = Prin Proton Mail Bridge pe acest computer. Necesită un abonament Proton plătit.
 accounts-card-other = Fastmail, iCloud, Zoho sau domeniul propriu. Nimbra găsește serverele.
 accounts-fastmail-title = Fastmail se conectează cu un token API
 accounts-fastmail-body = Creați unul în setările Fastmail, cu acces la Mail și la Email submission, ca Nimbra să poată trimite. Parola rămâne la Fastmail.
 accounts-jmap-title = Acest server are JMAP
 accounts-jmap-body = Conectați-vă cu parola. Dacă furnizorul oferă parole de aplicație sau chei API, merge și una dintre acestea.
+accounts-proton-title = Proton Mail are nevoie de Proton Mail Bridge
+accounts-proton-body = Deschide Bridge și conectează-te la Proton. Apoi copiază parola pe care Bridge o afișează pentru aplicațiile de e-mail. Parola ta Proton rămâne la Proton.
+accounts-proton-get-bridge = Obține Proton Mail Bridge
 accounts-jmap-foreign = Serverul JMAP indicat pentru { $asked } este { $name }, care aparține altei organizații. Poate cineva se dă drept furnizorul dumneavoastră ca să vă afle parola. Continuați cu acest server doar dacă vi l-a dat furnizorul dumneavoastră.
 accounts-make-api-token = Creați un token API
 accounts-google-review-title = Google încă verifică Nimbra
@@ -81,6 +85,7 @@ accounts-manual-setup = Configurați manual
 accounts-email = E-mail
 accounts-password = Parolă
 accounts-app-password = Parolă de aplicație
+accounts-proton-password = Parola Bridge
 accounts-api-token = Token API
 accounts-user-name = Nume de utilizator
 accounts-jmap-server = Server JMAP
@@ -93,6 +98,7 @@ accounts-password-hint = Parolă sau parolă de aplicație
 accounts-username-hint = De obicei, adresa dvs.
 # The Gmail form’s app password field.
 accounts-app-password-hint = 16 litere de la Google
+accounts-proton-password-hint = Cea din Bridge, nu cea Proton
 accounts-token-hint = Lipiți tokenul aici
 accounts-secret-hint = Parolă, parolă de aplicație sau cheie API
 accounts-back = Înapoi
@@ -121,6 +127,11 @@ accounts-kept-password = Păstrată în { $os ->
         [windows] Managerul de acreditări Windows
        *[linux] inelul de chei de autentificare
     }. Conectarea în doi pași cere o parolă de aplicație.
+accounts-proton-kept = Păstrată în { $os ->
+        [macos] portcheiul Mac-ului
+        [windows] Managerul de acreditări Windows
+       *[linux] inelul de chei de autentificare
+    }.
 
 ## What went wrong while adding an account.
 
@@ -128,6 +139,10 @@ accounts-servers-not-found = Nimbra nu a găsit serverele acestui cont. Verifica
 accounts-whole-address = Scrieți adresa de e-mail completă.
 accounts-paste-token = Lipiți tokenul API.
 accounts-type-password = Scrieți parola contului.
+accounts-proton-type-password = Scrie parola pe care Bridge o afișează pentru această adresă.
+accounts-proton-refused = Bridge nu a acceptat această parolă. Copiaz-o pe cea afișată pentru această adresă, nu parola ta Proton.
+accounts-proton-not-reached = Nimbra nu a putut contacta Proton Mail Bridge. Deschide-l, apoi verifică dacă porturile de mai sus sunt cele afișate de el.
+accounts-proton-local = Proton Mail Bridge rulează pe acest computer: folosește 127.0.0.1 pentru ambele servere.
 accounts-smtp-login-missing = Scrieți numele de utilizator și parola serverului de trimitere.
 accounts-smtp-login-refused = Serverul de trimitere (SMTP) nu a acceptat numele său de utilizator și parola sa.
 # { $provider } is a provider’s name, such as Yahoo.

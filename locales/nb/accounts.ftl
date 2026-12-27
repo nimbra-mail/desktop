@@ -53,11 +53,15 @@ accounts-add-account = Legg til konto
 accounts-card-google = Gmail og Google Workspace. Logg på på Googles side.
 accounts-card-google-app-password = Gmail, med et app-passord fra Google-kontoen din.
 accounts-card-microsoft = Outlook.com, Hotmail og Microsoft 365. Logg på på Microsofts side.
+accounts-card-proton = Via Proton Mail Bridge på denne datamaskinen. Krever et betalt Proton-abonnement.
 accounts-card-other = Fastmail, iCloud, Zoho eller ditt eget domene. Nimbra finner tjenerne.
 accounts-fastmail-title = Fastmail logger på med et API-token
 accounts-fastmail-body = Lag et i innstillingene i Fastmail med tilgang til Mail, og til Email submission så Nimbra kan sende. Passordet ditt blir hos Fastmail.
 accounts-jmap-title = Denne tjeneren har JMAP
 accounts-jmap-body = Logg på med passordet ditt. Der leverandøren lager app-passord eller API-nøkler, fungerer et av dem også.
+accounts-proton-title = Proton Mail trenger Proton Mail Bridge
+accounts-proton-body = Åpne Bridge og logg på Proton. Kopier deretter passordet Bridge viser for e-postapper. Proton-passordet ditt blir hos Proton.
+accounts-proton-get-bridge = Hent Proton Mail Bridge
 accounts-jmap-foreign = JMAP-tjeneren som er oppgitt for { $asked }, er { $name }, som tilhører en annen organisasjon. Noen kan utgi seg for å være leverandøren din for å få passordet ditt. Fortsett med den tjeneren bare hvis leverandøren din har gitt deg den.
 accounts-make-api-token = Lag et API-token
 accounts-google-review-title = Google vurderer fortsatt Nimbra
@@ -81,6 +85,7 @@ accounts-manual-setup = Sett opp manuelt
 accounts-email = E-post
 accounts-password = Passord
 accounts-app-password = App-passord
+accounts-proton-password = Bridge-passord
 accounts-api-token = API-token
 accounts-user-name = Brukernavn
 accounts-jmap-server = JMAP-tjener
@@ -93,6 +98,7 @@ accounts-password-hint = Passord eller app-passord
 accounts-username-hint = Vanligvis adressen din
 # The Gmail form’s app password field.
 accounts-app-password-hint = 16 bokstaver fra Google
+accounts-proton-password-hint = Det fra Bridge, ikke fra Proton
 accounts-token-hint = Lim inn tokenet her
 accounts-secret-hint = Passord, app-passord eller API-nøkkel
 accounts-back = Tilbake
@@ -121,6 +127,11 @@ accounts-kept-password = Lagres i { $os ->
         [windows] Legitimasjonsbehandling i Windows
        *[linux] påloggingsnøkkelringen
     }. Totrinnspålogging krever et app-passord.
+accounts-proton-kept = Lagres i { $os ->
+        [macos] nøkkelringen på Macen
+        [windows] Legitimasjonsbehandling i Windows
+       *[linux] påloggingsnøkkelringen
+    }.
 
 ## What went wrong while adding an account.
 
@@ -128,6 +139,10 @@ accounts-servers-not-found = Nimbra fant ikke tjenerne til denne kontoen. Sjekk 
 accounts-whole-address = Skriv inn hele e-postadressen din.
 accounts-paste-token = Lim inn API-tokenet.
 accounts-type-password = Skriv inn passordet til kontoen.
+accounts-proton-type-password = Skriv inn passordet Bridge viser for denne adressen.
+accounts-proton-refused = Bridge godtok ikke passordet. Kopier det som vises for denne adressen, ikke Proton-passordet ditt.
+accounts-proton-not-reached = Nimbra fikk ikke kontakt med Proton Mail Bridge. Åpne Bridge og sjekk at portene over er de som vises der.
+accounts-proton-local = Proton Mail Bridge kjører på denne datamaskinen: Bruk 127.0.0.1 for begge serverne.
 accounts-smtp-login-missing = Skriv inn brukernavnet og passordet til den utgående tjeneren.
 accounts-smtp-login-refused = Den utgående tjeneren (SMTP) godtok ikke brukernavnet og passordet sitt.
 # { $provider } is a provider’s name, such as Yahoo.

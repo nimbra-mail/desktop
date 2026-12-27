@@ -53,11 +53,15 @@ accounts-add-account = Добавить аккаунт
 accounts-card-google = Gmail и Google Workspace. Вход на странице Google.
 accounts-card-google-app-password = Gmail с паролем приложения из аккаунта Google.
 accounts-card-microsoft = Outlook.com, Hotmail и Microsoft 365. Вход на странице Microsoft.
+accounts-card-proton = Через Proton Mail Bridge на этом компьютере. Нужен платный тариф Proton.
 accounts-card-other = Fastmail, iCloud, Zoho или ваш собственный домен. Nimbra сама найдёт серверы.
 accounts-fastmail-title = Fastmail входит по API-токену
 accounts-fastmail-body = Создайте токен в настройках Fastmail с доступом к Mail и к Email submission, чтобы Nimbra могла отправлять письма. Ваш пароль остаётся у Fastmail.
 accounts-jmap-title = Этот сервер поддерживает JMAP
 accounts-jmap-body = Войдите с паролем. Если ваш провайдер выдаёт пароли приложений или API-ключи, подойдут и они.
+accounts-proton-title = Для Proton Mail нужен Proton Mail Bridge
+accounts-proton-body = Откройте Bridge и войдите в нём в Proton. Затем скопируйте пароль, который Bridge показывает для почтовых приложений. Ваш пароль Proton остаётся у Proton.
+accounts-proton-get-bridge = Скачать Proton Mail Bridge
 accounts-jmap-foreign = Сервер JMAP, указанный для { $asked }: { $name }. Он принадлежит другой организации. Возможно, кто-то выдаёт себя за вашего провайдера, чтобы получить ваш пароль. Продолжайте с этим сервером, только если его вам дал провайдер.
 accounts-make-api-token = Создать API-токен
 accounts-google-review-title = Google ещё проверяет Nimbra
@@ -81,6 +85,7 @@ accounts-manual-setup = Настроить вручную
 accounts-email = Эл. почта
 accounts-password = Пароль
 accounts-app-password = Пароль приложения
+accounts-proton-password = Пароль Bridge
 accounts-api-token = API-токен
 accounts-user-name = Имя пользователя
 accounts-jmap-server = Сервер JMAP
@@ -93,6 +98,7 @@ accounts-password-hint = Пароль или пароль приложения
 accounts-username-hint = Обычно ваш адрес
 # The Gmail form’s app password field.
 accounts-app-password-hint = 16 букв от Google
+accounts-proton-password-hint = Пароль из Bridge, не от Proton
 accounts-token-hint = Вставьте токен сюда
 accounts-secret-hint = Пароль, пароль приложения или API-ключ
 accounts-back = Назад
@@ -121,6 +127,11 @@ accounts-kept-password = Хранится { $os ->
         [windows] в диспетчере учетных данных Windows
        *[linux] в вашей связке ключей входа
     }. Для двухэтапного входа нужен пароль приложения.
+accounts-proton-kept = Хранится { $os ->
+        [macos] в связке ключей на вашем Mac
+        [windows] в диспетчере учетных данных Windows
+       *[linux] в вашей связке ключей входа
+    }.
 
 ## What went wrong while adding an account.
 
@@ -128,6 +139,10 @@ accounts-servers-not-found = Nimbra не удалось найти сервер�
 accounts-whole-address = Введите адрес электронной почты полностью.
 accounts-paste-token = Вставьте API-токен.
 accounts-type-password = Введите пароль аккаунта.
+accounts-proton-type-password = Введите пароль, который Bridge показывает для этого адреса.
+accounts-proton-refused = Bridge не принял этот пароль. Скопируйте тот, который он показывает для этого адреса, а не пароль Proton.
+accounts-proton-not-reached = Nimbra не удалось подключиться к Proton Mail Bridge. Откройте его и проверьте, что порты выше совпадают с теми, что он показывает.
+accounts-proton-local = Proton Mail Bridge работает на этом компьютере: укажите 127.0.0.1 для обоих серверов.
 accounts-smtp-login-missing = Введите имя пользователя и пароль сервера исходящей почты.
 accounts-smtp-login-refused = Сервер исходящей почты (SMTP) не принял свои имя пользователя и пароль.
 # { $provider } is a provider’s name, such as Yahoo.

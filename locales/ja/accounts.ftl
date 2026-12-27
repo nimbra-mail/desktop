@@ -53,11 +53,15 @@ accounts-add-account = アカウントを追加
 accounts-card-google = GmailとGoogle Workspace。Googleのページでサインインします。
 accounts-card-google-app-password = Googleアカウントのアプリパスワードを使うGmail。
 accounts-card-microsoft = Outlook.com、HotmailとMicrosoft 365。Microsoftのページでサインインします。
+accounts-card-proton = このコンピュータのProton Mail Bridgeを使います。Protonの有料プランが必要です。
 accounts-card-other = Fastmail、iCloud、Zoho、独自ドメイン。サーバーはNimbraが探します。
 accounts-fastmail-title = FastmailはAPIトークンでサインインします
 accounts-fastmail-body = Fastmailの設定で、メールへのアクセスと、Nimbraが送信できるようメール送信へのアクセスを付けてトークンを作成してください。パスワードはFastmailの外に出ません。
 accounts-jmap-title = このサーバーはJMAPに対応しています
 accounts-jmap-body = パスワードでサインインしてください。プロバイダがアプリパスワードやAPIキーを発行している場合は、それも使えます。
+accounts-proton-title = Proton MailにはProton Mail Bridgeが必要です
+accounts-proton-body = Bridgeを開いてProtonにサインインし、Bridgeがメールアプリ用に表示するパスワードをコピーしてください。Protonのパスワードが渡されることはありません。
+accounts-proton-get-bridge = Proton Mail Bridgeを入手
 accounts-jmap-foreign = { $asked } のJMAPサーバーとして示されているのは、別の組織の { $name } です。誰かがプロバイダーになりすましてパスワードを得ようとしているおそれがあります。プロバイダーから伝えられたサーバーである場合にのみ、そのサーバーで続けてください。
 accounts-make-api-token = APIトークンを作成
 accounts-google-review-title = GoogleはまだNimbraを審査中です
@@ -81,6 +85,7 @@ accounts-manual-setup = 手動で設定
 accounts-email = メール
 accounts-password = パスワード
 accounts-app-password = アプリパスワード
+accounts-proton-password = Bridgeのパスワード
 accounts-api-token = APIトークン
 accounts-user-name = ユーザ名
 accounts-jmap-server = JMAPサーバー
@@ -93,6 +98,7 @@ accounts-password-hint = パスワードまたはアプリパスワード
 accounts-username-hint = 通常はメールアドレス
 # The Gmail form’s app password field.
 accounts-app-password-hint = Googleが発行する16文字
+accounts-proton-password-hint = ProtonではなくBridgeのパスワード
 accounts-token-hint = ここにトークンをペースト
 accounts-secret-hint = パスワード、アプリパスワード、APIキー
 accounts-back = 戻る
@@ -121,6 +127,11 @@ accounts-kept-password = { $os ->
         [windows] Windows資格情報マネージャー
        *[linux] ログインキーリング
     }に保存されます。2段階認証を使う場合は、アプリパスワードが必要です。
+accounts-proton-kept = { $os ->
+        [macos] Macのキーチェーン
+        [windows] Windows資格情報マネージャー
+       *[linux] ログインキーリング
+    }に保存されます。
 
 ## What went wrong while adding an account.
 
@@ -128,6 +139,10 @@ accounts-servers-not-found = このアカウントのサーバーが見つかり
 accounts-whole-address = メールアドレス全体を入力してください。
 accounts-paste-token = APIトークンをペーストしてください。
 accounts-type-password = アカウントのパスワードを入力してください。
+accounts-proton-type-password = Bridgeがこのアドレスに表示するパスワードを入力してください。
+accounts-proton-refused = Bridgeがこのパスワードを受け付けませんでした。Protonのパスワードではなく、Bridgeがこのアドレスに表示するものをコピーしてください。
+accounts-proton-not-reached = Proton Mail Bridgeに接続できませんでした。Bridgeを開き、上のポートがBridgeの表示と同じか確認してください。
+accounts-proton-local = Proton Mail Bridgeはこのコンピュータで動作します。両方のサーバーに127.0.0.1を使ってください。
 accounts-smtp-login-missing = 送信サーバーのユーザ名とパスワードを入力してください。
 accounts-smtp-login-refused = 送信（SMTP）サーバーがそのユーザ名とパスワードを受け付けませんでした。
 # { $provider } is a provider’s name, such as Yahoo.

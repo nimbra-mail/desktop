@@ -53,11 +53,15 @@ accounts-add-account = Lisää tili
 accounts-card-google = Gmail ja Google Workspace. Kirjaudu Googlen sivulla.
 accounts-card-google-app-password = Gmail Google-tilisi sovellussalasanalla.
 accounts-card-microsoft = Outlook.com, Hotmail ja Microsoft 365. Kirjaudu Microsoftin sivulla.
+accounts-card-proton = Proton Mail Bridgen kautta tällä tietokoneella. Vaatii maksullisen Proton-tilauksen.
 accounts-card-other = Fastmail, iCloud, Zoho tai oma verkkotunnuksesi. Nimbra löytää palvelimet.
 accounts-fastmail-title = Fastmail kirjautuu API-tunnuksella
 accounts-fastmail-body = Luo sellainen Fastmailin asetuksissa ja anna sille pääsy kohtiin Mail ja Email submission, jotta Nimbra voi lähettää viestejä. Salasanasi pysyy Fastmaililla.
 accounts-jmap-title = Tällä palvelimella on JMAP
 accounts-jmap-body = Kirjaudu salasanallasi. Jos palveluntarjoajasi tarjoaa sovellussalasanoja tai API-avaimia, myös ne toimivat.
+accounts-proton-title = Proton Mail tarvitsee Proton Mail Bridgen
+accounts-proton-body = Avaa Bridge ja kirjaudu siinä Protoniin. Kopioi sitten salasana, jonka Bridge näyttää sähköpostisovelluksille. Proton-salasanasi pysyy Protonilla.
+accounts-proton-get-bridge = Hanki Proton Mail Bridge
 accounts-jmap-foreign = Osoitteelle { $asked } ilmoitettu JMAP-palvelin on { $name }, joka kuuluu toiselle organisaatiolle. Joku saattaa esiintyä palveluntarjoajanasi saadakseen salasanasi. Jatka sillä palvelimella vain, jos palveluntarjoajasi on antanut sen sinulle.
 accounts-make-api-token = Luo API-tunnus
 accounts-google-review-title = Google tarkistaa vielä Nimbraa
@@ -81,6 +85,7 @@ accounts-manual-setup = Määritä käsin
 accounts-email = Sähköposti
 accounts-password = Salasana
 accounts-app-password = Sovellussalasana
+accounts-proton-password = Bridge-salasana
 accounts-api-token = API-tunnus
 accounts-user-name = Käyttäjänimi
 accounts-jmap-server = JMAP-palvelin
@@ -93,6 +98,7 @@ accounts-password-hint = Salasana tai sovellussalasana
 accounts-username-hint = Yleensä osoitteesi
 # The Gmail form’s app password field.
 accounts-app-password-hint = 16 kirjainta Googlelta
+accounts-proton-password-hint = Bridgen salasana, ei Protonin
 accounts-token-hint = Liitä tunnus tähän
 accounts-secret-hint = Salasana, sovellussalasana tai API-avain
 accounts-back = Takaisin
@@ -121,6 +127,11 @@ accounts-kept-password = Tallessa { $os ->
         [windows] Windowsin Tunnistetietojen hallinnassa
        *[linux] kirjautumisavainnipussasi
     }. Kaksivaiheinen kirjautuminen vaatii sovellussalasanan.
+accounts-proton-kept = Tallessa { $os ->
+        [macos] Macisi Avainnipussa
+        [windows] Windowsin Tunnistetietojen hallinnassa
+       *[linux] kirjautumisavainnipussasi
+    }.
 
 ## What went wrong while adding an account.
 
@@ -128,6 +139,10 @@ accounts-servers-not-found = Nimbra ei löytänyt tämän tilin palvelimia. Tark
 accounts-whole-address = Kirjoita koko sähköpostiosoitteesi.
 accounts-paste-token = Liitä API-tunnus.
 accounts-type-password = Kirjoita tilin salasana.
+accounts-proton-type-password = Kirjoita salasana, jonka Bridge näyttää tälle osoitteelle.
+accounts-proton-refused = Bridge ei hyväksynyt salasanaa. Kopioi se, jonka Bridge näyttää tälle osoitteelle, älä Proton-salasanaasi.
+accounts-proton-not-reached = Nimbra ei saanut yhteyttä Proton Mail Bridgeen. Avaa se ja tarkista, että yllä olevat portit ovat samat kuin Bridgessä.
+accounts-proton-local = Proton Mail Bridge toimii tällä tietokoneella: käytä molemmille palvelimille osoitetta 127.0.0.1.
 accounts-smtp-login-missing = Kirjoita lähtevän postin palvelimen käyttäjänimi ja salasana.
 accounts-smtp-login-refused = Lähtevän postin (SMTP) palvelin ei hyväksynyt käyttäjänimeään ja salasanaansa.
 # { $provider } is a provider’s name, such as Yahoo.

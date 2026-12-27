@@ -3509,15 +3509,19 @@ impl Nimbra {
             })
             .detach();
         }
-        // NIMBRA_SCREEN=account (and account-servers, with the server fields) opens the
-        // Add account sheet (screenshots).
-        if screen == "account" || screen == "account-servers" {
+        // NIMBRA_SCREEN=account (and account-servers, with the server fields, or
+        // account-proton, on Proton Mail's form) opens the Add account sheet (screenshots).
+        if ["account", "account-servers", "account-proton"].contains(&screen.as_str()) {
             let servers = screen == "account-servers";
+            let proton = screen == "account-proton";
             cx.spawn(async move |this, cx| {
                 this.update(cx, |this, cx| {
                     this.open_account_sheet(None, cx);
                     if servers {
                         this.show_account_servers(cx);
+                    }
+                    if proton {
+                        this.show_account_proton(cx);
                     }
                 })
                 .ok();

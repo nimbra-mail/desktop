@@ -53,11 +53,15 @@ accounts-add-account = Adicionar conta
 accounts-card-google = Gmail e Google Workspace. Inicie sessão na página da Google.
 accounts-card-google-app-password = Gmail, com uma palavra-passe de app da Conta Google.
 accounts-card-microsoft = Outlook.com, Hotmail e Microsoft 365. Inicie sessão na página da Microsoft.
+accounts-card-proton = Com o Proton Mail Bridge neste computador. Requer um plano pago do Proton.
 accounts-card-other = Fastmail, iCloud, Zoho ou um domínio próprio. O Nimbra encontra os servidores.
 accounts-fastmail-title = O Fastmail inicia sessão com um token de API
 accounts-fastmail-body = Crie um nas definições do Fastmail com acesso a Mail e a Email submission, para o Nimbra poder enviar. A palavra-passe fica no Fastmail.
 accounts-jmap-title = Este servidor tem JMAP
 accounts-jmap-body = Inicie sessão com a palavra-passe. Se o fornecedor criar palavras-passe de app ou chaves de API, também funcionam.
+accounts-proton-title = O Proton Mail precisa do Proton Mail Bridge
+accounts-proton-body = Abra o Bridge e inicie sessão no Proton. Depois copie a palavra-passe que o Bridge mostra para apps de e-mail. A sua palavra-passe do Proton fica no Proton.
+accounts-proton-get-bridge = Obter o Proton Mail Bridge
 accounts-jmap-foreign = O servidor JMAP indicado para { $asked } é { $name }, que pertence a outra organização. Alguém pode estar a fazer-se passar pelo seu fornecedor para obter a sua palavra-passe. Continue com esse servidor apenas se o seu fornecedor lho tiver indicado.
 accounts-make-api-token = Criar um token de API
 accounts-google-review-title = A Google ainda está a rever o Nimbra
@@ -81,6 +85,7 @@ accounts-manual-setup = Configurar manualmente
 accounts-email = E-mail
 accounts-password = Palavra-passe
 accounts-app-password = Palavra-passe de app
+accounts-proton-password = Palavra-passe do Bridge
 accounts-api-token = Token de API
 accounts-user-name = Nome de utilizador
 accounts-jmap-server = Servidor JMAP
@@ -93,6 +98,7 @@ accounts-password-hint = Palavra-passe ou palavra-passe de app
 accounts-username-hint = Normalmente, o endereço
 # The Gmail form’s app password field.
 accounts-app-password-hint = 16 letras da Google
+accounts-proton-password-hint = A do Bridge, não a do Proton
 accounts-token-hint = Cole o token aqui
 accounts-secret-hint = Palavra-passe, de app ou chave de API
 accounts-back = Voltar
@@ -121,6 +127,11 @@ accounts-kept-password = Guardada { $os ->
         [windows] no Gestor de Credenciais do Windows
        *[linux] no porta-chaves de sessão
     }. A verificação em dois passos requer uma palavra-passe de app.
+accounts-proton-kept = Guardada { $os ->
+        [macos] no Porta-chaves do Mac
+        [windows] no Gestor de Credenciais do Windows
+       *[linux] no porta-chaves de sessão
+    }.
 
 ## What went wrong while adding an account.
 
@@ -128,6 +139,10 @@ accounts-servers-not-found = O Nimbra não encontrou os servidores desta conta. 
 accounts-whole-address = Escreva o endereço de e-mail completo.
 accounts-paste-token = Cole o token de API.
 accounts-type-password = Escreva a palavra-passe da conta.
+accounts-proton-type-password = Escreva a palavra-passe que o Bridge mostra para este endereço.
+accounts-proton-refused = O Bridge não aceitou esta palavra-passe. Copie a que ele mostra para este endereço, não a sua palavra-passe do Proton.
+accounts-proton-not-reached = O Nimbra não conseguiu contactar o Proton Mail Bridge. Abra-o e verifique se as portas acima são as que ele mostra.
+accounts-proton-local = O Proton Mail Bridge corre neste computador: use 127.0.0.1 nos dois servidores.
 accounts-smtp-login-missing = Escreva o nome de utilizador e a palavra-passe do servidor de saída.
 accounts-smtp-login-refused = O servidor de saída (SMTP) não aceitou o seu nome de utilizador e a sua palavra-passe.
 # { $provider } is a provider’s name, such as Yahoo.

@@ -53,11 +53,15 @@ accounts-add-account = 添加账户
 accounts-card-google = Gmail 和 Google Workspace。在 Google 的页面上登录。
 accounts-card-google-app-password = Gmail，使用 Google 账号中的 App 密码。
 accounts-card-microsoft = Outlook.com、Hotmail 和 Microsoft 365。在 Microsoft 的页面上登录。
+accounts-card-proton = 通过此电脑上的 Proton Mail Bridge。需要 Proton 付费方案。
 accounts-card-other = Fastmail、iCloud、Zoho 或你自己的域名。Nimbra 会自动查找服务器。
 accounts-fastmail-title = Fastmail 使用 API 令牌登录
 accounts-fastmail-body = 在 Fastmail 的设置中创建一个令牌，授予“邮件”权限，以及“邮件提交”权限以便 Nimbra 发送邮件。你的密码只留在 Fastmail。
 accounts-jmap-title = 此服务器支持 JMAP
 accounts-jmap-body = 使用你的密码登录。如果你的服务商提供 App 密码或 API 密钥，也可以使用。
+accounts-proton-title = Proton Mail 需要 Proton Mail Bridge
+accounts-proton-body = 打开 Bridge 并在其中登录 Proton，然后复制 Bridge 为邮件应用显示的密码。你的 Proton 密码只留在 Proton。
+accounts-proton-get-bridge = 获取 Proton Mail Bridge
 accounts-jmap-foreign = { $asked } 所列的 JMAP 服务器是 { $name }，它属于另一个组织。可能有人冒充你的服务提供商来获取你的密码。只有在服务提供商告诉过你这个服务器时，才用它继续。
 accounts-make-api-token = 创建 API 令牌
 accounts-google-review-title = Google 仍在审核 Nimbra
@@ -81,6 +85,7 @@ accounts-manual-setup = 手动设置
 accounts-email = 电子邮件
 accounts-password = 密码
 accounts-app-password = App 密码
+accounts-proton-password = Bridge 密码
 accounts-api-token = API 令牌
 accounts-user-name = 用户名
 accounts-jmap-server = JMAP 服务器
@@ -93,6 +98,7 @@ accounts-password-hint = 密码或 App 密码
 accounts-username-hint = 通常是你的邮件地址
 # The Gmail form’s app password field.
 accounts-app-password-hint = Google 提供的 16 个字母
+accounts-proton-password-hint = Bridge 显示的密码，不是 Proton 密码
 accounts-token-hint = 在此粘贴令牌
 accounts-secret-hint = 密码、App 密码或 API 密钥
 accounts-back = 返回
@@ -121,6 +127,11 @@ accounts-kept-password = 存储在{ $os ->
         [windows] Windows 凭据管理器
        *[linux]你的登录密钥环
     }中。两步登录需要 App 密码。
+accounts-proton-kept = 存储在{ $os ->
+        [macos]你的 Mac 钥匙串
+        [windows] Windows 凭据管理器
+       *[linux]你的登录密钥环
+    }中。
 
 ## What went wrong while adding an account.
 
@@ -128,6 +139,10 @@ accounts-servers-not-found = Nimbra 找不到此账户的服务器。请检查�
 accounts-whole-address = 请输入完整的电子邮件地址。
 accounts-paste-token = 请粘贴 API 令牌。
 accounts-type-password = 请输入账户的密码。
+accounts-proton-type-password = 请输入 Bridge 为此地址显示的密码。
+accounts-proton-refused = Bridge 未接受此密码。请复制它为此地址显示的密码，而不是你的 Proton 密码。
+accounts-proton-not-reached = Nimbra 无法连接 Proton Mail Bridge。请打开它，然后检查上方的端口是否与它显示的一致。
+accounts-proton-local = Proton Mail Bridge 在这台电脑上运行：两个服务器都请使用 127.0.0.1。
 accounts-smtp-login-missing = 请输入发件服务器的用户名和密码。
 accounts-smtp-login-refused = 发件（SMTP）服务器不接受它的用户名和密码。
 # { $provider } is a provider’s name, such as Yahoo.
