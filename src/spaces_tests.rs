@@ -4,7 +4,7 @@
 //! deleting one.
 
 use super::app_tests::{
-    OneApp, launched_after, left_on_all_inboxes, open_the_top, rows, server_with, wait,
+    OneApp, downloaded, launched_after, left_on_all_inboxes, open_the_top, rows, server_with, wait,
 };
 use super::*;
 use nimbra_core::testing::Fake;
@@ -1179,11 +1179,13 @@ fn reading_a_spaces_unread_anywhere_puts_its_dot_out() {
     checked(&nimbra, cx);
     assert_eq!(unread_of(&nimbra, cx, &home), 1);
     // Read on another device.
+    downloaded(&nimbra, cx);
     servers[2].add(Fake::thread("h1", &["INBOX"], 1_000));
     servers[2].changes.lock().unwrap().threads = vec!["h1".to_string()];
     checked(&nimbra, cx);
     assert_eq!(unread_of(&nimbra, cx, &home), 0);
     // Unread again, then read in the Space itself.
+    downloaded(&nimbra, cx);
     servers[2].add(Fake::thread("h1", &["INBOX", "UNREAD"], 1_000));
     servers[2].changes.lock().unwrap().threads = vec!["h1".to_string()];
     checked(&nimbra, cx);

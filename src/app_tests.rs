@@ -718,6 +718,25 @@ pub(super) fn wait(cx: &mut gpui::VisualTestContext, time: Duration) {
     cx.run_until_parked();
 }
 
+/// Waits until no account's older mail is being downloaded. A test calls it before it says
+/// that mail changed (`Fake::changes`): a download reads the change feed too before it ends
+/// (`Backfill::start_eager`), and the server in memory tells each change only once, so the
+/// app's own check would miss it. Mail that came starts another download: call it each time.
+pub(super) fn downloaded(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) {
+    // The downloads run on threads of their own, by the real clock.
+    let started = std::time::Instant::now();
+    loop {
+        cx.run_until_parked();
+        if nimbra.read_with(cx, |n, _| {
+            n.fills_starting.is_empty() && n.fills.values().all(|f| !f.progress().running)
+        }) {
+            return;
+        }
+        assert!(started.elapsed() < Duration::from_secs(30), "they end");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
 /// How long a sent message can be taken back (Settings › Composing).
 pub(super) fn undo_time(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Duration {
     nimbra.read_with(cx, |nimbra, _| {
@@ -1565,6 +1584,7 @@ fn all_inboxes_entered_after_an_account_is_turned_on_lists_its_new_mail() {
         listed
     };
     assert_eq!(all_inboxes(&nimbra, cx), ["h", "p", "w"]);
+    downloaded(&nimbra, cx);
     nimbra.update(cx, |nimbra, cx| nimbra.turn_account_off(ids[2].clone(), cx));
     cx.run_until_parked();
     assert_eq!(all_inboxes(&nimbra, cx), ["h", "w"]);
@@ -2369,6 +2389,7 @@ fn with_conversations_off_a_message_snoozes_and_wakes_with_its_conversation() {
     });
     cx.run_until_parked();
     // The server's change feed says what the wake changed, at the next check.
+    downloaded(&nimbra, cx);
     fake.changes.lock().unwrap().threads = vec!["t".to_string()];
     nimbra.update(cx, |nimbra, cx| nimbra.refresh(cx));
     cx.run_until_parked();
@@ -2445,6 +2466,7 @@ fn with_conversations_off_a_kept_inbox_follows_the_change_feed_instead_of_listin
         "not listed again from the server"
     );
     // Told of, its conversation's messages are read again, and the new one is listed.
+    downloaded(&nimbra, cx);
     fake.changes.lock().unwrap().threads = vec!["t".to_string()];
     nimbra.update(cx, |nimbra, cx| nimbra.refresh(cx));
     cx.run_until_parked();
@@ -2919,6 +2941,7 @@ fn a_slow_offline_queue_does_not_hold_up_other_inboxes() {
         nimbra.read_with(cx, |n, _| n.notify_feeds.contains_key(&ids[2])),
         "the other inbox must be checked before the writer is released"
     );
+    downloaded(&nimbra, cx);
     servers[2].add(Fake::thread("c2", &["INBOX", "UNREAD"], 2000));
     {
         let mut changes = servers[2].changes.lock().unwrap();
@@ -5500,6 +5523,7 @@ fn an_inbox_saved_unchanged_is_not_written_again() {
     cx.run_until_parked();
     assert!(!saved(), "nothing changed: not written again");
     // New mail: written.
+    downloaded(&nimbra, cx);
     fake.add(Fake::thread("t3", &["INBOX"], now));
     fake.changes.lock().unwrap().threads = vec!["t3".to_string()];
     nimbra.update(cx, |n, cx| n.refresh(cx));
@@ -5855,6 +5879,7 @@ fn an_imap_account_files_its_kept_copies_after_a_check_and_when_sent_opens() {
     assert!(sent(cx).is_empty());
     // One is filed now (the server's change feed tells of it): Sent, on screen, is listed
     // again and shows it.
+    downloaded(&nimbra, cx);
     fake.add(Fake::thread("t1", &["SENT"], 1_000));
     fake.changes.lock().unwrap().threads = vec!["t1".to_string()];
     *filing.1.filed.lock().unwrap() = Some(mail::SentCopy::Confirmed);
