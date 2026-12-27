@@ -1,5 +1,5 @@
 //! The views Nimbra shows in the conversation itself, in assistants' apps that take them (MCP
-//! Apps, `ui://`): the pile and a draft. Each is one page with nothing from the network,
+//! Apps, `ui://`): emails and a draft. Each is one page with nothing from the network,
 //! made of its own part and of what they share (`view.css`, `view.js`). A view has no rights
 //! of its own: it calls the same tools as the assistant, at the same levels.
 
@@ -15,10 +15,10 @@ use serde_json::json;
 /// The type that tells an assistant's app a page is a view.
 const TYPE: &str = "text/html;profile=mcp-app";
 
-pub(super) const PILE: &str = "ui://nimbra/pile.html";
+pub(super) const MAIL: &str = "ui://nimbra/mail.html";
 pub(super) const DRAFT: &str = "ui://nimbra/draft.html";
 
-static PILE_PAGE: LazyLock<String> = LazyLock::new(|| whole(include_str!("pile.html")));
+static MAIL_PAGE: LazyLock<String> = LazyLock::new(|| whole(include_str!("mail.html")));
 static DRAFT_PAGE: LazyLock<String> = LazyLock::new(|| whole(include_str!("draft.html")));
 
 /// A view's page with what the views share put in.
@@ -29,7 +29,7 @@ fn whole(page: &str) -> String {
 
 fn page(uri: &str) -> Option<&'static str> {
     match uri {
-        PILE => Some(&PILE_PAGE),
+        MAIL => Some(&MAIL_PAGE),
         DRAFT => Some(&DRAFT_PAGE),
         _ => None,
     }
@@ -52,7 +52,7 @@ pub(super) fn for_views() -> MetaObject {
 }
 
 pub(super) fn list() -> ListResourcesResult {
-    let views = [(PILE, "Nimbra pile"), (DRAFT, "Nimbra draft")];
+    let views = [(MAIL, "Nimbra mail"), (DRAFT, "Nimbra draft")];
     ListResourcesResult::with_all_items(
         views
             .map(|(uri, name)| {
@@ -92,11 +92,9 @@ mod tests {
 
     #[test]
     fn views_take_nothing_from_the_network() {
-        for uri in [PILE, DRAFT] {
+        for uri in [MAIL, DRAFT] {
             let page = page(uri).unwrap();
             assert!(!page.contains("/*VIEW."), "{uri} is whole");
-            // The pile's own gradient is in it.
-            let page = page.replace("url(#g)", "");
             for outside in ["http://", "https://", "src=\"", "@import", "url("] {
                 assert!(!page.contains(outside), "{outside} in {uri}");
             }

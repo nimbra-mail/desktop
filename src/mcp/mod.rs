@@ -23,9 +23,9 @@ mod filters;
 pub mod local;
 mod notes;
 pub(crate) mod peer;
-pub mod pile;
 pub mod place;
 pub mod relay;
+pub mod show;
 #[cfg(test)]
 mod tests;
 mod views;
@@ -82,6 +82,13 @@ pub struct OpenAsked {
     pub account: String,
     pub draft: mail::Draft,
     pub answer: oneshot::Sender<Result<(), String>>,
+}
+
+/// A file of an email the user opens from the conversation.
+pub struct PreviewAsked {
+    pub account: String,
+    pub name: String,
+    pub bytes: Vec<u8>,
 }
 
 /// A filter an assistant wants made or deleted, for the user to look at in Nimbra. Only a

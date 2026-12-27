@@ -679,13 +679,13 @@ impl Nimbra {
     }
 
     /// An assistant snoozes threads of an account, or cancels their snooze: written down here
-    /// as the user's own are. The server (`mcp::pile`) moves the mail itself.
+    /// as the user's own are. The server (`mcp::show`) moves the mail itself.
     pub(super) fn snooze_for_assistant(
         &mut self,
-        asked: crate::mcp::pile::SnoozeAsked,
+        asked: crate::mcp::show::SnoozeAsked,
         cx: &mut Context<Self>,
     ) {
-        use crate::mcp::pile::SnoozeChange;
+        use crate::mcp::show::SnoozeChange;
         if self.store.is_none() {
             // It would leave the Inbox with nothing to bring it back.
             let _ = asked.answer.send(Err(

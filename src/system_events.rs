@@ -681,6 +681,11 @@ impl Nimbra {
             }
             Event::McpSend(asked) => self.ask_to_send_for_assistant(*asked, cx),
             Event::McpOpenDraft(asked) => self.open_draft_for_assistant(*asked, cx),
+            Event::McpPreview(asked) => {
+                self.preview_file_of(asked.account, asked.name, asked.bytes, cx);
+                // Nimbra may be behind the assistant's window, and the file with it.
+                cx.activate(true);
+            }
             Event::McpFilter(asked) => self.ask_about_filter_for_assistant(*asked, cx),
             Event::McpSnooze(asked) => self.snooze_for_assistant(*asked, cx),
             Event::McpConnected { client, on } => {
@@ -2141,7 +2146,7 @@ mod window_tests {
 
     #[test]
     fn an_assistants_snooze_is_kept_as_the_users_own_until_it_cancels_it() {
-        use crate::mcp::pile::{SnoozeAsked, SnoozeChange};
+        use crate::mcp::show::{SnoozeAsked, SnoozeChange};
         let mut app = gpui::TestAppContext::single();
         let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
         let account = nimbra.read_with(cx, |n, _| n.account_id.clone());

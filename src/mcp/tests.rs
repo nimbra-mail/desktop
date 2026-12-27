@@ -1308,10 +1308,11 @@ async fn assistants_find_files_in_kept_mail_by_kind_sender_and_name() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn the_pile_names_senders_itself_and_a_snooze_leaves_the_inbox_until_cancelled() {
+async fn emails_shown_name_their_senders_themselves_and_a_snooze_leaves_the_inbox_until_cancelled()
+{
     use rmcp::model::{ReadResourceRequestParams, ResourceContents};
     let _serial = super::tests_serial().await;
-    super::pile::TEST_SNOOZED.lock().unwrap().clear();
+    super::show::TEST_SNOOZED.lock().unwrap().clear();
     let work = Fake::new("work@example.com");
     for (at, id) in ["t1", "t2", "t3", "t4"].iter().enumerate() {
         work.add(Fake::thread(id, &["INBOX"], 1_000 + at as i64));
@@ -1350,11 +1351,11 @@ async fn the_pile_names_senders_itself_and_a_snooze_leaves_the_inbox_until_cance
 
     // The tool names its view, and the view is there to read.
     let tools = client.list_all_tools().await.expect("tools/list");
-    let pile = tools
+    let show = tools
         .iter()
-        .find(|t| t.name == "show_pile")
-        .expect("show_pile");
-    let meta = serde_json::to_value(pile.meta.as_ref().expect("_meta")).unwrap();
+        .find(|t| t.name == "show_mail")
+        .expect("show_mail");
+    let meta = serde_json::to_value(show.meta.as_ref().expect("_meta")).unwrap();
     let uri = meta["ui"]["resourceUri"]
         .as_str()
         .expect("its view")
@@ -1374,33 +1375,78 @@ async fn the_pile_names_senders_itself_and_a_snooze_leaves_the_inbox_until_cance
     assert_eq!(mime_type.as_deref(), Some("text/html;profile=mcp-app"));
     assert!(text.contains("ui/initialize"));
 
+    let file = |id: &str| mail::Attachment {
+        message_id: format!("{id}-1"),
+        attachment_id: "a1".into(),
+        name: "invoice.pdf".into(),
+        mime: "application/pdf".into(),
+        size: 4,
+        rfc_message_id: None,
+    };
+    work.files
+        .lock()
+        .unwrap()
+        .insert("t4".into(), vec![file("t4")]);
     let asked = json!({
-        "threads": [
-            {"account": "WORK@example.com", "thread_id": "t1", "why": "Wants\u{202e} a date", "needs_reply": true},
-            {"account": "home@example.com", "thread_id": "h1", "why": "Good to know", "needs_reply": false},
-            {"account": "work@example.com", "thread_id": "gone", "why": "?", "needs_reply": false},
-            {"account": "closed@example.com", "thread_id": "c1", "why": "?", "needs_reply": false},
+        "title": "Your \u{202e}mail\n today", "summary": " ", "language": "fr",
+        "groups": [
+            {"items": [
+                {"account": "WORK@example.com", "thread_id": "t1", "note": "Wants\u{202e} a date", "needs_reply": true},
+                {"account": "work@example.com", "thread_id": "t4", "title": "November", "value": "92.40 €", "file": {"message_id": "t4-1", "attachment_id": "a1"}},
+            ]},
+            {"name": "Good to know", "items": [
+                {"account": "home@example.com", "thread_id": "h1", "file": {"message_id": "h1-1", "attachment_id": "made up"}},
+                {"account": "work@example.com", "thread_id": "gone"},
+            ]},
+            {"name": "Closed", "items": [{"account": "closed@example.com", "thread_id": "c1"}]},
         ],
-        "rest": [{"account": "work@example.com", "thread_ids": ["t1", "t2", "t3"]}],
+        "rest": [
+            {"account": "work@example.com", "thread_ids": ["t1", "t2", "t3"]},
+            {"account": "home@example.com", "thread_ids": ["h1"]},
+        ],
     });
-    let shown = structured(&call(&client, "show_pile", asked.clone()).await);
-    let first = &shown["threads"][0];
+    let shown = structured(&call(&client, "show_mail", asked.clone()).await);
+    assert_eq!(shown["title"], "Your mail today");
+    assert_eq!(shown["summary"], Value::Null);
+    let first = &shown["groups"][0]["items"][0];
     assert_eq!(first["from"], "Sender t1");
     assert_eq!(first["from_address"], "t1@example.com");
-    assert_eq!(first["why"], "Wants a date");
+    assert_eq!(first["note"], "Wants a date");
     assert_eq!(first["can_triage"], true);
-    assert_eq!(shown["threads"][1]["can_triage"], false);
-    // One that isn't there, and one of an account that allows nothing, are left out.
-    assert_eq!(shown["threads"].as_array().unwrap().len(), 2);
-    assert_eq!(shown["errors"].as_array().unwrap().len(), 2);
-    // What has its own row is not archived with the rest.
-    assert_eq!(shown["rest"][0]["thread_ids"], json!(["t2", "t3"]));
+    // The file's name comes from the mail; one made up is not shown.
+    let invoice = &shown["groups"][0]["items"][1];
+    assert_eq!(invoice["file"]["name"], "invoice.pdf");
+    assert_eq!(invoice["value"], "92.40 €");
+    let home_item = &shown["groups"][1]["items"][0];
+    assert_eq!(home_item["file"], Value::Null);
+    assert_eq!(home_item["can_triage"], false);
+    // One that isn't there, and one of an account that allows nothing, are left out, and a
+    // group with nothing left too.
+    assert_eq!(shown["groups"].as_array().unwrap().len(), 2);
+    assert_eq!(shown["groups"][1]["items"].as_array().unwrap().len(), 1);
+    assert_eq!(shown["errors"].as_array().unwrap().len(), 3, "{shown}");
+    // What has its own row is not archived with the rest, nor what can't be.
+    assert_eq!(
+        shown["rest"],
+        json!([{"account": "work@example.com", "thread_ids": ["t2", "t3"]}])
+    );
+    // Nothing found is an answer; nothing of what was named is not.
+    let none = json!({"title": "Invoices", "summary": "None before 2024", "groups": []});
+    let none = structured(&call(&client, "show_mail", none).await);
+    assert_eq!(none["groups"], json!([]));
+    let lost = json!({"title": "Invoices", "groups": [{"items": [{"account": "work@example.com", "thread_id": "gone"}]}]});
+    let lost = call(&client, "show_mail", lost).await;
+    assert_eq!(lost.is_error, Some(true));
+    // Files open at the user's click in a view: this app has none.
+    let open = json!({"account": "work@example.com", "thread_id": "t4", "message_id": "t4-1", "attachment_id": "a1"});
+    let refused = call(&client, "open_file", open).await;
+    assert_eq!(refused.is_error, Some(true));
     let until = shown["snooze_times"][0]["until"]
         .as_str()
         .unwrap()
         .to_string();
 
-    // Out of the inbox and written down; asked again, the pile says so.
+    // Out of the inbox and written down; asked again, the list says so.
     let snoozed = |list: &[(String, String, i64)]| -> Vec<String> {
         list.iter().map(|(a, id, _)| format!("{a}/{id}")).collect()
     };
@@ -1409,23 +1455,23 @@ async fn the_pile_names_senders_itself_and_a_snooze_leaves_the_inbox_until_cance
     assert_eq!(out["changed"], json!(["t1"]));
     assert!(!work.labels_of("t1").contains(&"INBOX".to_string()));
     assert_eq!(
-        snoozed(&super::pile::TEST_SNOOZED.lock().unwrap()),
+        snoozed(&super::show::TEST_SNOOZED.lock().unwrap()),
         ["w/t1"]
     );
-    let shown = structured(&call(&client, "show_pile", asked).await);
-    assert_eq!(shown["threads"][0]["in_inbox"], false);
+    let shown = structured(&call(&client, "show_mail", asked).await);
+    assert_eq!(shown["groups"][0]["items"][0]["in_inbox"], false);
 
     // Cancelled: back, and no longer written down.
     let cancel = json!({"account": "work@example.com", "thread_ids": ["t1"]});
     structured(&call(&client, "snooze_threads", cancel).await);
     assert!(work.labels_of("t1").contains(&"INBOX".to_string()));
-    assert!(super::pile::TEST_SNOOZED.lock().unwrap().is_empty());
+    assert!(super::show::TEST_SNOOZED.lock().unwrap().is_empty());
 
     // One the server keeps in the inbox is not left written down as snoozed.
     work.refused_threads.lock().unwrap().push("t1".into());
     let out = structured(&call(&client, "snooze_threads", snooze.clone()).await);
     assert_eq!(out["changed"], json!([]));
-    assert!(super::pile::TEST_SNOOZED.lock().unwrap().is_empty());
+    assert!(super::show::TEST_SNOOZED.lock().unwrap().is_empty());
 
     // Reading isn't enough to snooze.
     let read_only = json!({"account": "home@example.com", "thread_ids": ["h1"], "until": until});

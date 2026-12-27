@@ -190,6 +190,9 @@ pub struct CreateIn {
     /// carries the forwarded message's files.
     #[serde(default)]
     pub attachments: Option<Vec<FileIn>>,
+    /// The language you and the user speak (fr, en, pt-BR…), for the buttons shown to them.
+    #[serde(default)]
+    pub language: Option<String>,
 }
 
 /// A file to attach: one already in the account's mail (`thread_id`, `message_id` and
@@ -247,6 +250,9 @@ pub struct UpdateIn {
     /// Files to take off the draft, by their names as the draft lists them.
     #[serde(default)]
     pub remove_attachments: Option<Vec<String>>,
+    /// The language you and the user speak (fr, en, pt-BR…), for the buttons shown to them.
+    #[serde(default)]
+    pub language: Option<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -282,6 +288,8 @@ pub struct DraftOut {
     pub attachments: Vec<String>,
     /// The account lets assistants ask the user to send (send_draft).
     pub can_send: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
     pub note: &'static str,
 }
 
@@ -595,8 +603,42 @@ fn draft_out(
             .chain(out.files.iter().map(|f| f.name.clone()))
             .collect(),
         can_send: level >= Level::Send,
+        language: None,
         note,
     }
+}
+
+/// A file of the account's mail and its content.
+pub(super) async fn fetched(
+    linked: &super::Linked,
+    thread_id: &str,
+    message_id: &str,
+    attachment_id: &str,
+) -> Result<(mail::Attachment, Vec<u8>), String> {
+    // Its name, type and size first, from the thread: nothing too large is fetched.
+    let client = linked.client.clone();
+    let thread_id = thread_id.to_string();
+    let messages = blocking(move || client.thread(&thread_id)).await?;
+    let attachment = messages
+        .iter()
+        .flat_map(|m| &m.attachments)
+        .find(|a| a.message_id == message_id && a.attachment_id == attachment_id)
+        .cloned()
+        .ok_or("no such attachment in that thread (list_attachments names them)")?;
+    if attachment.size > MOST_SAVED {
+        return Err(format!(
+            "{} is {} MB, too large for an assistant: the user can open it in Nimbra",
+            attachment.name,
+            attachment.size / (1024 * 1024)
+        ));
+    }
+    let client = linked.client.clone();
+    let (message_id, attachment_id) = (
+        attachment.message_id.clone(),
+        attachment.attachment_id.clone(),
+    );
+    let bytes = blocking(move || client.download(&message_id, &attachment_id)).await?;
+    Ok((attachment, bytes))
 }
 
 #[tool_router(router = write_router, vis = "pub(super)")]
@@ -613,26 +655,13 @@ impl Tools {
         let result = async {
             let linked = self.account(&input.account, Level::Read).await?;
             within_limit(&linked.email, "read", 30)?;
-            // Its name, type and size first, from the thread: nothing too large is fetched.
-            let client = linked.client.clone();
-            let thread_id = input.thread_id.clone();
-            let messages = blocking(move || client.thread(&thread_id)).await?;
-            let attachment = messages
-                .iter()
-                .flat_map(|m| &m.attachments)
-                .find(|a| a.message_id == input.message_id && a.attachment_id == input.attachment_id)
-                .cloned()
-                .ok_or("no such attachment in that thread (list_attachments names them)")?;
-            if attachment.size > MOST_SAVED {
-                return Err(format!(
-                    "{} is {} MB, too large for an assistant: the user can open it in Nimbra",
-                    attachment.name,
-                    attachment.size / (1024 * 1024)
-                ));
-            }
-            let client = linked.client.clone();
-            let (message_id, attachment_id) = (attachment.message_id.clone(), attachment.attachment_id.clone());
-            let bytes = blocking(move || client.download(&message_id, &attachment_id)).await?;
+            let (attachment, bytes) = fetched(
+                &linked,
+                &input.thread_id,
+                &input.message_id,
+                &input.attachment_id,
+            )
+            .await?;
             let described = serde_json::to_string(&attachment_out(&attachment)).unwrap_or_default();
             let size = bytes.len() as u64;
             if is_text(&attachment.mime) && size <= MOST_INLINE_TEXT {
@@ -950,17 +979,20 @@ impl Tools {
             let (client_name, account, id) =
                 (self.client.to_string(), linked.id.clone(), saved.id.clone());
             record(move |a| a.remember_draft(&client_name, &account, &id, None)).await;
-            Ok(Json(draft_out(
-                &linked,
-                (&saved.id, &saved.thread_id),
-                &out,
-                &asked.body,
-                out.html
-                    .as_deref()
-                    .and_then(composing::draft_parts)
-                    .is_some(),
-                draft_note(&context),
-            )))
+            Ok(Json(DraftOut {
+                language: input.language.clone(),
+                ..draft_out(
+                    &linked,
+                    (&saved.id, &saved.thread_id),
+                    &out,
+                    &asked.body,
+                    out.html
+                        .as_deref()
+                        .and_then(composing::draft_parts)
+                        .is_some(),
+                    draft_note(&context),
+                )
+            }))
         }
         .await;
         self.logged("create_draft", &input.account, detail, result)
@@ -1086,14 +1118,17 @@ impl Tools {
             let (client_name, account, id) =
                 (self.client.to_string(), linked.id.clone(), saved.id.clone());
             record(move |a| a.remember_draft(&client_name, &account, &id, Some(&was))).await;
-            Ok(Json(draft_out(
-                &linked,
-                (&saved.id, &saved.thread_id),
-                &out,
-                input.body.as_deref().unwrap_or(&written),
-                draft.quoted.is_some(),
-                draft_note(&context),
-            )))
+            Ok(Json(DraftOut {
+                language: input.language.clone(),
+                ..draft_out(
+                    &linked,
+                    (&saved.id, &saved.thread_id),
+                    &out,
+                    input.body.as_deref().unwrap_or(&written),
+                    draft.quoted.is_some(),
+                    draft_note(&context),
+                )
+            }))
         }
         .await;
         self.logged("update_draft", &input.account, detail, result)

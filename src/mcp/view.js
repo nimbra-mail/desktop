@@ -3,7 +3,7 @@
 // the assistant is still writing.
 let input, shown = false, busy = false, writing;
 const view = document.getElementById('view');
-let locale = navigator.language || 'en', zone, W = WORDS.en;
+let locale = navigator.language || 'en', spoken, zone, W = WORDS.en;
 const speak = () => { W = WORDS[locale.slice(0, 2).toLowerCase()] || WORDS.en; document.documentElement.lang = W === WORDS.en ? 'en' : locale; };
 
 // ----- The assistant's app (MCP Apps: JSON-RPC with the window around this one) -----
@@ -25,12 +25,17 @@ function wear(context) {
   for (const [name, value] of Object.entries(context.styles?.variables || {})) if (value && name.startsWith('--')) document.documentElement.style.setProperty(name, value);
   const fonts = context.styles?.css?.fonts;
   if (fonts && !document.getElementById('fonts')) { const style = document.createElement('style'); style.id = 'fonts'; style.textContent = fonts; document.head.append(style); }
-  if (context.locale) locale = context.locale;
+  if (context.locale && !spoken) locale = context.locale;
   if (context.timeZone) zone = context.timeZone;
   const inset = context.safeAreaInsets;
   if (inset) document.body.style.padding = `${inset.top}px ${inset.right}px ${inset.bottom}px ${inset.left}px`;
   speak();
   if (shown) draw();
+}
+
+// The language the assistant says the user speaks comes before the window's own.
+function speaks(language) {
+  try { if (language) { locale = spoken = Intl.getCanonicalLocales(language)[0]; speak(); } } catch { /* Not a language. */ }
 }
 
 addEventListener('message', event => {
@@ -81,7 +86,9 @@ function when(date) {
   const at = new Date(date), day = { timeZone: zone };
   if (isNaN(at)) return '';
   const same = at.toLocaleDateString('en', day) === new Date().toLocaleDateString('en', day);
-  return at.toLocaleString(locale, same ? { hour: 'numeric', minute: '2-digit', ...day } : { day: 'numeric', month: 'short', ...day });
+  // Another year's says so, but for the last months.
+  const year = Date.now() - at > 180 * 864e5 ? { year: 'numeric' } : {};
+  return at.toLocaleString(locale, same ? { hour: 'numeric', minute: '2-digit', ...day } : { day: 'numeric', month: 'short', ...year, ...day });
 }
 function show(...inside) { view.replaceChildren(...inside.flat()); }
 

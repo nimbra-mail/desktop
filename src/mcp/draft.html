@@ -149,6 +149,7 @@ function chip(k, person) {
 
 function received(result) {
   if (result.isError || !result.structuredContent) { show(node('p', 'note', result.content?.find(c => c.type === 'text')?.text || '')); return; }
+  speaks(result.structuredContent.language);
   take(result.structuredContent);
   state = 'draft';
   shown = true;
@@ -158,6 +159,7 @@ function received(result) {
 // What the assistant is still writing, as it comes.
 writing = args => {
   if (shown || !args || typeof args.body !== 'string') return;
+  speaks(args.language);
   draft = {};
   put('to', [].concat(args.to || []).join(', '));
   put('subject', args.subject || '');

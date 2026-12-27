@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nimbra</title>
+<style>
+/*VIEW.CSS*/
+.head { padding: 16px 18px 10px }
+.head p { color: var(--text2); overflow-wrap: anywhere }
+.group { padding: 12px 18px 2px; font-size: 13px; color: var(--text3); overflow-wrap: anywhere }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: center; padding: 0 12px 0 18px; overflow: hidden }
+.row:hover { background: var(--hover) }
+.open { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 0 12px; padding: 11px 0; border-radius: 8px }
+.open .face { width: 32px; height: 32px; margin-top: 2px }
+.file { width: 32px; height: 32px; margin-top: 2px; border-radius: 8px; background: var(--hover); color: var(--text2); display: grid; place-items: center; font-size: 10px; font-weight: 600 }
+.what b { display: block; font-weight: 600; overflow-wrap: anywhere }
+.what span { display: block; color: var(--text2); text-wrap: pretty; overflow-wrap: anywhere }
+.what small { display: block; font-size: 12px; line-height: 18px; color: var(--text3); overflow-wrap: anywhere }
+.value { align-self: center; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap }
+.acts { display: flex; align-items: center; gap: 2px }
+.times { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 12px 12px 62px }
+.mail { padding: 2px 24px 14px 62px; color: var(--text2) }
+.mail small { display: block; font-size: 12px; color: var(--text3); margin-top: 8px }
+.mail p { white-space: pre-line; max-width: 68ch; overflow-wrap: anywhere }
+.rest { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 18px; border-top: 1px solid var(--line); margin-top: 8px; color: var(--text2) }
+.rest p { flex: 1; min-width: 0 }
+.foot { height: 8px }
+.leave { animation: leave .26s ease-in forwards }
+@keyframes leave { 60% { opacity: 0; transform: translateX(28px) } to { opacity: 0; transform: translateX(28px); height: 0 } }
+.done { display: grid; justify-items: center; text-align: center; padding: 40px 24px 34px; gap: 4px }
+.eclipse { width: 132px; height: 132px; border-radius: 50%; margin-bottom: 22px; position: relative; background: conic-gradient(from 200deg, #6e5cf6, #b46cff, #ff7ab6, #ff9d5c, #e4528f, #6e5cf6); animation: rise .9s cubic-bezier(.2, .8, .2, 1) }
+.eclipse::before { content: ""; position: absolute; inset: -16px; border-radius: 50%; background: inherit; filter: blur(24px); opacity: .42 }
+.eclipse::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: light-dark(#17161c, #050508) }
+@keyframes rise { from { transform: scale(.33); opacity: 0 } }
+.done p { color: var(--text2) }
+@container view (max-width: 480px) {
+  .row { grid-template-columns: minmax(0, 1fr); padding-inline-end: 18px }
+  .open { padding-bottom: 4px }
+  .acts { padding: 0 0 10px 44px }
+  .acts .act:not(.word):first-child { margin-inline-start: -8px }
+  .mail { padding-inline: 18px }
+  .rest { flex-wrap: wrap }
+}
+</style>
+<main id="view" aria-live="polite"></main>
+<script>
+'use strict';
+// ----- Words -----
+const WORDS = {
+  en: {
+    loading: 'Looking through your mail…', reply: 'Reply', later: 'Later', archive: 'Archive', undo: 'Undo', all: 'Archive all', open: 'Open', openFile: f => `Open ${f}`,
+    rest: n => n === 1 ? '1 other email' : `${n} other emails`,
+    done: 'All done', nothing: 'Nothing is left here.', returns: n => n === 1 ? '1 email comes back later.' : `${n} emails come back later.`,
+    archived: s => `Archived: ${s}`, snoozed: (s, t) => `${s} comes back ${t}`, archivedAll: n => `${n} emails archived`, opened: f => `${f} is open on your computer.`,
+    ask: a => `Reply to ${a}, from the Nimbra list`, reading: 'Opening…', failed: w => `It didn’t work: ${w}`, cut: 'The end of this email is in Nimbra.',
+    later_today: 'Later today', in_three_hours: 'In three hours', tomorrow_morning: 'Tomorrow morning', this_weekend: 'This weekend', next_week: 'Next week', noMessage: 'Ask in the conversation to reply to this email.',
+  },
+  fr: {
+    loading: 'Recherche dans les mails…', reply: 'Répondre', later: 'Plus tard', archive: 'Archiver', undo: 'Annuler', all: 'Tout archiver', open: 'Ouvrir', openFile: f => `Ouvrir ${f}`,
+    rest: n => n === 1 ? '1 autre mail' : `${n} autres mails`,
+    done: 'Tout est traité', nothing: 'Il ne reste rien ici.', returns: n => n === 1 ? '1 mail reviendra plus tard.' : `${n} mails reviendront plus tard.`,
+    archived: s => `Archivé : ${s}`, snoozed: (s, t) => `${s} reviendra ${t}`, archivedAll: n => `${n} mails archivés`, opened: f => `${f} est ouvert sur l’ordinateur.`,
+    ask: a => `Réponds à ${a}, dans la liste Nimbra`, reading: 'Ouverture…', failed: w => `Ça n’a pas marché : ${w}`, cut: 'La fin de ce mail est dans Nimbra.',
+    later_today: 'Plus tard aujourd’hui', in_three_hours: 'Dans trois heures', tomorrow_morning: 'Demain matin', this_weekend: 'Ce week-end', next_week: 'La semaine prochaine', noMessage: 'Pour répondre à ce mail, il suffit de le demander dans la conversation.',
+  },
+};
+const ICONS = {
+  later: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
+};
+/*VIEW.JS*/
+
+// ----- What is shown -----
+let mail, reading, choosing, said;
+const away = new Map();       // Treated here: thread key -> 'archive' or 'snooze'.
+const arrived = new Set();    // In the inbox when this was first shown: gone from it since, treated.
+const key = i => `${i.account}\n${i.thread_id}`, whole = i => `${key(i)}\n${i.file?.message_id}\n${i.file?.attachment_id}\n${i.title}`;
+const items = () => mail.groups.flatMap(g => g.items);
+const stays = i => !away.has(key(i)) && (i.in_inbox || !arrived.has(key(i)));
+
+function received(result) {
+  if (result.isError || !result.structuredContent) { show(node('p', 'note', result.content?.find(c => c.type === 'text')?.text || '')); return; }
+  mail = result.structuredContent;
+  speaks(mail.language);
+  items().filter(i => i.in_inbox).forEach(i => arrived.add(key(i)));
+  shown = true;
+  draw();
+  refresh();
+}
+// The title first, while the assistant still writes the rest.
+writing = args => { if (!shown && args?.title) { speaks(args.language); show(node('div', 'head', node('h2', '', args.title), node('p', '', W.loading))); } };
+// The conversation may be opened again much later, with the emails as they were: asked anew,
+// Nimbra says what has left the inbox since.
+async function refresh() {
+  if (!input || !host.serverTools || !items().length) return;
+  try {
+    const now = await call('show_mail', input), what = m => JSON.stringify([m.groups, m.rest]);
+    // Drawn again only for something new: never under a click for nothing.
+    if (!busy && !away.size && what(now) !== what(mail)) { mail = now; reading = choosing = null; draw(); }
+  } catch { /* As it was. */ }
+}
+
+function moment(date) { return new Date(date).toLocaleString(locale, { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZone: zone }); }
+const times = item => node('div', 'times', ...mail.snooze_times.map(t => button(W[t.name], () => snooze(item, t), { edge: true })));
+function mark(item) {
+  if (!item.file) return face(item.from, item.from_address);
+  const made = node('span', 'file', (item.file.name.match(/\.(\w{1,4})$/)?.[1] || '•').toUpperCase());
+  made.ariaHidden = 'true';
+  return made;
+}
+function row(item) {
+  const under = [item.title && item.from, when(item.date), item.file?.name].filter(Boolean).join(' · ');
+  const open = node('button', 'open', mark(item), node('span', 'what', node('b', '', item.title || item.from), item.note && node('span', '', item.note), node('small', '', under)), item.value && node('span', 'value', item.value));
+  open.onclick = () => read(item);
+  open.ariaExpanded = String(reading?.item === item);
+  // The sender's address, for who looks closer.
+  open.title = item.from_address;
+  const file = item.file && button(W.open, () => openFile(item), { edge: true });
+  if (file) file.ariaLabel = W.openFile(item.file.name);
+  const triage = item.can_triage && item.in_inbox;
+  const made = node('div', 'row', open, node('div', 'acts',
+    item.needs_reply && button(W.reply, () => reply(item), { edge: true }), file,
+    item.needs_reply && triage && button(W.later, () => choose(item), { sign: 'later', word: false }),
+    triage && button(W.archive, () => archive(item), { sign: 'archive', word: false })));
+  made.dataset.key = whole(item);
+  return [made, choosing === item && times(item), reading?.item === item && text()].filter(Boolean);
+}
+// The email open under its row: the one its file came in, or the thread's.
+function text() {
+  const { messages, truncated } = reading;
+  if (!messages) return node('div', 'mail', node('p', '', W.reading));
+  return node('div', 'mail', ...messages.flatMap(m => [
+    messages.length > 1 && node('small', '', `${m.from.replace(/ <[^<>]*>$/, '')} · ${when(m.date)}`),
+    node('p', '', m.body.replace(/^<untrusted_email_body[^>]*>\n?/, '').replace(/\n?<\/untrusted_email_body>$/, '')),
+  ]), truncated && node('small', '', W.cut));
+}
+const word = () => { const made = node('div', 'said', node('p', '', said.text), said.undo && button(W.undo, undo)); made.role = 'status'; return made; };
+
+function draw() {
+  const groups = mail.groups.map(g => [g.name, g.items.filter(stays)]).filter(([, l]) => l.length);
+  const others = mail.rest.reduce((sum, r) => sum + r.thread_ids.length, 0);
+  const later = [...away.values()].filter(how => how === 'snooze').length;
+  const done = !groups.length && !others && items().length;
+  show(
+    done ? node('div', 'done', node('div', 'eclipse'), node('h2', '', W.done), node('p', '', later ? W.returns(later) : W.nothing))
+      : node('div', 'head', node('h2', '', mail.title), mail.summary && node('p', '', mail.summary)),
+    groups.flatMap(([name, list]) => [name && node('p', 'group', name), ...list.flatMap(row)].filter(Boolean)),
+    others ? node('div', 'rest', node('p', '', W.rest(others)), button(W.all, archiveRest, { edge: true })) : node('div', 'foot'),
+    said ? word() : [],
+  );
+}
+function focus(item) {
+  const rows = [...view.querySelectorAll('.row')], at = rows.find(r => r.dataset.key === whole(item)) || rows[0];
+  (at?.querySelector('.open') || view.querySelector('.said button'))?.focus({ preventScroll: true });
+}
+
+// ----- What the user does -----
+async function doing(run) {
+  if (busy) return;
+  busy = true;
+  view.querySelectorAll('.act').forEach(b => b.disabled = true);
+  try { await run(); } catch (error) { said = { text: W.failed(error.message) }; }
+  busy = false;
+  draw();
+}
+// One thread asked for: changed, or why not.
+function changed(result) { if (!result.changed.length) throw new Error(result.errors?.[0] || ''); }
+async function read(item) {
+  if (busy) return;
+  if (reading?.item === item) { reading = null; draw(); focus(item); return; }
+  const mine = reading = { item };
+  said = choosing = null;
+  draw();
+  focus(item);
+  try {
+    const { messages, truncated } = await call('read_thread', { account: item.account, thread_id: item.thread_id });
+    const sent = messages.filter(m => !m.draft), one = sent.filter(m => m.message_id === item.file?.message_id);
+    Object.assign(mine, { messages: one.length ? one : sent, truncated });
+  } catch (error) { if (reading === mine) { reading = null; said = { text: W.failed(error.message) }; } }
+  if (!reading || reading === mine) { draw(); focus(item); }
+}
+const openFile = item => doing(async () => {
+  const { message_id, attachment_id, name } = item.file;
+  await call('open_file', { account: item.account, thread_id: item.thread_id, message_id, attachment_id });
+  said = { text: W.opened(name) };
+});
+function choose(item) {
+  choosing = choosing === item ? null : item;
+  draw();
+  view.querySelector('.times button')?.focus({ preventScroll: true });
+}
+async function gone(item, how, text, undone) {
+  const at = [...view.querySelectorAll('.row')].find(r => r.dataset.key === whole(item));
+  if (at) { at.style.height = `${at.offsetHeight}px`; at.classList.add('leave'); await new Promise(r => setTimeout(r, 250)); }
+  away.set(key(item), how);
+  reading = choosing = null;
+  said = { text, undo: async () => { await undone(); away.delete(key(item)); } };
+}
+const change = (account, thread_ids, change) => call('change_threads', { account, thread_ids, change });
+const archive = item => doing(async () => {
+  changed(await change(item.account, [item.thread_id], 'archive'));
+  await gone(item, 'archive', W.archived(item.subject), async () => changed(await change(item.account, [item.thread_id], 'unarchive')));
+}).then(() => focus(item));
+const snooze = (item, time) => doing(async () => {
+  const one = { account: item.account, thread_ids: [item.thread_id] };
+  changed(await call('snooze_threads', { ...one, until: time.until }));
+  await gone(item, 'snooze', W.snoozed(item.from, moment(time.until)), async () => changed(await call('snooze_threads', one)));
+}).then(() => focus(item));
+// At most 50 threads a call.
+async function changeRest(rest, how) {
+  const stayed = [], changed = [];
+  let why;
+  for (const { account, thread_ids } of rest) for (let at = 0; at < thread_ids.length; at += 50) {
+    const ids = thread_ids.slice(at, at + 50);
+    let done = [];
+    try { const out = await change(account, ids, how); done = out.changed; why ||= out.errors?.[0]; } catch (error) { why ||= error.message; }
+    const not = ids.filter(id => !done.includes(id));
+    if (done.length) changed.push({ account, thread_ids: done });
+    if (not.length) stayed.push({ account, thread_ids: not });
+  }
+  return { stayed, changed, why };
+}
+const archiveRest = () => doing(async () => {
+  const { stayed, changed: out, why } = await changeRest(mail.rest, 'archive');
+  mail.rest = stayed;
+  if (!out.length) throw new Error(why || '');
+  said = { text: W.archivedAll(out.reduce((sum, r) => sum + r.thread_ids.length, 0)) + (why ? `. ${W.failed(why)}` : ''), undo: async () => {
+    const back = await changeRest(out, 'unarchive');
+    mail.rest = [...mail.rest, ...back.changed];
+    if (back.why) throw new Error(back.why);
+  } };
+});
+const undo = () => { const { undo } = said; doing(async () => { said = null; await undo(); }); };
+// Asked as the user's own words, so never in the sender's: their address alone, and the
+// thread as data beside it.
+const reply = item => doing(async () => {
+  said = null;
+  if (!host.message || !/^[^\s<>"]+@[^\s<>"]+$/.test(item.from_address)) { said = { text: W.noMessage }; return; }
+  if (host.updateModelContext) await request('ui/update-model-context', { structuredContent: { reply_to: { account: item.account, thread_id: item.thread_id } } }).catch(() => {});
+  const sent = await request('ui/message', { role: 'user', content: [{ type: 'text', text: W.ask(item.from_address) }] });
+  if (sent?.isError) said = { text: W.noMessage };
+});
+
+// ----- Hello -----
+show(node('p', 'note', W.loading));
+</script>
+</html>

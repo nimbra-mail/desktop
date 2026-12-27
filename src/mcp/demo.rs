@@ -48,6 +48,37 @@ impl mail::Provider for Told {
         }
         Ok(draft)
     }
+    /// A page with the email's own text for each file.
+    fn download(&self, message_id: &str, _: &str) -> anyhow::Result<Vec<u8>> {
+        let id = message_id.trim_end_matches("-1");
+        let body = self.bodies.get(id).map(String::as_str);
+        Ok(pdf(body.unwrap_or_default()))
+    }
+    fn threads_page(
+        &self,
+        view: View,
+        label_id: Option<&str>,
+        limit: usize,
+        page: Option<&str>,
+    ) -> anyhow::Result<Rows> {
+        if view != View::Search {
+            return self.inner.threads_page(view, label_id, limit, page);
+        }
+        let rows = self.inner.threads_page(View::AllMail, None, 100, None)?.0;
+        let query = label_id.unwrap_or_default().to_lowercase();
+        let found = rows.into_iter().filter(|row| {
+            let body = self.bodies.get(&row.id).map(String::as_str);
+            let text = format!(
+                "{} {} {} {}",
+                row.sender,
+                row.sender_address,
+                row.subject,
+                body.unwrap_or_default()
+            );
+            matches(&text.to_lowercase(), &query)
+        });
+        Ok((found.take(limit).collect(), None))
+    }
     fn count_clock(&self) -> Option<&nimbra_core::listing::CountClock> {
         self.inner.count_clock()
     }
@@ -57,10 +88,8 @@ impl mail::Provider for Told {
         fn forget_rows();
         fn keep_rows_in(store: &Arc<nimbra_core::store::Store>);
         fn history(start: &str) -> anyhow::Result<mail::Changes>;
-        fn threads_page(view: View, label_id: Option<&str>, limit: usize, page: Option<&str>) -> anyhow::Result<Rows>;
         fn page_after(view: View, label_id: Option<&str>, count: usize) -> anyhow::Result<Option<String>>;
         fn summary(id: &str, recipient: bool) -> anyhow::Result<mail::Summary>;
-        fn download(message_id: &str, attachment_id: &str) -> anyhow::Result<Vec<u8>>;
         fn change(id: &str, change: mail::Change) -> anyhow::Result<()>;
         fn draft_for_thread(thread_id: &str) -> anyhow::Result<mail::Draft>;
         fn save_draft(id: Option<&str>, outgoing: &mail::Outgoing) -> anyhow::Result<mail::SavedDraft>;
@@ -178,7 +207,159 @@ const WORK: &[Letter] = &[
     ),
 ];
 
-fn mailbox(email: &str, letters: &[Letter]) -> Arc<mail::Client> {
+/// Mail put away already: (id, sender, address, subject, day, text, its file).
+type Kept = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static str,
+    Option<&'static str>,
+);
+
+const KEPT: &[Kept] = &[
+    (
+        "engie-11",
+        "Engie",
+        "factures@engie.example",
+        "Votre facture de novembre est disponible",
+        "2026-12-04",
+        "Bonjour,\n\nVotre facture d’électricité de novembre est disponible. Montant : 92,40 €, prélevé le 15 décembre.\n\nEngie",
+        Some("facture-novembre.pdf"),
+    ),
+    (
+        "engie-10",
+        "Engie",
+        "factures@engie.example",
+        "Votre facture d’octobre est disponible",
+        "2026-11-04",
+        "Bonjour,\n\nVotre facture d’électricité d’octobre est disponible. Montant : 84,20 €, prélevé le 15 novembre.\n\nEngie",
+        Some("facture-octobre.pdf"),
+    ),
+    (
+        "engie-09",
+        "Engie",
+        "factures@engie.example",
+        "Votre facture de septembre est disponible",
+        "2026-10-05",
+        "Bonjour,\n\nVotre facture d’électricité de septembre est disponible. Montant : 77,50 €, prélevé le 15 octobre.\n\nEngie",
+        Some("facture-septembre.pdf"),
+    ),
+    (
+        "engie-06",
+        "Engie",
+        "factures@engie.example",
+        "Votre facture de juin est disponible",
+        "2026-07-03",
+        "Bonjour,\n\nVotre facture d’électricité de juin est disponible. Montant : 41,10 €, prélevé le 15 juillet.\n\nEngie",
+        Some("facture-juin.pdf"),
+    ),
+    (
+        "vol-aller",
+        "Air Lusitanie",
+        "reservations@air-lusitanie.example",
+        "Votre vol Lyon–Lisbonne est confirmé",
+        "2026-12-08",
+        "Bonjour,\n\nVol AL 412, vendredi 12 février 2027, départ de Lyon à 09 h 40, arrivée à Lisbonne à 11 h 05. Terminal 1, siège 14A.\n\nAir Lusitanie",
+        Some("billet-aller.pdf"),
+    ),
+    (
+        "vol-retour",
+        "Air Lusitanie",
+        "reservations@air-lusitanie.example",
+        "Votre vol Lisbonne–Lyon est confirmé",
+        "2026-12-08",
+        "Bonjour,\n\nVol AL 415, mardi 16 février 2027, départ de Lisbonne à 18 h 25, arrivée à Lyon à 21 h 50. Terminal 2, siège 9C.\n\nAir Lusitanie",
+        Some("billet-retour.pdf"),
+    ),
+    (
+        "hotel",
+        "Hôtel Alfama",
+        "bonjour@hotel-alfama.example",
+        "Votre séjour à Lisbonne",
+        "2026-12-09",
+        "Bonjour,\n\nVotre chambre est réservée du 12 au 16 février 2027, petit déjeuner compris, pour 412 €. Nous vous attendons à partir de 15 h.\n\nHôtel Alfama",
+        None,
+    ),
+];
+
+/// Whether an email says what a search asks: any of its parts between ORs, whole. Dates and
+/// states aren't looked at.
+fn matches(text: &str, query: &str) -> bool {
+    query
+        .replace(['(', ')', '{', '}'], " ")
+        .split(" or ")
+        .any(|part| {
+            let mut words = part
+                .split_whitespace()
+                .filter_map(|word| match word.split_once(':') {
+                    Some(("from" | "subject", word)) => Some(word),
+                    Some(_) => None,
+                    None => Some(word),
+                })
+                .map(|word| word.trim_matches('"'))
+                .peekable();
+            words.peek().is_some() && words.all(|word| text.contains(word))
+        })
+}
+
+/// A page with these lines (PDF, in the reader's own font).
+fn pdf(text: &str) -> Vec<u8> {
+    let mut page = b"BT /F 12 Tf 56 780 Td 18 TL\n".to_vec();
+    for paragraph in text.split('\n') {
+        let mut line = String::new();
+        let mut lines = Vec::new();
+        for word in paragraph.split(' ') {
+            if line.chars().count() + word.chars().count() > 80 {
+                lines.push(std::mem::take(&mut line));
+            }
+            line.push_str(word);
+            line.push(' ');
+        }
+        lines.push(line);
+        for line in lines {
+            page.push(b'(');
+            page.extend(line.chars().filter_map(|c| match c {
+                '(' | ')' | '\\' => None,
+                '€' => Some(0x80),
+                '’' => Some(0x92),
+                '–' => Some(0x96),
+                c => u8::try_from(u32::from(c)).ok(),
+            }));
+            page.extend(b") '\n");
+        }
+    }
+    page.extend(b"ET");
+    let mut out = b"%PDF-1.4\n".to_vec();
+    let mut at = Vec::new();
+    let mut object = |out: &mut Vec<u8>, body: &[u8]| {
+        at.push(out.len());
+        out.extend(format!("{} 0 obj\n", at.len()).bytes());
+        out.extend(body);
+        out.extend(b"\nendobj\n");
+    };
+    object(&mut out, b"<</Type/Catalog/Pages 2 0 R>>");
+    object(&mut out, b"<</Type/Pages/Kids[3 0 R]/Count 1>>");
+    object(&mut out, b"<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Contents 5 0 R/Resources<</Font<</F 4 0 R>>>>>>");
+    object(
+        &mut out,
+        b"<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>",
+    );
+    let mut stream = format!("<</Length {}>>stream\n", page.len()).into_bytes();
+    stream.extend(page);
+    stream.extend(b"\nendstream");
+    object(&mut out, &stream);
+    let start = out.len();
+    out.extend(b"xref\n0 6\n0000000000 65535 f \n");
+    for at in at {
+        out.extend(format!("{at:010} 00000 n \n").bytes());
+    }
+    out.extend(format!("trailer<</Size 6/Root 1 0 R>>\nstartxref\n{start}\n%%EOF").bytes());
+    out
+}
+
+fn mailbox(email: &str, letters: &[Letter], kept: &[Kept]) -> Arc<mail::Client> {
     let inner = Fake::new(email);
     let now = access::now_ms();
     for (id, sender, address, subject, hours, body) in letters {
@@ -190,9 +371,36 @@ fn mailbox(email: &str, letters: &[Letter]) -> Arc<mail::Client> {
         row.snippet = body.replace("\n\n", " ");
         inner.add(row);
     }
+    for (id, sender, address, subject, day, body, file) in kept {
+        let at = chrono::DateTime::parse_from_rfc3339(&format!("{day}T09:00:00+01:00"));
+        let mut row = Fake::thread(id, &[], at.expect("a day").timestamp_millis());
+        row.sender = sender.to_string();
+        row.sender_address = address.to_string();
+        row.senders = vec![address.to_string()];
+        row.subject = subject.to_string();
+        row.snippet = body.replace("\n\n", " ");
+        row.has_attachments = Some(file.is_some());
+        inner.add(row);
+        if let Some(name) = file {
+            let file = mail::Attachment {
+                message_id: format!("{id}-1"),
+                attachment_id: "file-1".into(),
+                name: name.to_string(),
+                mime: "application/pdf".into(),
+                size: pdf(body).len() as u64,
+                rfc_message_id: None,
+            };
+            inner
+                .files
+                .lock()
+                .unwrap()
+                .insert(id.to_string(), vec![file]);
+        }
+    }
     let bodies = letters
         .iter()
         .map(|l| (l.0.to_string(), l.5.to_string()))
+        .chain(kept.iter().map(|k| (k.0.to_string(), k.5.to_string())))
         .collect();
     Arc::new(Told { inner, bodies })
 }
@@ -213,6 +421,24 @@ async fn answer_sends() {
             // There is no composer here.
             crate::integration::Event::McpOpenDraft(asked) => {
                 let _ = asked.answer.send(Ok(()));
+                continue;
+            }
+            crate::integration::Event::McpPreview(asked) => {
+                let path = std::env::temp_dir().join(mail::safe_file_name(&asked.name));
+                if std::env::var_os("NIMBRA_ASSISTANT_DEMO_ANSWER").is_none()
+                    && std::fs::write(&path, &asked.bytes).is_ok()
+                {
+                    let look = std::process::Command::new("qlmanage")
+                        .arg("-p")
+                        .arg(&path)
+                        .stdout(std::process::Stdio::null())
+                        .stderr(std::process::Stdio::null())
+                        .spawn();
+                    // Waited for, so it leaves nothing behind once closed.
+                    if let Ok(mut look) = look {
+                        std::thread::spawn(move || look.wait());
+                    }
+                }
                 continue;
             }
             _ => continue,
@@ -267,12 +493,12 @@ async fn assistant_demo() {
         (
             "home".into(),
             "camille@example.com".into(),
-            mailbox("camille@example.com", HOME),
+            mailbox("camille@example.com", HOME, KEPT),
         ),
         (
             "work".into(),
             "camille@studio.example".into(),
-            mailbox("camille@studio.example", WORK),
+            mailbox("camille@studio.example", WORK, &[]),
         ),
     ];
     let mut levels = Access::default();

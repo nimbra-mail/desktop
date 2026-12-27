@@ -1825,6 +1825,17 @@ impl Nimbra {
         let account = self
             .compose_from()
             .unwrap_or_else(|| self.account_id.clone());
+        self.preview_file_of(account, name, bytes, cx);
+    }
+
+    /// Shows a file with Quick Look, from `account`'s private preview folder.
+    pub(super) fn preview_file_of(
+        &mut self,
+        account: String,
+        name: String,
+        bytes: Vec<u8>,
+        cx: &mut Context<Self>,
+    ) {
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_executor()

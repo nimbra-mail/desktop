@@ -91,7 +91,9 @@ pub enum Event {
     McpFilter(Box<crate::mcp::FilterAsked>),
     /// An assistant snoozes threads, or cancels their snooze: the snoozed list is the app's.
     #[cfg_attr(test, allow(dead_code))]
-    McpSnooze(Box<crate::mcp::pile::SnoozeAsked>),
+    McpSnooze(Box<crate::mcp::show::SnoozeAsked>),
+    /// The user opens a file shown in the conversation: Quick Look has it.
+    McpPreview(Box<crate::mcp::PreviewAsked>),
     /// An assistant connected, or its connection ended.
     McpConnected {
         client: String,

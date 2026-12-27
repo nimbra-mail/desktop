@@ -87,7 +87,8 @@ Accounts are named by their email address.
 | `search_files`     | Read   | Files you've sent and received, by name, kind and sender, from the mail kept on this computer. |
 | `search_notes`     | Read   | Your private notes on conversations, by words or all of them.   |
 | `list_filters`     | Read   | The account's filters (Settings › Filters): each a search and what it does to new mail. |
-| `show_pile`        | Read   | Shows the mail that matters in the conversation ([The pile](#the-pile)). |
+| `show_mail`        | Read   | Shows emails in the conversation, grouped as your request needs ([Emails in the conversation](#emails-in-the-conversation)). |
+| `open_file`        | Read   | Opens a file with Quick Look when you click it in one of those views; assistants can't use it. |
 | `change_threads`   | Triage | Archive, unarchive, trash, untrash, star, unstar, read, unread. |
 | `change_messages`  | Triage | Trash, untrash, star, unstar, read or unread single messages of a thread. |
 | `label_threads`    | Triage | Adds one of the account's labels to threads, or removes it ([Labels](#labels)). |
@@ -103,18 +104,19 @@ Accounts are named by their email address.
 | `open_draft`       | Drafts | Opens a draft it wrote in Nimbra's composer, when you ask ([The draft](#the-draft)). |
 | `send_draft`       | Send   | Asks you to send a draft it wrote.                              |
 
-## The pile
+## Emails in the conversation
 
-Ask an assistant what is important in your mail, and in apps that show views
-([MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview)) Nimbra shows your
-pile in the conversation: the threads that matter, each with what it asks of you in a line,
-and the rest summed up at the bottom. Open one to read it, or archive or snooze it, each with
-an Undo. **Reply** asks the assistant for a draft. Elsewhere, the assistant tells you the
-same in words.
+Ask an assistant what matters in your mail, for your energy invoices of this autumn or where
+a contract stands. In apps that show views
+([MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview)), the answer is a list
+in the conversation: the emails, in groups that suit what you asked, each with the note or
+the figure that matters. Open one to read it, or its file to see it with Quick Look. Archive
+or snooze it, each with an Undo. **Reply** asks the assistant for a draft. Elsewhere, the
+assistant tells you the same in words.
 
-The assistant chooses the threads and writes those lines; Nimbra takes the senders and
-subjects from the mail itself. Nimbra must be running to bring snoozed mail
-back.
+The assistant chooses the emails and writes the titles, notes and figures: check a figure
+that matters in the email or its file, a click away. Nimbra takes the senders, dates and
+file names from the mail itself. Nimbra must be running to bring snoozed mail back.
 
 ## The draft
 
@@ -125,7 +127,7 @@ meantime, you choose which version to keep. **Open** goes on in Nimbra's compose
 is there on accounts at the Send level, and Nimbra asks you as for any send
 ([Sending](#sending)).
 
-The two views (`src/mcp/pile.html`, `src/mcp/draft.html`) load nothing from the network and
+The two views (`src/mcp/mail.html`, `src/mcp/draft.html`) load nothing from the network and
 can do only what the account's level allows. `scripts/assistant-demo.sh` is the same server
 on a made-up mailbox, to try them in an assistant without any real mail.
 
