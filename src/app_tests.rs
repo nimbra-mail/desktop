@@ -1672,6 +1672,8 @@ fn deleting_a_jmap_label_does_not_name_gmail() {
     let body = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
         nimbra.read_with(cx, |nimbra, _| nimbra.delete_label_words(&label.id).0)
     };
+    // The tests' accounts are IMAP ones, whose labels are folders: this one is Google's.
+    nimbra.update(cx, |nimbra, _| nimbra.settings.accounts[0].servers = None);
     assert_eq!(body(&nimbra, cx), t!("app-delete-label-body"), "Gmail's");
     nimbra.update(cx, |nimbra, _| {
         let entry = nimbra
