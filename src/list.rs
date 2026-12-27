@@ -130,14 +130,42 @@ impl Nimbra {
         self.wake_at_day_end(end.duration_since(now).unwrap_or_default(), cx);
     }
 
-    /// The rows' times again, for another day or another language.
+    /// The rows' times again, for another day or another language. Snoozed and Reminders say
+    /// when a conversation comes back, and Scheduled when a message goes out.
     pub(super) fn relabel_times(&mut self) {
-        for mail in self
-            .mails
-            .iter_mut()
-            .chain(self.cache.values_mut().flatten())
-        {
+        let shown = self.account_id.as_str();
+        let snoozed = self.snoozed.iter().chain(&self.snoozed_elsewhere);
+        let back: std::collections::HashMap<_, _> = snoozed
+            .map(|s| {
+                let whose = super::threads::owner_of(s, shown);
+                ((s.no_reply, whose, s.thread_id.as_str()), s.until_ms)
+            })
+            .collect();
+        let relabel = |view: View, mail: &mut Mail| {
+            let id = mail.id.as_deref().unwrap_or_default();
+            if super::scheduled_view::scheduled_row(id) {
+                mail.time = crate::scheduled_box::sends(mail.timestamp_ms).into();
+                return;
+            }
+            let until = match view.base() {
+                view @ (View::Snoozed | View::Reminders) => {
+                    let whose = mail.account.as_deref().unwrap_or(shown);
+                    back.get(&(view == View::Reminders, whose, id)).copied()
+                }
+                _ => None,
+            };
             mail.refresh_time();
+            if let Some(until) = until {
+                mail.time = super::threads::snooze_time(until);
+            }
+        };
+        for mail in &mut self.mails {
+            relabel(self.mailbox, mail);
+        }
+        for (view, mails) in &mut self.cache {
+            for mail in mails {
+                relabel(*view, mail);
+            }
         }
         for hit in &mut self.finder_hits {
             hit.mail.refresh_time();

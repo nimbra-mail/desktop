@@ -2095,6 +2095,34 @@ fn an_account_that_goes_leaves_another_accounts_snoozed() {
     }
 }
 
+/// Another language or another day says a row's time again: in Snoozed when it comes back,
+/// not when it came in.
+#[test]
+fn snoozed_rows_keep_saying_when_they_come_back() {
+    use nimbra_core::snooze::{LIST, Snooze};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = three_in_all_inboxes(&mut app);
+    let until = chrono::Utc::now().timestamp_millis() + 2 * 86_400_000;
+    let store = nimbra.read_with(cx, |n, _| n.store_of(&ids[1]));
+    let row = nimbra_core::listing::Row::from_summary(Fake::thread("h9", &[], 1_000));
+    let snoozed = vec![Snooze::new(&row, until, false)];
+    store.expect("its store").save(LIST, &snoozed).unwrap();
+    nimbra.update(cx, |n, cx| n.reread_snoozed_of(ids[1].clone(), cx));
+    cx.run_until_parked();
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Snoozed, cx));
+    cx.run_until_parked();
+    assert_eq!(sorted_rows(&nimbra, cx), ["h9"]);
+    nimbra.update(cx, |n, _| {
+        let back = threads::snooze_time(until);
+        assert_eq!(n.mails[0].time, back);
+        n.relabel_times();
+        assert_eq!(n.mails[0].time, back);
+        for mail in n.cache.get(&View::Snoozed).into_iter().flatten() {
+            assert_eq!(mail.time, back);
+        }
+    });
+}
+
 #[test]
 fn an_account_signed_out_leaves_what_another_store_keeps() {
     use nimbra_core::listing::{Row, record};
