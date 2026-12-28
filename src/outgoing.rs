@@ -2313,11 +2313,15 @@ impl Nimbra {
             .filter(|p| !p.is_empty())
             .map(String::from)
             .collect();
+        // The signature's own pictures as they are sent, not by the address they are kept under.
+        let html = out
+            .html
+            .map(|html| nimbra_core::signature_pictures::embed(&html).into_owned());
         let message = Earlier {
             sender: from.label().to_string(),
             snippet: paragraphs.join(" ").chars().take(200).collect(),
             // As its email shows it (links and all), drawn while that loads (`message_text`).
-            blocks: match out.html.as_deref() {
+            blocks: match html.as_deref() {
                 Some(html) => crate::rich::from_html(
                     &crate::quoted::split(html).map_or_else(|| html.to_string(), |(own, _)| own),
                 ),
@@ -2335,7 +2339,7 @@ impl Nimbra {
                 draft,
                 ..Default::default()
             },
-            html: out.html.map(Into::into),
+            html: html.map(Into::into),
         };
         // As it is listed here, or kept for a return (sent from Drafts).
         let shown = self.account_id.clone();
