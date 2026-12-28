@@ -1168,6 +1168,10 @@ mod tests {
                 "cmd-shift-f",
                 "cmd-shift-s",
                 "cmd-z",
+                "cmd-shift-z",
+                "ctrl-y",
+                "ctrl-home",
+                "ctrl-end",
                 "cmd-f",
                 "cmd-backspace",
                 "cmd-1",
@@ -1236,6 +1240,17 @@ mod tests {
         }
     }
 
+    /// A field's action for a key with the main modifier: `mac`'s with ⌘, `other`'s with
+    /// Ctrl on Linux and Windows.
+    fn by_system(mac: &str, other: &str) -> &'static str {
+        let name = if cfg!(target_os = "macos") {
+            mac
+        } else {
+            other
+        };
+        format!("text_input::{name}").leak()
+    }
+
     #[test]
     fn keys_in_a_sheet_never_reach_the_window_beneath() {
         let keymap = keymap();
@@ -1264,8 +1279,14 @@ mod tests {
             ("alt-left", "text_input::WordLeft"),
             ("alt-shift-right", "text_input::SelectWordRight"),
             ("alt-backspace", "text_input::DeleteWordLeft"),
-            ("cmd-backspace", "text_input::DeleteToStart"),
-            ("shift-cmd-left", "text_input::SelectToStart"),
+            (
+                "cmd-backspace",
+                by_system("DeleteToStart", "DeleteWordLeft"),
+            ),
+            (
+                "shift-cmd-left",
+                by_system("SelectToStart", "SelectWordLeft"),
+            ),
         ] {
             assert_eq!(
                 run(&keymap, &[shortcuts::MODAL, "TextInput"], &[key]),
@@ -1308,7 +1329,8 @@ mod tests {
     #[test]
     fn a_field_keeps_its_word_and_line_keys() {
         // In the composer's fields and the search field, the field's own meaning wins:
-        // ⌘⌫ deletes to the start of the line there, and trashes only in the list.
+        // ⌘⌫ deletes to the start of the line there (Ctrl+Backspace, off a Mac, the word
+        // before), and trashes only in the list.
         let keymap = keymap();
         for path in [
             vec!["Mail", "Composer", "TextInput"],
@@ -1319,14 +1341,25 @@ mod tests {
                 ("alt-right", "text_input::WordRight"),
                 ("alt-shift-left", "text_input::SelectWordLeft"),
                 ("alt-shift-right", "text_input::SelectWordRight"),
-                ("shift-cmd-left", "text_input::SelectToStart"),
-                ("shift-cmd-right", "text_input::SelectToEnd"),
+                ("cmd-left", by_system("Home", "WordLeft")),
+                ("cmd-right", by_system("End", "WordRight")),
+                (
+                    "shift-cmd-left",
+                    by_system("SelectToStart", "SelectWordLeft"),
+                ),
+                (
+                    "shift-cmd-right",
+                    by_system("SelectToEnd", "SelectWordRight"),
+                ),
                 ("shift-home", "text_input::SelectToStart"),
                 ("shift-end", "text_input::SelectToEnd"),
                 ("alt-backspace", "text_input::DeleteWordLeft"),
                 ("alt-delete", "text_input::DeleteWordRight"),
-                ("cmd-backspace", "text_input::DeleteToStart"),
-                ("cmd-delete", "text_input::DeleteToEnd"),
+                (
+                    "cmd-backspace",
+                    by_system("DeleteToStart", "DeleteWordLeft"),
+                ),
+                ("cmd-delete", by_system("DeleteToEnd", "DeleteWordRight")),
                 ("ctrl-e", "text_input::End"),
                 ("ctrl-a", "text_input::SelectAll"),
             ] {
