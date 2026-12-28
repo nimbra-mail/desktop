@@ -717,6 +717,9 @@ impl Nimbra {
         if leaving.is_empty() {
             return;
         }
+        // From a row's menu on that row alone: nothing else opens (`aside`). Asked
+        // before the picked ones that leave too (a reminder's whole conversation) are dropped.
+        let aside = self.aside().is_some();
         self.picked.retain(|row| !leaving.contains(row));
         if self.picked.len() < 2 {
             self.picked.clear();
@@ -725,8 +728,6 @@ impl Nimbra {
             self.load_selected(cx);
             return;
         }
-        // From a row's menu on that row alone: nothing else opens (`aside`).
-        let aside = self.aside().is_some();
         let at = visible.iter().position(|row| *row == self.selected);
         let (before, after) = visible.split_at(at.unwrap_or(0));
         let stays = |row: &&usize| !leaving.contains(row);

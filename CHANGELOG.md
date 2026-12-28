@@ -1,5 +1,11 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### New
+
+- **Run a quick action from the right-click menu.** Right-click a conversation in the list and choose **Quick actions**. It runs on that conversation, or on all those you selected if it is one of them, and the one you have open stays open. Thanks, [kurrat](https://github.com/kurrat).
+
 ## [0.1.89] - 2026-12-28
 
 ### New
