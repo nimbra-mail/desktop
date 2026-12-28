@@ -2226,6 +2226,16 @@ impl MenuPopup {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        // A card's buttons: Tab goes through them too, and Shift-Tab back.
+        if self.person.is_some() && keystroke.key == "tab" {
+            let mut held = keystroke.modifiers;
+            let way = if held.shift { "up" } else { "down" };
+            held.shift = false;
+            if !held.modified() {
+                let arrow = gpui::Keystroke::parse(way).unwrap_or_default();
+                return self.key_down(&arrow, window, cx);
+            }
+        }
         if keystroke.modifiers.modified() || self.keys_elsewhere(cx) || !self.is_open(window, cx) {
             return false;
         }
@@ -2233,14 +2243,6 @@ impl MenuPopup {
         let rows = order.len();
         match keystroke.key.as_str() {
             "escape" => self.dismiss(window, cx),
-            // A card's buttons: Tab goes through them too.
-            "tab" if self.person.is_some() => {
-                return self.key_down(
-                    &gpui::Keystroke::parse("down").unwrap_or_default(),
-                    window,
-                    cx,
-                );
-            }
             // A folder's folders open and fold; then back to the row's menu, or into the
             // one beside it.
             "right" | "left" if self.fold_active(keystroke.key == "right", cx) => {}
@@ -3729,21 +3731,13 @@ impl Nimbra {
                 Some((left, bottom, _)) => (left, bottom + 4.),
                 None => (pane_left + 60., 120.),
             },
-            // Under the name, their words in line; over it where the window ends too soon,
-            // and as low as it goes where it has room for neither.
+            // Under the name, their words in line.
             Menu::Person(_) => {
-                let (left, bottom) = match anchored {
-                    Some((left, bottom, _)) => (left - super::person_card::SIDE, bottom),
-                    None => (pane_left + 60., 120.),
+                let left = match anchored {
+                    Some((left, ..)) => left - super::person_card::SIDE,
+                    None => pane_left + 60.,
                 };
-                let last = from_screen(viewport.height) - 8. - height;
-                let over = bottom - super::reading::HEADER_LINE - 6. - height;
-                let top = match bottom + 6. {
-                    under if under <= last => under,
-                    _ if over >= 8. => over,
-                    _ => last,
-                };
-                (left, top.max(8.))
+                (left, self.person_card_top(menu, height, window))
             }
             Menu::More | Menu::Message(_) => match anchored {
                 Some((_, bottom, right)) => (right - width, bottom + 4.),
@@ -4169,6 +4163,25 @@ impl Nimbra {
         }
     }
 
+    /// Where a person's card this tall starts in `window`: under the name it is of (`menu`),
+    /// over it where the window ends too soon, and as low as it goes where it has room for
+    /// neither.
+    fn person_card_top(&self, menu: Menu, height: f32, window: &Window) -> f32 {
+        let bottom = self
+            .menu_anchors
+            .borrow()
+            .get(&(window.window_handle().window_id(), menu))
+            .map_or(120., |(_, bottom, _)| *bottom);
+        let last = from_screen(window.viewport_size().height) - 8. - height;
+        let over = bottom - super::reading::HEADER_LINE - 6. - height;
+        let top = match bottom + 6. {
+            under if under <= last => under,
+            _ if over >= 8. => over,
+            _ => last,
+        };
+        top.max(8.)
+    }
+
     /// Closes the menu drawn in the main window on a press anywhere outside it, as a pop-up
     /// window's does (`popup::close_on_outside_click`): also over an email or the editor,
     /// native views whose clicks never reach the app.
@@ -4194,20 +4207,23 @@ impl Nimbra {
                     if shown != &view {
                         return false;
                     }
-                    let (x, y, w, mut h) = (*x, *y, *w, *h);
+                    let (x, mut y, w, mut h) = (*x, *y, *w, *h);
                     // Actions grows and shrinks with the queue, a person's card with what
                     // is read.
-                    let now = match (view.read(cx).menu, &this.person_card) {
+                    let menu = view.read(cx).menu;
+                    let now = match (menu, &this.person_card) {
                         (Menu::Queue, _) => Some(this.queue_rows().height()),
                         (Menu::Person(_), Some(card)) => Some(card.height()),
                         _ => None,
                     };
-                    if let Some(now) = now {
+                    if let Some(now) = now.filter(|now| *now != h) {
                         h = now;
-                        if let Some((_, bounds, _)) = &mut this.menu_inline
-                            && bounds.3 != h
-                        {
-                            bounds.3 = h;
+                        // The card may no longer fit where it opened.
+                        if matches!(menu, Menu::Person(_)) {
+                            y = this.person_card_top(menu, h, window);
+                        }
+                        if let Some((_, bounds, _)) = &mut this.menu_inline {
+                            (bounds.1, bounds.3) = (y, h);
                             cx.notify();
                         }
                     }
@@ -4216,7 +4232,6 @@ impl Nimbra {
                         .as_ref()
                         .is_some_and(|(.., bounds, _)| !pressed_outside(window, *bounds));
                     if armed && pressed_outside(window, (x, y, w, h)) && !in_sub {
-                        let menu = view.read(cx).menu;
                         this.menu_dismissed = Some((menu, std::time::Instant::now()));
                         this.drop_inline_menu(cx);
                         return false;

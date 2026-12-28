@@ -2103,10 +2103,11 @@ pub struct Nimbra {
     /// button close it instead of closing and instantly reopening it.
     menu_dismissed: Option<(Menu, std::time::Instant)>,
     /// The person's card asked for last (`Menu::Person`), the count naming each, and the
-    /// file picked in it, which the reader brings into view (`show_file`).
+    /// file picked in it, which the reader brings into view (`show_file`), with the search it
+    /// was opened in.
     person_card: Option<person_card::PersonCard>,
     person_serial: u64,
-    person_file: Option<mail::Attachment>,
+    person_file: Option<(String, mail::Attachment)>,
     /// The reader a right-click opened the Copy menu in, and its window.
     copy_from: Option<(selection::Place, gpui::AnyWindowHandle)>,
     /// What a right-click in an email offers (`open_email_menu`), while its menu is open.
@@ -4271,10 +4272,10 @@ impl Nimbra {
             self.message_windows.iter().map(|h| (*h).into()).collect();
         self.window_frames.retain(|handle, _| open.contains(handle));
         for handle in &self.message_windows {
-            if handle
-                .read(cx)
-                .is_ok_and(|w| w.key() == key && w.account() == account)
-            {
+            // One of a file is of no account: the same whichever is shown.
+            if handle.read(cx).is_ok_and(|w| {
+                w.key() == key && (w.account() == account || crate::eml_files::is_file(&key))
+            }) {
                 handle
                     .update(cx, |_, window, _| window.activate_window())
                     .ok();

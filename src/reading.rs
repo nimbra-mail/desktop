@@ -4275,29 +4275,35 @@ impl Nimbra {
         }
     }
 
-    /// Opens a menu of one message in the reader (`in_reader_of`).
+    /// Opens a menu of one message in the reader. In a message window, for its thread,
+    /// made the open one first (`MessageWindow::on_thread`), once this click is over.
     fn menu_from_reader(&mut self, menu: Menu, window: &mut Window, cx: &mut Context<Self>) {
-        self.in_reader_of(window, cx, move |n, window, cx| {
-            n.toggle_menu(menu, window, cx)
-        })
-    }
-
-    /// Acts on the conversation the reader in `window` shows. In a message window, on its
-    /// thread, made the open one first (`MessageWindow::on_thread`), once this click is over.
-    fn in_reader_of(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-        act: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>) + 'static,
-    ) {
         let Some(host) = window.root::<MessageWindow>().flatten() else {
-            act(self, window, cx);
+            self.toggle_menu(menu, window, cx);
             return;
         };
         let here = window.window_handle();
         cx.defer(move |cx| {
             here.update(cx, |_, window, cx| {
-                host.update(cx, |host, cx| host.on_thread(window, cx, act))
+                host.update(cx, |host, cx| {
+                    host.on_thread(window, cx, |n, window, cx| n.toggle_menu(menu, window, cx))
+                })
+            })
+            .ok();
+        });
+    }
+
+    /// Opens the card of who wrote message `at` in the reader (`person_card.rs`). In a message
+    /// window, of its own conversation, once this click is over.
+    fn person_from_reader(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(host) = window.root::<MessageWindow>().flatten() else {
+            self.open_person(at, window, cx);
+            return;
+        };
+        let here = window.window_handle();
+        cx.defer(move |cx| {
+            here.update(cx, |_, window, cx| {
+                host.update(cx, |host, cx| host.open_person(at, window, cx))
             })
             .ok();
         });
@@ -4686,7 +4692,8 @@ impl Nimbra {
                             // (`header_fit`), and only then is the name cut with "…".
                             .child({
                                 // Picked as the subject is, ahead of the message's text: a
-                                // drag selects, a click still folds.
+                                // drag selects, a click opens their card (`person_name`), or
+                                // folds where they have none.
                                 let id = sender_id;
                                 let selected = self
                                     .selection_in(place)
@@ -4721,6 +4728,10 @@ impl Nimbra {
                                         },
                                         cx,
                                     )
+                                    // From the edge the recipients under it start at: Tab
+                                    // goes to the name first (`reading_order`).
+                                    .mx(dp(-RING_ROOM))
+                                    .px(dp(RING_ROOM))
                                     .flex_shrink_0()
                                     .into_any_element()
                                 } else {
@@ -7509,26 +7520,29 @@ impl Nimbra {
             .relative()
             .min_w(dp(0.))
             .cursor_pointer()
-            .child(words)
             .child(
                 div()
-                    .absolute()
-                    .bottom_0()
-                    .left_0()
-                    .right_0()
-                    .h(dp(1.))
-                    .bg(t.text2)
-                    .invisible()
-                    .group_hover(group, |s| s.visible()),
+                    .relative()
+                    .min_w(dp(0.))
+                    .child(words)
+                    .child(
+                        div()
+                            .absolute()
+                            .bottom_0()
+                            .left_0()
+                            .right_0()
+                            .h(dp(1.))
+                            .bg(t.text2)
+                            .invisible()
+                            .group_hover(group, |s| s.visible()),
+                    )
+                    .child(menus::anchor_for(&self.menu_anchors, Menu::Person(index))),
             )
-            .child(menus::anchor_for(&self.menu_anchors, Menu::Person(index)))
             .on_click(cx.listener(move |this, _, window, cx| {
                 // Not a click on the row, which opens or folds the message.
                 cx.stop_propagation();
                 if clicked(this) {
-                    this.in_reader_of(window, cx, move |n, window, cx| {
-                        n.open_person(index, window, cx)
-                    })
+                    this.person_from_reader(index, window, cx)
                 }
             }))
     }

@@ -955,7 +955,12 @@ impl Nimbra {
     fn sought_file(&self) -> Option<&mail::Attachment> {
         match self.mailbox.base() {
             View::Files => self.files.target.as_ref(),
-            View::Search => self.person_file.as_ref(),
+            // Another search since has nothing to do with it.
+            View::Search => self
+                .person_file
+                .as_ref()
+                .filter(|(query, _)| *query == self.query)
+                .map(|(_, file)| file),
             _ => None,
         }
     }
@@ -1302,11 +1307,12 @@ impl Nimbra {
         self.load_files(cx);
     }
 
-    /// Files, listing all of `from`'s (and the name they go by), or the user's own (`None`),
-    /// of the accounts of `scope`: another than the one shown is gone to.
+    /// Files, listing all of `from`'s, who goes by `name`, of the accounts of `scope`: another
+    /// than the one shown is gone to.
     pub(super) fn show_files_from(
         &mut self,
-        from: Option<(FileFrom, String)>,
+        from: FileFrom,
+        name: String,
         scope: super::finder::Scope,
         cx: &mut Context<Self>,
     ) {
@@ -1322,7 +1328,6 @@ impl Nimbra {
         } else {
             View::Files
         };
-        let (from, name) = from.unwrap_or((FileFrom::Me, String::new()));
         self.files.filter = FileFilter {
             from: Some(from),
             ..Default::default()

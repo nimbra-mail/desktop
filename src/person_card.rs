@@ -90,6 +90,8 @@ pub(super) struct PersonCard {
     /// `None` while the mail is read.
     talks: Option<Vec<Talk>>,
     files: Option<Vec<Sent>>,
+    /// Whether they sent any file, listed here or older.
+    sent_files: bool,
     /// One per opening, and how many times it was told something since.
     serial: u64,
     pub(super) told: u64,
@@ -188,8 +190,26 @@ fn is_with(row: &Row, address: &str) -> bool {
         || cast
             .into_iter()
             .any(|p| p.address.trim().eq_ignore_ascii_case(address))
-        || headers(row)
-            .any(|h| h.from.address.trim().eq_ignore_ascii_case(address) || went_to(h, address))
+        || headers(row).any(|h| is_from(h, address) || went_to(h, address))
+}
+
+/// Whether `address` wrote a message: not when it failed the checks, as for the user's own
+/// (`is_own`). Someone else's words and files are never listed as theirs.
+fn wrote(header: &crate::data::Header, address: &str) -> bool {
+    is_from(header, address) && header.authenticity != mail::Authenticity::Fail
+}
+
+fn is_from(header: &crate::data::Header, address: &str) -> bool {
+    header.from.address.trim().eq_ignore_ascii_case(address)
+}
+
+/// A file with its message's Message-ID, which Gmail's come without: the same in every account
+/// that has it (`newest`).
+fn known(mut file: Attachment, message_id: &str) -> Attachment {
+    if file.rfc_message_id.is_none() && !message_id.is_empty() {
+        file.rfc_message_id = Some(message_id.to_string());
+    }
+    file
 }
 
 /// A message still being written, alone in its conversation: nothing was said yet.
@@ -230,7 +250,7 @@ fn sent_to(mail: &Mail, address: &str, own: &[String]) -> Vec<Sent> {
         .filter(|h| !h.draft && went_to(h, address) && is_own(h, own))
         .flat_map(|h| {
             h.attachments.iter().map(|file| Sent {
-                file: file.clone(),
+                file: known(file.clone(), &h.message_id),
                 date_ms: if h.date_ms == 0 {
                     mail.timestamp_ms
                 } else {
@@ -279,6 +299,8 @@ fn read_talks(sources: &[Source], address: &str, with: &str) -> Vec<(usize, Mail
                         kept::found_by_search(&row.labels, false)
                             && !only_a_draft(row)
                             && is_with(row, address)
+                            // The line it shows would be a forger's words as theirs.
+                            && (!is_from(&row.header, address) || wrote(&row.header, address))
                     })
                     .map(|row| (at, kept::kept_mail(row, source.mark.as_deref()))),
             ),
@@ -289,11 +311,12 @@ fn read_talks(sources: &[Source], address: &str, with: &str) -> Vec<(usize, Mail
     found
 }
 
-/// Whether a file is still one of a message `row` shows, and not of a draft: the list of
-/// files is behind for a message put in Trash since.
-fn has_file(row: &Row, file: &Attachment) -> bool {
+/// Whether a file is still one of a message of `address`'s that `row` shows, and not of a
+/// draft: the list of files is behind for a message put in Trash since.
+fn has_file(row: &Row, file: &Attachment, address: &str) -> bool {
     let of = |h: &&crate::data::Header| {
         !h.draft
+            && wrote(h, address)
             && h.attachments
                 .iter()
                 .any(|a| a.message_id == file.message_id && a.attachment_id == file.attachment_id)
@@ -301,38 +324,57 @@ fn has_file(row: &Row, file: &Attachment) -> bool {
     headers(row).any(|h| of(&h))
 }
 
-/// The newest files from `address`, and to them in the newest conversations with files.
-/// Blocking (disk; the first time, once the kept mail's files are indexed).
-fn read_files(sources: &[Source], address: &str) -> Vec<Sent> {
-    let mut files: Vec<Sent> = read_talks(sources, address, "has:attachment")
-        .iter()
-        .flat_map(|(at, mail)| sent_to(mail, address, &sources[*at].own))
-        .collect();
+/// The newest files from `address` in an account: asked for more until enough are left, past
+/// those of a shared mailbox or in Trash. Blocking (disk).
+fn files_from(source: &Source, address: &str) -> anyhow::Result<Vec<Sent>> {
+    super::files_view::settle(&source.db)?;
     let filter = FileFilter {
         from: Some(FileFrom::Address(address.to_string())),
         ..Default::default()
     };
-    for source in sources {
-        let theirs = super::files_view::settle(&source.db)
+    let (mut files, mut seen, mut most) = (Vec::new(), 0, 4 * SHOWN);
+    loop {
+        let kept = source.db.files(&filter, most)?;
+        let found = kept.len();
+        files.extend(kept.into_iter().skip(seen).filter_map(|kept| {
+            let row = source.db.thread(&kept.thread_id).ok().flatten()?;
             // Some may be of a conversation gone since, or be there twice.
-            .and_then(|()| source.db.files(&filter, 4 * SHOWN));
-        match theirs {
-            Ok(theirs) => files.extend(theirs.into_iter().filter_map(|kept| {
-                let row = source.db.thread(&kept.thread_id).ok().flatten()?;
-                if !kept::found_by_search(&row.labels, false) || !has_file(&row, &kept.attachment) {
-                    return None;
-                }
-                Some(Sent {
-                    file: kept.attachment,
-                    date_ms: kept.date_ms,
-                    own: false,
-                    mail: kept::kept_mail(row, source.mark.as_deref()),
-                })
-            })),
+            if !kept::found_by_search(&row.labels, false)
+                || !has_file(&row, &kept.attachment, address)
+            {
+                return None;
+            }
+            Some(Sent {
+                file: known(kept.attachment, &kept.message_id),
+                date_ms: kept.date_ms,
+                own: false,
+                mail: kept::kept_mail(row, source.mark.as_deref()),
+            })
+        }));
+        files = newest(files);
+        if files.len() == SHOWN || found < most {
+            return Ok(files);
+        }
+        (seen, most) = (found, 4 * most);
+    }
+}
+
+/// The newest files from `address`, and to them in the newest conversations with files, and
+/// whether they sent any. Blocking (disk; the first time, once the kept mail's files are
+/// indexed).
+fn read_files(sources: &[Source], address: &str) -> (Vec<Sent>, bool) {
+    let mut files: Vec<Sent> = read_talks(sources, address, "has:attachment")
+        .iter()
+        .flat_map(|(at, mail)| sent_to(mail, address, &sources[*at].own))
+        .collect();
+    for source in sources {
+        match files_from(source, address) {
+            Ok(theirs) => files.extend(theirs),
             Err(error) => eprintln!("nimbra: could not read the files from someone: {error:#}"),
         }
     }
-    newest(files)
+    let theirs = files.iter().any(|f| !f.own);
+    (newest(files), theirs)
 }
 
 impl Nimbra {
@@ -362,7 +404,7 @@ impl Nimbra {
         let Some(mail) = self.open_mail() else {
             return;
         };
-        let theirs = |h: &crate::data::Header| h.from.address.trim().eq_ignore_ascii_case(&address);
+        let theirs = |h: &crate::data::Header| is_from(h, &address);
         let at = headers(&mail).position(theirs);
         let person = match at {
             Some(_) => None,
@@ -378,18 +420,23 @@ impl Nimbra {
                     }),
             ),
         };
-        self.open_person_card(at.unwrap_or(0), person, window, cx);
+        let mail = mail.into_owned();
+        self.open_person_card(mail, at.unwrap_or(0), person, window, cx);
     }
 
     /// The card of whoever wrote the message at `at` of the open conversation.
     pub(super) fn open_person(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
-        self.open_person_card(at, None, window, cx);
+        if let Some(mail) = self.open_mail().map(|mail| mail.into_owned()) {
+            self.open_person_card(mail, at, None, window, cx);
+        }
     }
 
-    /// Opens the card under the name of message `at`, for its sender or for `person`: once
-    /// their mail is read, or after `WAITS` as it is by then.
-    fn open_person_card(
+    /// Opens the card under the name of message `at` of `mail`, the conversation `window`
+    /// shows, for its sender or for `person`: once their mail is read, or after `WAITS` as it
+    /// is by then.
+    pub(super) fn open_person_card(
         &mut self,
+        mail: Mail,
         at: usize,
         person: Option<Person>,
         window: &mut Window,
@@ -402,9 +449,6 @@ impl Nimbra {
             self.menu_dismissed = None;
             return;
         }
-        let Some(mail) = self.open_mail() else {
-            return;
-        };
         let Some(header) = headers(&mail).nth(at).cloned() else {
             return;
         };
@@ -451,6 +495,7 @@ impl Nimbra {
             person,
             talks: None,
             files: None,
+            sent_files: false,
             serial,
             told: 0,
         });
@@ -459,6 +504,8 @@ impl Nimbra {
             self.toggle_menu(Menu::Person(at), window, cx);
             return;
         }
+        // A message window goes on showing its own, whatever the main one opens.
+        let own_window = window.root::<MessageWindow>().flatten().is_some();
         let (read, ready) = futures::channel::oneshot::channel::<()>();
         self.read_person(serial, address, scope, read, cx);
         cx.spawn_in(window, async move |this, cx| {
@@ -468,10 +515,11 @@ impl Nimbra {
                 // Another one asked for since, or another conversation or place opened.
                 let card = this.person_card.as_ref().filter(|c| c.serial == serial);
                 let still = card.is_some_and(|c| c.place == this.person_place())
-                    && !this.in_empty_space()
-                    && this
-                        .open_mail()
-                        .is_some_and(|mail| this.thread_key(&mail) == open);
+                    && (own_window
+                        || !this.in_empty_space()
+                            && this
+                                .open_mail()
+                                .is_some_and(|mail| this.thread_key(&mail) == open));
                 if still {
                     this.toggle_menu(Menu::Person(at), window, cx);
                 }
@@ -532,11 +580,14 @@ impl Nimbra {
             if !matches!(told, Ok(true)) {
                 return;
             }
-            let files = cx
+            let (files, theirs) = cx
                 .background_spawn(async move { read_files(&sources, &address) })
                 .await;
             this.update(cx, |this, cx| {
-                this.tell_person(serial, cx, |_, card| card.files = Some(files))
+                this.tell_person(serial, cx, |_, card| {
+                    card.files = Some(files);
+                    card.sent_files = theirs;
+                })
             })
             .ok();
             read.send(()).ok();
@@ -630,11 +681,11 @@ impl Nimbra {
             .cloned()
             .collect();
         found.sort_by_key(|mail| std::cmp::Reverse(mail.timestamp_ms));
-        let files = found
+        let files: Vec<Sent> = found
             .iter()
             .flat_map(|mail| {
                 let theirs = headers(mail)
-                    .filter(|h| h.from.address.trim().eq_ignore_ascii_case(address))
+                    .filter(|h| wrote(h, address))
                     .flat_map(|h| &h.attachments)
                     .map(|file| Sent {
                         file: file.clone(),
@@ -648,6 +699,7 @@ impl Nimbra {
         let found = found.into_iter().map(|m| (m, own.clone())).collect();
         self.tell_person(self.person_serial, cx, |this, card| {
             card.talks = Some(this.person_talks(card, found, false));
+            card.sent_files = files.iter().any(|f| !f.own);
             card.files = Some(newest(files));
         });
     }
@@ -682,15 +734,19 @@ impl Nimbra {
                 }
             }
             Press::AllFiles => {
-                // Files narrows by who sent them: theirs, or the user's when they sent none.
-                let theirs = card.files.iter().flatten().any(|f| !f.own);
+                // Files narrows by who sent them: when they sent none, the mail with files
+                // is searched instead, for the user's to them alone.
+                let theirs = card.sent_files;
                 let name = card.person.label().to_string();
-                let from = theirs.then_some((FileFrom::Address(address), name));
                 self.in_menu_host(cx, move |this, window, cx| {
                     if window.root::<MessageWindow>().flatten().is_some() {
                         crate::show_main_window(cx);
                     }
-                    this.show_files_from(from, scope, cx)
+                    if theirs {
+                        this.show_files_from(FileFrom::Address(address), name, scope, cx)
+                    } else {
+                        this.search_person(scope, &format!("{query} has:attachment"), None, cx)
+                    }
                 });
             }
         }
@@ -726,7 +782,7 @@ impl Nimbra {
                 this.open_mail_window(mail, cx);
                 return;
             }
-            this.person_file = file;
+            this.person_file = file.map(|file| (this.asked_for(&query), file));
             this.search_person(scope, &query, Some(mail), cx);
             if this.is_demo() {
                 this.show_file(this.selected);
@@ -797,39 +853,53 @@ impl MenuPopup {
                     }),
             );
         // A part's title, with Show all while it lists something.
-        let title =
-            |words: SharedString, all: Option<(Press, SharedString)>, cx: &mut Context<Self>| {
-                small(div())
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .justify_between()
-                    .h(dp(TITLE_H))
-                    .pl(dp(SIDE))
-                    .pr(dp(4.))
-                    .font_weight(FontWeight::MEDIUM)
-                    .child(words)
-                    .children(all.map(|(press, said)| {
-                        let at = place(press);
-                        let row = div()
-                            .id(("menu-item", at))
-                            .px(dp(8.))
-                            .py(dp(4.))
-                            .rounded(dp(7.))
-                            .font_weight(FontWeight::NORMAL)
-                            .hover(|s| s.bg(t.hover))
-                            .child(t!("reading-person-show-all"));
-                        self.pressable(row, at, 7., t, cx).aria_label(said)
-                    }))
-            };
+        let title = |words: SharedString,
+                     all: Option<(Press, SharedString, Option<SharedString>)>,
+                     cx: &mut Context<Self>| {
+            small(div())
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_between()
+                .h(dp(TITLE_H))
+                .pl(dp(SIDE))
+                .pr(dp(4.))
+                .font_weight(FontWeight::MEDIUM)
+                .child(
+                    div()
+                        .id(words.clone())
+                        .role(gpui::Role::Heading)
+                        .aria_label(words.clone())
+                        .child(words),
+                )
+                .children(all.map(|(press, name, more)| {
+                    let at = place(press);
+                    let row = div()
+                        .id(("menu-item", at))
+                        .px(dp(8.))
+                        .py(dp(4.))
+                        .rounded(dp(7.))
+                        .font_weight(FontWeight::NORMAL)
+                        .hover(|s| s.bg(t.hover))
+                        .child(t!("reading-person-show-all"));
+                    self.pressable(row, at, 7., t, cx)
+                        .aria_label(name)
+                        .when_some(more, |d, more| d.aria_description(more))
+                }))
+        };
         let talks = card.talks.as_deref();
         let some = talks.is_some_and(|talks| !talks.is_empty());
         let all_mail = some.then(|| {
-            let said = t!("actions-menu-find-with", address = address.clone());
-            (Press::AllMail, said)
+            let more = t!("actions-menu-find-with", address = address.clone());
+            (Press::AllMail, t!("reading-person-show-all"), Some(more))
         });
         let nothing = |words: SharedString| {
+            let role = gpui::Role::Status;
             small(div())
+                .id("person-state")
+                .role(role)
+                .aria_label(words.clone())
+                .when_some(crate::a11y::live_of(role), |d, live| d.aria_live(live))
                 .flex()
                 .items_center()
                 .h(dp(FILE_H))
@@ -859,7 +929,7 @@ impl MenuPopup {
                     .bg(t.border)
                     .into_any_element(),
             );
-            let all = Some((Press::AllFiles, t!("files-show-all")));
+            let all = Some((Press::AllFiles, t!("files-show-all"), None));
             parts.push(title(t!("app-view-files"), all, cx).into_any_element());
             for (i, sent) in files.iter().enumerate() {
                 parts.push(self.sent_row(sent, place(Press::File(i)), t, cx));

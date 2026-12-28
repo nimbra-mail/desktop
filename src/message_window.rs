@@ -437,6 +437,15 @@ impl MessageWindow {
         });
     }
 
+    /// The card of whoever wrote message `at` here (`person_card.rs`). Of this window's own
+    /// conversation, which the main window may not list: nothing is done to it.
+    pub(super) fn open_person(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let mail = self.mail(cx);
+        self.owner.update(cx, |n, cx| {
+            n.open_person_card(mail, at, None, window, cx);
+        });
+    }
+
     /// The Snooze menu for this window's thread, under this window's Snooze button: as in
     /// the main window, which acts on it (it is made the open one there first).
     fn snooze(&mut self, window: &mut Window, cx: &mut Context<Self>) {
