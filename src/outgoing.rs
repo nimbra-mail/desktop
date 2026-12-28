@@ -747,9 +747,82 @@ impl Nimbra {
             self.retry_waiting(cx);
             return;
         }
+        if composer.saving {
+            let late = LateSave {
+                job: job.clone(),
+                had: composer.draft_id.clone(),
+                saved: None,
+            };
+            self.late_saves.insert(serial, late);
+        }
         composer.sending = true;
         self.parked.push((Parked::InFlight, composer));
         self.send_job(job, cx);
+    }
+
+    /// The save of the draft of a message sent without waiting for it ended: what it saved
+    /// goes if the message went, and is the draft to use up if that still waits to go.
+    pub(super) fn late_save_ended(
+        &mut self,
+        serial: u64,
+        result: &anyhow::Result<mail::SavedDraft>,
+        account: &str,
+        client: &Arc<mail::Client>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(mut late) = self.late_saves.remove(&serial) else {
+            return;
+        };
+        let Ok(saved) = result else {
+            return;
+        };
+        // Saved over the draft the message had, which sending it uses up.
+        if late.had.as_deref() == Some(saved.id.as_str()) {
+            return;
+        }
+        match late.job.stage() {
+            Stage::Over => self.drop_late_draft(saved.id.clone(), account, client.clone(), cx),
+            // On its way without it: known once that is answered (`send_ended`).
+            Stage::Out => {
+                late.saved = Some((saved.id.clone(), account.to_string(), client.clone()));
+                self.late_saves.insert(serial, late);
+            }
+            _ => late.job.set_draft(Some(saved.id.clone())),
+        }
+    }
+
+    /// Deletes a draft saved of a message that had gone by then (`late_save_ended`).
+    fn drop_late_draft(
+        &mut self,
+        id: String,
+        account: &str,
+        client: Arc<mail::Client>,
+        cx: &mut Context<Self>,
+    ) {
+        let account = account.to_string();
+        let working = self.writes.begin();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move {
+                    let _working = working;
+                    client.delete_draft(&id)
+                })
+                .await;
+            if let Err(error) = result
+                && !mail::is_gone(&error)
+            {
+                eprintln!("nimbra: a sent message's draft was left in Drafts");
+            }
+            this.update(cx, |this, cx| {
+                this.tally.touch(&account);
+                this.recount_drafts_soon(&account, cx);
+                this.drafts_changed(&account, cx);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 
     fn send_job(&self, job: Arc<Job>, cx: &mut Context<Self>) {
@@ -958,6 +1031,21 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) {
         let serial = job.composer;
+        // A save of its draft that ended while it was on its way (`late_save_ended`).
+        if let Some(serial) = serial
+            && self
+                .late_saves
+                .get(&serial)
+                .is_some_and(|l| l.saved.is_some())
+            && let Some((id, account, client)) =
+                self.late_saves.remove(&serial).and_then(|late| late.saved)
+        {
+            if result.is_ok() {
+                self.drop_late_draft(id, &account, client, cx);
+            } else {
+                job.set_draft(Some(id));
+            }
+        }
         let shown = job.account == self.account_id;
         let subject = short(&job.subject(), 40);
         let parked = self
@@ -1135,6 +1223,8 @@ impl Nimbra {
                     t!("sending-not-sent-error", error = error_text(&error))
                 });
                 let serial = composer.serial;
+                // A save of its draft still running is its composer's again.
+                self.late_saves.remove(&serial);
                 self.unpark(serial, cx);
                 if let Some(action) = sign_in {
                     let text: SharedString = error_text(&error).into();
@@ -2106,6 +2196,16 @@ pub(super) struct ItsReply {
     pub(super) saved_messages: Vec<String>,
     /// The files on it that its server has.
     pub(super) kept: Vec<mail::Attachment>,
+}
+
+/// The save of a draft still running when its message was sent (`Nimbra::late_saves`).
+pub(super) struct LateSave {
+    job: Arc<Job>,
+    /// The draft the message had then.
+    had: Option<String>,
+    /// What was saved, its account and that one's connection, once the save ended with the
+    /// message still on its way.
+    saved: Option<(String, String, Arc<mail::Client>)>,
 }
 
 /// A reply sent in its conversation, shown there from Send, while Undo can take it back

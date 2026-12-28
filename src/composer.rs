@@ -188,6 +188,8 @@ pub(super) struct Composer {
     pub(super) save_failed: bool,
     /// Sent, with its time to undo over: it goes once the save that is running ends.
     pub(super) going: bool,
+    /// How many times sending it was put off for the save of its draft (`finish_parked`).
+    pub(super) put_off: u32,
     /// That it waits for the network was said.
     pub(super) said_waiting: bool,
     /// The account it is written from, when not the one shown (a reply in All inboxes).
@@ -1535,6 +1537,7 @@ impl Nimbra {
             checked_at: 0,
             save_failed: false,
             going: false,
+            put_off: 0,
             said_waiting: false,
             // A new message is from the account shown; an answer from its message's
             // (preferring the copy's account directly addressed in To / delivered_to).
@@ -4012,6 +4015,7 @@ impl Nimbra {
         (saved_in, saved_with): (String, Arc<mail::Client>),
         cx: &mut Context<Self>,
     ) {
+        self.late_save_ended(serial, &result, &saved_in, &saved_with, cx);
         let result = match result {
             // The message being written goes with the account signed out, as its closed ones
             // do, and is kept for its Drafts (`fail`).
@@ -4387,6 +4391,7 @@ impl Nimbra {
         let local = composer.local && !composer.saving;
         composer.sending = false;
         (composer.going, composer.said_waiting) = (false, false);
+        composer.put_off = 0;
         if composer.rich {
             composer.focus_body = true;
             self.pending_focus = Some(self.editor_focus.clone());
@@ -5040,6 +5045,7 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// Finishes a parked composer after `delay` (`finish_parked`).
     pub(super) fn finish_parked_later(
         &mut self,
         serial: u64,
@@ -5070,12 +5076,19 @@ impl Nimbra {
             return; // undone
         };
         if self.parked[pos].1.saving {
-            // Wait for the draft save that is running, so nothing is left behind.
-            if self.parked[pos].0 == Parked::Sending {
+            // Wait for the draft save that is running, so nothing is left behind. A message
+            // being sent waits only so long: a save on a connection gone quiet can take
+            // minutes. Its draft is taken out once that save ends (`late_save_ended`).
+            let sending = self.parked[pos].0 == Parked::Sending;
+            if sending {
                 self.going_out_soon(pos, cx);
+                self.parked[pos].1.put_off += 1;
             }
-            self.finish_parked_later(serial, Duration::from_millis(400), cx);
-            return;
+            let goes = sending && !self.no_network && self.parked[pos].1.put_off > PUT_OFF_MOST;
+            if !goes {
+                self.finish_parked_later(serial, PUT_OFF, cx);
+                return;
+            }
         }
         match self.parked[pos].0 {
             Parked::Sending => {
@@ -9044,6 +9057,11 @@ impl std::fmt::Display for SentElsewhere {
 }
 
 impl std::error::Error for SentElsewhere {}
+
+/// How long sending a message is put off at a time while its draft is being saved, and how
+/// many times: about three seconds, more than a save takes on a connection that answers.
+const PUT_OFF: Duration = Duration::from_millis(400);
+const PUT_OFF_MOST: u32 = 8;
 
 /// Saves over `draft_id`. Should that draft be gone (sent or discarded elsewhere), it fails
 /// with [`SentElsewhere`] when a message in its thread was sent since `in_drafts_at`, and
