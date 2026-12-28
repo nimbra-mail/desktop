@@ -1327,6 +1327,12 @@ impl Render for MessageWindow {
                     n.toggle_menu(Menu::Labels, window, cx)
                 })
             }))
+            // A quick action's own key, as its button's menu does it.
+            .on_action(cx.listener(
+                |this, run: &crate::quick_actions::RunQuickAction, window, cx| {
+                    this.on_thread(window, cx, |n, _, cx| n.run_quick_action(&run.0, cx))
+                },
+            ))
             // N: the conversation's note, written in this window.
             .on_action(cx.listener(|this, _: &AddNote, _, cx| this.edit_note(cx)))
             // Z, ⌘Z and Edit › Undo, as in the main window: a reply discarded here comes back

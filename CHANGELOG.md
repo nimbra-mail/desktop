@@ -6,12 +6,20 @@
 
 - **Undo and redo in every text field.** ⌘Z (Ctrl+Z on Windows and Linux) takes back what you typed, deleted or pasted, a word at a time, and ⇧⌘Z (Ctrl+Shift+Z or Ctrl+Y) does it again. In a field you have not typed in, it still undoes the last thing you did to your mail. Password fields keep nothing to undo.
 - **Run a quick action from the right-click menu.** Right-click a conversation in the list and choose **Quick actions**. It runs on that conversation, or on all those you selected if it is one of them, and the one you have open stays open. Thanks, [kurrat](https://github.com/kurrat).
+- **A quick action's key works in a message's own window**, on that window's conversation. Thanks, [kurrat](https://github.com/kurrat).
+- **Copy, paste and cut with Ctrl+Insert, Shift+Insert and Shift+Delete** in text fields on Windows and Linux. Ctrl+Insert also copies text selected in an email. Thanks, [kurrat](https://github.com/kurrat).
+
+### Changed
+
+- In a message's ⋯ menu, the history with its sender is just above Block, and both have icons in the same style. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
 ### Fixed
 
 - **Ctrl+Backspace deletes one word on Windows and Linux.** It emptied the field up to the cursor. Ctrl+Delete, Ctrl+← / Ctrl+→ and Ctrl+Shift+← / Ctrl+Shift+→ go by word too, in every text field.
 - **Home and End go to the ends of the line you are on** in fields of several lines, such as private notes, not of the whole text. Ctrl+Home and Ctrl+End (⌘↑ and ⌘↓ on a Mac) go to the ends of the text.
 - **Open menus and cards follow the theme.** Switch between light and dark with the shortcut while a sender's card, a menu or a notice is open, and it changes with the rest of the window.
+- **A message goes out even when the first save of its draft never answers.** It stayed on "Sending…" until that save ended, which could take a minute or more. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- A reply on its way shows the picture in your signature instead of an empty frame. Thanks, [corentinclichy](https://github.com/corentinclichy).
 
 ## [0.1.89] - 2026-12-28
 

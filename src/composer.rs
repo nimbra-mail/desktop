@@ -5070,6 +5070,21 @@ impl Nimbra {
         .detach();
     }
 
+    /// Whether a message can go while its draft is still being saved: only the first save of
+    /// a new one. Over a draft it has, a late save could put older text in what is sent
+    /// (Gmail sends the draft as it is then), or take away the draft being sent; a scheduled
+    /// one moved to another account would be put on the schedule again; one called back is
+    /// to be saved over that draft; and one kept on this computer is taken out from there.
+    fn can_go_unsaved(&self, composer: &Composer) -> bool {
+        composer.draft_id.is_none()
+            && composer.moved_time.is_none()
+            && !composer.local
+            && self
+                .sends
+                .iter()
+                .any(|job| job.composer == Some(composer.serial) && job.stage() != Stage::Writing)
+    }
+
     /// The undo delay of a sent or discarded message is over: send it, or delete its draft.
     pub(super) fn finish_parked(&mut self, serial: u64, cx: &mut Context<Self>) {
         let Some(pos) = self.parked.iter().position(|(_, c)| c.serial == serial) else {
@@ -5078,13 +5093,17 @@ impl Nimbra {
         if self.parked[pos].1.saving {
             // Wait for the draft save that is running, so nothing is left behind. A message
             // being sent waits only so long: a save on a connection gone quiet can take
-            // minutes. Its draft is taken out once that save ends (`late_save_ended`).
+            // minutes. Its draft is taken out once that save ends (`late_save_ended`), so
+            // only where nothing else hangs on it (`can_go_unsaved`).
             let sending = self.parked[pos].0 == Parked::Sending;
             if sending {
                 self.going_out_soon(pos, cx);
                 self.parked[pos].1.put_off += 1;
             }
-            let goes = sending && !self.no_network && self.parked[pos].1.put_off > PUT_OFF_MOST;
+            let goes = sending
+                && !self.no_network
+                && self.parked[pos].1.put_off > PUT_OFF_MOST
+                && self.can_go_unsaved(&self.parked[pos].1);
             if !goes {
                 self.finish_parked_later(serial, PUT_OFF, cx);
                 return;

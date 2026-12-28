@@ -4524,14 +4524,15 @@ impl Nimbra {
                 ));
             }
         }
-        if self.opens_person(mail, &header) {
+        // Pushed just above Block, the other item about the sender.
+        let person = self.opens_person(mail, &header).then(|| {
             let name = short(header.from.label(), 32);
-            items.push((
+            (
                 MessageAction::Person,
-                "user",
+                "user-clock",
                 t!("reading-person-menu", name = name),
-            ));
-        }
+            )
+        });
         if self.category_sender(at).is_some() {
             items.push((
                 MessageAction::Category,
@@ -4561,7 +4562,10 @@ impl Nimbra {
                 "funnel",
                 t!("actions-menu-filter-like-this"),
             ));
-            items.push((MessageAction::Block, "user-round-x", label));
+            items.extend(person);
+            items.push((MessageAction::Block, "user-x", label));
+        } else {
+            items.extend(person);
         }
         // Last. With others beside it, this one alone, out of a bin (there the conversation
         // goes, as the toolbar's Delete); a lone message is its conversation.

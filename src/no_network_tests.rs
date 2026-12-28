@@ -132,6 +132,34 @@ fn a_draft_save_that_never_answers_does_not_hold_up_sending() {
     assert!(nimbra.read_with(cx, |n, _| n.late_saves.is_empty()));
 }
 
+/// A late save over a draft the message has could change what is sent.
+#[test]
+fn a_message_with_a_draft_waits_for_its_save() {
+    let work = server_with("me@work.example", "w1");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&work));
+    let client: Arc<mail::Client> = work.clone();
+    let out = mail::Outgoing {
+        subject: "Lunch".into(),
+        ..Default::default()
+    };
+    let draft = client.save_draft(None, &out).expect("saved");
+    let serial = sent_over_a_stuck_save(&nimbra, cx);
+    nimbra.update(cx, |n, _| n.parked[0].1.draft_id = Some(draft.id.clone()));
+    for _ in 0..20 {
+        wait(cx, Duration::from_millis(400));
+    }
+    assert!(sent(&work).is_empty(), "not while it is saved");
+    nimbra.update(cx, |n, cx| {
+        let account = n.account_id.clone();
+        n.composer_saved(serial, 1, false, Ok(draft), (account, client), cx);
+    });
+    for _ in 0..5 {
+        wait(cx, Duration::from_millis(400));
+    }
+    assert_eq!(sent(&work).len(), 1, "then once");
+}
+
 #[test]
 fn a_late_draft_of_a_message_that_waits_is_used_up_when_it_goes() {
     let work = server_with("me@work.example", "w1");

@@ -123,7 +123,22 @@ pub fn bindings() -> Vec<KeyBinding> {
         KeyBinding::new("shift-tab", BackTab, context),
     ];
     bindings.extend(line_or_word_keys(context));
+    bindings.extend(insert_keys(context));
     crate::shortcuts::unique(bindings)
+}
+
+/// The older keys for the clipboard, which the fields of Windows and Linux take beside
+/// Ctrl+C, V and X: Ctrl+Insert copies, Shift+Insert pastes, Shift+Delete cuts. A Mac's
+/// keyboard has no Insert, and its fields know none of them.
+fn insert_keys(context: Option<&str>) -> Vec<KeyBinding> {
+    if cfg!(target_os = "macos") {
+        return Vec::new();
+    }
+    vec![
+        KeyBinding::new("ctrl-insert", Copy, context),
+        KeyBinding::new("shift-insert", Paste, context),
+        KeyBinding::new("shift-delete", Cut, context),
+    ]
 }
 
 /// The arrows, Backspace and Delete with the system's main modifier: ⌘ goes by line in a
@@ -2465,6 +2480,28 @@ mod tests {
 
     fn content(input: &Entity<TextInput>, cx: &gpui::VisualTestContext) -> String {
         input.read_with(cx, |input, _| input.content.to_string())
+    }
+
+    /// Off a Mac, Ctrl+Insert copies, Shift+Insert pastes and Shift+Delete cuts, as Ctrl+C,
+    /// V and X do.
+    #[cfg(not(target_os = "macos"))]
+    #[gpui::test]
+    fn the_insert_keys_copy_paste_and_cut(cx: &mut gpui::TestAppContext) {
+        let clipboard = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()))
+        };
+        let (input, cx) = focused(cx, false);
+        cx.simulate_input("lunch");
+        cx.simulate_keystrokes("secondary-a ctrl-insert");
+        assert_eq!(clipboard(cx).as_deref(), Some("lunch"));
+        assert_eq!(content(&input, cx), "lunch");
+        cx.simulate_keystrokes("end shift-insert");
+        assert_eq!(content(&input, cx), "lunchlunch");
+        cx.simulate_keystrokes("secondary-a shift-delete");
+        assert_eq!(content(&input, cx), "");
+        assert_eq!(clipboard(cx).as_deref(), Some("lunchlunch"));
+        cx.simulate_keystrokes("shift-insert");
+        assert_eq!(content(&input, cx), "lunchlunch");
     }
 
     #[gpui::test]
