@@ -798,6 +798,9 @@ impl Nimbra {
     pub(super) fn fit_panes(&mut self, window: &Window, cx: &mut Context<Self>) {
         let width = from_screen(window.bounds().size.width);
         let mut narrow = Narrow::at(width, 0.);
+        // With the panel beside the mail, the sidebar goes before the email is squeezed.
+        let (side, ask) = (self.side_w(), self.ask_room());
+        narrow.no_sidebar |= ask > 0. && width - side - ask < READER_MIN - 0.5;
         let was = self.narrow;
         self.narrow.no_sidebar = narrow.no_sidebar;
         if narrow.no_sidebar != was.no_sidebar {
@@ -821,10 +824,25 @@ impl Nimbra {
         // The split, with the sidebar as it now is: docked (or on its way in), it takes its
         // room from the panes.
         let docked = if self.sidebar_open { self.side_w() } else { 0. };
-        narrow = Narrow::at(width, docked);
+        narrow.no_split = Narrow::at(width, docked).no_split;
+        // The panel takes its room from the split too.
+        let for_ask = ask > 0. && !narrow.no_split && width - docked - ask < LIST_MIN + READER_MIN;
+        narrow.no_split |= for_ask;
+        let reading = !self.reader_waits();
         self.narrow = narrow;
         if narrow.no_split != was.no_split && !self.look.no_split {
+            let before = (self.list_open, self.focus_restore);
             self.reset_list();
+            if for_ask {
+                // The conversation stays in view: it is what the panel is asked about.
+                self.list_open = !reading;
+                self.ask.list_was = Some(before);
+            } else if let Some((open, restore)) = self.ask.list_was.take_if(|_| !narrow.no_split) {
+                // As it was before the panel, hidden or in full view.
+                self.list_open = open;
+                // Not full view any more with the sidebar shown since.
+                self.focus_restore = restore.filter(|_| !self.sidebar_open);
+            }
         }
     }
 
@@ -850,6 +868,10 @@ impl Nimbra {
             self.list_open = open;
             self.list_toggled = None;
             self.focus_restore = None;
+            if open {
+                // Wanted now, whatever it was before the Ask panel.
+                self.ask.list_was = None;
+            }
             cx.notify();
         }
     }
@@ -866,7 +888,7 @@ impl Nimbra {
         let window = self.frame.map_or(f32::MAX, |f| from_screen(f.size.width));
         let side = if self.sidebar_open { self.side_w() } else { 0. };
         self.list_width
-            .min(window - side - READER_MIN)
+            .min(window - side - self.ask_room() - READER_MIN)
             .max(LIST_MIN)
     }
 
@@ -876,6 +898,7 @@ impl Nimbra {
             self.frame
                 .map_or(self.list_width, |f| from_screen(f.size.width))
                 - self.sidebar_width(0.)
+                - self.ask_room()
         } else {
             self.list_shown()
         }
@@ -3195,6 +3218,7 @@ impl Nimbra {
         let size = {
             let room = self.frame.map_or(0., |f| from_screen(f.size.width))
                 - self.sidebar_width(0.)
+                - self.ask_room()
                 - 2. * EMPTY_SIDE;
             let wide = text_width(&headline, MOST, crate::theme::serif(), cx);
             if room > 0. && wide > room {

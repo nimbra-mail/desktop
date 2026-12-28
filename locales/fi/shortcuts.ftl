@@ -11,6 +11,7 @@ shortcuts-action-prev = Edellinen keskustelu
 shortcuts-action-full-view = Koko näkymä
 shortcuts-action-toggle-original = Alkuperäinen muotoilu tai lukunäkymä
 shortcuts-action-ai-summarize = Tiivistä tekoälyllä
+shortcuts-action-ai-ask = Kysy viesteistäsi
 shortcuts-action-ai-translate = Käännä viesti
 shortcuts-action-ai-translate-to = Käännä viesti kielelle…
 shortcuts-action-subscriptions = Näytä tilauksesi

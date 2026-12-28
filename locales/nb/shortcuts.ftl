@@ -11,6 +11,7 @@ shortcuts-action-prev = Forrige samtale
 shortcuts-action-full-view = Full visning
 shortcuts-action-toggle-original = Original formatering eller lesevisning
 shortcuts-action-ai-summarize = Oppsummer med KI
+shortcuts-action-ai-ask = Spør om e-posten din
 shortcuts-action-ai-translate = Oversett meldingen
 shortcuts-action-ai-translate-to = Oversett meldingen til…
 shortcuts-action-subscriptions = Vis abonnementene dine

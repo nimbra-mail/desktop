@@ -11,6 +11,7 @@ shortcuts-action-prev = Předchozí konverzace
 shortcuts-action-full-view = Plné zobrazení
 shortcuts-action-toggle-original = Původní formátování nebo čtečka
 shortcuts-action-ai-summarize = Shrnout pomocí AI
+shortcuts-action-ai-ask = Zeptat se na svou poštu
 shortcuts-action-ai-translate = Přeložit zprávu
 shortcuts-action-ai-translate-to = Přeložit zprávu do…
 shortcuts-action-subscriptions = Zobrazit tvoje odběry

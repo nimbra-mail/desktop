@@ -107,6 +107,7 @@ mod tally;
 mod taskbar;
 #[cfg(test)]
 mod test_memory;
+mod text_tail;
 mod theme;
 mod theme_json;
 mod toast;
@@ -225,6 +226,9 @@ static ICONS: &[(&str, &[u8])] = icons![
     "forward",
     "up",
     "down",
+    // The Ask panel's field: ask, and stop the answer.
+    "arrow-up",
+    "stop",
     "sparkles",
     "languages",
     "wand-sparkles",

@@ -11,6 +11,7 @@ shortcuts-action-prev = Biseda e mëparshme
 shortcuts-action-full-view = Pamje e plotë
 shortcuts-action-toggle-original = Formatimi origjinal ose lexuesi
 shortcuts-action-ai-summarize = Përmblidh me IA
+shortcuts-action-ai-ask = Pyet për postën tuaj
 shortcuts-action-ai-translate = Përkthe mesazhin
 shortcuts-action-ai-translate-to = Përkthe mesazhin në…
 shortcuts-action-subscriptions = Shfaq abonimet tuaja

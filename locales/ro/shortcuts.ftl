@@ -11,6 +11,7 @@ shortcuts-action-prev = Conversația anterioară
 shortcuts-action-full-view = Vizualizare completă
 shortcuts-action-toggle-original = Formatare originală sau cititor
 shortcuts-action-ai-summarize = Rezumă cu AI
+shortcuts-action-ai-ask = Întreabă despre e-mailuri
 shortcuts-action-ai-translate = Traduce mesajul
 shortcuts-action-ai-translate-to = Traduce mesajul în…
 shortcuts-action-subscriptions = Arată abonările tale

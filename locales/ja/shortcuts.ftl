@@ -11,6 +11,7 @@ shortcuts-action-prev = 前の会話
 shortcuts-action-full-view = 全体表示
 shortcuts-action-toggle-original = オリジナルのフォーマット/リーダー
 shortcuts-action-ai-summarize = AIで要約
+shortcuts-action-ai-ask = メールについて質問
 shortcuts-action-ai-translate = メッセージを翻訳
 shortcuts-action-ai-translate-to = メッセージの翻訳先を選ぶ…
 shortcuts-action-subscriptions = 購読を表示

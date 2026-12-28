@@ -50,6 +50,7 @@ actions!(
         Cut,
         Copy,
         Enter,
+        NewLine,
         Submit,
         Up,
         Down,
@@ -117,6 +118,7 @@ pub fn bindings() -> Vec<KeyBinding> {
         crate::shortcuts::fixed("ctrl-secondary-space", ShowCharacterPalette, context),
         KeyBinding::new("enter", Enter, context),
         crate::shortcuts::fixed("secondary-enter", Submit, Some("TextInput && multiline")),
+        KeyBinding::new("shift-enter", NewLine, Some("TextInput && multiline")),
         KeyBinding::new("up", Up, context),
         KeyBinding::new("down", Down, context),
         KeyBinding::new("tab", Tab, context),
@@ -240,6 +242,8 @@ pub struct TextInput {
     /// Several lines (`multiline`): Return starts a new one, long ones wrap, and the field
     /// grows to fit them. Its layout as last drawn, a wrapped line for each line of text.
     multiline: bool,
+    /// Return is done there too, and Shift-Return starts a new line (`return_submits`).
+    return_submits: bool,
     wrapped: Vec<WrappedLine>,
     line_h: Pixels,
     /// Home put the caret here, at the start of a row a long line wraps to. The offset is
@@ -389,6 +393,7 @@ impl TextInput {
             disabled: false,
             fits_text: false,
             multiline: false,
+            return_submits: false,
             wrapped: Vec::new(),
             line_h: px(0.),
             row_start: None,
@@ -401,6 +406,12 @@ impl TextInput {
     /// out of it, to the parent, past the first and the last).
     pub fn multiline(&mut self) {
         self.multiline = true;
+    }
+
+    /// In a field of several lines, Return is done, as in one of one line, and Shift-Return
+    /// starts a new line: for a question, which mostly has one.
+    pub fn return_submits(&mut self) {
+        self.return_submits = true;
     }
 
     /// Sized by the text around it, as a search field set in a row of text is (Settings'
@@ -656,10 +667,14 @@ impl TextInput {
     }
 
     fn enter(&mut self, _: &Enter, window: &mut Window, cx: &mut Context<Self>) {
-        if self.multiline {
+        if self.multiline && !self.return_submits {
             return self.replace_text_in_range(None, "\n", window, cx);
         }
         cx.emit(InputEvent::Enter);
+    }
+
+    fn new_line(&mut self, _: &NewLine, window: &mut Window, cx: &mut Context<Self>) {
+        self.replace_text_in_range(None, "\n", window, cx);
     }
 
     /// ⌘Return in a field of several lines: done, as Return is in one of one line.
@@ -1930,6 +1945,7 @@ impl Render for TextInput {
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_action(cx.listener(Self::enter))
+            .on_action(cx.listener(Self::new_line))
             .on_action(cx.listener(Self::submit))
             .on_action(cx.listener(Self::up))
             .on_action(cx.listener(Self::down))

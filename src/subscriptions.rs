@@ -1313,8 +1313,9 @@ impl Nimbra {
 
     fn subscriptions_page(&self, t: &Theme, listening: bool, cx: &mut Context<Self>) -> AnyElement {
         let page = &self.subscriptions;
-        let width =
-            self.frame.map_or(1200., |f| from_screen(f.size.width)) - self.sidebar_width(0.);
+        let width = self.frame.map_or(1200., |f| from_screen(f.size.width))
+            - self.sidebar_width(0.)
+            - self.ask_room();
         let narrow = width < 680.;
         let side = if narrow { 24. } else { 48. };
         let within = |d: Div| d.w_full().max_w(dp(860. + 2. * side)).px(dp(side));

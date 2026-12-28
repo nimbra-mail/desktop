@@ -325,6 +325,8 @@ mod ai_compose;
 // The composer's templates: saved messages to start from.
 #[path = "ai_ui.rs"]
 mod ai_ui;
+#[path = "ask_panel.rs"]
+mod ask_panel;
 #[path = "reading.rs"]
 pub(crate) mod reading;
 #[path = "subscriptions.rs"]
@@ -425,6 +427,8 @@ actions!(
         AiTranslateTo,
         /// The newsletters the user gets (`subscriptions`).
         ShowSubscriptions,
+        /// The panel beside the mail where the user asks about it (`ask_panel`).
+        AiAsk,
         /// Writing help's menu in the composer (`ai_compose`).
         AiCompose,
         /// Turns images in the reader off, or on again (`Settings::reader_images`).
@@ -1877,6 +1881,8 @@ pub struct Nimbra {
     /// one for each message asked about from its own ⋯, each until it is closed.
     ai_cards: Vec<ai_ui::AiCard>,
     subscriptions: subscriptions::Subscriptions,
+    /// The panel beside the mail where the user asks about it.
+    ask: ask_panel::Ask,
     /// What the items of writing help's open menu do, as it showed them (`ai_compose`).
     ai_choices: Vec<ai_compose::AiChoice>,
     /// The window writing help's menu last opened in, for its next page.
@@ -2841,6 +2847,7 @@ impl Nimbra {
             raw_source_seq: 0,
             ai_cards: Vec::new(),
             subscriptions: subscriptions::Subscriptions::new(),
+            ask: ask_panel::Ask::default(),
             ai_choices: Vec::new(),
             ai_menu_window: None,
             ai_menu_from_button: false,
@@ -3648,6 +3655,9 @@ impl Nimbra {
                     ("mira.kovac@gmail.com".into(), "Label_2".into(), false),
                 ],
             ));
+        }
+        if screen == "ask" {
+            this.show_sample_ask(cx);
         }
         // NIMBRA_SCREEN=news: the newsletter question, as it asks by itself.
         if screen == "news" {
@@ -5833,7 +5843,7 @@ impl Nimbra {
     /// less the room the sidebar takes (there is no list on this screen).
     fn status_width(&self) -> f32 {
         self.frame.map_or(f32::MAX, |f| {
-            from_screen(f.size.width) - self.sidebar_width(0.)
+            from_screen(f.size.width) - self.sidebar_width(0.) - self.ask_room()
         })
     }
 
@@ -6237,6 +6247,7 @@ impl Nimbra {
                     this.reader_stops.owns(&f)
                         || this.subscriptions.stops.owns(&f)
                         || this.owns_note_field(&f, cx)
+                        || this.ask_owns(&f, cx)
                 }) {
                     window.focus(&this.focus, cx);
                 }
@@ -6880,6 +6891,7 @@ impl Nimbra {
             .on_action(
                 cx.listener(|this, _: &ShowSubscriptions, _, cx| this.show_subscriptions(cx)),
             )
+            .on_action(cx.listener(|this, _: &AiAsk, _, cx| this.toggle_ask(cx)))
             .on_action(cx.listener(|this, _: &TogglePalette, _, cx| {
                 if this.palette {
                     this.close_palette(cx);
@@ -7162,7 +7174,8 @@ impl Nimbra {
             )
             .map(|d| match self.status {
                 _ if self.in_empty_space() => {
-                    d.child(self.empty_space(&t, viewport.0 - self.sidebar_width(0.), cx))
+                    let width = viewport.0 - self.sidebar_width(0.) - self.ask_room();
+                    d.child(self.empty_space(&t, width, cx))
                 }
                 _ if self.subscriptions.is_open() => {
                     d.child(self.subscriptions_view(&t, window.is_a11y_active(), cx))
@@ -7190,6 +7203,7 @@ impl Nimbra {
                 Status::Loading => d.child(self.skeleton(&t, cx)),
                 _ => d.child(self.status_screen(&t, cx)),
             })
+            .children(self.ask_slot())
             .when(self.offline && !list_shown && place.is_none(), |d| {
                 // No list and no reload button to carry it.
                 d.child(
