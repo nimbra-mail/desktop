@@ -869,7 +869,6 @@ impl Words {
         use crate::i18n::said::{again, again_of};
         // Not the mailbox's name.
         let sent_pill = |said: &str| again_of(said, "actions-");
-        let dark = nimbra.dark;
         if nimbra.palette {
             nimbra.palette_language_changed(cx);
             nimbra.light_palette_row(self.palette_sel);
@@ -882,17 +881,8 @@ impl Words {
         }
         if let Some((menu, ..)) = &nimbra.menu_inline {
             menu.update(cx, |menu, cx| {
-                let (rows, was_dark) = menu.rows();
-                let (was, now) = (Theme::of(*was_dark), Theme::of(dark));
-                *was_dark = dark;
-                for ((_, words, tint), said) in rows.iter_mut().zip(&self.menu) {
+                for ((_, words, _), said) in menu.rows().iter_mut().zip(&self.menu) {
                     *words = again(said);
-                    for (from, to) in [(was.text2, now.text2), (was.text3, now.text3)] {
-                        if *tint == from {
-                            *tint = to;
-                            break;
-                        }
-                    }
                 }
                 cx.notify();
             });
@@ -927,7 +917,6 @@ impl Words {
             floating.update(cx, |notice, cx| {
                 notice.toast = toast;
                 notice.about = text.clone();
-                notice.dark = dark;
                 cx.notify();
             });
         }
@@ -946,7 +935,6 @@ impl Words {
             floating.update(cx, |pill, cx| {
                 pill.label = label;
                 pill.sent = sent;
-                pill.dark = dark;
                 cx.notify();
             });
         }

@@ -1606,6 +1606,22 @@ impl Theme {
         }
     }
 
+    /// `ink`, one of this theme's colours for a menu's icons, as `now` has it. One that is
+    /// not the theme's (a label's own) stays.
+    pub fn same_in(&self, now: &Self, ink: Hsla) -> Hsla {
+        let inks = |t: &Self| {
+            let words = [t.text, t.text2, t.text3, t.faint, t.violet, t.rose, t.error];
+            words
+                .into_iter()
+                .chain(t.label_icons().tints)
+                .chain(t.tints)
+        };
+        inks(self)
+            .zip(inks(now))
+            .find_map(|(was, now)| (was == ink).then_some(now))
+            .unwrap_or(ink)
+    }
+
     /// A label chip's colour.
     pub fn accent(&self, a: Accent) -> Hsla {
         match a {
@@ -1734,6 +1750,23 @@ pub fn serif_italic() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_open_menus_icons_change_with_the_theme() {
+        let of = |dark| Theme::of_colors(Colors::Nimbra, dark);
+        for (was, now) in [(of(false), of(true)), (of(true), of(false))] {
+            assert_ne!(was.text2, now.text2);
+            assert_eq!(was.same_in(&now, was.text), now.text);
+            assert_eq!(was.same_in(&now, was.text2), now.text2);
+            assert_eq!(was.same_in(&now, was.text3), now.text3);
+            for (was_tint, now_tint) in was.tints.into_iter().zip(now.tints) {
+                assert_eq!(was.same_in(&now, was_tint), now_tint);
+            }
+            // A label's own colour is no theme's.
+            let own = hex_color("#123456").unwrap();
+            assert_eq!(was.same_in(&now, own), own);
+        }
+    }
 
     #[test]
     fn a_label_is_in_the_colour_it_was_given_else_its_places_tint() {
