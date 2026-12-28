@@ -2420,6 +2420,7 @@ impl Nimbra {
             self.tell(t!("accounts-signed-out-other"));
             return;
         }
+        self.leave_subscriptions();
         // No switch_account/reset_account follows the last removal. Invalidate
         // late browser and mailbox callbacks here too.
         self.account_gen += 1;

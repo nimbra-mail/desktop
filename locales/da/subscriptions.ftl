@@ -28,11 +28,11 @@ subscriptions-senders =
 subscriptions-pick = Sæt flueben ved dem, du vil afmelde.
 subscriptions-picked = { $n } valgt
 subscriptions-pick-none = Fjern alle flueben
-# A button: ticks every sender whose emails were never opened.
+# A button: ticks every sender with no email opened in Nimbra on this computer.
 subscriptions-pick-unopened =
     { $n ->
-        [one] Vælg den { $n }, der aldrig er åbnet
-       *[other] Vælg de { $n }, der aldrig er åbnet
+        [one] Vælg den { $n }, der ikke er åbnet her
+       *[other] Vælg de { $n }, der ikke er åbnet her
     }
 # Under a sender's name: how many emails, and the account they come to.
 subscriptions-row =
@@ -72,8 +72,8 @@ subscriptions-ask-hand =
     }
 subscriptions-archive =
     { $n ->
-        [one] Arkivér også { $n } mail fra dem i din indbakke
-       *[other] Arkivér også deres { $n } mails i din indbakke
+        [one] Arkivér også { $n } samtale med dem i din indbakke
+       *[other] Arkivér også { $n } samtaler med dem i din indbakke
     }
 # How many senders have answered, of all those asked.
 subscriptions-answers = { $n } svar af { $all }

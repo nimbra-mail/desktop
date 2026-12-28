@@ -32,11 +32,11 @@ subscriptions-picked =
        *[other] { $n } selected
     }
 subscriptions-pick-none = Untick all
-# A button: ticks every sender whose emails were never opened.
+# A button: ticks every sender with no email opened in Nimbra on this computer.
 subscriptions-pick-unopened =
     { $n ->
-        [one] Tick the { $n } never opened
-       *[other] Tick the { $n } never opened
+        [one] Tick the { $n } not opened here
+       *[other] Tick the { $n } not opened here
     }
 # Under a sender's name: how many emails, and the account they come to.
 subscriptions-row =
@@ -76,8 +76,8 @@ subscriptions-ask-hand =
     }
 subscriptions-archive =
     { $n ->
-        [one] Also archive their { $n } email in your inbox
-       *[other] Also archive their { $n } emails in your inbox
+        [one] Also archive their { $n } conversation in your inbox
+       *[other] Also archive their { $n } conversations in your inbox
     }
 # How many senders have answered, of all those asked.
 subscriptions-answers =

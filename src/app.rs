@@ -5202,14 +5202,18 @@ impl Nimbra {
     }
 
     fn can_go_back(&self) -> bool {
-        self.back.iter().any(|i| !self.done[*i])
+        self.subscriptions.is_open() || self.back.iter().any(|i| !self.done[*i])
     }
 
     fn can_go_forward(&self) -> bool {
-        self.forward.iter().any(|i| !self.done[*i])
+        !self.subscriptions.is_open() && self.forward.iter().any(|i| !self.done[*i])
     }
 
     fn go_back(&mut self, cx: &mut Context<Self>) {
+        // Back from the Subscriptions page is to the list under it.
+        if self.close_subscriptions(cx) {
+            return;
+        }
         // Skip threads that were marked done in the meantime.
         while let Some(i) = self.back.pop() {
             if !self.done[i] {
@@ -5223,6 +5227,9 @@ impl Nimbra {
     }
 
     fn go_forward(&mut self, cx: &mut Context<Self>) {
+        if self.subscriptions.is_open() {
+            return;
+        }
         while let Some(i) = self.forward.pop() {
             if !self.done[i] {
                 self.back.push(self.selected);
@@ -6181,10 +6188,11 @@ impl Nimbra {
         self.fit_panes(window, cx);
         if self._stop_lost.is_none() {
             self._stop_lost = Some(cx.on_focus_lost(window, |this, window, cx| {
-                if window
-                    .focused(cx)
-                    .is_some_and(|f| this.reader_stops.owns(&f) || this.owns_note_field(&f, cx))
-                {
+                if window.focused(cx).is_some_and(|f| {
+                    this.reader_stops.owns(&f)
+                        || this.subscriptions.stops.owns(&f)
+                        || this.owns_note_field(&f, cx)
+                }) {
                     window.focus(&this.focus, cx);
                 }
             }));
@@ -7041,16 +7049,8 @@ impl Nimbra {
             .on_action(cx.listener(|this, _: &ToggleSidebar, _, cx| this.toggle_sidebar(cx)))
             // Not under a sheet or dialog: what it is about would change beneath it.
             .when(!self.modal_open(), |d| {
-                d.on_action(cx.listener(|this, _: &Back, _, cx| {
-                    if !this.close_subscriptions(cx) {
-                        this.go_back(cx)
-                    }
-                }))
-                .on_action(cx.listener(|this, _: &Forward, _, cx| {
-                    if !this.subscriptions.is_open() {
-                        this.go_forward(cx)
-                    }
-                }))
+                d.on_action(cx.listener(|this, _: &Back, _, cx| this.go_back(cx)))
+                    .on_action(cx.listener(|this, _: &Forward, _, cx| this.go_forward(cx)))
             })
             .on_action(cx.listener(|this, _: &Reload, _, cx| this.reload(cx)))
             .on_action(cx.listener(|this, _: &MenuReload, _, cx| this.reload(cx)))

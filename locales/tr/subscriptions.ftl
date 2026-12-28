@@ -24,8 +24,8 @@ subscriptions-senders = { $n } gönderen
 subscriptions-pick = Bırakmak istediklerinizi işaretleyin.
 subscriptions-picked = { $n } seçildi
 subscriptions-pick-none = Tüm işaretleri kaldır
-# A button: ticks every sender whose emails were never opened.
-subscriptions-pick-unopened = Hiç açılmayan { $n } göndereni işaretle
+# A button: ticks every sender with no email opened in Nimbra on this computer.
+subscriptions-pick-unopened = Burada açılmayan { $n } göndereni işaretle
 # Under a sender's name: how many emails, and the account they come to.
 subscriptions-row = { $n } e-posta · { $account }
 # How many of a sender's emails were opened, under a bar.
@@ -44,8 +44,8 @@ subscriptions-ask-now = { $n } istek hemen gönderilir.
 subscriptions-ask-hand = { $n } tanesini elle tamamlamanız gerekir.
 subscriptions-archive =
     { $n ->
-        [one] Gelen kutunuzdaki { $n } e-postasını da arşivle
-       *[other] Gelen kutunuzdaki { $n } e-postalarını da arşivle
+        [one] Gelen kutunuzdaki { $n } görüşmesini de arşivle
+       *[other] Gelen kutunuzdaki { $n } görüşmesini de arşivle
     }
 # How many senders have answered, of all those asked.
 subscriptions-answers = { $n } / { $all } yanıt

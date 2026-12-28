@@ -24,8 +24,8 @@ subscriptions-senders = { $n } 位寄件者
 subscriptions-pick = 勾選你想取消訂閱的寄件者。
 subscriptions-picked = 已選取 { $n } 個
 subscriptions-pick-none = 全部取消勾選
-# A button: ticks every sender whose emails were never opened.
-subscriptions-pick-unopened = 勾選從未開啟的 { $n } 位
+# A button: ticks every sender with no email opened in Nimbra on this computer.
+subscriptions-pick-unopened = 勾選未在此處開啟的 { $n } 位
 # Under a sender's name: how many emails, and the account they come to.
 subscriptions-row = { $n } 封郵件 · { $account }
 # How many of a sender's emails were opened, under a bar.
@@ -42,7 +42,7 @@ subscriptions-ask = 要取消訂閱 { $n } 位寄件者嗎？
 subscriptions-ask-now = { $n } 個請求會立即送出。
 # Those that only take it on their website or by email.
 subscriptions-ask-hand = { $n } 個需要你手動完成。
-subscriptions-archive = 同時封存收件匣中他們的 { $n } 封郵件
+subscriptions-archive = 同時封存收件匣中他們的 { $n } 個對話
 # How many senders have answered, of all those asked.
 subscriptions-answers = 已收到 { $n } / { $all } 個回覆
 

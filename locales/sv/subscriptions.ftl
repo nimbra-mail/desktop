@@ -24,11 +24,11 @@ subscriptions-senders = { $n } avsändare
 subscriptions-pick = Bocka för dem du vill lämna.
 subscriptions-picked = { $n } markerade
 subscriptions-pick-none = Avmarkera alla
-# A button: ticks every sender whose emails were never opened.
+# A button: ticks every sender with no email opened in Nimbra on this computer.
 subscriptions-pick-unopened =
     { $n ->
-        [one] Bocka för den { $n } som aldrig öppnats
-       *[other] Bocka för de { $n } som aldrig öppnats
+        [one] Bocka för den { $n } som inte öppnats här
+       *[other] Bocka för de { $n } som inte öppnats här
     }
 # Under a sender's name: how many emails, and the account they come to.
 subscriptions-row = { $n } mejl · { $account }
@@ -56,8 +56,8 @@ subscriptions-ask-now =
 subscriptions-ask-hand = { $n } får du slutföra för hand.
 subscriptions-archive =
     { $n ->
-        [one] Arkivera även { $n } mejl från dem i inkorgen
-       *[other] Arkivera även deras { $n } mejl i inkorgen
+        [one] Arkivera även { $n } konversation med dem i inkorgen
+       *[other] Arkivera även deras { $n } konversationer i inkorgen
     }
 # How many senders have answered, of all those asked.
 subscriptions-answers = { $n } svar av { $all }

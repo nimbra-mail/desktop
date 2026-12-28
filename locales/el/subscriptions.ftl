@@ -28,11 +28,11 @@ subscriptions-senders =
 subscriptions-pick = Επιλέξτε όσους θέλετε να αφήσετε.
 subscriptions-picked = Επιλεγμένα: { $n }
 subscriptions-pick-none = Αποεπιλογή όλων
-# A button: ticks every sender whose emails were never opened.
+# A button: ticks every sender with no email opened in Nimbra on this computer.
 subscriptions-pick-unopened =
     { $n ->
-        [one] Επιλογή του { $n } που δεν ανοίχτηκε ποτέ
-       *[other] Επιλογή των { $n } που δεν ανοίχτηκαν ποτέ
+        [one] Επιλογή του { $n } που δεν ανοίχτηκε εδώ
+       *[other] Επιλογή των { $n } που δεν ανοίχτηκαν εδώ
     }
 # Under a sender's name: how many emails, and the account they come to.
 subscriptions-row = { $n } email · { $account }
@@ -68,8 +68,8 @@ subscriptions-ask-hand =
     }
 subscriptions-archive =
     { $n ->
-        [one] Αρχειοθέτηση και του { $n } email του στα εισερχόμενα
-       *[other] Αρχειοθέτηση και των { $n } email τους στα εισερχόμενα
+        [one] Αρχειοθέτηση και { $n } συζήτησής τους στα εισερχόμενα
+       *[other] Αρχειοθέτηση και { $n } συζητήσεών τους στα εισερχόμενα
     }
 # How many senders have answered, of all those asked.
 subscriptions-answers =

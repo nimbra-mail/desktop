@@ -24,8 +24,8 @@ subscriptions-senders = Expeditori: { $n }
 subscriptions-pick = Bifează-i pe cei la care vrei să renunți.
 subscriptions-picked = Selectate: { $n }
 subscriptions-pick-none = Debifează tot
-# A button: ticks every sender whose emails were never opened.
-subscriptions-pick-unopened = Bifează cele niciodată deschise ({ $n })
+# A button: ticks every sender with no email opened in Nimbra on this computer.
+subscriptions-pick-unopened = Bifează cele nedeschise aici ({ $n })
 # Under a sender's name: how many emails, and the account they come to.
 subscriptions-row = E-mailuri: { $n } · { $account }
 # How many of a sender's emails were opened, under a bar.
@@ -42,7 +42,7 @@ subscriptions-ask = Te dezabonezi? Expeditori: { $n }
 subscriptions-ask-now = Cereri trimise imediat: { $n }.
 # Those that only take it on their website or by email.
 subscriptions-ask-hand = De finalizat manual: { $n }.
-subscriptions-archive = Arhivează și e-mailurile lor din inbox ({ $n })
+subscriptions-archive = Arhivează și conversațiile lor din inbox ({ $n })
 # How many senders have answered, of all those asked.
 subscriptions-answers = Răspunsuri: { $n } din { $all }
 

@@ -32,11 +32,11 @@ subscriptions-picked =
        *[other] { $n } selezionati
     }
 subscriptions-pick-none = Deseleziona tutto
-# A button: ticks every sender whose emails were never opened.
+# A button: ticks every sender with no email opened in Nimbra on this computer.
 subscriptions-pick-unopened =
     { $n ->
-        [one] Seleziona { $n } mai aperto
-       *[other] Seleziona i { $n } mai aperti
+        [one] Seleziona { $n } non aperto qui
+       *[other] Seleziona i { $n } non aperti qui
     }
 # Under a sender's name: how many emails, and the account they come to.
 subscriptions-row = { $n } email · { $account }
@@ -72,8 +72,8 @@ subscriptions-ask-hand =
     }
 subscriptions-archive =
     { $n ->
-        [one] Archivia anche { $n } sua email nella posta in arrivo
-       *[other] Archivia anche le loro { $n } email nella posta in arrivo
+        [one] Archivia anche { $n } sua conversazione nella posta in arrivo
+       *[other] Archivia anche le loro { $n } conversazioni nella posta in arrivo
     }
 # How many senders have answered, of all those asked.
 subscriptions-answers =

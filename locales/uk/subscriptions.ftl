@@ -24,8 +24,8 @@ subscriptions-senders = Відправники: { $n }
 subscriptions-pick = Позначте тих, від кого хочете відписатися.
 subscriptions-picked = Вибрано: { $n }
 subscriptions-pick-none = Зняти всі позначки
-# A button: ticks every sender whose emails were never opened.
-subscriptions-pick-unopened = Позначити жодного разу не відкриті ({ $n })
+# A button: ticks every sender with no email opened in Nimbra on this computer.
+subscriptions-pick-unopened = Позначити не відкриті тут ({ $n })
 # Under a sender's name: how many emails, and the account they come to.
 subscriptions-row = Листи: { $n } · { $account }
 # How many of a sender's emails were opened, under a bar.
@@ -42,7 +42,7 @@ subscriptions-ask = Відписатися? Відправників: { $n }
 subscriptions-ask-now = Запитів піде одразу: { $n }.
 # Those that only take it on their website or by email.
 subscriptions-ask-hand = Завершити вручну: { $n }.
-subscriptions-archive = Також архівувати їхні листи у вхідних ({ $n })
+subscriptions-archive = Також архівувати їхні розмови у вхідних ({ $n })
 # How many senders have answered, of all those asked.
 subscriptions-answers = Відповіді: { $n } з { $all }
 

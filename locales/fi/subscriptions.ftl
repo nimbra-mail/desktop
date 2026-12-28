@@ -28,11 +28,11 @@ subscriptions-senders =
 subscriptions-pick = Valitse ne, joiden tilauksen haluat perua.
 subscriptions-picked = { $n } valittu
 subscriptions-pick-none = Poista valinnat
-# A button: ticks every sender whose emails were never opened.
+# A button: ticks every sender with no email opened in Nimbra on this computer.
 subscriptions-pick-unopened =
     { $n ->
-        [one] Valitse { $n }, jota ei ole koskaan avattu
-       *[other] Valitse { $n }, joita ei ole koskaan avattu
+        [one] Valitse { $n }, jota ei ole avattu täällä
+       *[other] Valitse { $n }, joita ei ole avattu täällä
     }
 # Under a sender's name: how many emails, and the account they come to.
 subscriptions-row =
@@ -68,8 +68,8 @@ subscriptions-ask-now =
 subscriptions-ask-hand = { $n } jää sinun viimeisteltäväksesi.
 subscriptions-archive =
     { $n ->
-        [one] Arkistoi myös { $n } viesti saapuneista
-       *[other] Arkistoi myös heidän { $n } viestiään saapuneista
+        [one] Arkistoi myös { $n } keskustelu saapuneista
+       *[other] Arkistoi myös heidän { $n } keskusteluaan saapuneista
     }
 # How many senders have answered, of all those asked.
 subscriptions-answers =

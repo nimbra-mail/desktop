@@ -28,11 +28,11 @@ subscriptions-picked =
        *[other] { $n } të zgjedhur
     }
 subscriptions-pick-none = Hiq të gjitha shenjat
-# A button: ticks every sender whose emails were never opened.
+# A button: ticks every sender with no email opened in Nimbra on this computer.
 subscriptions-pick-unopened =
     { $n ->
-        [one] Shëno { $n } të pahapur kurrë
-       *[other] Shëno { $n } të pahapurit kurrë
+        [one] Shëno { $n } të pahapur këtu
+       *[other] Shëno { $n } të pahapurit këtu
     }
 # Under a sender's name: how many emails, and the account they come to.
 subscriptions-row =
@@ -68,8 +68,8 @@ subscriptions-ask-hand =
     }
 subscriptions-archive =
     { $n ->
-        [one] Arkivo edhe { $n } email të tij në kutinë hyrëse
-       *[other] Arkivo edhe { $n } email-et e tyre në kutinë hyrëse
+        [one] Arkivo edhe { $n } bisedë të tij në kutinë hyrëse
+       *[other] Arkivo edhe { $n } bisedat e tyre në kutinë hyrëse
     }
 # How many senders have answered, of all those asked.
 subscriptions-answers = { $n } përgjigje nga { $all }

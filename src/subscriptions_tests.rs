@@ -365,7 +365,7 @@ fn the_page_opens_from_newsletters_and_goes_back_there() {
             n.subscriptions.is_open()
         })
     };
-    for back in ["escape", "cmd-[", "click"] {
+    for back in ["escape", "secondary-[", "click"] {
         let at = button(cx).expect("over Newsletters").center();
         cx.simulate_click(at, gpui::Modifiers::none());
         cx.run_until_parked();
@@ -682,47 +682,134 @@ fn a_list_whose_email_is_warned_about_is_not_on_the_page() {
     let now = chrono::Utc::now().timestamp_millis();
     let fake = Fake::new("me@example.com");
     let db = MailStore::temp();
-    let from = [
-        ("good", "News", "news@list.example"),
-        ("scam", "PayPal", "service@xn--pypal-4ve.com"),
-    ];
-    for (id, ..) in from {
+    for id in ["good", "scam"] {
         fake.add(Fake::thread(id, &["INBOX"], now - 1_000));
     }
     nimbra_core::mailstore::page(&*fake, &db, View::Inbox, None, None, 10).expect("listed");
-    for (id, name, address) in from {
+    for id in ["good", "scam"] {
         let mut message = mail::Provider::thread(&*fake, id).expect("read").remove(0);
-        message.from.name = name.into();
-        message.from.address = address.into();
+        message.from.address = format!("{id}@list.example");
         message.timestamp_ms = now - 1_000;
         message.unsubscribe = Some("https://list.example/u".into());
         message.one_click = true;
+        if id == "scam" {
+            // A program dressed as a document: the strong warning, whoever is known.
+            message.attachments = vec![mail::Attachment {
+                message_id: message.key.clone(),
+                attachment_id: "1".into(),
+                name: "invoice.pdf.exe".into(),
+                mime: "application/octet-stream".into(),
+                size: 9,
+                rfc_message_id: None,
+            }];
+        }
         assert!(db.keep_thread(id, vec![message]).expect("kept"));
     }
-    let mut senders = Senders::default();
-    for day in [0, 10, 20] {
-        senders.heard("service@paypal.com", day * DAY);
-    }
-    let suspect = |id: &str| {
-        let key = db.subscriptions(0).expect("read");
-        let line = key.iter().find(|s| s.thread == id).expect("listed").clone();
-        db.is_list_suspect(id, &line.message, &senders)
-            .expect("read")
-    };
-    assert_eq!((suspect("good"), suspect("scam")), (false, true));
-    // Checked once, then remembered for the same senders.
+    assert_eq!(db.subscriptions(0).expect("read").len(), 2);
     let suspects = Mutex::new(Suspects::new());
-    let known = ("scam".to_string(), "a".to_string());
-    let sources = [(known.1.clone(), db.clone(), None)];
-    let addresses = |suspects: &Mutex<Suspects>| -> Vec<String> {
-        let found = read(&sources, 0, true, suspects).expect("settled");
-        (found.lines.into_iter().map(|l| l.sender.address)).collect()
-    };
-    addresses(&suspects);
-    for ((thread, _), suspect) in &mut suspects.lock().unwrap().get_mut("a").unwrap().1 {
-        *suspect = *thread == known.0;
+    let sources = [("a".to_string(), db.clone(), None)];
+    // The second time from what the first one found.
+    for _ in 0..2 {
+        let found = read(&sources, 0, true, &suspects).expect("settled");
+        let addresses: Vec<_> = (found.lines.into_iter())
+            .map(|l| l.sender.address)
+            .collect();
+        assert_eq!(addresses, ["good@list.example"]);
     }
-    assert_eq!(addresses(&suspects), ["news@list.example"]);
+}
+
+#[test]
+fn nothing_reaches_the_list_under_the_page() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    // A conversation to go back to.
+    nimbra.update(cx, |n, _| n.back = vec![1]);
+    page(&nimbra, cx, "https://list.example/u");
+    let selected = nimbra.read_with(cx, |n, _| n.selected);
+    nimbra.update_in(cx, |n, window, cx| {
+        n.select_all(cx);
+        assert!(n.picked.is_empty(), "nothing picked unseen");
+        n.pane = Pane::List;
+        n.open_context_menu_here(window, cx);
+        assert!(!n.menu_open(), "no menu of a hidden row");
+        n.toggle_unread_only(cx);
+        assert!(!n.unread_only);
+        assert!(!n.menu_state().open);
+        n.go_forward(cx);
+        assert!(n.subscriptions.is_open());
+        // Back leaves the page, and the conversation before stays where it was.
+        assert!(n.can_go_back());
+        n.go_back(cx);
+        assert!(!n.subscriptions.is_open());
+        assert_eq!((n.selected, n.back.clone()), (selected, vec![1]));
+    });
+}
+
+#[test]
+fn the_keys_come_back_when_the_page_is_left_from_one_of_its_buttons() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    page(&nimbra, cx, "https://list.example/u");
+    cx.simulate_keystrokes("tab");
+    cx.run_until_parked();
+    nimbra.update_in(cx, |n, window, _| {
+        assert!(n.subscriptions.stops.has_focus(window))
+    });
+    nimbra.update(cx, |n, cx| {
+        n.leave_subscriptions();
+        cx.notify();
+    });
+    cx.run_until_parked();
+    nimbra.update_in(cx, |n, window, _| assert!(n.focus.is_focused(window)));
+}
+
+#[test]
+fn the_last_account_signed_out_leaves_the_page() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    page(&nimbra, cx, "https://list.example/u");
+    nimbra.update(cx, |n, cx| {
+        n.subscriptions.reading = true;
+        let read = n.subscriptions.serial;
+        n.sign_out(cx);
+        assert!(!n.subscriptions.is_open());
+        assert!(n.subscriptions.lines.is_empty());
+        // A read under way does not bring its senders back, nor hold up the next one.
+        assert!(n.subscriptions.serial != read && !n.subscriptions.reading);
+    });
+}
+
+#[test]
+fn a_list_answered_while_it_waited_its_turn_is_not_asked_again() {
+    let link = "https://list.example/u";
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    page(&nimbra, cx, link);
+    leave_and_archive(cx);
+    nimbra.update(cx, |n, _| assert_eq!(n.subscriptions.queue, [link]));
+    // The reader's button asked it meanwhile.
+    answer(&nimbra, cx, link, refused());
+    nimbra.update(cx, |n, _| assert!(n.subscriptions.queue.is_empty()));
+}
+
+#[test]
+fn nothing_is_archived_for_a_sender_no_longer_read() {
+    let link = "https://list.example/u";
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let key = page(&nimbra, cx, link);
+    leave_and_archive(cx);
+    // Another Space is shown before the list answers.
+    nimbra.update(cx, |n, _| n.subscriptions.lines.clear());
+    answer(&nimbra, cx, link, Ok(()));
+    assert_eq!(in_inbox(&fake), ["t1", "t2", "t3"]);
+    nimbra.read_with(cx, |n, _| {
+        assert!(matches!(
+            n.subscriptions.choices.get(&key),
+            Some(Choice::Left { .. })
+        ));
+    });
 }
 
 #[test]

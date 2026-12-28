@@ -188,12 +188,12 @@ struct Found {
 /// An account the page is about: its kept mail, and its connection, which knows its senders.
 type Source = (String, Arc<MailStore>, Option<Arc<mail::Client>>);
 
-/// Whether each list's latest message is warned about, for each account, as worked out with
-/// these senders.
+/// Whether each list's message (`Subscription::message`) is warned about, for each account, as
+/// worked out with these senders.
 type Suspects = HashMap<String, (Senders, HashMap<(String, String), bool>)>;
 
 /// Reads the accounts' stores: with `settle`, once the mail kept before the index is in it
-/// (long, the first time); otherwise `None` until it is. A sender whose latest message has
+/// (long, the first time); otherwise `None` until it is. A sender whose message to leave by has
 /// the strong warning is left out, as the reader has no Unsubscribe for it. Blocking.
 fn read(
     sources: &[Source],
@@ -214,22 +214,23 @@ fn read(
             }
             let mut listed = db.subscriptions(from_ms)?;
             let senders = client.as_ref().map(|c| c.senders()).unwrap_or_default();
-            let mut suspects = suspects.lock().unwrap_or_else(|e| e.into_inner());
-            let known = suspects.entry(account.clone()).or_default();
-            if known.0 != senders {
-                *known = (senders, HashMap::new());
-            }
-            let (senders, known) = known;
-            let before = std::mem::take(known);
+            // Taken out, not held while the messages are read: the window may want it
+            // (`forget_subscriptions`).
+            let of_all = || suspects.lock().unwrap_or_else(|e| e.into_inner());
+            let before = (of_all().remove(account))
+                .filter(|(with, _)| *with == senders)
+                .map(|(_, known)| known)
+                .unwrap_or_default();
+            let mut known = HashMap::new();
             for s in &listed {
                 let message = (s.thread.clone(), s.message.clone());
-                let suspect = match before.get(&message) {
-                    Some(suspect) => *suspect,
-                    None => db.is_list_suspect(&s.thread, &s.message, senders)?,
-                };
+                // One found suspect may only have been away from the store: looked at again.
+                let suspect = before.get(&message) != Some(&false)
+                    && db.is_list_suspect(&s.thread, &s.message, &senders)?;
                 known.insert(message, suspect);
             }
             listed.retain(|s| known.get(&(s.thread.clone(), s.message.clone())) == Some(&false));
+            of_all().insert(account.clone(), (senders, known));
             Ok(Some((listed, db.opens_since()?)))
         };
         match each() {
@@ -707,9 +708,15 @@ impl Nimbra {
         page.picked.retain(|key| !key.starts_with(&theirs));
         page.last.retain(|key| !key.starts_with(&theirs));
         page.from_mail.retain(|_, key| !key.starts_with(&theirs));
+        // A read under way still has them.
+        page.serial += 1;
+        page.reading = false;
+        page.read_at = None;
+        let waiting = page.waiting();
         for sent in page.sent.values_mut() {
             sent.retain(|s| s.account != account);
         }
+        page.asked = page.asked.saturating_sub(waiting - page.waiting());
         page.sent.retain(|_, sent| !sent.is_empty());
         page.queue.retain(|link| page.sent.contains_key(link));
         (page.suspects.lock().unwrap_or_else(|e| e.into_inner())).remove(account);
@@ -803,6 +810,12 @@ impl Nimbra {
             && let Some(db) = self.db_of(&thread.1)
         {
             db.note_opened_soon(id, new.iter().copied());
+            // The other accounts' copies, shown as this one row, were opened with it.
+            for copy in &mail.duplicates {
+                if let (Some(id), Some(db)) = (&copy.id, self.db_of(self.account_of(copy))) {
+                    db.note_opened_soon(id, new.iter().copied());
+                }
+            }
             noted.extend(new.iter().map(|h| (thread.clone(), h.key.clone())));
         }
     }
@@ -947,6 +960,8 @@ impl Nimbra {
         let Some(sent) = self.subscriptions.sent.remove(link) else {
             return false;
         };
+        // Asked from an email while it waited its turn here: this was its answer.
+        self.subscriptions.queue.retain(|waiting| waiting != link);
         for Sent {
             key,
             account,
@@ -1007,6 +1022,16 @@ impl Nimbra {
         matches!(why, Why::Unreached | Why::Unsure) && line.sender.one_click
     }
 
+    /// Where leaving a sender goes: the sender's choice, so the row says.
+    fn goes_to(way: Way, sender: &Subscription) -> SharedString {
+        let site = reading::site_of(&sender.unsubscribe);
+        match way {
+            Way::OneClick => t!("reading-unsubscribe-asks", host = site),
+            Way::Page => t!("reading-unsubscribe-opens", host = site),
+            Way::Email => t!("reading-unsubscribe-prepares"),
+        }
+    }
+
     /// The way that is left by hand: never one click again.
     fn hand_way(sender: &Subscription) -> Way {
         if (sender.unsubscribe.to_ascii_lowercase()).starts_with("https://") {
@@ -1032,7 +1057,7 @@ impl Nimbra {
         if Self::hand_way(&line.sender) == Way::Email {
             // The message is written over the mailbox, and none is prepared over another.
             if self.compose.is_some() {
-                self.notice = Some(t!("reading-unsubscribe-busy"));
+                self.notice = Some(t!("app-diagnostics-composing"));
                 return cx.notify();
             }
             self.leave_subscriptions();
@@ -1112,7 +1137,8 @@ impl Nimbra {
     }
 
     /// Puts away the conversations the user was told of, those still in the inbox with
-    /// nobody else in them.
+    /// nobody else in them. None when the sender is no longer read (another Space is shown):
+    /// who wrote in them since is not known, and they stay in the inbox.
     fn archive_old(
         &mut self,
         account: &str,
@@ -1120,10 +1146,11 @@ impl Nimbra {
         mut threads: Vec<String>,
         cx: &mut Context<Self>,
     ) {
-        if let Some(line) = (self.subscriptions.lines.iter_mut()).find(|l| l.key() == key) {
-            threads.retain(|id| line.sender.in_inbox.contains(id));
-            line.sender.in_inbox.retain(|id| !threads.contains(id));
-        }
+        let Some(line) = (self.subscriptions.lines.iter_mut()).find(|l| l.key() == key) else {
+            return;
+        };
+        threads.retain(|id| line.sender.in_inbox.contains(id));
+        line.sender.in_inbox.retain(|id| !threads.contains(id));
         if threads.is_empty() {
             return;
         }
@@ -1713,9 +1740,11 @@ impl Nimbra {
             .unwrap_or_default()
     }
 
-    /// A sender's picture, its name, and `under`.
+    /// A sender's picture, its name and address, and `under`. Anyone can take a name: the
+    /// address tells two senders apart.
     fn sender_words(&self, t: &Theme, line: &Line, under: SharedString) -> Div {
         let name = line.name();
+        let address = Some(line.sender.address.clone()).filter(|address| *address != name);
         let face = Mail {
             initials: crate::data::initials(&name).into(),
             tone: crate::data::tone_of(&line.sender.address, &name),
@@ -1742,10 +1771,21 @@ impl Nimbra {
                     .min_w(dp(0.))
                     .child(
                         div()
-                            .truncate()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(t.text)
-                            .child(name),
+                            .flex()
+                            .items_baseline()
+                            .gap(dp(8.))
+                            .child(
+                                div()
+                                    .min_w(dp(0.))
+                                    .truncate()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(t.text)
+                                    .child(name),
+                            )
+                            .children(
+                                address
+                                    .map(|address| meta(address, t.text3).min_w(dp(0.)).truncate()),
+                            ),
                     )
                     .child(meta(under, t.text2).truncate()),
             )
@@ -1809,8 +1849,10 @@ impl Nimbra {
             _ => None,
         };
         let pickable = part == Part::Still;
+        let goes_to = Self::goes_to(self.way_out(&line.sender), &line.sender);
         let said = crate::a11y::spoken_join([
             name.as_str(),
+            &line.sender.address,
             emails.as_ref(),
             state.as_ref().map_or(opened.as_ref(), |(words, _)| words),
         ]);
@@ -1852,6 +1894,8 @@ impl Nimbra {
                         d.role(Role::CheckBox)
                             .debug_selector(move || selector.clone())
                             .aria_toggled(toggled(on))
+                            .aria_description(goes_to.clone())
+                            .tooltip(tip(t.dark, goes_to, ""))
                             .cursor_pointer()
                             .when(!on, |d| d.hover(move |d| d.bg(hover)))
                             .on_click(cx.listener(move |this, _, _, cx| {
@@ -1920,7 +1964,6 @@ impl Nimbra {
         };
         let lit = self.subscriptions.cursor.as_ref() == Some(&key);
         let way = Self::hand_way(&line.sender);
-        let site = reading::site_of(&line.sender.unsubscribe);
         let under = match (opened, way, why) {
             (true, Way::Email, _) => t!("subscriptions-opened-email"),
             (true, ..) => t!("subscriptions-opened-page"),
@@ -1957,11 +2000,9 @@ impl Nimbra {
         };
         let open = |kind, mark, words| {
             let key = key.clone();
-            let hint = match way {
-                Way::Email => t!("reading-unsubscribe-prepares"),
-                _ => t!("reading-unsubscribe-opens", host = site.clone()),
-            };
+            let hint = Self::goes_to(way, &line.sender);
             act("subscription-open", kind, mark, words)
+                .aria_description(hint.clone())
                 .tooltip(tip(t.dark, hint, ""))
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.pressed(Some(key.clone()), window);
@@ -2060,7 +2101,18 @@ impl Nimbra {
             .border_color(t.border_strong)
             .when(first, |d| d.border_t_1().rounded_t(dp(14.)))
             .when(last, |d| d.rounded_b(dp(14.)))
-            .when(lit, |d| d.bg(t.selected))
+            // Drawn over the card's own edge, so nothing moves.
+            .relative()
+            .when(lit, |d| {
+                d.bg(t.selected).child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .rounded(dp(14.))
+                        .border_1()
+                        .border_color(t.focus),
+                )
+            })
             .child(if narrow {
                 // Its buttons go under it.
                 self.sender_words(t, line, under).flex_none()

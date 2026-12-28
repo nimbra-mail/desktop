@@ -24,8 +24,8 @@ subscriptions-senders = { $n } feladó
 subscriptions-pick = Jelöld be, amelyikről le szeretnél iratkozni.
 subscriptions-picked = { $n } kijelölve
 subscriptions-pick-none = Jelölések törlése
-# A button: ticks every sender whose emails were never opened.
-subscriptions-pick-unopened = { $n } soha meg nem nyitott bejelölése
+# A button: ticks every sender with no email opened in Nimbra on this computer.
+subscriptions-pick-unopened = { $n } itt meg nem nyitott bejelölése
 # Under a sender's name: how many emails, and the account they come to.
 subscriptions-row = { $n } levél · { $account }
 # How many of a sender's emails were opened, under a bar.
@@ -42,7 +42,7 @@ subscriptions-ask = Leiratkozol { $n } feladóról?
 subscriptions-ask-now = { $n } kérés azonnal elmegy.
 # Those that only take it on their website or by email.
 subscriptions-ask-hand = { $n } kézi befejezésre vár.
-subscriptions-archive = A bejövők közötti { $n } levelük archiválása is
+subscriptions-archive = A bejövők közötti { $n } beszélgetésük archiválása is
 # How many senders have answered, of all those asked.
 subscriptions-answers = { $n } / { $all } válasz
 

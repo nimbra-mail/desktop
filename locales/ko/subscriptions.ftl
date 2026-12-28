@@ -24,8 +24,8 @@ subscriptions-senders = 발신자 { $n }명
 subscriptions-pick = 구독을 취소할 발신자를 선택하세요.
 subscriptions-picked = { $n }개 선택됨
 subscriptions-pick-none = 모두 선택 해제
-# A button: ticks every sender whose emails were never opened.
-subscriptions-pick-unopened = 한 번도 열지 않은 { $n }개 선택
+# A button: ticks every sender with no email opened in Nimbra on this computer.
+subscriptions-pick-unopened = 여기서 열지 않은 { $n }개 선택
 # Under a sender's name: how many emails, and the account they come to.
 subscriptions-row = 메일 { $n }개 · { $account }
 # How many of a sender's emails were opened, under a bar.
@@ -42,7 +42,7 @@ subscriptions-ask = 발신자 { $n }명의 구독을 취소할까요?
 subscriptions-ask-now = 요청 { $n }개를 바로 보냅니다.
 # Those that only take it on their website or by email.
 subscriptions-ask-hand = { $n }개는 직접 마무리해야 합니다.
-subscriptions-archive = 받은 편지함에 있는 메일 { $n }개도 보관
+subscriptions-archive = 받은 편지함에 있는 대화 { $n }개도 보관
 # How many senders have answered, of all those asked.
 subscriptions-answers = { $all }개 중 { $n }개 응답
 

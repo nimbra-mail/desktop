@@ -309,6 +309,10 @@ impl Nimbra {
     /// of it loads page after page, each picked as it comes (`keep_selecting_all`), up to
     /// `SELECT_ALL_MOST`.
     pub(super) fn select_all(&mut self, cx: &mut Context<Self>) {
+        // The list is under the Subscriptions page.
+        if self.subscriptions.is_open() {
+            return;
+        }
         let visible = self.visible();
         if visible.len() >= 2 {
             self.picked = visible.into_iter().take(SELECT_ALL_MOST).collect();

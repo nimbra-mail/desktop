@@ -28,11 +28,11 @@ subscriptions-senders =
 subscriptions-pick = Kryss av for dem du vil slutte å få e-post fra.
 subscriptions-picked = { $n } valgt
 subscriptions-pick-none = Fjern alle kryss
-# A button: ticks every sender whose emails were never opened.
+# A button: ticks every sender with no email opened in Nimbra on this computer.
 subscriptions-pick-unopened =
     { $n ->
-        [one] Kryss av den { $n } som aldri er åpnet
-       *[other] Kryss av de { $n } som aldri er åpnet
+        [one] Kryss av den { $n } som ikke er åpnet her
+       *[other] Kryss av de { $n } som ikke er åpnet her
     }
 # Under a sender's name: how many emails, and the account they come to.
 subscriptions-row =
@@ -68,8 +68,8 @@ subscriptions-ask-now =
 subscriptions-ask-hand = { $n } må du fullføre for hånd.
 subscriptions-archive =
     { $n ->
-        [one] Arkiver også { $n } e-post fra dem i innboksen
-       *[other] Arkiver også de { $n } e-postene deres i innboksen
+        [one] Arkiver også { $n } samtale med dem i innboksen
+       *[other] Arkiver også { $n } samtaler med dem i innboksen
     }
 # How many senders have answered, of all those asked.
 subscriptions-answers = { $n } svar av { $all }

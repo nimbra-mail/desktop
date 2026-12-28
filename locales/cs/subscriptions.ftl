@@ -24,8 +24,8 @@ subscriptions-senders = Odesílatelé: { $n }
 subscriptions-pick = Zaškrtni ty, které chceš odhlásit.
 subscriptions-picked = Vybráno: { $n }
 subscriptions-pick-none = Zrušit zaškrtnutí
-# A button: ticks every sender whose emails were never opened.
-subscriptions-pick-unopened = Zaškrtnout nikdy neotevřené ({ $n })
+# A button: ticks every sender with no email opened in Nimbra on this computer.
+subscriptions-pick-unopened = Zaškrtnout zde neotevřené ({ $n })
 # Under a sender's name: how many emails, and the account they come to.
 subscriptions-row = E-maily: { $n } · { $account }
 # How many of a sender's emails were opened, under a bar.
@@ -42,7 +42,7 @@ subscriptions-ask = Odhlásit odběr? Odesílatelé: { $n }
 subscriptions-ask-now = Žádosti odeslané hned: { $n }.
 # Those that only take it on their website or by email.
 subscriptions-ask-hand = K ručnímu dokončení: { $n }.
-subscriptions-archive = Archivovat i jejich e-maily v doručené poště ({ $n })
+subscriptions-archive = Archivovat i jejich konverzace v doručené poště ({ $n })
 # How many senders have answered, of all those asked.
 subscriptions-answers = Odpovědi: { $n } z { $all }
 

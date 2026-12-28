@@ -24,8 +24,8 @@ subscriptions-senders = 送信者{ $n }件
 subscriptions-pick = 登録解除する送信者を選んでください。
 subscriptions-picked = { $n }件を選択中
 subscriptions-pick-none = すべての選択を解除
-# A button: ticks every sender whose emails were never opened.
-subscriptions-pick-unopened = 一度も開いていない{ $n }件を選択
+# A button: ticks every sender with no email opened in Nimbra on this computer.
+subscriptions-pick-unopened = ここで開いていない{ $n }件を選択
 # Under a sender's name: how many emails, and the account they come to.
 subscriptions-row = メール{ $n }通 · { $account }
 # How many of a sender's emails were opened, under a bar.
@@ -42,7 +42,7 @@ subscriptions-ask = { $n }件の送信者の登録を解除しますか？
 subscriptions-ask-now = { $n }件はすぐに依頼を送信します。
 # Those that only take it on their website or by email.
 subscriptions-ask-hand = { $n }件は手動で完了する必要があります。
-subscriptions-archive = 受信ボックスにあるメール{ $n }通もアーカイブ
+subscriptions-archive = 受信ボックスにある会話{ $n }件もアーカイブ
 # How many senders have answered, of all those asked.
 subscriptions-answers = { $all }件中{ $n }件の回答
 

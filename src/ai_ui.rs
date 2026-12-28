@@ -175,6 +175,10 @@ impl Nimbra {
         host: Option<gpui::AnyWindowHandle>,
         cx: &mut Context<Self>,
     ) {
+        // The conversation is under the Subscriptions page (not one in its own window).
+        if host.is_none() && self.subscriptions.is_open() {
+            return;
+        }
         let Some(mail) = self.mails.get(self.selected) else {
             return;
         };

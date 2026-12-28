@@ -24,11 +24,11 @@ subscriptions-senders = { $n } Absender
 subscriptions-pick = Markiere die, die du abbestellen möchtest.
 subscriptions-picked = { $n } ausgewählt
 subscriptions-pick-none = Alle abwählen
-# A button: ticks every sender whose emails were never opened.
+# A button: ticks every sender with no email opened in Nimbra on this computer.
 subscriptions-pick-unopened =
     { $n ->
-        [one] Den { $n } nie geöffneten markieren
-       *[other] Die { $n } nie geöffneten markieren
+        [one] Den { $n } hier nicht geöffneten markieren
+       *[other] Die { $n } hier nicht geöffneten markieren
     }
 # Under a sender's name: how many emails, and the account they come to.
 subscriptions-row =
@@ -56,8 +56,8 @@ subscriptions-ask-now =
 subscriptions-ask-hand = { $n } musst du von Hand abschließen.
 subscriptions-archive =
     { $n ->
-        [one] Auch { $n } E-Mail in deinem Posteingang archivieren
-       *[other] Auch ihre { $n } E-Mails in deinem Posteingang archivieren
+        [one] Auch { $n } Konversation von ihnen in deinem Posteingang archivieren
+       *[other] Auch { $n } Konversationen von ihnen in deinem Posteingang archivieren
     }
 # How many senders have answered, of all those asked.
 subscriptions-answers =

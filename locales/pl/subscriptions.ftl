@@ -24,8 +24,8 @@ subscriptions-senders = Nadawcy: { $n }
 subscriptions-pick = Zaznacz tych, od których chcesz się wypisać.
 subscriptions-picked = Zaznaczono: { $n }
 subscriptions-pick-none = Odznacz wszystko
-# A button: ticks every sender whose emails were never opened.
-subscriptions-pick-unopened = Zaznacz nigdy nieotwierane ({ $n })
+# A button: ticks every sender with no email opened in Nimbra on this computer.
+subscriptions-pick-unopened = Zaznacz nieotwierane tutaj ({ $n })
 # Under a sender's name: how many emails, and the account they come to.
 subscriptions-row = E-maile: { $n } · { $account }
 # How many of a sender's emails were opened, under a bar.
@@ -42,7 +42,7 @@ subscriptions-ask = Wypisać się? Nadawcy: { $n }
 subscriptions-ask-now = Prośby wysyłane od razu: { $n }.
 # Those that only take it on their website or by email.
 subscriptions-ask-hand = Do dokończenia ręcznie: { $n }.
-subscriptions-archive = Zarchiwizuj też ich e-maile w Odebranych ({ $n })
+subscriptions-archive = Zarchiwizuj też ich wątki w Odebranych ({ $n })
 # How many senders have answered, of all those asked.
 subscriptions-answers = Odpowiedzi: { $n } z { $all }
 

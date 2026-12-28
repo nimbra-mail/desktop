@@ -28,8 +28,8 @@ subscriptions-senders =
 subscriptions-pick = Vink aan voor wie je je wilt afmelden.
 subscriptions-picked = { $n } geselecteerd
 subscriptions-pick-none = Vink alles uit
-# A button: ticks every sender whose emails were never opened.
-subscriptions-pick-unopened = Vink de { $n } nooit geopende aan
+# A button: ticks every sender with no email opened in Nimbra on this computer.
+subscriptions-pick-unopened = Vink de { $n } aan die hier niet zijn geopend
 # Under a sender's name: how many emails, and the account they come to.
 subscriptions-row =
     { $n ->
@@ -40,8 +40,8 @@ subscriptions-row =
 subscriptions-never = Nooit geopend
 subscriptions-some = { $opened } van { $n }
 subscriptions-not-counted = Nog niet geteld
-subscriptions-keep = Houd
-subscriptions-kept = Gehouden
+subscriptions-keep = Behouden
+subscriptions-kept = Behouden
 
 ## The bar at the bottom
 
@@ -64,8 +64,8 @@ subscriptions-ask-now =
 subscriptions-ask-hand = { $n } moet je zelf afronden.
 subscriptions-archive =
     { $n ->
-        [one] Archiveer ook { $n } e-mail in je inbox
-       *[other] Archiveer ook hun { $n } e-mails in je inbox
+        [one] Archiveer ook { $n } gesprek in je inbox
+       *[other] Archiveer ook hun { $n } gesprekken in je inbox
     }
 # How many senders have answered, of all those asked.
 subscriptions-answers =
