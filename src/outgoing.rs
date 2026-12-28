@@ -240,6 +240,7 @@ impl Nimbra {
                 continue;
             };
             if known && went(&job) {
+                self.late_save_went(serial, cx);
                 self.on_its_way_taken(serial, cx);
                 let mut shown = self.on_its_way.iter();
                 if let Some(w) = shown.find(|w| w.serial == serial) {
@@ -747,9 +748,97 @@ impl Nimbra {
             self.retry_waiting(cx);
             return;
         }
+        if composer.saving {
+            let late = LateSave {
+                job: job.clone(),
+                went: false,
+                saved: None,
+            };
+            self.late_saves.insert(serial, late);
+        }
         composer.sending = true;
         self.parked.push((Parked::InFlight, composer));
         self.send_job(job, cx);
+    }
+
+    /// The save of the draft of a message sent without waiting for it ended: what it saved
+    /// goes if the message went, and is the draft to use up if that still waits to go.
+    pub(super) fn late_save_ended(
+        &mut self,
+        serial: u64,
+        result: &anyhow::Result<mail::SavedDraft>,
+        account: &str,
+        client: &Arc<mail::Client>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(mut late) = self.late_saves.remove(&serial) else {
+            return;
+        };
+        let Ok(saved) = result else {
+            return;
+        };
+        // From another account than it was sent from, it is of no use to the message.
+        if late.went || account != late.job.account {
+            self.drop_late_draft(saved.id.clone(), account, client.clone(), cx);
+            return;
+        }
+        match late.job.stage() {
+            // Over, but not known to have gone: a draft too many, never one too few.
+            Stage::Over => {}
+            // On its way without it: known once that is answered (`send_ended`).
+            Stage::Out => {
+                late.saved = Some((saved.id.clone(), account.to_string(), client.clone()));
+                self.late_saves.insert(serial, late);
+            }
+            _ => late.job.set_draft(Some(saved.id.clone())),
+        }
+    }
+
+    /// The message of composer `serial` went: the draft a late save made of it goes, now or
+    /// once that save ends (`late_save_ended`).
+    fn late_save_went(&mut self, serial: u64, cx: &mut Context<Self>) {
+        let Some(late) = self.late_saves.get_mut(&serial) else {
+            return;
+        };
+        late.went = true;
+        if let Some((id, account, client)) = late.saved.take() {
+            self.late_saves.remove(&serial);
+            self.drop_late_draft(id, &account, client, cx);
+        }
+    }
+
+    /// Deletes a draft saved of a message that had gone by then (`late_save_ended`).
+    fn drop_late_draft(
+        &mut self,
+        id: String,
+        account: &str,
+        client: Arc<mail::Client>,
+        cx: &mut Context<Self>,
+    ) {
+        let account = account.to_string();
+        let working = self.writes.begin();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move {
+                    let _working = working;
+                    client.delete_draft(&id)
+                })
+                .await;
+            if let Err(error) = result
+                && !mail::is_gone(&error)
+            {
+                eprintln!("nimbra: a sent message's draft was left in Drafts");
+            }
+            this.update(cx, |this, cx| {
+                this.tally.touch(&account);
+                this.recount_drafts_soon(&account, cx);
+                this.drafts_changed(&account, cx);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 
     fn send_job(&self, job: Arc<Job>, cx: &mut Context<Self>) {
@@ -958,6 +1047,16 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) {
         let serial = job.composer;
+        // A save of its draft that ended while it was on its way (`late_save_ended`).
+        if let Some(serial) = serial {
+            if result.is_ok() {
+                self.late_save_went(serial, cx);
+            } else if (self.late_saves.get(&serial)).is_some_and(|late| late.saved.is_some())
+                && let Some((id, ..)) = self.late_saves.remove(&serial).and_then(|l| l.saved)
+            {
+                job.set_draft(Some(id));
+            }
+        }
         let shown = job.account == self.account_id;
         let subject = short(&job.subject(), 40);
         let parked = self
@@ -1135,6 +1234,8 @@ impl Nimbra {
                     t!("sending-not-sent-error", error = error_text(&error))
                 });
                 let serial = composer.serial;
+                // A save of its draft still running is its composer's again.
+                self.late_saves.remove(&serial);
                 self.unpark(serial, cx);
                 if let Some(action) = sign_in {
                     let text: SharedString = error_text(&error).into();
@@ -2108,6 +2209,16 @@ pub(super) struct ItsReply {
     pub(super) kept: Vec<mail::Attachment>,
 }
 
+/// The save of a draft still running when its message was sent (`Nimbra::late_saves`).
+pub(super) struct LateSave {
+    job: Arc<Job>,
+    /// The message is known to have gone.
+    went: bool,
+    /// What was saved, its account and that one's connection, once the save ended with the
+    /// message still on its way.
+    saved: Option<(String, String, Arc<mail::Client>)>,
+}
+
 /// A reply sent in its conversation, shown there from Send, while Undo can take it back
 /// and on its way, until the copy the server keeps is listed there: as Gmail shows it,
 /// instead of only once that copy is read.
@@ -2313,11 +2424,15 @@ impl Nimbra {
             .filter(|p| !p.is_empty())
             .map(String::from)
             .collect();
+        // The signature's own pictures as they are sent, not by the address they are kept under.
+        let html = out
+            .html
+            .map(|html| nimbra_core::signature_pictures::embed(&html).into_owned());
         let message = Earlier {
             sender: from.label().to_string(),
             snippet: paragraphs.join(" ").chars().take(200).collect(),
             // As its email shows it (links and all), drawn while that loads (`message_text`).
-            blocks: match out.html.as_deref() {
+            blocks: match html.as_deref() {
                 Some(html) => crate::rich::from_html(
                     &crate::quoted::split(html).map_or_else(|| html.to_string(), |(own, _)| own),
                 ),
@@ -2335,7 +2450,7 @@ impl Nimbra {
                 draft,
                 ..Default::default()
             },
-            html: out.html.map(Into::into),
+            html: html.map(Into::into),
         };
         // As it is listed here, or kept for a return (sent from Drafts).
         let shown = self.account_id.clone();

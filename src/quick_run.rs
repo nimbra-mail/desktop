@@ -1320,7 +1320,12 @@ impl Nimbra {
                 // It left the list, and `back` had no row for it (listed anew meanwhile):
                 // back by its id, with all that its row would have brought back.
                 let key: ThreadKey = (was.id.clone(), was.account.clone());
-                if quick.left.contains(&key) && this.removed_by.remove(&key).is_some() {
+                // Not one that left with the open label alone: what else is kept of it is an
+                // earlier move's, which is not this one's to undo.
+                if !was.unlabelled
+                    && quick.left.contains(&key)
+                    && this.removed_by.remove(&key).is_some()
+                {
                     was.inbox = was.archived;
                     was.added.extend(this.moved.remove(&key));
                     was.removed.extend(this.left_folder.remove(&key));

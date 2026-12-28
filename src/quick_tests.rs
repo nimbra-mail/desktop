@@ -1573,6 +1573,31 @@ fn without_the_open_label_it_leaves_the_list_and_undo_brings_it_back() {
     nimbra.read_with(cx, |n, _| assert!(!n.can_undo()));
 }
 
+/// Undo of the label alone leaves a move made before it as it is.
+#[test]
+fn undo_of_the_open_label_leaves_an_earlier_move_alone() {
+    let mut app = gpui::TestAppContext::single();
+    let (fake, _one, nimbra, cx) = work_open(&mut app);
+    let work = nimbra.read_with(cx, |n, _| n.mailbox);
+    show(&nimbra, View::Inbox, cx);
+    let to_bills = QuickAction {
+        then: Then::Move("Bills".into()),
+        ..action("To Bills")
+    };
+    run(&nimbra, &["in"], &to_bills, cx);
+    assert_eq!(there(&fake, "in"), ["UNREAD", "bills", "work"]);
+    show(&nimbra, work, cx);
+    let off = QuickAction {
+        then: Then::Stay,
+        ..out_of_work()
+    };
+    run(&nimbra, &["in"], &off, cx);
+    assert_eq!(there(&fake, "in"), ["UNREAD", "bills"]);
+    undo(&nimbra, cx);
+    assert_eq!(there(&fake, "in"), ["UNREAD", "bills", "work"]);
+    assert_eq!(listed(&nimbra, cx), ["in", "filed", "last"]);
+}
+
 /// It is no longer in the open label wherever else it goes: only one that keeps it stays.
 #[test]
 fn only_what_keeps_the_open_label_stays_listed() {
