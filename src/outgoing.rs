@@ -2948,8 +2948,9 @@ impl Nimbra {
         if self.edit_draft(asked.draft, Some(asked.account), cx) && asked.edited {
             self.composer_changed(cx); // saved as any change made there
         }
-        // Nimbra may be behind the assistant's window.
+        // Nimbra may be behind the assistant's window, and its own closed.
         cx.activate(true);
+        cx.defer(crate::show_main_window);
         let _ = asked.answer.send(Ok(()));
         cx.notify();
     }

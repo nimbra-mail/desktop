@@ -21,10 +21,19 @@ pub(super) const DRAFT: &str = "ui://nimbra/draft.html";
 static MAIL_PAGE: LazyLock<String> = LazyLock::new(|| whole(include_str!("mail.html")));
 static DRAFT_PAGE: LazyLock<String> = LazyLock::new(|| whole(include_str!("draft.html")));
 
+/// Nimbra's icon, in the page itself: a view loads nothing.
+fn logo() -> String {
+    use base64::Engine as _;
+    let icon = include_bytes!("../../assets/app-icon-96.png");
+    let icon = base64::engine::general_purpose::STANDARD.encode(icon);
+    format!("data:image/png;base64,{icon}")
+}
+
 /// A view's page with what the views share put in.
 fn whole(page: &str) -> String {
     page.replace("/*VIEW.CSS*/", include_str!("view.css"))
         .replace("/*VIEW.JS*/", include_str!("view.js"))
+        .replace("/*LOGO*/", &logo())
 }
 
 fn page(uri: &str) -> Option<&'static str> {

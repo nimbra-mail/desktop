@@ -407,8 +407,7 @@ fn mailbox(email: &str, letters: &[Letter], kept: &[Kept]) -> Arc<mail::Client> 
 
 /// What the window alone shows (`send_window::try_out`).
 #[cfg(unix)]
-fn message(asked: &super::SendAsked) -> serde_json::Value {
-    let draft = &asked.draft;
+fn message(draft: &mail::Draft) -> serde_json::Value {
     let known = ["marchand", "solene", "camille"];
     let unknown: Vec<String> = [&draft.to, &draft.cc, &draft.bcc]
         .iter()
@@ -417,9 +416,6 @@ fn message(asked: &super::SendAsked) -> serde_json::Value {
         .filter(|a| !a.is_empty() && !known.iter().any(|k| a.contains(k)))
         .collect();
     serde_json::json!({
-        "client": asked.client,
-        "delete": asked.delete,
-        "email": asked.email,
         "to": draft.to,
         "cc": draft.cc,
         "bcc": draft.bcc,
@@ -432,31 +428,56 @@ fn message(asked: &super::SendAsked) -> serde_json::Value {
 
 /// Shows it and waits for the first word it prints; the window goes on with its Undo.
 #[cfg(unix)]
-fn window_says_yes(message: &serde_json::Value) -> bool {
+fn answer_of(message: &serde_json::Value) -> Option<String> {
     use std::io::BufRead as _;
-    let Some(app) = std::env::var_os("NIMBRA_DEMO_APP") else {
-        return false;
-    };
+    let app = std::env::var_os("NIMBRA_DEMO_APP")?;
     let path = std::env::temp_dir().join("nimbra-assistant-demo-message.json");
     if std::fs::write(&path, message.to_string()).is_err() {
-        return false;
+        return None;
     }
     let shown = std::process::Command::new(app)
         .env("NIMBRA_SEND_WINDOW", &path)
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
         .spawn();
-    let Ok(mut shown) = shown else {
-        return false;
-    };
+    let mut shown = shown.ok()?;
     let said = shown.stdout.take().and_then(|out| {
         std::io::BufReader::new(out)
             .lines()
             .map_while(Result::ok)
-            .find(|line| line == "send" || line == "cancel")
+            .find(|line| ["send", "edit", "cancel"].contains(&line.as_str()))
     });
     std::thread::spawn(move || shown.wait());
-    said.as_deref() == Some("send")
+    said
+}
+
+/// Opens the draft in the composer of a Nimbra on its sample mail, as the user's own Nimbra
+/// would. One at a time.
+#[cfg(unix)]
+fn open_in_sample(message: &serde_json::Value) {
+    static OPEN: std::sync::Mutex<Option<std::process::Child>> = std::sync::Mutex::new(None);
+    let path = std::env::temp_dir().join("nimbra-assistant-demo-draft.json");
+    let Some(app) = std::env::var_os("NIMBRA_DEMO_APP") else {
+        return;
+    };
+    if std::env::var_os("NIMBRA_ASSISTANT_DEMO_ANSWER").is_some()
+        || std::fs::write(&path, message.to_string()).is_err()
+    {
+        return;
+    }
+    let mut open = OPEN.lock().unwrap();
+    if let Some(mut before) = open.take() {
+        let _ = before.kill();
+        let _ = before.wait();
+    }
+    *open = std::process::Command::new(app)
+        .env("NIMBRA_DEMO", "1")
+        .env("NIMBRA_SCREEN", "compose")
+        .env("NIMBRA_DEMO_DRAFT", &path)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .ok();
 }
 
 /// Asks with Nimbra's own window (`app::send_window`), run alone (`NIMBRA_DEMO_APP`, which
@@ -468,8 +489,8 @@ async fn answer_sends() {
     while let Some(event) = events.next().await {
         let asked = match event {
             crate::integration::Event::McpSend(asked) => asked,
-            // There is no composer here.
             crate::integration::Event::McpOpenDraft(asked) => {
+                open_in_sample(&message(&asked.draft));
                 let _ = asked.answer.send(Ok(()));
                 continue;
             }
@@ -500,10 +521,19 @@ async fn answer_sends() {
                     answer == "yes"
                 }
                 Err(_) => {
-                    let asked = message(&asked);
-                    tokio::task::spawn_blocking(move || window_says_yes(&asked))
-                        .await
-                        .unwrap_or(false)
+                    let mut shown = message(&asked.draft);
+                    shown["client"] = asked.client.clone().into();
+                    shown["email"] = asked.email.clone().into();
+                    shown["delete"] = asked.delete.into();
+                    let said = {
+                        let shown = shown.clone();
+                        tokio::task::spawn_blocking(move || answer_of(&shown)).await
+                    };
+                    let said = said.ok().flatten();
+                    if said.as_deref() == Some("edit") {
+                        open_in_sample(&shown);
+                    }
+                    said.as_deref() == Some("send")
                 }
             };
             if !yes {

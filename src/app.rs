@@ -3172,7 +3172,18 @@ impl Nimbra {
             screen.as_str(),
             "compose" | "send-later" | "send-later-date"
         ) {
-            this.open_compose(ComposeKind::New, cx);
+            // The assistants' demo (`mcp::demo`) opens the draft of its conversation there.
+            #[cfg(all(target_os = "macos", debug_assertions))]
+            let draft = std::env::var_os("NIMBRA_DEMO_DRAFT");
+            #[cfg(not(all(target_os = "macos", debug_assertions)))]
+            let draft: Option<std::ffi::OsString> = None;
+            match draft {
+                #[cfg(all(target_os = "macos", debug_assertions))]
+                Some(path) => {
+                    this.edit_draft(send_window::made_up(&path).1, None, cx);
+                }
+                _ => this.open_compose(ComposeKind::New, cx),
+            }
         }
         // NIMBRA_SCREEN=reply: a reply docked under the open conversation (screenshots).
         if screen == "reply" {

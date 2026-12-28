@@ -527,7 +527,8 @@ impl Render for SendWindow {
             }
             Stage::Leaving(at) => {
                 let left = at.saturating_duration_since(Instant::now());
-                let says = in_seconds(left.as_secs_f32().ceil() as u64);
+                // Never 0: it closes then.
+                let says = in_seconds((left.as_secs_f32().ceil() as u64).max(1));
                 self.pill(&t, says, true, cx).into_any_element()
             }
             Stage::Unsent => self
@@ -558,58 +559,67 @@ impl Render for SendWindow {
     }
 }
 
-/// The window alone, about a made-up message: the assistants' demo (`mcp::demo`) asks with
-/// it, and nothing is ever sent. `NIMBRA_SEND_WINDOW` names a JSON file; what the user did is
-/// printed ("send" or "cancel"), and the app ends.
+/// The assistants' demo's message (`mcp::demo`), from a JSON file.
 #[cfg(all(target_os = "macos", debug_assertions))]
-pub(crate) fn try_out(path: &std::ffi::OsStr, cx: &mut App) {
+pub(super) fn made_up(path: &std::ffi::OsStr) -> (serde_json::Value, nimbra_core::mail::Draft) {
     use nimbra_core::mail;
-    crate::system::out_of_the_dock();
     let said: serde_json::Value = std::fs::read(path)
         .ok()
         .and_then(|said| serde_json::from_slice(&said).ok())
         .expect("the message, as JSON");
     let word = |key: &str| said[key].as_str().unwrap_or_default().to_string();
-    let words = |key: &str| -> Vec<String> {
-        let list = said[key].as_array().cloned().unwrap_or_default();
-        list.iter()
-            .filter_map(|v| v.as_str().map(String::from))
-            .collect()
+    let files = said["files"].as_array().cloned().unwrap_or_default();
+    let draft = mail::Draft {
+        id: "demo".into(),
+        thread_id: String::new(),
+        from: None,
+        to: word("to"),
+        cc: word("cc"),
+        bcc: word("bcc"),
+        attachments: files
+            .iter()
+            .filter_map(|name| name.as_str())
+            .map(|name| mail::Attachment {
+                message_id: String::new(),
+                attachment_id: String::new(),
+                name: name.into(),
+                mime: String::new(),
+                size: 0,
+                rfc_message_id: None,
+            })
+            .collect(),
+        subject: word("subject"),
+        body: word("body"),
+        quoted: None,
+        html: None,
+        reply: None,
+        protection: Default::default(),
     };
+    (said, draft)
+}
+
+/// The window alone, about a made-up message: the assistants' demo asks with it, and nothing
+/// is ever sent. `NIMBRA_SEND_WINDOW` names the JSON file; what the user did is printed
+/// ("send", "edit" or "cancel"), and the app ends.
+#[cfg(all(target_os = "macos", debug_assertions))]
+pub(crate) fn try_out(path: &std::ffi::OsStr, cx: &mut App) {
+    crate::system::out_of_the_dock();
+    let (said, draft) = made_up(path);
+    let word = |key: &str| said[key].as_str().unwrap_or_default().to_string();
+    let unknown = said["unknown"].as_array().cloned().unwrap_or_default();
     let delete = said["delete"] == true;
     let (answer, _) = futures::channel::oneshot::channel();
     let send = Arc::new(AssistantSend {
         client: word("client"),
         account: String::new(),
         email: word("email"),
-        draft: mail::Draft {
-            id: String::new(),
-            thread_id: String::new(),
-            from: None,
-            to: word("to"),
-            cc: word("cc"),
-            bcc: word("bcc"),
-            attachments: words("files")
-                .into_iter()
-                .map(|name| mail::Attachment {
-                    message_id: String::new(),
-                    attachment_id: String::new(),
-                    name,
-                    mime: String::new(),
-                    size: 0,
-                    rfc_message_id: None,
-                })
-                .collect(),
-            subject: word("subject"),
-            body: word("body"),
-            quoted: None,
-            html: None,
-            reply: None,
-            protection: Default::default(),
-        },
+        draft,
         edited: false,
         delete,
-        unknown: words("unknown"),
+        unknown: unknown
+            .iter()
+            .filter_map(|address| address.as_str().map(String::from))
+            .collect(),
         answer: super::Answer::new(answer),
     });
     let dark = super::system_events::system_is_dark(cx);
@@ -646,10 +656,21 @@ pub(crate) fn try_out(path: &std::ffi::OsStr, cx: &mut App) {
                 // As long as the user's own setting has it.
                 let delay = crate::outbox::undo_delay(crate::settings::load().undo_send);
                 showing.set(leaving(delay, place, dark, undone, cx).ok());
+                // Gone as the message goes.
+                let showing = showing.clone();
+                cx.spawn(async move |cx| {
+                    cx.background_executor().timer(delay).await;
+                    cx.update(|cx| {
+                        if let Some(handle) = showing.take() {
+                            remove_popup(handle, cx);
+                        }
+                    });
+                })
+                .detach();
                 quit_in(delay + SAID, cx);
             }
             _ => {
-                println!("cancel");
+                println!("{}", if did == Did::Edit { "edit" } else { "cancel" });
                 quit_in(Duration::from_millis(300), cx);
             }
         }
