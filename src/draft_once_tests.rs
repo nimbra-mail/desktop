@@ -642,3 +642,150 @@ fn a_draft_discarded_where_it_is_written_leaves_its_conversation() {
         nimbra.read_with(cx, |n, _| assert!(n.row_of("t1", &n.account_id).is_some()));
     }
 }
+
+/// The draft in Mira's conversation edited there before the server gave it, which it does
+/// not while it is out of reach.
+fn edited_before_it_came<'a>(
+    app: &'a mut gpui::TestAppContext,
+    fake: &Arc<Fake>,
+) -> (
+    super::app_tests::OneApp,
+    Entity<Nimbra>,
+    &'a mut gpui::VisualTestContext,
+) {
+    let (one, nimbra, cx) = signed_in(app, fake.clone());
+    a_reply_in_drafts_open(View::Inbox, &nimbra, cx);
+    nimbra.update(cx, |n, _| {
+        n.drafts_ready.clear();
+        let row = n.selected;
+        n.mails[row].header.references = vec!["<m1@example.com>".into()];
+    });
+    fake.offline.store(true, SeqCst);
+    let at = cx.debug_bounds("edit-message-draft-0").expect("Edit");
+    cx.simulate_click(at.center(), gpui::Modifiers::none());
+    nimbra.read_with(cx, |n, cx| {
+        let composer = n.compose.as_ref().expect("open at the click");
+        assert!(composer.awaits.is_some());
+        let out = composer.outgoing(cx);
+        let reply = out.reply.expect("still a reply");
+        assert_eq!(reply.message_id, "<m1@example.com>");
+        assert_eq!(reply.thread_id, "t1");
+        assert!(n.compose_docked());
+    });
+    (one, nimbra, cx)
+}
+
+/// Types at the end of the open message.
+fn types(nimbra: &Entity<Nimbra>, text: &str, cx: &mut gpui::VisualTestContext) {
+    nimbra.update(cx, |n, cx| {
+        let composer = n.compose.as_mut().expect("writing");
+        let line = composer.lines.last().cloned().expect("a line");
+        let now = format!("{}{text}", line.read(cx).text());
+        line.update(cx, |input, cx| input.set(now, usize::MAX, cx));
+        n.composer_changed(cx);
+    });
+}
+
+fn bodies(fake: &Fake) -> Vec<String> {
+    let drafts = fake.drafts.lock().unwrap();
+    drafts.values().map(|d| d.body.clone()).collect()
+}
+
+#[test]
+fn a_draft_written_in_before_it_came_is_saved_over_itself() {
+    // Still open as it comes, or closed before.
+    for closed in [false, true] {
+        let fake = a_reply_in_drafts();
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = edited_before_it_came(&mut app, &fake);
+        types(&nimbra, " or one", cx);
+        if closed {
+            nimbra.update(cx, |n, cx| n.close_compose(cx));
+        }
+        wait(cx, Duration::from_secs(20));
+        fake.offline.store(false, SeqCst);
+        wait(cx, Duration::from_secs(20));
+        let bodies = bodies(&fake);
+        assert_eq!(bodies.len(), 1, "no second draft, closed: {closed}");
+        assert!(bodies[0].contains(" or one"), "{bodies:?}");
+        assert_eq!(open(&nimbra, cx).is_some(), !closed);
+    }
+}
+
+#[test]
+fn a_draft_sent_before_it_came_goes_once_and_leaves_no_draft() {
+    let fake = a_reply_in_drafts();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = edited_before_it_came(&mut app, &fake);
+    types(&nimbra, " or one", cx);
+    nimbra.update(cx, |n, cx| n.send_mail(cx));
+    wait(cx, Duration::from_secs(20));
+    assert!(fake.sent.lock().unwrap().is_empty());
+    fake.offline.store(false, SeqCst);
+    wait(cx, Duration::from_secs(60));
+    assert_eq!(fake.sent.lock().unwrap().len(), 1);
+    assert!(fake.drafts.lock().unwrap().is_empty());
+}
+
+#[test]
+fn a_draft_only_opened_before_it_came_is_left_as_it_is() {
+    for closed in [false, true] {
+        let fake = a_reply_in_drafts();
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = edited_before_it_came(&mut app, &fake);
+        if closed {
+            nimbra.update(cx, |n, cx| n.close_compose(cx));
+        }
+        fake.offline.store(false, SeqCst);
+        wait(cx, Duration::from_secs(20));
+        assert_eq!(bodies(&fake), ["See you at noon"]);
+        nimbra.read_with(cx, |n, cx| {
+            // Its message here had other words than the draft: as the server has it.
+            let written = n.compose.as_ref().map(|c| c.outgoing(cx).body);
+            assert_eq!(written, (!closed).then(|| "See you at noon".to_string()));
+        });
+    }
+}
+
+#[test]
+fn a_draft_gone_before_it_came_keeps_only_what_was_written() {
+    for written in [false, true] {
+        let fake = a_reply_in_drafts();
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = edited_before_it_came(&mut app, &fake);
+        if written {
+            types(&nimbra, " or one", cx);
+        }
+        fake.drafts.lock().unwrap().clear();
+        fake.draft_threads.lock().unwrap().clear();
+        fake.offline.store(false, SeqCst);
+        wait(cx, Duration::from_secs(20));
+        assert_eq!(open(&nimbra, cx).is_some(), written);
+    }
+}
+
+#[test]
+fn a_formatted_draft_opens_whole_from_its_message() {
+    use super::composer::shown_as_draft;
+    let written = "<div>See you at noon</div><img src=\"data:image/png;base64,AAAA\">";
+    let quote =
+        crate::editor::message_html(written, None, Some("On Friday, Mira wrote:\n> Lunch?"));
+    let mut mail = crate::data::inbox().remove(0);
+    mail.earlier.clear();
+    mail.header = Default::default();
+    mail.loaded = true;
+    mail.subject = "Lunch".into();
+    mail.html = Some(quote.as_str().into());
+    mail.header.draft = true;
+    mail.header.key = "m-d1".into();
+    mail.header.references = vec!["<m0@example.com>".into(), "<m1@example.com>".into()];
+    let draft = shown_as_draft(&mail, 0, "t1").expect("all of it is shown");
+    assert_eq!(draft.subject, "Re: Lunch");
+    assert_eq!(draft.reply.expect("a reply").message_id, "<m1@example.com>");
+    let (own, quoted) = crate::editor::draft_parts(&quote).expect("a quote");
+    assert!(own.contains("data:image/png") && quoted.contains("Lunch?"));
+    assert_eq!(draft.html.as_deref(), Some(quote.as_str()));
+    // A picture not read, or two drafts: the server's is waited for.
+    mail.html = Some("<img src=\"cid:logo\">".into());
+    assert!(shown_as_draft(&mail, 0, "t1").is_none());
+}

@@ -227,6 +227,10 @@ pub(super) struct Composer {
     /// The draft it opened from a conversation, as the message shown there: written in its
     /// place (`Nimbra::draft_written`).
     pub(super) writes: Option<reading::Answered>,
+    /// It opened from the message shown (`Nimbra::open_shown`), its draft still on its way
+    /// from the server: `saving` until then, so that nothing is saved beside that draft, nor
+    /// sent leaving it behind.
+    pub(super) awaits: Option<Awaited>,
     /// Written there, it is to be scrolled into view once drawn (`reveal_in`).
     pub(super) reveal: std::rc::Rc<std::cell::Cell<bool>>,
     /// Where the docked composer was last drawn, for the Send later menu to open by its
@@ -577,6 +581,95 @@ pub(super) fn once_more<T>(
         }
         answer => answer,
     }
+}
+
+/// What a composer opened from the message shown waits for (`Composer::awaits`).
+pub(super) struct Awaited {
+    /// The conversation of its draft.
+    key: ThreadKey,
+    /// Its words (`own_words`) and its subject, as it opened.
+    text: String,
+    subject: String,
+}
+
+/// How long until a draft whose server was not reached is asked for again (`draft_came`).
+const ASKED_AGAIN_AFTER: Duration = Duration::from_secs(5);
+
+/// The words of a draft, without its quote nor the space between them.
+fn own_words(draft: &mail::Draft) -> String {
+    let own = draft.html.as_deref().map(|html| {
+        let own = crate::editor::draft_parts(html).map(|(own, _)| own);
+        let blocks = nimbra_core::rich::from_html(own.as_deref().unwrap_or(html));
+        blocks.into_iter().map(|b| b.text).collect::<String>()
+    });
+    let mut own = own.unwrap_or_else(|| draft.body.clone());
+    own.retain(|c| !c.is_whitespace());
+    own
+}
+
+/// The message at `place` of `mail`, a draft in the conversation `thread`, as the server
+/// would give that draft, but for its id. None when the message does not say all of it.
+pub(super) fn shown_as_draft(mail: &Mail, place: usize, thread: &str) -> Option<mail::Draft> {
+    let (header, blocks, html) = match place {
+        0 => (&mail.header, &mail.body[..], mail.html.as_deref()),
+        k => {
+            let e = mail.earlier.get(k - 1)?;
+            (&e.header, &e.blocks[..], e.html.as_deref())
+        }
+    };
+    let drafts = std::iter::once(&mail.header)
+        .chain(mail.earlier.iter().map(|e| &e.header))
+        .filter(|h| h.draft && h.bin.is_none())
+        .count();
+    // Of several, the server may answer with another.
+    if !mail.loaded || drafts != 1 || header.key.is_empty() || !header.security.is_none() {
+        return None;
+    }
+    // A picture that could not be read is known by its link alone.
+    if html.is_some_and(|html| html.contains("cid:")) {
+        return None;
+    }
+    // In plain text, what is quoted is no longer as it was written.
+    if html.is_none() && reading::own_part(blocks).len() != blocks.len() {
+        return None;
+    }
+    let reply = match header.references.split_last() {
+        Some((answered, before)) => Some(mail::ReplyTo {
+            thread_id: mail::thread_of_row(thread).to_string(),
+            message_id: answered.clone(),
+            references: before.to_vec(),
+        }),
+        None if mail.earlier.is_empty() => None,
+        None => return None,
+    };
+    let list = |people: &[mail::Person]| {
+        let one = |p: &mail::Person| match p.name.trim() {
+            "" => p.address.clone(),
+            name => format!("\"{}\" <{}>", name.replace(['"', '\\'], ""), p.address),
+        };
+        people.iter().map(one).collect::<Vec<_>>().join(", ")
+    };
+    let subject = match &reply {
+        // Its conversation's, as the list has it: the draft's own comes with it.
+        Some(_) if !mail.subject.to_lowercase().starts_with("re:") => {
+            format!("Re: {}", mail.subject)
+        }
+        _ => mail.subject.to_string(),
+    };
+    let body: Vec<&str> = blocks.iter().map(|b| b.text.as_str()).collect();
+    let outgoing = mail::Outgoing {
+        to: list(&header.to),
+        cc: list(&header.cc),
+        bcc: list(&header.bcc),
+        subject,
+        body: body.join("\n\n"),
+        html: html.map(str::to_string),
+        kept: header.attachments.clone(),
+        reply,
+        from: Some(header.from.clone()).filter(|p| !p.address.is_empty()),
+        ..Default::default()
+    };
+    Some(super::local_drafts::as_draft(None, &outgoing))
 }
 
 /// How many drafts saved this session are opened by their id (`saved_drafts`).
@@ -949,6 +1042,11 @@ impl Composer {
         self.edits != self.saved_edits
     }
 
+    /// Opened from the message shown, and not written in: the server has all of it.
+    pub(super) fn only_opened(&self) -> bool {
+        self.awaits.is_some() && !self.dirty() && self.after_save.is_none()
+    }
+
     /// Its server has it, or its account is gone: nothing of it is kept on this computer.
     pub(super) fn forget_local(&mut self) {
         self.local = false;
@@ -976,6 +1074,9 @@ impl Composer {
 
     /// What Close does with it: the one rule for whether closing keeps it in Drafts.
     pub(super) fn on_close(&self, cx: &App) -> OnClose {
+        if self.only_opened() {
+            return OnClose::Drop;
+        }
         let erased = self.dirty() && !self.sending && !self.has_content(cx);
         if erased && (self.draft_id.is_some() || self.saving || self.local_job.is_some()) {
             OnClose::Discard
@@ -1522,6 +1623,7 @@ impl Nimbra {
             docked: !self.composer_place.reply_floats,
             answers_at: None,
             writes: None,
+            awaits: None,
             reveal: Default::default(),
             dock_rect: Default::default(),
             foot_width: Default::default(),
@@ -2854,6 +2956,10 @@ impl Nimbra {
             self.open_fetched_draft(draft, account, thread_id, in_window, cx);
             return;
         }
+        // Its text is on screen: written in from now, the rest coming meanwhile.
+        if self.open_shown(index, &key, in_window, cx) {
+            return;
+        }
         // On its way (or fetched now): opened as soon as it is here, with the loading line
         // under the toolbar meanwhile. Pressing again changes nothing.
         self.draft_wanted = Some((key.clone(), in_window));
@@ -3106,7 +3212,15 @@ impl Nimbra {
             message_window::key_of(mail),
             self.account_of(mail).to_string(),
         );
-        let (Some(client), Some(thread_id)) = (self.client_at(index), mail.id.clone()) else {
+        let Some(thread_id) = mail.id.clone() else {
+            return;
+        };
+        self.fetch_draft(key, thread_id, cx);
+    }
+
+    /// Fetches the draft of the conversation `thread_id`, listed as `key`.
+    fn fetch_draft(&mut self, key: ThreadKey, thread_id: String, cx: &mut Context<Self>) {
+        let Some(client) = self.client_for(Some(&key.1)) else {
             return;
         };
         if made_up(&thread_id) {
@@ -3147,6 +3261,16 @@ impl Nimbra {
                     this.draft_wanted = None;
                     cx.notify();
                 }
+                let result = match this.awaiting(&key) {
+                    Some(serial) => {
+                        let gone = this.draft_came(serial, &key, &thread, result, &checker, cx);
+                        let Some(error) = gone else {
+                            return;
+                        };
+                        Err(error)
+                    }
+                    None => result,
+                };
                 if this.account_gen != generation {
                     return;
                 }
@@ -3180,6 +3304,149 @@ impl Nimbra {
             .ok();
         })
         .detach();
+    }
+
+    /// Opens the draft at `index` from its message as it is shown, while the server is asked
+    /// for the draft itself (`draft_came`). False where that message may not be all of it, or
+    /// not say which draft it is.
+    fn open_shown(
+        &mut self,
+        index: usize,
+        key: &ThreadKey,
+        in_window: bool,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(mail) = self.mails.get(index) else {
+            return false;
+        };
+        let Some(thread) = mail.id.clone() else {
+            return false;
+        };
+        let Some(shown) = self
+            .draft_message(mail)
+            .and_then(|place| shown_as_draft(mail, place, &thread))
+        else {
+            return false;
+        };
+        let text = own_words(&shown);
+        let subject = shown.subject.clone();
+        self.draft_wanted = None;
+        if !self.edit_draft(shown, Some(key.1.clone()), cx) {
+            return true; // said why, or its window came forward
+        }
+        if !in_window {
+            self.dock_draft(&thread, &key.1);
+        }
+        if let Some(composer) = &mut self.compose {
+            composer.draft_id = None;
+            composer.listed_as = Some(thread.clone());
+            composer.saving = true;
+            composer.awaits = Some(Awaited {
+                key: key.clone(),
+                text,
+                subject,
+            });
+        }
+        if in_window {
+            self.detach_compose(cx);
+        }
+        self.fetch_draft(key.clone(), thread, cx);
+        cx.notify();
+        true
+    }
+
+    /// The composer that waits for the draft listed as `key`, by its serial.
+    fn awaiting(&self, key: &ThreadKey) -> Option<u64> {
+        self.composers()
+            .chain(self.parked.iter().map(|(_, c)| c))
+            .find(|c| c.awaits.as_ref().is_some_and(|a| a.key == *key))
+            .map(|c| c.serial)
+    }
+
+    /// The draft the composer `serial` was opened for (`open_shown`) came, as a save's answer
+    /// does: from now on it is saved over that one. Not reached, it is asked for again. The
+    /// error is given back when the draft is gone and the composer, not written in, closed.
+    fn draft_came(
+        &mut self,
+        serial: u64,
+        key: &ThreadKey,
+        thread: &str,
+        result: anyhow::Result<mail::Draft>,
+        client: &Arc<mail::Client>,
+        cx: &mut Context<Self>,
+    ) -> Option<anyhow::Error> {
+        let whose = (key.1.clone(), client.clone());
+        let open = self.composers().any(|c| c.serial == serial);
+        let detached = self.on_serial(serial, cx, |n, _| n.compose_detached) == Some(true);
+        let composer = self.composer_mut(serial)?;
+        let edits = composer.saved_edits;
+        let untouched = open && composer.only_opened();
+        let draft = match result {
+            Ok(draft) => draft,
+            Err(error) if error.is::<mail::DraftGone>() || error.is::<StillSaving>() => {
+                composer.awaits = None;
+                composer.saving = false;
+                if untouched {
+                    self.on_serial(serial, cx, |n, cx| n.close_compose(cx));
+                    return Some(mail::DraftGone.into());
+                }
+                // What was written is a new draft.
+                self.composer_saved(serial, edits, false, Err(SentElsewhere.into()), whose, cx);
+                return None;
+            }
+            Err(_) => {
+                let (key, thread) = (key.clone(), thread.to_string());
+                cx.spawn(async move |this, cx| {
+                    cx.background_executor().timer(ASKED_AGAIN_AFTER).await;
+                    this.update(cx, |this, cx| {
+                        if this.awaiting(&key) == Some(serial) {
+                            this.fetch_draft(key, thread, cx);
+                        }
+                    })
+                    .ok();
+                })
+                .detach();
+                return None;
+            }
+        };
+        let awaited = composer.awaits.take()?;
+        // Changed elsewhere since it was read here, and not written in: as it is now.
+        if untouched && !detached && own_words(&draft) != awaited.text {
+            let (thread, account) = (thread.to_string(), key.1.clone());
+            self.on_serial(serial, cx, |n, cx| {
+                n.compose = None;
+                n.open_fetched_draft(draft, account, thread, false, cx)
+            });
+            return None;
+        }
+        // What its message did not say. A file taken off meanwhile stays off.
+        let kept = std::mem::take(&mut composer.kept);
+        composer.kept = draft.attachments;
+        composer
+            .kept
+            .retain(|a| kept.iter().any(|k| k.name == a.name && k.size == a.size));
+        if composer.protection == Default::default() {
+            composer.protection = draft.protection;
+        }
+        // The list has its conversation's subject.
+        let subject = composer.subject.clone();
+        if draft.subject != awaited.subject && subject.read(cx).text() == awaited.subject {
+            subject.update(cx, |input, cx| input.set(draft.subject, usize::MAX, cx));
+        }
+        self.opening_scheduled_draft(&key.1, &draft.id);
+        let saved = mail::SavedDraft {
+            id: draft.id,
+            message_id: String::new(),
+            thread_id: draft.thread_id,
+        };
+        self.composer_saved(serial, edits, false, Ok(saved), whose, cx);
+        if let Some(composer) = self.composer_mut(serial)
+            && !composer.dirty()
+        {
+            composer.saved = false; // only opened
+        }
+        cx.notify();
+        None
     }
 
     /// The row in Drafts most like a draft written as `out` from `account`: same subject and
@@ -3674,7 +3941,9 @@ impl Nimbra {
         let its = |c: &Composer| {
             c.listed_as.as_deref() == Some(id) && c.account.as_deref().unwrap_or(shown) == account
         };
-        self.compose.iter().any(|c| its(c) && c.saving)
+        self.compose
+            .iter()
+            .any(|c| its(c) && c.saving && c.awaits.is_none())
             || self
                 .parked
                 .iter()
@@ -5147,6 +5416,8 @@ impl Nimbra {
     /// to be saved over that draft; and one kept on this computer is taken out from there.
     fn can_go_unsaved(&self, composer: &Composer) -> bool {
         composer.draft_id.is_none()
+            // Nor one whose draft is on its way (`open_shown`): it has one.
+            && composer.awaits.is_none()
             && composer.moved_time.is_none()
             && !composer.local
             && self
@@ -7079,7 +7350,7 @@ impl Nimbra {
         // What is happening, in the footer. What went wrong is in the callout above it.
         let status = if composer.sending {
             t!("compose-status-sending")
-        } else if composer.saving {
+        } else if composer.saving && composer.awaits.is_none() {
             t!("compose-status-saving")
         } else if composer.saved_locally() {
             // On this computer only: saved again until its server has it.
