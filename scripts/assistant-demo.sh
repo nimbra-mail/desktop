@@ -23,7 +23,11 @@ fi
 [ -x "$kept" ] || { echo "assistant-demo: run '$0 build' first" >&2; exit 1; }
 # A socket's path is short on a Mac (104 bytes): in the user's own temporary folder.
 socket="${TMPDIR:-/tmp}/nimbra-assistant-demo.sock"
-if ! nc -z -U "$socket" 2>/dev/null; then
+# (`nc -z` says no to a Unix socket on a Mac, even one that answers.)
+answers() {
+  perl -MIO::Socket::UNIX -e 'exit !IO::Socket::UNIX->new(Peer => $ARGV[0])' "$socket"
+}
+if ! answers; then
   rm -f "$socket"
   NIMBRA_DEMO_APP="$kept-window" NIMBRA_ASSISTANT_DEMO="$socket" nohup "$kept" --ignored --exact mcp::demo::assistant_demo \
     </dev/null >/dev/null 2>&1 &
