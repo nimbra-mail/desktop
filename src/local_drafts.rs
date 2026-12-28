@@ -420,6 +420,9 @@ impl Nimbra {
             }
             return;
         }
+        if !in_window {
+            self.dock_draft(&draft.row, &account);
+        }
         self.drop_on_its_way(draft.serial, cx);
         if let Some(replaced) = &mut self.replaced
             && replaced.serial == draft.serial

@@ -224,6 +224,9 @@ pub(super) struct Composer {
     pub(super) docked: bool,
     /// The message it answers: docked, it is written under it (`Nimbra::reply_place`).
     pub(super) answers_at: Option<reading::Answered>,
+    /// The draft it opened from a conversation, as the message shown there: written in its
+    /// place (`Nimbra::draft_written`).
+    pub(super) writes: Option<reading::Answered>,
     /// Written there, it is to be scrolled into view once drawn (`reveal_in`).
     pub(super) reveal: std::rc::Rc<std::cell::Cell<bool>>,
     /// Where the docked composer was last drawn, for the Send later menu to open by its
@@ -1518,6 +1521,7 @@ impl Nimbra {
             // Under it, or floating, as the last reply was left (the pop-out button).
             docked: !self.composer_place.reply_floats,
             answers_at: None,
+            writes: None,
             reveal: Default::default(),
             dock_rect: Default::default(),
             foot_width: Default::default(),
@@ -1651,22 +1655,56 @@ impl Nimbra {
         // Shown in the window it is written in (`desk.rs`), floating there.
         self.compose_host = self.desk_at;
         self.compose_detached = false;
-        // Docked: half the window at most, with the message it answers in view just above
-        // it (a message window brings its own, `MessageWindow::render`).
-        if self.compose_docked() {
-            let window = self.compose_window_height();
-            if let Some(composer) = &mut self.compose {
-                composer.size.1 = composer.size.1.min(window / 2.);
-            }
-            if self.compose_host.is_none() {
-                self.show_docked();
-            }
-        }
+        self.dock_opened();
         // Settings › Composing: in a window of its own from the start.
         if self.settings.compose_in_window {
             self.detach_compose(cx);
         }
         cx.notify();
+    }
+
+    /// Docked: half the window at most, with the message it answers in view just above it
+    /// (a message window brings its own, `MessageWindow::render`).
+    fn dock_opened(&mut self) {
+        if !self.compose_docked() {
+            return;
+        }
+        let window = self.compose_window_height();
+        if let Some(composer) = &mut self.compose {
+            composer.size.1 = composer.size.1.min(window / 2.);
+        }
+        if self.compose_host.is_none() {
+            self.show_docked();
+        }
+    }
+
+    /// The draft just opened from thread `thread` of `account` is written in its
+    /// conversation, in its own place, as a reply is, when that is the one open with other
+    /// messages in it. A draft on its own floats, as a new message does.
+    pub(super) fn dock_draft(&mut self, thread: &str, account: &str) {
+        // A reply kept on this computer may be listed under a row of its own.
+        let answers = self.compose.as_ref().and_then(|c| c.answers.as_ref());
+        let Some(mail) = self.mails.get(self.selected).filter(|m| {
+            let its = |id: &str| {
+                id == thread || answers.is_some_and(|(whose, on)| whose == account && on == id)
+            };
+            m.id.as_deref().is_some_and(its)
+                && self.account_of(m) == account
+                && !m.earlier.is_empty()
+        }) else {
+            return;
+        };
+        let Some(place) = self.draft_message(mail) else {
+            return;
+        };
+        let writes = reading::Answered::at(mail, place);
+        let on = self.thread_key(mail);
+        let Some(composer) = &mut self.compose else {
+            return;
+        };
+        composer.writes = Some(writes);
+        composer.dock_on = Some(on);
+        self.dock_opened();
     }
 
     /// The docked reply in the reading pane in view: the end of the conversation just above
@@ -3018,6 +3056,9 @@ impl Nimbra {
         if !self.edit_draft(draft, Some(account.clone()), cx) {
             return;
         }
+        if !in_window {
+            self.dock_draft(&thread, &account);
+        }
         if let Some(composer) = &mut self.compose {
             composer.listed_as = Some(thread);
         }
@@ -3025,6 +3066,32 @@ impl Nimbra {
         self.opening_scheduled_draft(&account, &draft_id);
         if in_window {
             self.detach_compose(cx);
+        }
+    }
+
+    /// Fetches ahead the draft in the open conversation, if it has one, in whichever mailbox
+    /// (`prefetch_draft`).
+    pub(super) fn prefetch_shown_draft(&mut self, cx: &mut Context<Self>) {
+        let has = self.mails.get(self.selected).is_some_and(|m| {
+            (self.in_drafts() || crate::data::has_draft(m))
+                && !crate::eml_files::is_file_mail(m)
+                && !self.draft_saving(m)
+        });
+        if has && !self.is_demo() && !self.in_scheduled() {
+            self.prefetch_draft(self.selected, cx);
+        }
+    }
+
+    /// The draft in the conversation `key` is not the one fetched ahead any more (changed
+    /// elsewhere): that one is let go of, and the open conversation's fetched again.
+    pub(super) fn draft_changed_in(&mut self, key: &ThreadKey, cx: &mut Context<Self>) {
+        self.drafts_ready.remove(key);
+        if self
+            .mails
+            .get(self.selected)
+            .is_some_and(|m| self.thread_key(m) == *key)
+        {
+            self.prefetch_shown_draft(cx);
         }
     }
 
@@ -4281,6 +4348,9 @@ impl Nimbra {
                 .is_some_and(|m| m.id.as_deref() == Some(id.as_str()) && !self.draft_saving(m))
         {
             self.load_selected(cx);
+        } else if ok && self.compose.is_none() {
+            // In its conversation, it opens again as fast.
+            self.prefetch_shown_draft(cx);
         }
         cx.notify();
     }
@@ -5133,6 +5203,13 @@ impl Nimbra {
                     composer.draft_id.clone(),
                     self.client_for(composer.account.as_deref()),
                 ) {
+                    // Out of the conversation it was opened in, before the server's answer.
+                    let out_of = composer.dock_on.clone().zip(composer.writes.as_ref());
+                    let taken = out_of.and_then(|(on, writes)| {
+                        let header = writes.header();
+                        let taken = self.take_message(&on, &header, None, cx)?;
+                        Some((on, header, taken))
+                    });
                     let working = self.writes.begin();
                     cx.spawn(async move |this, cx| {
                         let result = cx
@@ -5158,9 +5235,12 @@ impl Nimbra {
                                         "compose-not-deleted",
                                         error = error.to_string()
                                     ));
-                                    // Back in Drafts.
+                                    // Back in Drafts, and in its conversation.
                                     if let Some(id) = &listed {
                                         this.show_draft_row(account.clone(), id, true, cx);
+                                    }
+                                    if let Some((on, header, taken)) = taken {
+                                        this.take_message(&on, &header, Some(taken), cx);
                                     }
                                 }
                                 Ok(()) => {
