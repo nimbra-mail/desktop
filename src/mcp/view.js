@@ -8,6 +8,9 @@ const speak = () => { W = WORDS[locale.slice(0, 2).toLowerCase()] || WORDS.en; d
 
 // ----- The assistant's app (MCP Apps: JSON-RPC with the window around this one) -----
 let asked = 0, host = {}, hostName = '';
+// On a phone a view is only read: Nimbra, its questions and the files it opens are on the
+// computer, out of the user's sight.
+let phone = false;
 const waiting = new Map();
 const post = message => parent.postMessage({ jsonrpc: '2.0', ...message }, '*');
 const request = (method, params) => new Promise((yes, no) => { const id = ++asked; waiting.set(id, { yes, no }); post({ id, method, params }); });
@@ -25,6 +28,7 @@ function wear(context) {
   for (const [name, value] of Object.entries(context.styles?.variables || {})) if (value && name.startsWith('--')) document.documentElement.style.setProperty(name, value);
   const fonts = context.styles?.css?.fonts;
   if (fonts && !document.getElementById('fonts')) { const style = document.createElement('style'); style.id = 'fonts'; style.textContent = fonts; document.head.append(style); }
+  if (context.platform) document.documentElement.toggleAttribute('data-phone', phone = context.platform === 'mobile');
   if (context.locale && !spoken) locale = context.locale;
   if (context.timeZone) zone = context.timeZone;
   const inset = context.safeAreaInsets;

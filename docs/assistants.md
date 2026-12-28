@@ -146,6 +146,10 @@ your changes. **Send** is there on accounts at the Send level: it shows the mess
 changed it in Nimbra, which asks you as for any send ([Sending](#sending)). Until your yes
 nothing is saved or sent. **Delete** asks in the same window.
 
+On a phone (T3 Code driving your computer, for one), both views are only read: the emails and
+the draft show, with nothing to press that would act on the computer or ask there. Send the
+draft from Nimbra on your computer.
+
 The two views (`src/mcp/mail.html`, `src/mcp/draft.html`) load nothing from the network and
 can do only what the account's level allows. `scripts/assistant-demo.sh` is the same server
 on a made-up mailbox, to try them in an assistant without any real mail.

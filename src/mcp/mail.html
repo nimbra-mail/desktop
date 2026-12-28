@@ -76,6 +76,11 @@ time { font: 500 12px/20px var(--mono); color: var(--text3); white-space: nowrap
   .mail, .times { padding-inline: 24px }
   .others { flex-basis: 100% }
   .rest { flex-wrap: wrap; gap: 0 12px }
+  /* Nothing to press on a phone: the date keeps its place. */
+  [data-phone] .row { grid-template-columns: minmax(0, 1fr) auto }
+  [data-phone] .open { padding-bottom: 11px }
+  [data-phone] .side { align-items: flex-end; padding: 10px 0 11px }
+  [data-phone] .side time { display: block }
 }
 </style>
 <main id="view" aria-live="polite"></main>
@@ -181,6 +186,7 @@ function what(item, name, note, under) {
 }
 // On the right, as in Nimbra's list: when, and under it the figure and what to do.
 function side(item, ...acts) {
+  if (phone) acts = [];
   const day = date => new Date(date).toLocaleDateString('en', { timeZone: zone });
   const last = day(item.date) === day(Date.now() - 864e5) && new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(-1, 'day');
   const at = node('time', '', last ? last[0].toLocaleUpperCase(locale) + last.slice(1) : when(item.date));
@@ -222,7 +228,7 @@ const other = item => short(item,
 // How many a mailbox has, but for those of the last line.
 const waits = account => items().filter(i => i.account === account && stays(i)).length + (mail.new_senders || []).filter(i => i.account === account && !away.has(key(i))).length;
 function nimbra() {
-  if (!host.serverTools) return null;
+  if (phone || !host.serverTools) return null;
   const img = document.createElement('img');
   img.src = '/*LOGO*/';
   img.alt = '';
@@ -257,7 +263,7 @@ function rest(list) {
   const made = node('button', 'others', node('span', '', node('b', '', W.rest(list.length)), names), icon('down'));
   made.ariaExpanded = String(unfolded);
   made.onclick = unfold;
-  return node('div', 'rest', made, button(W.all, () => archiveRest(others()), { edge: true }));
+  return node('div', 'rest', made, !phone && button(W.all, () => archiveRest(others()), { edge: true }));
 }
 // The email open under its row: the one its file came in, or the thread's.
 function text() {
@@ -400,7 +406,7 @@ async function unfold() {
   reading = null;
   draw();
   view.querySelector('.others').focus({ preventScroll: true });
-  if (!unfolded || lists) return;
+  if (!unfolded || lists || phone) return;
   lists = new Set();
   const all = mail.rest.map(ref);
   for (let at = 0; at < all.length; at += 20) try {
