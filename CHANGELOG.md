@@ -11,6 +11,7 @@
 - **A quick action's key works in a message's own window**, on that window's conversation. Thanks, [kurrat](https://github.com/kurrat).
 - **Copy, paste and cut with Ctrl+Insert, Shift+Insert and Shift+Delete** in text fields on Windows and Linux. Ctrl+Insert also copies text selected in an email. Thanks, [kurrat](https://github.com/kurrat).
 - **Do more from a person's card.** Copy their name or address, click their initials to pick the color behind them, and choose where their mail goes with **Always show in**, where your inbox is sorted into categories. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Ask about your mail.** Once writing help is set up, ⌥⌘J (Ctrl+Alt+J on Windows and Linux), or the sparkles over a conversation, opens a panel beside your mail. Describe an email and it finds it, or ask a question and it answers from your mail, with the emails each answer comes from a click away. It can also start a reply to someone. Nimbra asks before your mail goes to a company, and the panel never sends one your encrypted mail. Thanks, [corentinclichy](https://github.com/corentinclichy).
 
 ### Changed
 
