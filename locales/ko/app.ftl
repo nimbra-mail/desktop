@@ -81,7 +81,7 @@ app-delete-forever-body = 서버에서 영구적으로 삭제됩니다. 이 작�
 app-delete-forever = 영구적으로 삭제
 # An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
 app-allow-assistant-title = { $name }의 접근을 허용하겠습니까?
-app-allow-assistant-body = { $name }에서 Nimbra의 어시스턴트 도구를 사용하려고 합니다. 설정 › 어시스턴트 MCP에서 켠 계정에만 접근할 수 있으며, 무엇이든 보내기 전에 Nimbra가 먼저 묻습니다. 읽은 메일은 해당 어시스턴트의 제공업체로 전송됩니다.
+app-allow-assistant-body = { $name }에서 Nimbra의 어시스턴트 도구를 사용하려고 합니다. 설정 › MCP 어시스턴트에서 켠 계정에만 접근할 수 있으며, 무엇이든 보내기 전에 Nimbra가 먼저 묻습니다. 읽은 메일은 해당 어시스턴트의 제공업체로 전송됩니다.
 app-allow-assistant = 허용
 # An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
 app-assistant-send-title = { $name } 대신 보내겠습니까?

@@ -80,7 +80,7 @@ app-delete-forever-body = サーバーから完全に削除されます。この
 app-delete-forever = 完全に削除
 # An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
 app-allow-assistant-title = { $name }を許可しますか？
-app-allow-assistant-body = { $name }がNimbraのアシスタントツールを使おうとしています。アクセスできるのは「設定 › アシスタント MCP」でオンにしたアカウントだけで、何かを送信する前には必ずNimbraが確認します。読み取られたメールは、そのアシスタントの提供元に送られます。
+app-allow-assistant-body = { $name }がNimbraのアシスタントツールを使おうとしています。アクセスできるのは「設定 › MCPアシスタント」でオンにしたアカウントだけで、何かを送信する前には必ずNimbraが確認します。読み取られたメールは、そのアシスタントの提供元に送られます。
 app-allow-assistant = 許可
 # An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
 app-assistant-send-title = { $name }の代わりに送信しますか？

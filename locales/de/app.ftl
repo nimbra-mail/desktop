@@ -81,7 +81,7 @@ app-delete-forever-body = Sie werden endgültig vom Server gelöscht. Das kann n
 app-delete-forever = Endgültig löschen
 # An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
 app-allow-assistant-title = { $name } erlauben?
-app-allow-assistant-body = { $name } möchte die Assistenten-Werkzeuge von Nimbra nutzen. Es erreicht nur die Konten, die du in Einstellungen › Assistenten MCP einschaltest, und Nimbra fragt dich, bevor etwas gesendet wird. E-Mails, die es liest, gehen an den Anbieter dieses Assistenten.
+app-allow-assistant-body = { $name } möchte die Assistenten-Werkzeuge von Nimbra nutzen. Es erreicht nur die Konten, die du in Einstellungen › MCP-Assistenten einschaltest, und Nimbra fragt dich, bevor etwas gesendet wird. E-Mails, die es liest, gehen an den Anbieter dieses Assistenten.
 app-allow-assistant = Erlauben
 # An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
 app-assistant-send-title = Für { $name } senden?
