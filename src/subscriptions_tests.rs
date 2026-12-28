@@ -261,42 +261,91 @@ fn keys_on_the_page_never_reach_the_list_under_it() {
 }
 
 #[test]
-fn opening_an_email_from_a_list_counts_and_marking_it_read_does_not() {
-    let now = chrono::Utc::now().timestamp_millis();
-    let fake = Fake::new("me@example.com");
-    for (id, at) in [("opened", now + 1_000), ("marked", now + 500)] {
-        let mut mail = Fake::thread(id, &["INBOX", "UNREAD"], now - 1_000);
-        mail.timestamp_ms = at - 60_000;
-        fake.add(mail);
-    }
+fn only_the_emails_shown_in_full_count_as_opened() {
     let mut app = gpui::TestAppContext::single();
-    let (_one, nimbra, cx) = signed_in(&mut app, fake);
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
     let opens = |cx: &mut gpui::VisualTestContext| {
+        cx.run_until_parked();
         nimbra.read_with(cx, |n, _| {
             let db = n.db_of(&n.account_id).expect("its store");
             db.read(|db| {
-                Ok(
-                    db.query_row("SELECT group_concat(thread) FROM opens", [], |r| {
-                        r.get::<_, Option<String>>(0)
-                    })?,
-                )
+                let mut all = db.prepare("SELECT message FROM opens ORDER BY message")?;
+                let all = all.query_map([], |r| r.get::<_, String>(0))?;
+                Ok(all.collect::<Result<Vec<_>, _>>()?)
             })
             .expect("read")
         })
     };
+    // A thread of three newsletters, the two older ones folded.
+    let fill = |n: &mut Nimbra, id: &str| {
+        let row = n.row_of(id, &n.account_id.clone()).expect("listed");
+        let of = |name: &str| nimbra_core::listing::Header {
+            key: format!("INBOX/{name}"),
+            message_id: format!("<{name}@list.example>"),
+            unsubscribe: Some("https://list.example/u".into()),
+            ..Default::default()
+        };
+        let m = &mut n.mails[row];
+        m.loaded = true;
+        m.header = of("latest");
+        m.earlier = ["second", "first"]
+            .map(|name| nimbra_core::listing::Earlier {
+                header: of(name),
+                ..Default::default()
+            })
+            .to_vec()
+            .into();
+        row
+    };
+    // Shown by itself, or marked read: not opened.
     nimbra.update(cx, |n, cx| {
-        let marked = n.row_of("marked", &n.account_id.clone()).expect("listed");
-        n.set_unread(marked, false, cx);
-    });
-    cx.run_until_parked();
-    assert_eq!(opens(cx), None);
-    nimbra.update(cx, |n, cx| {
-        let row = n.row_of("opened", &n.account_id.clone()).expect("listed");
+        let row = fill(n, "t1");
         n.open(row);
+        n.set_unread(row, false, cx);
+        cx.notify();
+    });
+    assert!(opens(cx).is_empty());
+    let thread = nimbra.update(cx, |n, cx| {
         n.open_selected(cx);
+        n.thread_key(&n.mails[n.selected])
+    });
+    assert_eq!(opens(cx), ["<latest@list.example>"]);
+    // An older one opens from its line.
+    nimbra.update(cx, |n, cx| n.fold(&thread, 1, false, cx));
+    assert_eq!(opens(cx), ["<first@list.example>", "<latest@list.example>"]);
+}
+
+#[test]
+fn a_long_list_draws_what_is_near_the_view() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    page(&nimbra, cx, "https://list.example/u");
+    let names: Vec<String> = (0..600).map(|i| format!("list{i:03}@x.example")).collect();
+    let lines: Vec<Sender> = (names.iter())
+        .map(|name| (name.as_str(), (4, 4, 1), "one://x.example/u", &[][..]))
+        .collect();
+    senders(&nimbra, cx, &lines);
+    let shows = |cx: &mut gpui::VisualTestContext, i: usize| {
+        let name = format!("subscription-pick list{i:03}@x.example");
+        cx.debug_bounds(Box::leak(name.into_boxed_str()))
+    };
+    assert!(shows(cx, 0).is_some() && shows(cx, 599).is_none());
+    // Each row is where it would be with all of them drawn.
+    let (first, tenth) = (shows(cx, 0).expect("first"), shows(cx, 10).expect("tenth"));
+    let row = (tenth.top() - first.top()) / 10.;
+    nimbra.update(cx, |n, cx| {
+        let down = gpui::point(px(0.), -row * 300.);
+        n.subscriptions.scroll.set_offset(down);
+        cx.notify();
     });
     cx.run_until_parked();
-    assert_eq!(opens(cx).as_deref(), Some("opened"));
+    let middle = shows(cx, 300).expect("drawn");
+    assert!((middle.top() - first.top()).abs() < px(1.), "{middle:?}");
+    assert!(shows(cx, 0).is_none() && shows(cx, 599).is_none());
+    // The keys start again from the top, wherever the page was.
+    cx.simulate_keystrokes("j");
+    cx.run_until_parked();
+    assert_eq!(shows(cx, 0).map(|b| b.top()), Some(first.top()));
 }
 
 #[test]

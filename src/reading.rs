@@ -3662,6 +3662,10 @@ impl Nimbra {
         reply: Option<(usize, AnyElement)>,
         cx: &mut Context<Self>,
     ) -> Div {
+        let in_pane = matches!(conv.selectable.place, super::selection::Place::Main(_));
+        if !in_pane || self.opened_in_pane(conv.mail) {
+            self.note_shown(conv.mail);
+        }
         let (id, account) = self.thread_key(conv.mail);
         conv.stops
             .begin(&format!("{account}\n{id}"), conv.to_latest.0);

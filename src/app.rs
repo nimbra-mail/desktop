@@ -4271,7 +4271,7 @@ impl Nimbra {
     /// A conversation in a window of its own (brought forward if it already has one): one
     /// of the list, or one a link named (`message_links`), from any account (`mail.account`).
     pub(super) fn open_mail_window(&mut self, mail: Mail, cx: &mut Context<Self>) {
-        self.note_mail_opened(&mail);
+        self.note_again(&self.thread_key(&mail));
         let key = message_window::key_of(&mail);
         let account = self.account_of(&mail).to_string();
         self.message_windows
@@ -7117,7 +7117,9 @@ impl Nimbra {
                 _ if self.in_empty_space() => {
                     d.child(self.empty_space(&t, viewport.0 - self.sidebar_width(0.), cx))
                 }
-                _ if self.subscriptions.is_open() => d.child(self.subscriptions_view(&t, cx)),
+                _ if self.subscriptions.is_open() => {
+                    d.child(self.subscriptions_view(&t, window.is_a11y_active(), cx))
+                }
                 _ if zero_shown => d.child(self.zero(&t, self.zero_line.showing(), cx)),
                 Status::Ready if empty && (self.next_page_coming() || self.holding_unlisted()) => {
                     d.child(self.skeleton(&t, cx))

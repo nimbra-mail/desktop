@@ -11,6 +11,7 @@
 //! user decided about a sender names who writes to them, so it is kept in an encrypted
 //! store. It is no setting, and is not in the settings' backup.
 
+use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -354,6 +355,10 @@ pub(super) struct Subscriptions {
     last: HashSet<String>,
     asked: usize,
     took: usize,
+    /// The conversation the user opened in the reading pane, and the messages already noted
+    /// as opened (`note_shown`), by conversation and key.
+    reading_now: Option<ThreadKey>,
+    noted: RefCell<HashSet<(ThreadKey, String)>>,
     scroll: ScrollHandle,
     /// The page's buttons, for Tab.
     pub(super) stops: reader_keys::Scope,
@@ -382,6 +387,8 @@ impl Subscriptions {
             last: HashSet::new(),
             asked: 0,
             took: 0,
+            reading_now: None,
+            noted: RefCell::default(),
             scroll: ScrollHandle::new(),
             stops: Default::default(),
         }
@@ -750,24 +757,53 @@ impl Nimbra {
         self.subscriptions.lines.iter().find(|l| l.key() == key)
     }
 
-    /// Notes that the open conversation was opened, for the opening rates. One known not to
-    /// be from a list has none.
-    pub(super) fn note_opened(&self) {
-        if let Some(mail) = self.mails.get(self.selected) {
-            self.note_mail_opened(mail);
+    /// The user opened the selected conversation: its messages count as opened once the
+    /// reading pane shows them (`note_shown`). One it shows by itself does not count.
+    pub(super) fn note_opened(&mut self) {
+        let thread = self.mails.get(self.selected).map(|m| self.thread_key(m));
+        if let Some(thread) = &thread {
+            self.note_again(thread);
         }
+        self.subscriptions.reading_now = thread;
     }
 
-    /// `note_opened`, for a conversation opened in a window of its own.
-    pub(super) fn note_mail_opened(&self, mail: &Mail) {
-        let listed = !mail.loaded
-            || mail.header.unsubscribe.is_some()
-            || (mail.earlier.iter()).any(|e| e.header.unsubscribe.is_some());
-        if listed
-            && let Some(id) = &mail.id
-            && let Some(db) = self.db_of(self.account_of(mail))
+    /// A conversation is opened anew, in the pane or in a window: noted again, as the mail
+    /// may have been cleared since.
+    pub(super) fn note_again(&self, thread: &ThreadKey) {
+        let mut noted = self.subscriptions.noted.borrow_mut();
+        noted.retain(|(of, _)| of != thread);
+    }
+
+    /// Whether `mail`, shown in the reading pane, was opened by the user (`note_opened`).
+    pub(super) fn opened_in_pane(&self, mail: &Mail) -> bool {
+        self.subscriptions.reading_now.as_ref() == Some(&self.thread_key(mail))
+    }
+
+    /// Notes the messages of `mail` shown in full, for the opening rates: the latest, and the
+    /// earlier ones that are open. Those folded to a line were not opened. Called as it is
+    /// drawn, so whichever way they came to show; each is written once.
+    pub(super) fn note_shown(&self, mail: &Mail) {
+        let (true, Some(id)) = (mail.loaded, &mail.id) else {
+            return;
+        };
+        let earlier = mail.earlier.iter().filter(|e| e.expanded);
+        let mut shown = std::iter::once(&mail.header)
+            .chain(earlier.map(|e| &e.header))
+            .filter(|header| header.unsubscribe.is_some())
+            .peekable();
+        if shown.peek().is_none() {
+            return;
+        }
+        let thread = self.thread_key(mail);
+        let mut noted = self.subscriptions.noted.borrow_mut();
+        let new: Vec<_> = shown
+            .filter(|h| !noted.contains(&(thread.clone(), h.key.clone())))
+            .collect();
+        if !new.is_empty()
+            && let Some(db) = self.db_of(&thread.1)
         {
-            db.note_opened_soon(id);
+            db.note_opened_soon(id, new.iter().copied());
+            noted.extend(new.iter().map(|h| (thread.clone(), h.key.clone())));
         }
     }
 
@@ -819,7 +855,7 @@ impl Nimbra {
         }
         // Kept before any list is asked.
         self.choose_all(chosen, cx);
-        self.subscriptions.scroll.scroll_to_item(0);
+        self.subscriptions.scroll.set_offset(gpui::Point::default());
         self.ask_lists(cx);
         cx.notify();
     }
@@ -1171,8 +1207,11 @@ impl Nimbra {
         let (item, key) = rows[next].clone();
         self.subscriptions.cursor = Some(key);
         // The first one with what is over it.
-        let item = if next == 0 { 0 } else { item };
-        self.subscriptions.scroll.scroll_to_item(item);
+        if next == 0 {
+            self.subscriptions.scroll.set_offset(gpui::Point::default());
+        } else {
+            self.subscriptions.scroll.scroll_to_item(item);
+        }
         cx.notify();
         true
     }
@@ -1225,11 +1264,17 @@ impl Nimbra {
         }
     }
 
-    pub(super) fn subscriptions_view(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+    /// `listening`: a screen reader is on (`Window::is_a11y_active`).
+    pub(super) fn subscriptions_view(
+        &self,
+        t: &Theme,
+        listening: bool,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let page = &self.subscriptions;
         page.stops.begin("subscriptions", &page.scroll);
         let before = self.stops_now.replace(Some(page.stops.clone()));
-        let view = self.subscriptions_page(t, cx);
+        let view = self.subscriptions_page(t, listening, cx);
         *self.stops_now.borrow_mut() = before;
         view
     }
@@ -1239,7 +1284,7 @@ impl Nimbra {
         self.key_stop(id, cx).map(reader_keys::Stop::fixed)
     }
 
-    fn subscriptions_page(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+    fn subscriptions_page(&self, t: &Theme, listening: bool, cx: &mut Context<Self>) -> AnyElement {
         let page = &self.subscriptions;
         let width =
             self.frame.map_or(1200., |f| from_screen(f.size.width)) - self.sidebar_width(0.);
@@ -1252,8 +1297,13 @@ impl Nimbra {
             Some(Item::Row(_, i, ..)) => picked.contains(&page.lines[*i].key()),
             _ => false,
         };
+        let drawn = self.rows_drawn(&items, listening);
         let mut shown: Vec<AnyElement> = Vec::new();
         for (at, item) in items.iter().enumerate() {
+            if !drawn(at) {
+                shown.push(div().flex_none().h(dp(ROW_H + 1.)).into_any_element());
+                continue;
+            }
             let element = match *item {
                 Item::Head(part) => self.part_heading(t, part, &items),
                 Item::Pick => self.pick_heading(t, picked.len(), cx),
@@ -1357,6 +1407,44 @@ impl Nimbra {
                     .child(within(div()).child(bar))
             }))
             .into_any_element()
+    }
+
+    /// Which items are drawn: those in view, a window's height above and below, and those
+    /// around the sender the keys are on, which the page may be about to scroll to. The other
+    /// senders leave room as tall as their row, so a long list costs what is seen of it.
+    /// What is no plain row is always drawn, as its buttons may have the keys; `all` of
+    /// it is for a screen reader, which reads past what is in view.
+    fn rows_drawn(&self, items: &[Item], all: bool) -> impl Fn(usize) -> bool + use<> {
+        let page = &self.subscriptions;
+        let tall = self.frame.map_or(1200., |f| from_screen(f.size.height));
+        // About where each starts: what is off by a line is far within what is drawn.
+        let mut end = 0.;
+        let tops: Vec<(f32, bool)> = (items.iter())
+            .map(|item| {
+                let plain = matches!(item, Item::Row(part, ..) if *part != Part::ByHand);
+                let top = end;
+                end += if matches!(item, Item::Row(..)) {
+                    ROW_H + 1.
+                } else {
+                    45.
+                };
+                (top, plain)
+            })
+            .collect();
+        // Rows gone from the end of a scrolled page: as it is about to be clamped.
+        let at = (-from_screen(page.scroll.offset().y))
+            .min(end - tall)
+            .max(0.);
+        let lit = page.cursor.as_ref().and_then(|key| {
+            let of =
+                |item: &Item| matches!(item, Item::Row(_, i, ..) if page.lines[*i].key() == *key);
+            Some(tops[items.iter().position(of)?].0)
+        });
+        move |i| {
+            let (top, plain) = tops[i];
+            let near = |from: f32| (from - tall..from + 2. * tall).contains(&top);
+            all || !plain || near(at) || lit.is_some_and(near)
+        }
     }
 
     fn part_heading(&self, t: &Theme, part: Part, items: &[Item]) -> AnyElement {
