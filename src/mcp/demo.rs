@@ -405,7 +405,7 @@ fn mailbox(email: &str, letters: &[Letter], kept: &[Kept]) -> Arc<mail::Client> 
         row.subject = subject.to_string();
         row.snippet = body.replace("\n\n", " ");
         if NEW.contains(id) {
-            let account = if std::ptr::eq(letters, HOME) {
+            let account = if HOME.iter().any(|(home, ..)| home == id) {
                 "home"
             } else {
                 "work"
