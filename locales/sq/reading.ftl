@@ -336,3 +336,12 @@ scam-link-title = Kjo lidhje çon diku tjetër
 scam-link-detail = Teksti thotë { $shown }, por lidhja hap { $opens }.
 scam-link-stay = Mos e hap
 scam-link-open = Hape gjithsesi
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = Historiku me { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Shfaqi të gjitha
+reading-person-none = Asnjë bisedë tjetër
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

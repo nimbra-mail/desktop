@@ -333,3 +333,12 @@ scam-link-title = Ez a hivatkozás máshová vezet
 scam-link-detail = A szövegben ez áll: { $shown }, de a hivatkozás ezt nyitja meg: { $opens }.
 scam-link-stay = Ne nyissa meg
 scam-link-open = Megnyitás mégis
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = Előzmények: { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Összes megjelenítése
+reading-person-none = Nincs más beszélgetés
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

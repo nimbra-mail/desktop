@@ -323,3 +323,12 @@ scam-link-title = 이 링크는 다른 곳으로 연결됩니다
 scam-link-detail = 텍스트에는 { $shown }(이)라고 되어 있지만 링크는 { $opens }을(를) 엽니다.
 scam-link-stay = 열지 않기
 scam-link-open = 그래도 열기
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = { $name }와(과) 주고받은 기록
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = 모두 표시
+reading-person-none = 다른 대화 없음
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

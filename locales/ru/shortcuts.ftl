@@ -39,6 +39,7 @@ shortcuts-action-label = Добавить ярлык
 shortcuts-action-note = Добавить или изменить заметку
 shortcuts-action-trash = Переместить в корзину
 shortcuts-action-report-spam = Сообщить о спаме
+shortcuts-action-person = Показать историю переписки с отправителем
 shortcuts-action-find-from = Найти письма отправителя
 shortcuts-action-find-with = Найти всю переписку с отправителем
 shortcuts-action-find-subject = Найти письма с той же темой

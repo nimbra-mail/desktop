@@ -353,3 +353,12 @@ scam-link-title = Эта ссылка ведёт в другое место
 scam-link-detail = В тексте указано { $shown }, но ссылка открывает { $opens }.
 scam-link-stay = Не открывать
 scam-link-open = Всё равно открыть
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = История переписки: { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Показать все
+reading-person-none = Других цепочек нет
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

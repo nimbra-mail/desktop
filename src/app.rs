@@ -190,6 +190,8 @@ use list::*;
 #[path = "note_card.rs"]
 mod note_card;
 
+#[path = "person_card.rs"]
+mod person_card;
 #[path = "scam_card.rs"]
 mod scam_card;
 
@@ -267,6 +269,9 @@ mod no_network_tests;
 #[cfg(test)]
 #[path = "openpgp_keys_tests.rs"]
 mod openpgp_keys_tests;
+#[cfg(test)]
+#[path = "person_card_tests.rs"]
+mod person_card_tests;
 #[cfg(test)]
 #[path = "place_tests.rs"]
 mod place_tests;
@@ -389,6 +394,8 @@ actions!(
         CopySenderAddress,
         /// A colour rule for mail like the thread (`color_rule_sheet.rs`).
         ColorMail,
+        /// The card of the person the thread is with (`person_card.rs`).
+        ShowPerson,
         Compose,
         Reply,
         ReplyAll,
@@ -2084,6 +2091,8 @@ pub struct Nimbra {
     more_on_start: bool,
     /// NIMBRA_SCREEN=quick-actions or quick-actions-bulk: their menu, the same.
     quick_on_start: bool,
+    /// NIMBRA_SCREEN=person: the card of the open message's sender is open at launch.
+    person_on_start: bool,
     /// NIMBRA_SCREEN=queue or queue-offline: Actions opens once the window is up.
     queue_on_start: bool,
     /// NIMBRA_SCREEN=queue-toast: the move's Undo pill, not Actions (screenshots).
@@ -2093,6 +2102,11 @@ pub struct Nimbra {
     /// The menu a click outside just closed, and when. Lets a click on the menu's own
     /// button close it instead of closing and instantly reopening it.
     menu_dismissed: Option<(Menu, std::time::Instant)>,
+    /// The person's card asked for last (`Menu::Person`), the count naming each, and the
+    /// file picked in it, which the reader brings into view (`show_file`).
+    person_card: Option<person_card::PersonCard>,
+    person_serial: u64,
+    person_file: Option<mail::Attachment>,
     /// The reader a right-click opened the Copy menu in, and its window.
     copy_from: Option<(selection::Place, gpui::AnyWindowHandle)>,
     /// What a right-click in an email offers (`open_email_menu`), while its menu is open.
@@ -2991,6 +3005,7 @@ impl Nimbra {
             shortcuts_on_start: screen == "shortcuts",
             more_on_start: screen == "more",
             quick_on_start: screen.starts_with("quick-actions"),
+            person_on_start: screen == "person",
             queue_on_start: screen.starts_with("queue") && screen != "queue-toast",
             queue_toast_on_start: screen == "queue-toast",
             send_later_on_start: match screen.as_str() {
@@ -3014,6 +3029,9 @@ impl Nimbra {
             window_frames: HashMap::new(),
             menu: None,
             menu_dismissed: None,
+            person_card: None,
+            person_serial: 0,
+            person_file: None,
             copy_from: None,
             #[cfg(target_os = "linux")]
             email_menu: None,
@@ -4246,20 +4264,23 @@ impl Nimbra {
     /// of the list, or one a link named (`message_links`), from any account (`mail.account`).
     pub(super) fn open_mail_window(&mut self, mail: Mail, cx: &mut Context<Self>) {
         let key = message_window::key_of(&mail);
+        let account = self.account_of(&mail).to_string();
         self.message_windows
             .retain(|handle| handle.read(cx).is_ok());
         let open: Vec<gpui::AnyWindowHandle> =
             self.message_windows.iter().map(|h| (*h).into()).collect();
         self.window_frames.retain(|handle, _| open.contains(handle));
         for handle in &self.message_windows {
-            if handle.read(cx).is_ok_and(|w| w.key() == key) {
+            if handle
+                .read(cx)
+                .is_ok_and(|w| w.key() == key && w.account() == account)
+            {
                 handle
                     .update(cx, |_, window, _| window.activate_window())
                     .ok();
                 return;
             }
         }
-        let account = self.account_of(&mail).to_string();
         let owner = cx.entity();
         let original = self.settings.original_view;
         let offset = self.message_windows.len() as f32 * 24.;
@@ -6172,6 +6193,9 @@ impl Nimbra {
                 this.toggle_menu(Menu::Quick, window, cx)
             });
         }
+        if std::mem::take(&mut self.person_on_start) {
+            cx.defer_in(window, |this, window, cx| this.open_person(0, window, cx));
+        }
         if std::mem::take(&mut self.queue_toast_on_start)
             && let Some(job) = self.jobs.first()
         {
@@ -6747,6 +6771,11 @@ impl Nimbra {
                     && let Some(row) = this.one_target()
                 {
                     this.color_mail(row, None, cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &ShowPerson, window, cx| {
+                if !this.palette && this.aim(cx) {
+                    this.show_person(window, cx)
                 }
             }))
             .on_action(cx.listener(|this, _: &AiSummarize, window, cx| {

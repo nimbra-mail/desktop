@@ -370,3 +370,12 @@ scam-link-title = Tento odkaz vede jinam
 scam-link-detail = Text uvádí { $shown }, ale odkaz otevře { $opens }.
 scam-link-stay = Neotevírat
 scam-link-open = Přesto otevřít
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = Historie: { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Zobrazit vše
+reading-person-none = Žádné další konverzace
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

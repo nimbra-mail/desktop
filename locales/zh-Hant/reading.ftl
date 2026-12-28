@@ -323,3 +323,12 @@ scam-link-title = 此連結會前往別處
 scam-link-detail = 文字顯示為 { $shown }，但連結打開的是 { $opens }。
 scam-link-stay = 不打開
 scam-link-open = 仍然打開
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = 與 { $name } 的往來記錄
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = 全部顯示
+reading-person-none = 沒有其他對話
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }：{ $text }

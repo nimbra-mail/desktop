@@ -90,6 +90,7 @@ const COMMANDS: &[(&str, &str, bool)] = &[
     ("ai-translate-to", "languages", true),
     ("open-in-window", "detach", true),
     ("print", "printer", true),
+    ("person", "user", true),
     ("find-from", "search", true),
     ("find-with", "users", true),
     ("find-subject", "file-text", true),
@@ -390,7 +391,9 @@ impl Nimbra {
                     "find-from" => super::finder::Related::From,
                     "find-with" => super::finder::Related::With,
                     "find-subject" => super::finder::Related::Subject,
-                    "copy-sender" => return self.sender_address_at(self.selected).is_some(),
+                    "copy-sender" | "person" => {
+                        return self.sender_address_at(self.selected).is_some();
+                    }
                     // For one conversation, not several picked.
                     "color-mail" => {
                         return self

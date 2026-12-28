@@ -39,6 +39,7 @@ shortcuts-action-label = Add a label
 shortcuts-action-note = Add or edit a note
 shortcuts-action-trash = Move to trash
 shortcuts-action-report-spam = Report spam
+shortcuts-action-person = Show history with the sender
 shortcuts-action-find-from = Find mail from the sender
 shortcuts-action-find-with = Find all mail with the sender
 shortcuts-action-find-subject = Find mail with the same subject

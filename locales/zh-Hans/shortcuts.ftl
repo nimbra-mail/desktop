@@ -39,6 +39,7 @@ shortcuts-action-label = 添加标签
 shortcuts-action-note = 添加或编辑备注
 shortcuts-action-trash = 移到废纸篓
 shortcuts-action-report-spam = 报告垃圾邮件
+shortcuts-action-person = 显示与发件人的往来记录
 shortcuts-action-find-from = 查找发件人的邮件
 shortcuts-action-find-with = 查找与发件人的所有邮件
 shortcuts-action-find-subject = 查找相同主题的邮件

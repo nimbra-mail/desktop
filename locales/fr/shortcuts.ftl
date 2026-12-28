@@ -39,6 +39,7 @@ shortcuts-action-label = Ajouter un libellé
 shortcuts-action-note = Ajouter ou modifier une note
 shortcuts-action-trash = Placer dans la corbeille
 shortcuts-action-report-spam = Signaler comme spam
+shortcuts-action-person = Afficher l’historique avec l’expéditeur
 shortcuts-action-find-from = Trouver les e-mails de l’expéditeur
 shortcuts-action-find-with = Trouver tous les e-mails avec l’expéditeur
 shortcuts-action-find-subject = Trouver les e-mails avec le même objet

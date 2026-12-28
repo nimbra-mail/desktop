@@ -333,3 +333,12 @@ scam-link-title = Deze link gaat ergens anders heen
 scam-link-detail = In de tekst staat { $shown }, maar de link opent { $opens }.
 scam-link-stay = Niet openen
 scam-link-open = Toch openen
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = Geschiedenis met { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Alles tonen
+reading-person-none = Geen andere gesprekken
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

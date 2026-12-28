@@ -343,3 +343,12 @@ scam-link-title = Acest link duce în altă parte
 scam-link-detail = Textul spune { $shown }, dar linkul deschide { $opens }.
 scam-link-stay = Nu deschide
 scam-link-open = Deschide oricum
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = Istoric cu { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Afișează tot
+reading-person-none = Nicio altă conversație
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

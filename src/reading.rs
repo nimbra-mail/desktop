@@ -2979,7 +2979,8 @@ impl Nimbra {
         t: &Theme,
         column: f32,
         face: AnyElement,
-        name: &str,
+        name: AnyElement,
+        name_chars: usize,
         snippet: &str,
         files: Attached,
         when: &str,
@@ -3005,7 +3006,7 @@ impl Nimbra {
                     .flex_none()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(t.text2)
-                    .child(name.to_string()),
+                    .child(name),
             )
             .children(chip.map(|chip| chip.ml(dp(-4.))))
             .child(
@@ -3020,7 +3021,7 @@ impl Nimbra {
                     // mid-letter.
                     .child(short(snippet, {
                         let scale = row_text.size / 13.;
-                        let taken = 8. * scale * name.chars().count() as f32
+                        let taken = 8. * scale * name_chars as f32
                             + 7.5 * when.chars().count() as f32
                             + if files.any() {
                                 files.glyphs() * (MESSAGE_CLIP + ATTACHED_GAP) - ATTACHED_GAP + 12.
@@ -3689,13 +3690,16 @@ impl Nimbra {
         let hidden = hidden(m, self.revealed.contains(&target));
 
         let earlier = |face: AnyElement,
-                       name: &str,
+                       name: AnyElement,
+                       name_chars: usize,
                        snippet: &str,
                        files: Attached,
                        when: &str,
                        turn: f32,
                        chip: Option<Div>| {
-            self.folded_line(t, column, face, name, snippet, files, when, turn, chip)
+            self.folded_line(
+                t, column, face, name, name_chars, snippet, files, when, turn, chip,
+            )
         };
 
         let attachment = |name: &'static str, info: &'static str, from: u32, to: u32| {
@@ -3842,7 +3846,8 @@ impl Nimbra {
                                     );
                                     let line = earlier(
                                         face,
-                                        &e.sender,
+                                        self.folded_name(t, m, k, cx),
+                                        e.sender.chars().count(),
                                         &e.snippet,
                                         attached(&e.header),
                                         &when,
@@ -4270,19 +4275,29 @@ impl Nimbra {
         }
     }
 
-    /// Opens a menu of one message in the reader. In a message window, for its thread,
-    /// made the open one first (`MessageWindow::on_thread`), once this click is over.
+    /// Opens a menu of one message in the reader (`in_reader_of`).
     fn menu_from_reader(&mut self, menu: Menu, window: &mut Window, cx: &mut Context<Self>) {
+        self.in_reader_of(window, cx, move |n, window, cx| {
+            n.toggle_menu(menu, window, cx)
+        })
+    }
+
+    /// Acts on the conversation the reader in `window` shows. In a message window, on its
+    /// thread, made the open one first (`MessageWindow::on_thread`), once this click is over.
+    fn in_reader_of(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+        act: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>) + 'static,
+    ) {
         let Some(host) = window.root::<MessageWindow>().flatten() else {
-            self.toggle_menu(menu, window, cx);
+            act(self, window, cx);
             return;
         };
         let here = window.window_handle();
         cx.defer(move |cx| {
             here.update(cx, |_, window, cx| {
-                host.update(cx, |host, cx| {
-                    host.on_thread(window, cx, |n, window, cx| n.toggle_menu(menu, window, cx))
-                })
+                host.update(cx, |host, cx| host.on_thread(window, cx, act))
             })
             .ok();
         });
@@ -4691,11 +4706,40 @@ impl Nimbra {
                                     .truncate()
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .child(styled);
+                                let name = if self.opens_person(mail, header) {
+                                    let (place, len) = (place.clone(), sender.len());
+                                    self.person_name(
+                                        t,
+                                        ("person-name", index),
+                                        sender.to_string(),
+                                        index,
+                                        name.cursor_pointer(),
+                                        move |this| {
+                                            this.selection_in(&place)
+                                                .and_then(|s| s.in_block(id, len))
+                                                .is_none()
+                                        },
+                                        cx,
+                                    )
+                                    .flex_shrink_0()
+                                    .into_any_element()
+                                } else {
+                                    // Where its card opens all the same (`show_person`, for
+                                    // whom the user wrote to).
+                                    name.child(menus::anchor_for(
+                                        &self.menu_anchors,
+                                        Menu::Person(index),
+                                    ))
+                                    .into_any_element()
+                                };
                                 div()
                                     .flex()
                                     .items_center()
                                     .h(dp(HEADER_LINE))
                                     .gap(dp(NAME_GAP))
+                                    // Room for the ring round the name.
+                                    .ml(dp(-RING_ROOM))
+                                    .pl(dp(RING_ROOM))
                                     .min_w(dp(0.))
                                     .overflow_hidden()
                                     .child(name)
@@ -7421,6 +7465,74 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// The name on earlier message `k`'s line, folded: a click on it opens the card of who
+    /// that is (`person_card.rs`), the rest of the line its message.
+    fn folded_name(&self, t: &Theme, m: &Mail, k: usize, cx: &Context<Self>) -> AnyElement {
+        let e = &m.earlier[k];
+        let name = e.sender.clone();
+        if !self.opens_person(m, &e.header) {
+            return name.into_any_element();
+        }
+        self.person_name(
+            t,
+            ("person-line", k + 1),
+            name.clone(),
+            k + 1,
+            div().child(name),
+            |_| true,
+            cx,
+        )
+        .into_any_element()
+    }
+
+    /// A sender's name (`words`) as what opens their card, under it: underlined under the
+    /// pointer. `clicked` is whether a press on it was a click, and not a drag that picked
+    /// some of it.
+    #[allow(clippy::too_many_arguments)]
+    fn person_name(
+        &self,
+        t: &Theme,
+        id: (&'static str, usize),
+        name: String,
+        index: usize,
+        words: Div,
+        clicked: impl Fn(&Self) -> bool + 'static,
+        cx: &Context<Self>,
+    ) -> Stateful<Div> {
+        let group = SharedString::from(format!("{}-{index}", id.0));
+        div()
+            .id(id)
+            .group(group.clone())
+            .reader_stop(self.key_stop(id, cx), 4., t.violet)
+            .role(gpui::Role::Button)
+            .aria_label(t!("reading-person-menu", name = name))
+            .relative()
+            .min_w(dp(0.))
+            .cursor_pointer()
+            .child(words)
+            .child(
+                div()
+                    .absolute()
+                    .bottom_0()
+                    .left_0()
+                    .right_0()
+                    .h(dp(1.))
+                    .bg(t.text2)
+                    .invisible()
+                    .group_hover(group, |s| s.visible()),
+            )
+            .child(menus::anchor_for(&self.menu_anchors, Menu::Person(index)))
+            .on_click(cx.listener(move |this, _, window, cx| {
+                // Not a click on the row, which opens or folds the message.
+                cx.stop_propagation();
+                if clicked(this) {
+                    this.in_reader_of(window, cx, move |n, window, cx| {
+                        n.open_person(index, window, cx)
+                    })
+                }
+            }))
+    }
+
     /// A folded message: its line, which opens it on a click, and whose height is noted
     /// for opening from and folding to.
     fn folded_message(
@@ -8148,7 +8260,7 @@ pub(super) fn ease_in_out(t: f32) -> f32 {
 
 /// A message header's first line (avatar, name, buttons, time), as tall as the avatar: as
 /// a folded message's line is.
-const HEADER_LINE: f32 = 28.;
+pub(super) const HEADER_LINE: f32 = 28.;
 
 /// The space over and under a folded message's line.
 const FOLD_LINE_PAD: f32 = 12.;

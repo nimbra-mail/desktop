@@ -323,3 +323,12 @@ scam-link-title = このリンクは別の場所を開きます
 scam-link-detail = { $shown } と表示されていますが、リンクは { $opens } を開きます。
 scam-link-stay = 開かない
 scam-link-open = それでも開く
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = { $name } とのやり取り
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = すべて表示
+reading-person-none = ほかの会話はありません
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }：{ $text }

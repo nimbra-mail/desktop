@@ -409,10 +409,18 @@ fn before(on: On, ids: &[String], servers: &[Arc<Fake>]) {
     let mut settings = crate::settings::load();
     if on == On::Kept {
         settings.keep_mail = nimbra_core::mailstore::Window::Everything;
-        // Two of its messages have a file, for Files.
+        // Mira wrote both of hers from one address, for her card.
+        for thread in servers[0].threads.lock().unwrap().iter_mut() {
+            if thread.id == "old" {
+                thread.sender_address = "lunch@example.com".into();
+                thread.senders = vec![thread.sender_address.clone()];
+            }
+        }
+        // Three of its messages have a file, for Files.
         for (id, name, mime) in [
             ("invoice", "Invoice 2024-031.pdf", "application/pdf"),
             ("trip", "The canal.jpg", "image/jpeg"),
+            ("old", "Map of the walk.pdf", "application/pdf"),
         ] {
             let file = mail::Attachment {
                 message_id: format!("{id}-1"),
@@ -1826,6 +1834,7 @@ flows! {
     several on [Imap, Gmail, Offline];
     search_kept on [Kept];
     files_place on [Kept];
+    person on [Kept];
     account_first on [New];
     account_second on [Imap];
 

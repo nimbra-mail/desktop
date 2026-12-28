@@ -156,6 +156,34 @@ pub(super) fn files_place(f: &mut Flow) {
     f.listed(LUNCH, true);
 }
 
+/// Opens the sender's card from their name, and an older conversation from it; from that
+/// one's, all of their files; and from the message one came in, puts it away.
+pub(super) fn person(f: &mut Flow) {
+    let (walk, map) = ("A walk by the canal", "Map of the walk.pdf");
+    let name = t!("reading-person-menu", name = "Mira Chen");
+    f.click("ListBoxOption", LUNCH);
+    f.click("Button", &name);
+    f.see(walk);
+    f.see(map);
+    // Show all, then the conversation.
+    f.keys("down down");
+    f.keys("enter");
+    f.see("Body of old");
+    f.click("Button", &name);
+    // The one it is opened from is left out: the other is there.
+    f.see(LUNCH);
+    f.click("Button", &t!("files-show-all"));
+    f.listed(map, true);
+    f.listed("Invoice 2024-031.pdf", false);
+    f.click("ListBoxOption", map);
+    f.see("Body of old");
+    f.click("Button", &name);
+    f.see(LUNCH);
+    f.keys("escape");
+    f.see_gone(LUNCH);
+    f.see("Body of old");
+}
+
 /// Signs in with a wrong password, then the right one.
 fn signs_in(f: &mut Flow, email: &str) {
     f.types(email);

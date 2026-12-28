@@ -1765,7 +1765,10 @@ fn view_source_sits_with_the_seldom_used_and_hides_when_unavailable() {
     assert!(src > print);
     assert!(actions[src + 1..].iter().all(|a| matches!(
         a,
-        MessageAction::Filter | MessageAction::Block | MessageAction::Delete
+        MessageAction::Person
+            | MessageAction::Filter
+            | MessageAction::Block
+            | MessageAction::Delete
     )));
 
     // Without a key, View source is hidden.

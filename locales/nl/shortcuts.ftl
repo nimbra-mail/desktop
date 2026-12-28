@@ -39,6 +39,7 @@ shortcuts-action-label = Voeg een label toe
 shortcuts-action-note = Notitie toevoegen of bewerken
 shortcuts-action-trash = Verplaats naar prullenmand
 shortcuts-action-report-spam = Meld als spam
+shortcuts-action-person = Geschiedenis met de afzender tonen
 shortcuts-action-find-from = Mail van de afzender zoeken
 shortcuts-action-find-with = Alle mail met de afzender zoeken
 shortcuts-action-find-subject = Mail met hetzelfde onderwerp zoeken

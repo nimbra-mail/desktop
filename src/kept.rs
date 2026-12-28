@@ -2284,7 +2284,7 @@ async fn kept_search_rows(
 /// `query` as the kept mail is asked it: without `in:`, Trash and Spam left out by the
 /// search itself (`hidden_from_search`), so a page is filled past newer mail in them rather
 /// than cut short when they are dropped after (and taken for the whole answer).
-fn searchable(query: &nimbra_core::query::Query) -> nimbra_core::query::Query {
+pub(super) fn searchable(query: &nimbra_core::query::Query) -> nimbra_core::query::Query {
     use nimbra_core::query::{Group, Place, Term, What};
     let mut query = query.clone();
     if !query.has_place() {

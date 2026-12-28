@@ -333,3 +333,12 @@ scam-link-title = Αυτός ο σύνδεσμος οδηγεί αλλού
 scam-link-detail = Το κείμενο λέει { $shown }, αλλά ο σύνδεσμος ανοίγει { $opens }.
 scam-link-stay = Να μην ανοίξει
 scam-link-open = Άνοιγμα ούτως ή άλλως
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = Ιστορικό με { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Εμφάνιση όλων
+reading-person-none = Καμία άλλη συζήτηση
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

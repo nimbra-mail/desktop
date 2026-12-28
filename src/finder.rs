@@ -734,7 +734,7 @@ impl Nimbra {
 
     /// The accounts a search started here looks in: the search's own, every account's
     /// from All inboxes (and every account's other mailboxes), or the account shown.
-    fn search_scope_here(&self) -> Scope {
+    pub(super) fn search_scope_here(&self) -> Scope {
         if !self.several_accounts() {
             Scope::Account(self.account_id.clone())
         } else if self.mailbox.base() == View::Search {
@@ -1938,8 +1938,14 @@ impl Nimbra {
         if let Some(id) = &open
             && self.mailbox.base() == View::Search
             && self.query == sent_query(query, self.search_anywhere)
-            && let Some(index) = self.mails.iter().position(|m| m.id.as_ref() == Some(id))
+            && self.search_scope == self.scope()
+            && let Some(wanted) = &open_mail
+            && let Some(index) = self.mails.iter().position(|m| {
+                // Two accounts can have the same id for a conversation of each.
+                m.id.as_ref() == Some(id) && self.account_of(m) == self.account_of(wanted)
+            })
         {
+            self.finder_scope = None;
             self.open(index);
             self.open_selected(cx);
             self.show_list(false, cx);

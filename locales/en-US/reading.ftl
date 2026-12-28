@@ -366,3 +366,12 @@ scam-link-title = This link goes somewhere else
 scam-link-detail = The text says { $shown }, but the link opens { $opens }.
 scam-link-stay = Don't open
 scam-link-open = Open anyway
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = History with { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Show all
+reading-person-none = No other conversations
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

@@ -31,9 +31,9 @@ use crate::app::{
     MarkUnread, Minimize, MoveTo, Next, NextSpace, OpenInWindow, OpenSettings, OpenSnooze,
     PageDown, PageUp, PickDown, PickThread, PickUp, Prev, PrevSpace, Print, PrintMessage, Reload,
     Reply, ReplyAll, ReportSpam, SaveDraft, SearchAnywhere, SelectAllThreads, SendLaterMenu,
-    SendMail, SendScheduledNow, ToggleCcBcc, ToggleFullCompose, ToggleList, ToggleOriginal,
-    TogglePalette, ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleTheme,
-    Trash, Undo,
+    SendMail, SendScheduledNow, ShowPerson, ToggleCcBcc, ToggleFullCompose, ToggleList,
+    ToggleOriginal, TogglePalette, ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar,
+    ToggleTheme, Trash, Undo,
 };
 
 /// The operating system key bindings are read and written for: GPUI spells the platform
@@ -237,6 +237,7 @@ pub static TABLE: &[Shortcut] = {
             boxed::<ReportSpam>,
         ),
         // No keys out of the box: Settings can give them some.
+        s("person", Reading, &[], M, boxed::<ShowPerson>),
         s("find-from", Reading, &[], M, boxed::<FindFromSender>),
         s("find-with", Reading, &[], M, boxed::<FindWithSender>),
         s("find-subject", Reading, &[], M, boxed::<FindSameSubject>),
