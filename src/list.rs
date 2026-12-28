@@ -2267,6 +2267,7 @@ impl Nimbra {
             // header's line (`LoadingLine`).
             .child(self.checking_line.view(t, "checking-mail"))
             .children(self.search_heading(t, cx))
+            .children(self.manage_subscriptions(t, cx))
             .map(|d| {
                 if files {
                     d.children(self.files_find_row(t, cx))
@@ -3008,6 +3009,7 @@ impl Nimbra {
                 title_text(&title, 28., t.text),
                 empty_line(line, t.text2),
             ))
+            .children(self.manage_subscriptions(t, cx))
             .into_any_element()
     }
 

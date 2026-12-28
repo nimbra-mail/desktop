@@ -13,6 +13,7 @@ shortcuts-action-toggle-original = Eredeti formázás vagy olvasónézet
 shortcuts-action-ai-summarize = Összefoglalás MI-vel
 shortcuts-action-ai-translate = Üzenet lefordítása
 shortcuts-action-ai-translate-to = Üzenet lefordítása erre a nyelvre…
+shortcuts-action-subscriptions = Feliratkozások megjelenítése
 shortcuts-action-ai-compose = Írássegéd
 shortcuts-action-back = Vissza
 shortcuts-action-forward = Előre

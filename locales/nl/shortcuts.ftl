@@ -13,6 +13,7 @@ shortcuts-action-toggle-original = Originele opmaak of lezer
 shortcuts-action-ai-summarize = Vat samen met AI
 shortcuts-action-ai-translate = Vertaal bericht
 shortcuts-action-ai-translate-to = Vertaal bericht naar…
+shortcuts-action-subscriptions = Toon je abonnementen
 shortcuts-action-ai-compose = Schrijfhulp
 shortcuts-action-back = Ga terug
 shortcuts-action-forward = Ga vooruit

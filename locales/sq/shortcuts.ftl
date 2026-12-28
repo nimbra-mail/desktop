@@ -13,6 +13,7 @@ shortcuts-action-toggle-original = Formatimi origjinal ose lexuesi
 shortcuts-action-ai-summarize = Përmblidh me IA
 shortcuts-action-ai-translate = Përkthe mesazhin
 shortcuts-action-ai-translate-to = Përkthe mesazhin në…
+shortcuts-action-subscriptions = Shfaq abonimet tuaja
 shortcuts-action-ai-compose = Ndihmë në shkrim
 shortcuts-action-back = Kthehu prapa
 shortcuts-action-forward = Shko përpara

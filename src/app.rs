@@ -322,6 +322,8 @@ mod ai_compose;
 mod ai_ui;
 #[path = "reading.rs"]
 pub(crate) mod reading;
+#[path = "subscriptions.rs"]
+mod subscriptions;
 #[path = "templates.rs"]
 mod templates;
 pub(crate) use reading::file_size;
@@ -416,6 +418,8 @@ actions!(
         AiTranslateMessage,
         /// The newest message in a language picked from a list (`ai_ui`).
         AiTranslateTo,
+        /// The newsletters the user gets (`subscriptions`).
+        ShowSubscriptions,
         /// Writing help's menu in the composer (`ai_compose`).
         AiCompose,
         /// Turns images in the reader off, or on again (`Settings::reader_images`).
@@ -1865,6 +1869,7 @@ pub struct Nimbra {
     /// Writing help's cards for the open conversation (`ai_ui`): one for the whole of it and
     /// one for each message asked about from its own ⋯, each until it is closed.
     ai_cards: Vec<ai_ui::AiCard>,
+    subscriptions: subscriptions::Subscriptions,
     /// What the items of writing help's open menu do, as it showed them (`ai_compose`).
     ai_choices: Vec<ai_compose::AiChoice>,
     /// The window writing help's menu last opened in, for its next page.
@@ -2812,6 +2817,7 @@ impl Nimbra {
             raw_source: None,
             raw_source_seq: 0,
             ai_cards: Vec::new(),
+            subscriptions: subscriptions::Subscriptions::new(),
             ai_choices: Vec::new(),
             ai_menu_window: None,
             ai_menu_from_button: false,
@@ -3206,6 +3212,7 @@ impl Nimbra {
         ) {
             this.open_compose(ComposeKind::New, cx);
         }
+        this.show_sample_subscriptions(&screen, cx);
         // NIMBRA_SCREEN=reply: a reply docked under the open conversation (screenshots).
         if screen == "reply" {
             // Once the conversation is open, as a click on Reply would find it.
@@ -4264,6 +4271,7 @@ impl Nimbra {
     /// A conversation in a window of its own (brought forward if it already has one): one
     /// of the list, or one a link named (`message_links`), from any account (`mail.account`).
     pub(super) fn open_mail_window(&mut self, mail: Mail, cx: &mut Context<Self>) {
+        self.note_mail_opened(&mail);
         let key = message_window::key_of(&mail);
         let account = self.account_of(&mail).to_string();
         self.message_windows
@@ -4341,6 +4349,16 @@ impl Nimbra {
     /// The account a thread is from (`None` on a mail means the one shown).
     fn account_of<'a>(&'a self, mail: &'a Mail) -> &'a str {
         mail.account.as_deref().unwrap_or(&self.account_id)
+    }
+
+    /// What Tab walks: the Subscriptions page's buttons while it is open, else the open
+    /// conversation's.
+    fn stops_here(&self) -> reader_keys::Scope {
+        if self.subscriptions.is_open() {
+            self.subscriptions.stops.clone()
+        } else {
+            self.reader_stops.clone()
+        }
     }
 
     /// Whether `view` shows the same email in several accounts as one row: every account's
@@ -5026,6 +5044,7 @@ impl Nimbra {
                 !self.done[i] && (found || self.note_found(&self.mails[i], &asks))
             }
             (true, View::Drafts) => self.mails[i].is_sample_draft(),
+            (true, View::Promotions) => !self.done[i] && self.mails[i].header.unsubscribe.is_some(),
             (true, View::Inbox | View::ALL_INBOXES) if self.mails[i].is_sample_draft() => false,
             (true, View::Inbox | View::ALL_INBOXES) | (false, _) => {
                 // The open thread stays listed under Unread even once it is read, unless it
@@ -5058,6 +5077,8 @@ impl Nimbra {
                 self.space_band_scroll.reveal(self.space_cursor);
             }
             self.reveal_cursor.set(true);
+        } else if self.step_subscriptions(delta, cx) {
+            // The page has the keys.
         } else if self.in_files() {
             self.files_step(delta, cx);
         } else if delta.abs() == 1 && self.aimless() {
@@ -5115,6 +5136,9 @@ impl Nimbra {
 
     /// Opens the unread row `row` for Space, as J would open it.
     pub(super) fn open_unread(&mut self, row: usize, cx: &mut Context<Self>) {
+        if self.subscriptions.is_open() {
+            return;
+        }
         self.picked.clear();
         self.pick_end = None;
         self.list_cursor = true;
@@ -6595,26 +6619,26 @@ impl Nimbra {
             // The reading pane is drawn again for its ring (it is a cached view).
             .on_action(
                 cx.listener(|this, _: &reader_keys::IntoReader, window, cx| {
-                    if this.reader_stops.enter(true, window, cx) {
+                    if this.stops_here().enter(true, window, cx) {
                         this.notify_reader(cx);
                     }
                 }),
             )
             .on_action(
                 cx.listener(|this, _: &reader_keys::IntoReaderLast, window, cx| {
-                    if this.reader_stops.enter(false, window, cx) {
+                    if this.stops_here().enter(false, window, cx) {
                         this.notify_reader(cx);
                     }
                 }),
             )
             .on_action(cx.listener(|this, _: &reader_keys::StopNext, window, cx| {
-                if !this.reader_stops.step(true, window, cx) {
+                if !this.stops_here().step(true, window, cx) {
                     window.focus(&this.focus, cx);
                 }
                 this.notify_reader(cx);
             }))
             .on_action(cx.listener(|this, _: &reader_keys::StopPrev, window, cx| {
-                if !this.reader_stops.step(false, window, cx) {
+                if !this.stops_here().step(false, window, cx) {
                     window.focus(&this.focus, cx);
                 }
                 this.notify_reader(cx);
@@ -6628,7 +6652,11 @@ impl Nimbra {
                     this.open_sidebar_row(cx)
                 }
             }))
-            .on_action(cx.listener(|this, _: &PickThread, _, cx| this.pick_thread(cx)))
+            .on_action(cx.listener(|this, _: &PickThread, _, cx| {
+                if !this.act_on_subscriptions(subscriptions::Act::Pick, cx) {
+                    this.pick_thread(cx)
+                }
+            }))
             .on_action(cx.listener(|this, _: &PickDown, _, cx| this.pick_more(1, cx)))
             .on_action(cx.listener(|this, _: &PickUp, _, cx| this.pick_more(-1, cx)))
             .on_action(cx.listener(|this, _: &OpenInWindow, _, cx| {
@@ -6692,7 +6720,10 @@ impl Nimbra {
                 }),
             )
             .on_action(cx.listener(|this, _: &MarkDone, _, cx| {
-                if !this.palette && this.aim(cx) {
+                if !this.act_on_subscriptions(subscriptions::Act::Keep, cx)
+                    && !this.palette
+                    && this.aim(cx)
+                {
                     this.mark_done(cx)
                 }
             }))
@@ -6790,6 +6821,9 @@ impl Nimbra {
                 cx.listener(|this, _: &AiTranslateTo, window, cx| {
                     this.ai_translate_menu(window, cx)
                 }),
+            )
+            .on_action(
+                cx.listener(|this, _: &ShowSubscriptions, _, cx| this.show_subscriptions(cx)),
             )
             .on_action(cx.listener(|this, _: &TogglePalette, _, cx| {
                 if this.palette {
@@ -6933,12 +6967,14 @@ impl Nimbra {
                     this.dismiss_rule_sheet(cx);
                 } else if this.dismiss_notice(cx) {
                     // The notice at the bottom, before the panes (`menus::notices`).
-                } else if this.reader_stops.has_focus(window) {
+                } else if this.stops_here().has_focus(window) {
                     // On a stop in the open conversation: the keys go back to the list.
                     window.focus(&this.focus, cx);
                     this.notify_reader(cx);
                 } else if this.pane == Pane::Sidebar && !this.palette {
                     this.leave_sidebar(cx);
+                } else if this.escape_subscriptions(cx) {
+                    // Back to the mailbox under the page, in the end.
                 } else if !this.picked.is_empty() && !this.palette {
                     this.clear_picked(cx);
                 } else if this.list_fills() && this.list_cursor && !this.palette {
@@ -6971,7 +7007,8 @@ impl Nimbra {
                 }
             }))
             .on_action(cx.listener(|this, _: &Confirm, _, cx| {
-                if this.palette {
+                if this.act_on_subscriptions(subscriptions::Act::Leave, cx) {
+                } else if this.palette {
                     this.run_palette(cx);
                 } else if this.pane == Pane::Sidebar {
                     this.open_sidebar_row(cx);
@@ -7004,8 +7041,16 @@ impl Nimbra {
             .on_action(cx.listener(|this, _: &ToggleSidebar, _, cx| this.toggle_sidebar(cx)))
             // Not under a sheet or dialog: what it is about would change beneath it.
             .when(!self.modal_open(), |d| {
-                d.on_action(cx.listener(|this, _: &Back, _, cx| this.go_back(cx)))
-                    .on_action(cx.listener(|this, _: &Forward, _, cx| this.go_forward(cx)))
+                d.on_action(cx.listener(|this, _: &Back, _, cx| {
+                    if !this.close_subscriptions(cx) {
+                        this.go_back(cx)
+                    }
+                }))
+                .on_action(cx.listener(|this, _: &Forward, _, cx| {
+                    if !this.subscriptions.is_open() {
+                        this.go_forward(cx)
+                    }
+                }))
             })
             .on_action(cx.listener(|this, _: &Reload, _, cx| this.reload(cx)))
             .on_action(cx.listener(|this, _: &MenuReload, _, cx| this.reload(cx)))
@@ -7072,6 +7117,7 @@ impl Nimbra {
                 _ if self.in_empty_space() => {
                     d.child(self.empty_space(&t, viewport.0 - self.sidebar_width(0.), cx))
                 }
+                _ if self.subscriptions.is_open() => d.child(self.subscriptions_view(&t, cx)),
                 _ if zero_shown => d.child(self.zero(&t, self.zero_line.showing(), cx)),
                 Status::Ready if empty && (self.next_page_coming() || self.holding_unlisted()) => {
                     d.child(self.skeleton(&t, cx))

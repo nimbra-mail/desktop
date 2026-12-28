@@ -409,6 +409,7 @@ impl Nimbra {
             self.switch_sample_account(id, cx);
             return;
         }
+        self.leave_subscriptions();
         self.leave_sidebar(cx);
         let reachable = self.config.is_some() || self.not_gmail(&id);
         if !reachable || id == self.account_id || !mail::is_account_id(&id) {
@@ -2162,6 +2163,7 @@ impl Nimbra {
             return;
         }
         self.abandon_sends(&account);
+        self.forget_subscriptions(&account, cx);
         self.wipe_account(&account, cx);
         nimbra_core::accounts::remove(&mut self.settings, &account);
         crate::gmail_sorting::set(&account, false);
@@ -2384,6 +2386,7 @@ impl Nimbra {
             return;
         }
         self.abandon_sends(&account);
+        self.forget_subscriptions(&account, cx);
         self.wipe_account(&account, cx);
         self.settings.accounts.retain(|a| a.id != account);
         self.settings.muted_accounts.remove(&account);

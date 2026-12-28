@@ -13,6 +13,7 @@ shortcuts-action-toggle-original = Исходное форматирование
 shortcuts-action-ai-summarize = Пересказать с помощью ИИ
 shortcuts-action-ai-translate = Перевести письмо
 shortcuts-action-ai-translate-to = Перевести письмо на…
+shortcuts-action-subscriptions = Показать ваши подписки
 shortcuts-action-ai-compose = Помощь с текстом
 shortcuts-action-back = Назад
 shortcuts-action-forward = Вперёд

@@ -296,6 +296,7 @@ impl Nimbra {
         if view.is_every() {
             self.leave_unconnected(cx);
         }
+        self.leave_subscriptions();
         self.leave_sidebar(cx);
         self.show_list(true, cx);
         // Chosen now: where the window was last time no longer matters, nor a thread asked
@@ -1865,6 +1866,7 @@ impl Nimbra {
             // Leave a message being written alone; just bring the app forward.
             return;
         }
+        self.leave_subscriptions();
         let (account, thread) = match id
             .strip_prefix("acct:")
             .and_then(|rest| rest.split_once(':'))
@@ -4107,6 +4109,7 @@ impl Nimbra {
         self.reader_idle = false;
         self.images_on_open(cx);
         self.kept_unread = None;
+        self.note_opened();
         // One left before its content came is read now.
         if let Some((id, account)) = self.read_on_load.take()
             && let Some(row) = self.row_of(&id, &account)

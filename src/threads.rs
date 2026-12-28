@@ -434,6 +434,10 @@ impl Nimbra {
     /// A key that acts on the thread under the cursor, while none is aimed at, lights the
     /// row it would act on (as J does) instead. Whether the key goes on.
     pub(super) fn aim(&mut self, cx: &mut Context<Self>) -> bool {
+        // Subscriptions is over the list: nothing under it is meant.
+        if self.subscriptions.is_open() {
+            return false;
+        }
         if !self.aimless() {
             return true;
         }
@@ -1862,7 +1866,7 @@ impl Nimbra {
 
     /// Shift with Up or Down: picks from the open thread to one further along.
     pub(super) fn pick_more(&mut self, delta: isize, cx: &mut Context<Self>) {
-        if self.palette || self.pane == Pane::Sidebar {
+        if self.palette || self.pane == Pane::Sidebar || self.subscriptions.is_open() {
             return;
         }
         if self.in_files() {

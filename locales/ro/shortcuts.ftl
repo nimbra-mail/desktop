@@ -13,6 +13,7 @@ shortcuts-action-toggle-original = Formatare originală sau cititor
 shortcuts-action-ai-summarize = Rezumă cu AI
 shortcuts-action-ai-translate = Traduce mesajul
 shortcuts-action-ai-translate-to = Traduce mesajul în…
+shortcuts-action-subscriptions = Arată abonările tale
 shortcuts-action-ai-compose = Ajutor la scriere
 shortcuts-action-back = Înapoi
 shortcuts-action-forward = Înainte

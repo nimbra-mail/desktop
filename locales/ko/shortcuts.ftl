@@ -13,6 +13,7 @@ shortcuts-action-toggle-original = 원본 서식 또는 읽기 도우미
 shortcuts-action-ai-summarize = AI로 요약
 shortcuts-action-ai-translate = 메시지 번역
 shortcuts-action-ai-translate-to = 다음 언어로 메시지 번역…
+shortcuts-action-subscriptions = 구독 표시
 shortcuts-action-ai-compose = 글쓰기 도우미
 shortcuts-action-back = 뒤로 가기
 shortcuts-action-forward = 앞으로 가기

@@ -13,6 +13,7 @@ shortcuts-action-toggle-original = Αρχική μορφοποίηση ή προ
 shortcuts-action-ai-summarize = Περίληψη με AI
 shortcuts-action-ai-translate = Μετάφραση μηνύματος
 shortcuts-action-ai-translate-to = Μετάφραση μηνύματος σε…
+shortcuts-action-subscriptions = Εμφάνιση των συνδρομών σας
 shortcuts-action-ai-compose = Βοήθεια γραφής
 shortcuts-action-back = Μετάβαση πίσω
 shortcuts-action-forward = Μετάβαση εμπρός

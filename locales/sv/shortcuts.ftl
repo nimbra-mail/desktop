@@ -13,6 +13,7 @@ shortcuts-action-toggle-original = Originalformat eller läsläge
 shortcuts-action-ai-summarize = Sammanfatta med AI
 shortcuts-action-ai-translate = Översätt meddelandet
 shortcuts-action-ai-translate-to = Översätt meddelandet till…
+shortcuts-action-subscriptions = Visa dina prenumerationer
 shortcuts-action-ai-compose = Skrivhjälp
 shortcuts-action-back = Gå bakåt
 shortcuts-action-forward = Gå framåt

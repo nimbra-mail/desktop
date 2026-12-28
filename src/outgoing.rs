@@ -1860,6 +1860,7 @@ impl Nimbra {
                     .update(cx, |this, cx| {
                         this.send_due(cx);
                         this.wake_due(cx);
+                        this.watch_subscriptions(cx);
                     })
                     .is_err()
                 {

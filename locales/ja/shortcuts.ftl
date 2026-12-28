@@ -13,6 +13,7 @@ shortcuts-action-toggle-original = オリジナルのフォーマット/リー�
 shortcuts-action-ai-summarize = AIで要約
 shortcuts-action-ai-translate = メッセージを翻訳
 shortcuts-action-ai-translate-to = メッセージの翻訳先を選ぶ…
+shortcuts-action-subscriptions = 購読を表示
 shortcuts-action-ai-compose = 文章作成サポート
 shortcuts-action-back = 戻る
 shortcuts-action-forward = 進む

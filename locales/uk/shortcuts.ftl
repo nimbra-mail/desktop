@@ -13,6 +13,7 @@ shortcuts-action-toggle-original = Оригінал або режим читач
 shortcuts-action-ai-summarize = Підсумувати за допомогою ШІ
 shortcuts-action-ai-translate = Перекласти лист
 shortcuts-action-ai-translate-to = Перекласти лист мовою…
+shortcuts-action-subscriptions = Показати ваші підписки
 shortcuts-action-ai-compose = Допомога з текстом
 shortcuts-action-back = Назад
 shortcuts-action-forward = Вперед

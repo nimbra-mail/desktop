@@ -13,6 +13,7 @@ shortcuts-action-toggle-original = Formato original o vista de lectura
 shortcuts-action-ai-summarize = Resumir con IA
 shortcuts-action-ai-translate = Traducir mensaje
 shortcuts-action-ai-translate-to = Traducir mensaje a…
+shortcuts-action-subscriptions = Mostrar tus suscripciones
 shortcuts-action-ai-compose = Ayuda para escribir
 shortcuts-action-back = Atrás
 shortcuts-action-forward = Adelante

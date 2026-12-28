@@ -13,6 +13,7 @@ shortcuts-action-toggle-original = Původní formátování nebo čtečka
 shortcuts-action-ai-summarize = Shrnout pomocí AI
 shortcuts-action-ai-translate = Přeložit zprávu
 shortcuts-action-ai-translate-to = Přeložit zprávu do…
+shortcuts-action-subscriptions = Zobrazit tvoje odběry
 shortcuts-action-ai-compose = Pomoc s psaním
 shortcuts-action-back = Zpět
 shortcuts-action-forward = Vpřed

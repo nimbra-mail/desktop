@@ -31,9 +31,9 @@ use crate::app::{
     MarkUnread, Minimize, MoveTo, Next, NextSpace, OpenInWindow, OpenSettings, OpenSnooze,
     PageDown, PageUp, PickDown, PickThread, PickUp, Prev, PrevSpace, Print, PrintMessage, Reload,
     Reply, ReplyAll, ReportSpam, SaveDraft, SearchAnywhere, SelectAllThreads, SendLaterMenu,
-    SendMail, SendScheduledNow, ShowPerson, ToggleCcBcc, ToggleFullCompose, ToggleList,
-    ToggleOriginal, TogglePalette, ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar,
-    ToggleTheme, Trash, Undo,
+    SendMail, SendScheduledNow, ShowPerson, ShowSubscriptions, ToggleCcBcc, ToggleFullCompose,
+    ToggleList, ToggleOriginal, TogglePalette, ToggleReaderImages, ToggleShortcuts, ToggleSidebar,
+    ToggleStar, ToggleTheme, Trash, Undo,
 };
 
 /// The operating system key bindings are read and written for: GPUI spells the platform
@@ -175,6 +175,13 @@ pub static TABLE: &[Shortcut] = {
         ),
         s("ai-translate", Reading, &[], M, boxed::<AiTranslateMessage>),
         s("ai-translate-to", Reading, &[], M, boxed::<AiTranslateTo>),
+        s(
+            "subscriptions",
+            Reading,
+            &[],
+            None,
+            boxed::<ShowSubscriptions>,
+        ),
         s("back", Reading, &["cmd-["], None, boxed::<Back>),
         s("forward", Reading, &["cmd-]"], None, boxed::<Forward>),
         s("first", Reading, &["home", "cmd-up"], M, boxed::<First>),

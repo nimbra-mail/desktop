@@ -13,6 +13,7 @@ shortcuts-action-toggle-original = 原始格式或閱讀器
 shortcuts-action-ai-summarize = 用 AI 摘要
 shortcuts-action-ai-translate = 翻譯郵件
 shortcuts-action-ai-translate-to = 將郵件翻譯為…
+shortcuts-action-subscriptions = 顯示你的訂閱
 shortcuts-action-ai-compose = 寫作輔助
 shortcuts-action-back = 返回
 shortcuts-action-forward = 前進

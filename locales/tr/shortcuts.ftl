@@ -13,6 +13,7 @@ shortcuts-action-toggle-original = Özgün biçim veya okuyucu
 shortcuts-action-ai-summarize = Yapay zekâ ile özetle
 shortcuts-action-ai-translate = İletiyi çevir
 shortcuts-action-ai-translate-to = İletiyi şu dile çevir…
+shortcuts-action-subscriptions = Aboneliklerinizi göster
 shortcuts-action-ai-compose = Yazma yardımı
 shortcuts-action-back = Geri git
 shortcuts-action-forward = İleri git

@@ -13,6 +13,7 @@ shortcuts-action-toggle-original = Original formatering eller læsevisning
 shortcuts-action-ai-summarize = Opsummer med AI
 shortcuts-action-ai-translate = Oversæt besked
 shortcuts-action-ai-translate-to = Oversæt besked til…
+shortcuts-action-subscriptions = Vis dine abonnementer
 shortcuts-action-ai-compose = Skrivehjælp
 shortcuts-action-back = Gå tilbage
 shortcuts-action-forward = Gå frem

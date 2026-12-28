@@ -13,6 +13,7 @@ shortcuts-action-toggle-original = Alkuperäinen muotoilu tai lukunäkymä
 shortcuts-action-ai-summarize = Tiivistä tekoälyllä
 shortcuts-action-ai-translate = Käännä viesti
 shortcuts-action-ai-translate-to = Käännä viesti kielelle…
+shortcuts-action-subscriptions = Näytä tilauksesi
 shortcuts-action-ai-compose = Kirjoitusapu
 shortcuts-action-back = Siirry takaisin
 shortcuts-action-forward = Siirry eteenpäin

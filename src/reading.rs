@@ -2046,7 +2046,7 @@ impl Nimbra {
 
     /// Leaves a mailing list that takes it in one click (`Header::one_click`): Nimbra asks
     /// it, and no page opens. What came of it is said in the window the button was in.
-    fn leave_list(
+    pub(super) fn leave_list(
         &mut self,
         link: &str,
         host: Option<gpui::AnyWindowHandle>,
@@ -2075,7 +2075,7 @@ impl Nimbra {
 
     /// What a list said to `leave_list`. After a no, the button opens its page instead;
     /// when it could not be reached, the button asks again.
-    fn list_answered(
+    pub(super) fn list_answered(
         &mut self,
         link: String,
         result: anyhow::Result<()>,
@@ -2083,17 +2083,32 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) {
         let site = site_of(&link);
+        let no = result.as_ref().err().map(|error| {
+            if error.is::<nimbra_core::unsubscribe::Refused>() {
+                subscriptions::Why::Refused
+            } else {
+                subscriptions::Why::Unreached
+            }
+        });
+        // Asked from the Subscriptions page, its line there says what came of it.
+        let alone = !self.subscription_answered(&link, no, cx);
         match result {
             Ok(()) => {
-                self.say_in(host, t!("reading-unsubscribe-sent", host = site));
+                if alone {
+                    self.say_in(host, t!("reading-unsubscribe-sent", host = site));
+                }
                 self.unsubscribing.insert(link, Leaving::Left);
             }
             Err(error) if error.is::<nimbra_core::unsubscribe::Refused>() => {
-                self.say_failure_in(host, t!("reading-unsubscribe-refused", host = site));
+                if alone {
+                    self.say_failure_in(host, t!("reading-unsubscribe-refused", host = site));
+                }
                 self.unsubscribing.insert(link, Leaving::Refused);
             }
             Err(error) => {
-                self.say_failure_in(host, crate::app::error_text(&error));
+                if alone {
+                    self.say_failure_in(host, crate::app::error_text(&error));
+                }
                 self.unsubscribing.remove(&link);
             }
         }
@@ -2103,7 +2118,7 @@ impl Nimbra {
     /// Leaves a mailing list: an https link opens in the browser (where the list asks for
     /// confirmation); a mailto address opens a prepared message, from the account the mail
     /// came to, in the window the button was in (`host`; `None` is the main window).
-    fn unsubscribe(
+    pub(super) fn unsubscribe(
         &mut self,
         link: &str,
         account: Option<String>,
@@ -2374,7 +2389,11 @@ impl Nimbra {
     /// unread conversation instead, and with none open yet, the one lit for it
     /// (`space_start`).
     pub(super) fn page_message(&mut self, down: bool, cx: &mut Context<Self>) {
-        if self.palette || self.pane == Pane::Sidebar || self.visible().is_empty() {
+        if self.palette
+            || self.pane == Pane::Sidebar
+            || self.visible().is_empty()
+            || self.subscriptions.is_open()
+        {
             return;
         }
         // Files, its list in view: Space looks at the file the keys are on.
@@ -6620,6 +6639,10 @@ impl Nimbra {
         };
         let title = balance_title(&mail.shown_subject(), size, (width - taken).max(0.), cx);
         let account = mail.account.clone();
+        let from = (
+            self.account_of(mail).to_string(),
+            mail.header.from.address.clone(),
+        );
         // Selectable as the messages' text is, ahead of it (`selection::SUBJECT`).
         let id = super::selection::SUBJECT;
         let selected = self
@@ -6663,7 +6686,7 @@ impl Nimbra {
                 .on_click(cx.listener(move |this, _, window, cx| {
                     let host = message_window_of(window);
                     if one_click {
-                        this.leave_list(&link, host, cx)
+                        this.leave_from_mail(&link, (&from.0, &from.1), host, cx)
                     } else {
                         this.unsubscribe(&link, account.clone(), host, cx)
                     }
@@ -8628,7 +8651,7 @@ pub(super) enum Leaving {
 }
 
 /// The website of a link, as a hint or a notice names it.
-fn site_of(link: &str) -> SharedString {
+pub(super) fn site_of(link: &str) -> SharedString {
     let url = url::Url::parse(link).ok();
     short(url.as_ref().and_then(|u| u.host_str()).unwrap_or(link), 48)
 }

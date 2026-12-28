@@ -6366,7 +6366,7 @@ fn the_welcome_and_add_account_fit_a_narrow_tile() {
 }
 
 /// Turns Combine duplicate emails on and opens All inboxes.
-fn combine_in_all_inboxes(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) {
+pub(super) fn combine_in_all_inboxes(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) {
     nimbra.update(cx, |n, cx| {
         n.set_deduplicate_mail(true, cx);
         n.select_mailbox(View::ALL_INBOXES, cx);
@@ -6541,7 +6541,7 @@ impl mail::Provider for DedupFake {
     }
 }
 
-fn launched_dedup<'a>(
+pub(super) fn launched_dedup<'a>(
     app: &'a mut gpui::TestAppContext,
     servers: &[Arc<Fake>],
 ) -> (
@@ -6569,7 +6569,13 @@ fn launched_dedup<'a>(
     (one, ids, nimbra, cx)
 }
 
-fn dedup_summary(id: &str, labels: &[&str], at: i64, snippet: &str, msg_id: &str) -> mail::Summary {
+pub(super) fn dedup_summary(
+    id: &str,
+    labels: &[&str],
+    at: i64,
+    snippet: &str,
+    msg_id: &str,
+) -> mail::Summary {
     let mut s = Fake::thread(id, labels, at);
     s.snippet = snippet.into();
     s.message_ids = vec![msg_id.into()];
