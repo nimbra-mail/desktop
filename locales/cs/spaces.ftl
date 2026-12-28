@@ -146,7 +146,7 @@ settings-spaces-intro-short = Každý prostor má vlastní doručenou poštu, hl
 settings-spaces-switcher = Zobrazit přepínač prostorů
 settings-spaces-switcher-detail = Ukazuje se dole v postranním panelu, ještě než vytvoříš nějaký prostor.
 # The same setting while there are Spaces: then the switcher always shows.
-settings-spaces-switcher-detail-on = Když máte nějaký prostor, ukazuje se vždy. Když je vypnutý, skryje se, dokud žádné nejsou.
+settings-spaces-switcher-detail-on = Když máš nějaký prostor, ukazuje se vždy. Když je vypnutý, skryje se, dokud žádné nejsou.
 settings-spaces-count =
     { $n ->
         [0] Žádné účty

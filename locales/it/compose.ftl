@@ -57,6 +57,8 @@ compose-status-saved = Salvato in Bozze
 # The draft could not reach its server (offline, or no answer): kept on this computer for now.
 compose-status-saved-locally = Salvato in locale
 compose-status-sample = Modalità di esempio: non viene inviato nulla.
+# The account it would be sent from is signed out.
+compose-status-signed-out = Accedi di nuovo per inviare.
 compose-status-drop = Trascina qui i file per allegarli.
 compose-discard-draft = Elimina bozza
 compose-send-later = Invia più tardi

@@ -57,6 +57,8 @@ compose-status-saved = Zapisano w wersjach roboczych
 # The draft could not reach its server (offline, or no answer): kept on this computer for now.
 compose-status-saved-locally = Zapisano lokalnie
 compose-status-sample = Tryb przykładowy: nic nie jest wysyłane.
+# The account it would be sent from is signed out.
+compose-status-signed-out = Zaloguj się ponownie, aby wysłać.
 compose-status-drop = Upuść tu pliki, aby je załączyć.
 compose-discard-draft = Odrzuć wersję roboczą
 compose-send-later = Wyślij później

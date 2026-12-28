@@ -179,6 +179,7 @@ reading-images-failed = Tämä sähköposti ei läpäissyt lähettäjänsä tark
 reading-image-alt = Kuva: { $alt }
 reading-no-content = Ei sisältöä
 reading-load-failed = Tätä viestiä ei voitu ladata.
+reading-message-gone = Tätä viestiä ei ole enää palvelimella.
 reading-show-failed = Tätä viestiä ei voitu näyttää.
 reading-try-again = Yritä uudelleen
 # The AI summary over a thread, and how many messages it sums up.

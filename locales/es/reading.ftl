@@ -179,6 +179,7 @@ reading-images-failed = Este correo no superó la comprobación de su remitente,
 reading-image-alt = Imagen: { $alt }
 reading-no-content = Sin contenido
 reading-load-failed = No se pudo cargar este mensaje.
+reading-message-gone = Este mensaje ya no está en el servidor.
 reading-show-failed = No se pudo mostrar este mensaje.
 reading-try-again = Reintentar
 # The AI summary over a thread, and how many messages it sums up.

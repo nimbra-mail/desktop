@@ -179,6 +179,7 @@ reading-images-failed = Bu e-posta göndereninin denetiminden geçemedi, bu yüz
 reading-image-alt = Resim: { $alt }
 reading-no-content = İçerik yok
 reading-load-failed = Bu ileti yüklenemedi.
+reading-message-gone = Bu ileti artık sunucuda değil.
 reading-show-failed = Bu ileti gösterilemedi.
 reading-try-again = Yeniden dene
 # The AI summary over a thread, and how many messages it sums up.
@@ -269,7 +270,7 @@ reading-source-copied = Kaynak kopyalandı
 reading-source-saved = { $name } kaydedildi
 notes-add = Not ekle
 notes-edit = Notu düzenle
-notes-placeholder = Kendine bir not yaz…
+notes-placeholder = Kendinize bir not yazın…
 notes-save = Notu kaydet
 notes-delete = Notu sil
 notes-deleted = Not silindi
@@ -290,13 +291,13 @@ reading-labels-a11y = Etiketler
 
 reading-also-in = Şurada da var: { $accounts }
 
-screener-ask = { $name } sana ilk kez yazıyor. Postaları kabul edilsin mi?
+screener-ask = { $name } size ilk kez yazıyor. Postaları kabul edilsin mi?
 screener-yes = Kabul et
 screener-no = Engelle
-screener-yes-tip = Kabul et: postaları bundan sonra gelen kutuna gider
+screener-yes-tip = Kabul et: postaları bundan sonra gelen kutunuza gider
 screener-no-tip = Engelle: postaları bundan sonra Engellenenler’e gider
-screener-let-in = { $name } artık sana yazabilir
-screener-offline = Çevrimdışısın. Bir göndereni engellemek için bağlantı gerekir.
+screener-let-in = { $name } artık size yazabilir
+screener-offline = Çevrimdışısınız. Bir göndereni engellemek için bağlantı gerekir.
 screener-not-saved = Bu ayar değiştirilemedi.
 scam-careful = Bu e-postaya dikkat edin.
 scam-title = Bu ileti dolandırıcılık olabilir

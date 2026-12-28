@@ -193,6 +193,7 @@ reading-images-failed = Ten e-mail nie przeszedł weryfikacji nadawcy, więc jeg
 reading-image-alt = Obraz: { $alt }
 reading-no-content = Brak treści
 reading-load-failed = Nie udało się wczytać tej wiadomości.
+reading-message-gone = Tej wiadomości nie ma już na serwerze.
 reading-show-failed = Nie udało się wyświetlić tej wiadomości.
 reading-try-again = Spróbuj ponownie
 # The AI summary over a thread, and how many messages it sums up.

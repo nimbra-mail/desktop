@@ -578,10 +578,17 @@ impl Nimbra {
         }
         self.put_snoozes(&targets, choice.until_ms, choice.no_reply);
         self.watch_schedule(cx);
+        // As a sentence says it ("today at 7:29 PM"), not as the menu does.
+        let when = chrono::TimeZone::timestamp_millis_opt(&chrono::Local, choice.until_ms)
+            .single()
+            .map_or_else(
+                || choice.hint.clone(),
+                |until| crate::when::soon(until, super::composer::now_local()),
+            );
         let said = if choice.no_reply {
-            t!("actions-snoozed-reminder", when = &choice.hint).to_string()
+            t!("actions-snoozed-reminder", when = when).to_string()
         } else {
-            t!("actions-snoozed-until", when = &choice.hint).to_string()
+            t!("actions-snoozed-until", when = when).to_string()
         };
         if inbox_like(self.mailbox) || self.in_screener() {
             // Non-destructive snooze: only archive the primary copy so secondary accounts

@@ -57,6 +57,8 @@ compose-status-saved = Salvat în Ciorne
 # The draft could not reach its server (offline, or no answer): kept on this computer for now.
 compose-status-saved-locally = Salvat local
 compose-status-sample = Mod demonstrativ: nu se trimite nimic.
+# The account it would be sent from is signed out.
+compose-status-signed-out = Conectați-vă din nou pentru a trimite.
 compose-status-drop = Plasați fișierele aici pentru a le atașa.
 compose-discard-draft = Renunță la ciornă
 compose-send-later = Trimite mai târziu
@@ -180,9 +182,9 @@ compose-image-beside = Lângă text
 compose-image-inline = În text
 compose-image-alt = Text alternativ
 compose-image-alt-edit = Editează textul alternativ
-compose-image-alt-placeholder = Descrie imaginea pentru cei care nu o pot vedea
+compose-image-alt-placeholder = Descrieți imaginea pentru cei care nu o pot vedea
 compose-image-remove = Elimină
-compose-forgot-attachment = Ai scris „{ $word }”, dar nu este nimic atașat. Voiai să atașezi fișiere?
+compose-forgot-attachment = Ați scris „{ $word }”, dar nu este nimic atașat. Doreați să atașați fișiere?
 compose-send-anyway = Trimite oricum
 compose-attachment-words = atașat, atașată, atașez, atașament, atașamentul, în atașament
 compose-answer-reply = Răspunde

@@ -172,6 +172,7 @@ reading-images-failed = 此邮件未通过其发件人的验证，因此其图�
 reading-image-alt = 图片：{ $alt }
 reading-no-content = 无内容
 reading-load-failed = 无法载入此邮件。
+reading-message-gone = 此邮件已不在服务器上。
 reading-show-failed = 无法显示此邮件。
 reading-try-again = 重试
 # The AI summary over a thread, and how many messages it sums up.

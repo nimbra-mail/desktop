@@ -182,6 +182,7 @@ reading-images-failed = Ky email nuk e kaloi kontrollin e dërguesit të tij, nd
 reading-image-alt = Imazh: { $alt }
 reading-no-content = Pa përmbajtje
 reading-load-failed = Ky mesazh nuk u ngarkua dot.
+reading-message-gone = Ky mesazh nuk është më në server.
 reading-show-failed = Ky mesazh nuk u shfaq dot.
 reading-try-again = Provo përsëri
 # The AI summary over a thread, and how many messages it sums up.

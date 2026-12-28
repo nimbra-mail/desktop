@@ -57,6 +57,8 @@ compose-status-saved = Salvo em Rascunhos
 # The draft could not reach its server (offline, or no answer): kept on this computer for now.
 compose-status-saved-locally = Salvo localmente
 compose-status-sample = Modo de amostra: nada é enviado.
+# The account it would be sent from is signed out.
+compose-status-signed-out = Entre de novo para enviar.
 compose-status-drop = Solte arquivos aqui para anexá-los.
 compose-discard-draft = Descartar rascunho
 compose-send-later = Enviar mais tarde

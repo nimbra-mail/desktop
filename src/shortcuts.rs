@@ -721,37 +721,58 @@ pub fn editor_keys() -> serde_json::Value {
 
 // ------------------------------------------------------------------ glyphs
 
+/// A key's name in the language shown, as its keyboards have it ("Strg", "Entrée"). `None`
+/// for one drawn as a symbol or written the same everywhere (Alt, Tab, F5, a letter).
+fn key_name(key: &str) -> Option<SharedString> {
+    Some(match key {
+        "ctrl" => t!("keyboard-key-ctrl"),
+        "shift" => t!("keyboard-key-shift"),
+        "enter" => t!("keyboard-key-enter"),
+        "backspace" => t!("keyboard-key-backspace"),
+        "delete" => t!("keyboard-key-delete"),
+        "insert" => t!("keyboard-key-insert"),
+        "home" => t!("keyboard-key-home"),
+        "end" => t!("keyboard-key-end"),
+        "pageup" => t!("keyboard-key-page-up"),
+        "pagedown" => t!("keyboard-key-page-down"),
+        "space" => t!("keyboard-key-space"),
+        "escape" => t!("keyboard-key-escape"),
+        _ => return None,
+    })
+}
+
 /// A key hint as it is shown: the Mac's own on a Mac ("⇧⌘F"); elsewhere written out, with
-/// ⌘ as Ctrl ("Ctrl+Shift+F"), as `cmd` bindings are Ctrl ones there.
+/// ⌘ as Ctrl ("Ctrl+Shift+F"), as `cmd` bindings are Ctrl ones there. One written out
+/// already (`glyph`) stays as it is.
 pub fn shown(hint: &str) -> String {
     if cfg!(target_os = "macos") {
         return hint.to_string();
     }
+    let named = |key: &str| key_name(key).unwrap_or_default().to_string();
     hint.split(' ')
         .map(|step| {
             let rest = step.trim_start_matches(['⌃', '⌥', '⇧', '⌘']);
             let mods = &step[..step.len() - rest.len()];
-            let mut parts: Vec<&str> = Vec::new();
+            let mut parts: Vec<String> = Vec::new();
             if mods.contains(['⌃', '⌘']) {
-                parts.push("Ctrl");
+                parts.push(named("ctrl"));
             }
             if mods.contains('⌥') {
-                parts.push("Alt");
+                parts.push("Alt".into());
             }
             if mods.contains('⇧') {
-                parts.push("Shift");
+                parts.push(named("shift"));
             }
-            let key = match rest {
+            parts.push(match rest {
                 // A modifier alone (a hint drawn as ⌘ then J).
                 "" => return parts.join("+"),
-                "↵" => "Enter",
-                "⌫" => "Backspace",
-                "⌦" => "Del",
-                "⇥" => "Tab",
-                "esc" => "Esc",
-                key => key,
-            };
-            parts.push(key);
+                "↵" => named("enter"),
+                "⌫" => named("backspace"),
+                "⌦" => named("delete"),
+                "⇥" => "Tab".into(),
+                "esc" | "Esc" => named("escape"),
+                key => key.into(),
+            });
             parts.join("+")
         })
         .collect::<Vec<_>>()
@@ -761,38 +782,32 @@ pub fn shown(hint: &str) -> String {
 /// A key as Windows writes it: "ctrl-shift-b" is Ctrl+Shift+B.
 fn pc_glyph(k: &Keystroke) -> String {
     let m = k.modifiers;
+    let named = |key: &str| key_name(key).map(|name| name.to_string());
     let mut parts: Vec<String> = Vec::new();
     if m.control {
-        parts.push("Ctrl".into());
+        parts.extend(named("ctrl"));
     }
     if m.alt {
         parts.push("Alt".into());
     }
     if m.shift {
-        parts.push("Shift".into());
+        parts.extend(named("shift"));
     }
     if m.platform {
         parts.push("Win".into());
     }
     parts.push(match k.key.as_str() {
-        "enter" => "Enter".into(),
-        "backspace" => "Backspace".into(),
-        "delete" => "Del".into(),
         "up" => "↑".into(),
         "down" => "↓".into(),
         "left" => "←".into(),
         "right" => "→".into(),
-        "escape" => "Esc".into(),
-        "pageup" => "PgUp".into(),
-        "pagedown" => "PgDn".into(),
-        "insert" => "Ins".into(),
-        key => {
+        key => named(key).unwrap_or_else(|| {
             let mut chars = key.chars();
             chars
                 .next()
                 .map(|first| first.to_uppercase().chain(chars).collect())
                 .unwrap_or_default()
-        }
+        }),
     });
     parts.join("+")
 }
@@ -842,24 +857,21 @@ fn step_glyph(step: &str) -> String {
         "left" => "←".into(),
         "right" => "→".into(),
         "escape" => "esc".into(),
-        "space" => "Space".into(),
         "tab" => "⇥".into(),
-        "home" => "Home".into(),
-        "end" => "End".into(),
-        "pageup" => "PgUp".into(),
-        "pagedown" => "PgDn".into(),
-        "insert" => "Ins".into(),
         key if key.chars().count() == 1 => key.to_uppercase(),
         key if key.starts_with('f') && key[1..].chars().all(|c| c.is_ascii_digit()) => {
             key.to_uppercase()
         }
-        key => {
-            let mut chars = key.chars();
-            chars
-                .next()
-                .map(|first| first.to_uppercase().chain(chars).collect())
-                .unwrap_or_default()
-        }
+        key => key_name(key).map_or_else(
+            || {
+                let mut chars = key.chars();
+                chars
+                    .next()
+                    .map(|first| first.to_uppercase().chain(chars).collect())
+                    .unwrap_or_default()
+            },
+            |name| name.to_string(),
+        ),
     };
     out.push_str(&name);
     out
@@ -1441,7 +1453,38 @@ mod tests {
             assert_eq!(shown("G I"), "G I");
             assert_eq!(shown("esc"), "Esc");
             assert_eq!(shown("⌘"), "Ctrl");
+            // Written out already, as `glyph` writes a key.
+            assert_eq!(shown("Ctrl+Shift+Enter"), "Ctrl+Shift+Enter");
         }
+    }
+
+    /// A hint's steps are parted by a space and its keys by a +, so no name has either.
+    #[test]
+    fn a_keys_name_is_one_word_in_every_language() {
+        for language in crate::i18n::Language::ALL {
+            for key in [
+                "ctrl",
+                "shift",
+                "enter",
+                "backspace",
+                "delete",
+                "insert",
+                "home",
+                "end",
+                "page-up",
+                "page-down",
+                "space",
+                "escape",
+            ] {
+                let id = format!("keyboard-key-{key}");
+                let name = crate::i18n::lookup_in(language, &id).expect("named");
+                assert!(!name.is_empty(), "{id} in {}", language.id());
+                assert!(!name.contains([' ', '+']), "{name} in {}", language.id());
+            }
+        }
+        let german = |key| crate::i18n::lookup_in(crate::i18n::Language::German, key).unwrap();
+        assert_eq!(german("keyboard-key-ctrl"), "Strg");
+        assert_eq!(german("keyboard-key-delete"), "Entf");
     }
 
     use super::*;

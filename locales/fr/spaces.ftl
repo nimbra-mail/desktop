@@ -131,7 +131,7 @@ settings-spaces-point-inbox-detail = La barre latérale, Toutes les boîtes de r
 settings-spaces-point-switch = Changez en un instant
 # { $first } and { $last } are the keys of the first and the ninth Space (⌃1 and ⌃9 on a Mac).
 settings-spaces-point-switch-detail = Depuis le bas de la barre latérale, avec { $first } à { $last }, ou en balayant à deux doigts.
-settings-spaces-point-mute = Calme en sourdine
+settings-spaces-point-mute = Discret quand il est en sourdine
 settings-spaces-point-mute-detail = Un espace en sourdine n’envoie aucune notification et n’affiche aucune pastille, seulement un point gris.
 # Beside New Space.
 settings-spaces-new-note = Choisissez ses comptes en le créant. Les autres restent où ils sont.

@@ -2091,7 +2091,8 @@ impl Render for SettingsWindow {
                                     .items_center()
                                     .gap(dp(10.))
                                     .px(dp(10.))
-                                    .h(dp(32.))
+                                    .min_h(dp(32.))
+                                    .py(dp(5.))
                                     .rounded(dp(8.))
                                     .cursor_pointer()
                                     .when(on, |d| d.bg(t.selected).font_weight(FontWeight::MEDIUM))
@@ -2113,15 +2114,12 @@ impl Render for SettingsWindow {
                                         16.,
                                         if on { t.violet } else { t.text2 },
                                     ))
-                                    // A long name (some languages' Privacy & Security) ends in … within
-                                    // the row instead of running past it.
+                                    // A long name (some languages' Privacy & Security) goes on under
+                                    // itself, whole, and its row grows.
                                     .child(
                                         div()
                                             .flex_1()
                                             .min_w(dp(0.))
-                                            .overflow_hidden()
-                                            .whitespace_nowrap()
-                                            .text_ellipsis()
                                             .text_color(if on { t.text } else { t.text2 })
                                             .child(item.label()),
                                     )
@@ -4031,7 +4029,7 @@ impl SettingsWindow {
         {
             return self
                 .owner
-                .update(cx, |n, cx| n.account_settings_page(t, cx));
+                .update(cx, |n, cx| n.account_settings_page(t, &self.stops, cx));
         }
         // An account's page, while it is still here.
         if let Some(id) = self.editing_account.clone() {

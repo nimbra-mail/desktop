@@ -331,6 +331,10 @@ impl Nimbra {
         if view.base() == View::Scheduled {
             self.enter_mailbox(view);
             self.show_listed(view, Some(self.scheduled_rows()), cx);
+            // A notice offering to open it has nothing more to offer.
+            if let Some(said) = self.said_with(&NoticeAction::ViewScheduled) {
+                self.put_away(&said);
+            }
             return;
         }
         if view.base() == View::Screener {
@@ -1169,6 +1173,8 @@ impl Nimbra {
                             this.hide_discarded(&(id, account), cx);
                             filled += 1;
                         }
+                        // No longer on the server: opening it says so (`load_body`).
+                        Ok(Opened::Fetched(messages)) if messages.is_empty() => {}
                         Ok(Opened::Fetched(messages)) => {
                             if let Some(row) = this.row_of(&id, &account)
                                 && !this.mails[row].loaded
@@ -1663,11 +1669,11 @@ impl Nimbra {
     /// thread asked for opens if it is there now, else it stays asked for.
     fn relist_here(&mut self, late: Vec<Mail>, cx: &mut Context<Self>) {
         let pending = self.pending.clone();
-        let notice = self.notice.clone();
+        let said = self.said_now();
         let wanted = self.open_when_listed.take();
         self.insert_late_rows(late, &HashSet::new(), cx);
         self.pending = pending;
-        self.notice = notice;
+        self.say_again(said);
         if let Some(wanted) = wanted
             && !self.open_listed(&wanted.account, &wanted.id, cx)
         {
@@ -2053,11 +2059,11 @@ impl Nimbra {
         // stays until Gmail's own listing agrees, and a notice on screen stays up. A
         // thread asked for stays asked for.
         let pending = std::mem::take(&mut self.pending);
-        let notice = self.notice.clone();
+        let said = self.said_now();
         let wanted = self.open_when_listed.take();
         self.install(fresh, cx);
         self.pending = pending;
-        self.notice = notice;
+        self.say_again(said);
         if self.open_when_listed.is_none() {
             self.open_when_listed = wanted;
         }
@@ -3817,8 +3823,9 @@ impl Nimbra {
     }
 
     /// Asks `account`'s Drafts count again a little after one of its drafts went away
-    /// (sent, discarded or deleted): Gmail's own count is a few seconds behind, so the one
-    /// asked for as the change came in can still have the draft, and nothing else asks
+    /// (sent, discarded or deleted) or was saved and closed: Gmail's own count is a few
+    /// seconds behind, so the one asked for as the change came in can still have the draft
+    /// (or not have it yet), and nothing else asks
     /// again until the account changes or its counts are due (`listing::COUNT_EVERY`).
     /// Asked twice, for a server slower than the first wait.
     pub(super) fn recount_drafts_soon(&mut self, account: &str, cx: &mut Context<Self>) {
@@ -4334,6 +4341,7 @@ impl Nimbra {
         };
         let generation = self.account_gen;
         self.body_failed.remove(&key);
+        self.body_gone.remove(&key);
         let opened = key.clone();
         cx.notify();
         // Kept on this Mac and unchanged since: opened from there, at once and offline too;
@@ -4410,9 +4418,20 @@ impl Nimbra {
                 };
                 match result {
                     Ok(mut messages) => {
+                        let none = messages.is_empty();
                         this.leave_out_own_drafts(&mut messages);
                         this.leave_out_discarded(&key, &mut messages);
                         this.add_on_its_way(&account, &id, &mut messages);
+                        // None of it on the server (IMAP says so, rather than an error):
+                        // removed elsewhere since it was listed, not an email without text.
+                        // A draft just saved may not be in its folder yet.
+                        if none && messages.is_empty() && !draft {
+                            this.body_failed.insert(key.clone());
+                            this.body_gone.insert(key.clone());
+                            this.answer_waiting(&key, cx);
+                            cx.notify();
+                            return;
+                        }
                         // The inbox may have been reloaded meanwhile, so look the thread up again.
                         if let Some(row) = this.row_of(&id, &account) {
                             let open = this.open_messages(row);
@@ -4448,7 +4467,13 @@ impl Nimbra {
                             this.recheck_kept(&account, checker, id.clone(), cx);
                         }
                         this.body_failed.insert(key.clone());
-                        this.fail(error, cx);
+                        // Said in the message's place, where trying again is no use.
+                        if mail::is_gone(&error) {
+                            this.body_gone.insert(key.clone());
+                            cx.notify();
+                        } else {
+                            this.fail(error, cx);
+                        }
                         this.answer_waiting(&key, cx);
                     }
                 }
@@ -5257,8 +5282,26 @@ impl Nimbra {
         if cancelled {
             cx.notify();
         } else if say {
+            let error = self.about(&account, &id, removed, error);
             self.fail_change(error, cx);
         }
+    }
+
+    /// `error`, with the conversation whose change the server refused named before its words;
+    /// `removed`: the change had taken it out of the list.
+    fn about(&self, account: &str, id: &str, removed: bool, error: anyhow::Error) -> anyhow::Error {
+        let row = self.row_of(id, account);
+        let subject = row.map_or("", |row| self.mails[row].subject.trim());
+        if subject.is_empty() {
+            return error;
+        }
+        let said = t!(
+            "actions-change-refused",
+            subject = short(subject, 40),
+            back = if removed { "yes" } else { "no" },
+            error = error_text(&error)
+        );
+        error.context(said)
     }
 
     /// "Load more" at the end of the list: the next page of the mailbox.

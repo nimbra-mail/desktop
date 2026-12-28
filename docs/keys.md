@@ -115,7 +115,7 @@ Send later, writing help) answer to `↑` `↓`, `↵` or `Space`, and `esc`.
 | `⌃⇥` / `⌃⇧⇥` | Next Space / Space before |
 | `⌘,` | Settings |
 | `⌘W` | Close the window; Nimbra keeps running and checking mail (`⌘Q` quits) |
-| `⌘M` | Minimise |
+| `⌘M` | Minimize |
 | `⌘H` | Hide Nimbra |
 | `?` | Every shortcut on one sheet (`←` `→` or `1` to `5` switch its tabs, `esc` or `?` closes it) |
 

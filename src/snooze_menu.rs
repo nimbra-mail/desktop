@@ -10,7 +10,8 @@ use super::*;
 #[path = "snooze_parse.rs"]
 mod parse;
 
-const WIDTH: f32 = 288.;
+/// Room for a time and its hint side by side in the wordiest languages.
+const WIDTH: f32 = 312.;
 const ROW: f32 = 32.;
 const HEADER: f32 = 28.;
 /// The smart time input field at the top of the list, plus the gap below it.
@@ -967,8 +968,14 @@ impl SnoozeMenu {
                 .aria_label(c.label.clone())
                 .aria_description(c.hint.clone())
                 .child(icon(c.icon, 16., t.violet))
-                .child(div().flex_1().child(c.label.clone()))
-                .child(meta(c.hint.clone(), t.text3))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(dp(0.))
+                        .truncate()
+                        .child(c.label.clone()),
+                )
+                .child(meta(c.hint.clone(), t.text3).flex_none())
                 .on_click(
                     cx.listener(move |this, _, window, cx| this.pick(picked.clone(), window, cx)),
                 )
@@ -1015,7 +1022,13 @@ impl SnoozeMenu {
                 row(pick_date)
                     .aria_label(t!("snooze-menu-pick-date"))
                     .child(icon("calendar", 16., t.text2))
-                    .child(div().flex_1().child(t!("snooze-menu-pick-date")))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(dp(0.))
+                            .truncate()
+                            .child(t!("snooze-menu-pick-date")),
+                    )
                     .child(icon("next", 14., t.text3))
                     .on_click(
                         cx.listener(move |this, _, window, cx| {
@@ -1034,7 +1047,13 @@ impl SnoozeMenu {
                             gpui::Toggled::False
                         })
                         .child(icon("bell", 16., t.amber))
-                        .child(div().flex_1().child(t!("snooze-menu-no-reply")))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(dp(0.))
+                                .truncate()
+                                .child(t!("snooze-menu-no-reply")),
+                        )
                         .child(switch)
                         .on_click(cx.listener(|this, _, _, cx| this.toggle_alert(cx))),
                 )

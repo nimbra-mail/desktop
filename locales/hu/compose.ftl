@@ -57,6 +57,8 @@ compose-status-saved = Mentve a Piszkozatokba
 # The draft could not reach its server (offline, or no answer): kept on this computer for now.
 compose-status-saved-locally = Helyben mentve
 compose-status-sample = Mintamód: semmi sem lesz elküldve.
+# The account it would be sent from is signed out.
+compose-status-signed-out = A küldéshez jelentkezzen be újra.
 compose-status-drop = Húzza ide a fájlokat a csatoláshoz.
 compose-discard-draft = Piszkozat elvetése
 compose-send-later = Küldés később
@@ -176,7 +178,7 @@ compose-image-alt = Helyettesítő szöveg
 compose-image-alt-edit = Helyettesítő szöveg szerkesztése
 compose-image-alt-placeholder = Írja le a képet azoknak, akik nem látják
 compose-image-remove = Eltávolítás
-compose-forgot-attachment = Azt írtad: „{ $word }”, de nincs csatolmány. Fájlokat akartál csatolni?
+compose-forgot-attachment = Azt írta: „{ $word }”, de nincs melléklet. Fájlokat szeretett volna csatolni?
 compose-send-anyway = Küldés mégis
 compose-attachment-words = csatolva, csatolom, csatolt, csatolmány, csatolmányban, mellékelem, mellékelve
 compose-answer-reply = Válasz

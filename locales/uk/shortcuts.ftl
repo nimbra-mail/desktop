@@ -8,7 +8,7 @@ shortcuts-section-app = Програма
 # command palette and the prompt when two actions want the same key.
 shortcuts-action-next = Наступна розмова
 shortcuts-action-prev = Попередня розмова
-shortcuts-action-full-view = На весь екран
+shortcuts-action-full-view = На все вікно
 shortcuts-action-toggle-original = Оригінал або режим читача
 shortcuts-action-ai-summarize = Підсумувати за допомогою ШІ
 shortcuts-action-ai-translate = Перекласти лист
@@ -94,7 +94,7 @@ shortcuts-fixed-toggle-full-compose = Відкрити в окремому ві�
 shortcuts-fixed-undo = Скасувати
 shortcuts-fixed-copy = Копіювати
 shortcuts-fixed-dismiss = Закрити або повернутися
-shortcuts-fixed-confirm = На весь екран
+shortcuts-fixed-confirm = На все вікно
 shortcuts-fixed-zoom-in = Збільшити
 shortcuts-fixed-zoom-out = Зменшити
 shortcuts-fixed-actual-size = Реальний розмір

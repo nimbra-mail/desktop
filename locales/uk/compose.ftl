@@ -57,6 +57,8 @@ compose-status-saved = Збережено в «Чернетках»
 # The draft could not reach its server (offline, or no answer): kept on this computer for now.
 compose-status-saved-locally = Збережено локально
 compose-status-sample = Демо-режим: нічого не надсилається.
+# The account it would be sent from is signed out.
+compose-status-signed-out = Увійдіть знову, щоб надіслати.
 compose-status-drop = Перетягніть файли сюди, щоб вкласти їх.
 compose-discard-draft = Відхилити чернетку
 compose-send-later = Надіслати пізніше

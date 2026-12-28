@@ -81,6 +81,11 @@ pub(super) fn send_unsure(f: &mut Flow) {
     f.now("answers", |server| &server.send_answer_lost, false);
     f.waits(crate::outbox::RETRY_EVERY + Duration::from_secs(1));
     sent_count(f, 1);
+    // Back online says so over it: it may not be missed, or the message is sent twice.
+    f.see(&t!("sending-back-online"));
+    f.see(&t!("sending-maybe-sent", subject = "The keys"));
+    f.waits(Duration::from_secs(60));
+    f.see(&t!("sending-maybe-sent", subject = "The keys"));
 }
 
 /// The message left, and the server could not keep a copy in Sent.
@@ -116,8 +121,7 @@ pub(super) fn address_wrong(f: &mut Flow) {
     written(f, "mira.example.com");
     sent(f);
     sent_count(f, 0);
-    // The engine says it, in English in every language.
-    f.see("“mira.example.com” is not a valid email address.");
+    f.see(&t!("sending-wrong-address", address = "mira.example.com"));
     still_written(f);
 }
 
@@ -127,8 +131,7 @@ pub(super) fn address_missing(f: &mut Flow) {
     f.types("The keys");
     sent(f);
     sent_count(f, 0);
-    // The engine says it, in English in every language.
-    f.see("Add at least one recipient.");
+    f.see(&t!("sending-no-recipient"));
 }
 
 /// Neither a subject nor a word.
@@ -186,7 +189,13 @@ pub(super) fn change_refused(f: &mut Flow) {
     f.keys("e");
     f.waits(Duration::from_secs(10));
     f.listed("Lunch on Friday?", true);
-    f.see("the server refused the change");
+    let error = "the server refused the change";
+    f.see(&t!(
+        "actions-change-refused",
+        subject = "Lunch on Friday?",
+        back = "yes",
+        error = error
+    ));
 }
 
 /// The server drops the connection on one message: the change waits.
@@ -232,8 +241,8 @@ pub(super) fn message_gone(f: &mut Flow) {
     f.presses(&["g a"]);
     f.click("ListBoxOption", "A walk by the canal");
     f.waits(Duration::from_secs(10));
-    // Not that it is gone, which would say more.
-    f.see_drawn(&t!("reading-no-content"));
+    f.see_drawn(&t!("reading-message-gone"));
+    f.see(&t!("reading-message-gone"));
 }
 
 /// The search fails on the server.
@@ -242,9 +251,9 @@ pub(super) fn search_failed(f: &mut Flow) {
     f.keys("/");
     f.types("canal");
     f.keys("enter");
-    // FIXME: it loads for as long as the server is busy, and says nothing: there is no
-    // message to look for here yet.
     f.waits(Duration::from_secs(60));
+    f.see(&t!("errors-busy"));
+    f.see(&t!("app-status-try-again"));
     f.keys("escape");
     f.listed("Lunch on Friday?", true);
 }
@@ -254,6 +263,7 @@ pub(super) fn search_nothing(f: &mut Flow) {
     f.keys("/");
     f.types("zeppelin");
     f.waits(Duration::from_secs(2));
+    f.see(&t!("search-no-results", query = "zeppelin"));
     f.keys("enter");
     f.waits(Duration::from_secs(2));
     f.listed("Lunch on Friday?", false);
@@ -272,7 +282,8 @@ pub(super) fn signed_out(f: &mut Flow) {
     written(f, "mira@example.com");
     sent(f);
     sent_count(f, 0);
-    f.see(&t!("sending-not-connected"));
+    f.see(&t!("compose-status-signed-out"));
+    f.see(&t!("settings-account-sign-in-again"));
     f.keys("escape");
     still_written(f);
 }

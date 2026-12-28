@@ -5,7 +5,7 @@ use super::*;
 
 #[path = "notices.rs"]
 mod notices;
-pub(super) use notices::NoticeClock;
+pub(super) use notices::{Failure, NoticeClock};
 use notices::{Slot, notice_role, reading_time};
 
 /// What the reading pane's ⋯ menu can do (what the toolbar leaves out).
@@ -30,6 +30,9 @@ pub(super) enum MoreAction {
 /// What a message's own ⋯ menu (in its header, beside Reply) can do, to that message.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum MessageAction {
+    /// Reply, Reply all or Forward, where its header has no room for the buttons
+    /// (`reading::header_fit`).
+    Answer(ComposeKind),
     /// A draft, opened to be written (`edit_message`).
     EditDraft,
     /// To Trash, the rest of the conversation staying (`delete_message`).
@@ -65,19 +68,20 @@ pub(super) enum MessageAction {
 }
 
 impl MessageAction {
-    /// Its group in the menu, a line between one and the next: what keeps or passes the
+    /// Its group in the menu, a line between one and the next: what answers it, what keeps or passes the
     /// message on, how it reads, what is seldom wanted, and what removes it.
     fn group(self) -> u8 {
         match self {
-            Self::EditDraft | Self::MarkUnreadFromHere | Self::ForwardAsAttachment => 0,
-            Self::AiSummarize | Self::AiTranslate | Self::TextSize | Self::ToggleLight => 1,
-            Self::Print | Self::CopyLink | Self::ViewSource => 2,
+            Self::Answer(_) => 0,
+            Self::EditDraft | Self::MarkUnreadFromHere | Self::ForwardAsAttachment => 1,
+            Self::AiSummarize | Self::AiTranslate | Self::TextSize | Self::ToggleLight => 2,
+            Self::Print | Self::CopyLink | Self::ViewSource => 3,
             Self::Category
             | Self::Filter
             | Self::Block
             | Self::Delete
             | Self::DiscardDraft
-            | Self::Restore => 3,
+            | Self::Restore => 4,
         }
     }
 }
@@ -1067,6 +1071,9 @@ pub(super) struct UpdatePill {
     pub(super) inline: bool,
 }
 
+/// The card's second line, why an account is held back: it is this much taller for it.
+pub(super) const COOLDOWN_LINE: f32 = 18.;
+
 /// How long the card's content takes to fade from one stage to the next.
 const UPDATE_FADE: Duration = Duration::from_millis(240);
 
@@ -1156,19 +1163,22 @@ impl UpdatePill {
                     Some(service) => t!("actions-menu-first-sync", service = *service),
                     None => t!("actions-menu-first-sync-mail"),
                 };
-                return self.bar_card(&t, title.to_string(), amount, None, window);
+                return self.bar_card(&t, title.to_string(), None, amount, None, window);
             }
             Pill::Cooldown {
                 account,
                 left,
                 done,
             } => {
-                let title = t!("app-cooldown-card", account = account.as_str()).to_string();
+                let title = t!("app-cooldown-title").to_string();
+                // Why, and whose, on a line of its own: beside the time it was cut away.
+                let why = t!("app-cooldown-card", account = account.as_str()).to_string();
                 let amount = match left {
                     Some(time) => t!("app-cooldown-left", time = time.as_str()),
                     None => t!("app-cooldown-now"),
                 };
-                return self.bar_card(&t, title, amount.to_string(), Some(*done), window);
+                let amount = amount.to_string();
+                return self.bar_card(&t, title, Some(why), amount, Some(*done), window);
             }
         };
         let version = &progress.version;
@@ -1294,11 +1304,7 @@ impl UpdatePill {
                 t!("actions-menu-updating", version = version).to_string(),
                 match progress.fraction() {
                     Some(f) if total.is_some() => format!("{}%", (f * 100.).floor() as u32),
-                    _ => t!(
-                        "actions-menu-downloaded",
-                        size = format!("{:.1}", done as f64 / (1024. * 1024.))
-                    )
-                    .to_string(),
+                    _ => crate::storage::size(done),
                 },
             ),
             Stage::Checking => (system_events::checking_text().to_string(), String::new()),
@@ -1309,15 +1315,17 @@ impl UpdatePill {
         };
         let fraction =
             (progress.stage != Stage::Checking).then(|| progress.fraction().unwrap_or(0.));
-        self.bar_card(&t, label, amount, fraction, window)
+        self.bar_card(&t, label, None, amount, fraction, window)
     }
 
-    /// The card with what is happening, an amount, and a bar: `fraction` of the way, or
-    /// none known (a short piece of it goes back and forth).
+    /// The card with what is happening, why on a line under it if there is one to say, an
+    /// amount, and a bar: `fraction` of the way, or none known (a short piece of it goes
+    /// back and forth).
     fn bar_card(
         &self,
         t: &Theme,
         label: String,
+        why: Option<String>,
         amount: String,
         fraction: Option<f32>,
         window: &mut Window,
@@ -1382,6 +1390,16 @@ impl UpdatePill {
                             )
                             .child(div().flex_none().text_color(t.text3).child(amount)),
                     )
+                    .children(why.map(|why| {
+                        div()
+                            .mt(dp(-10.))
+                            .h(dp(COOLDOWN_LINE))
+                            .whitespace_nowrap()
+                            .overflow_hidden()
+                            .text_ellipsis()
+                            .text_color(t.text2)
+                            .child(why)
+                    }))
                     .child(
                         div()
                             .relative()
@@ -1404,8 +1422,13 @@ pub(super) struct NoticeToast {
     pub(super) dark: bool,
     /// Over a message window (`Nimbra::window_notice`), not the main one.
     pub(super) over: bool,
+    /// The notice it shows, by its text (`toast.text` is broken into lines).
+    pub(super) about: SharedString,
     /// Its whole text for a screen reader (`toast.text` may end in an ellipsis).
     pub(super) said: SharedString,
+    /// A failure under a newer notice (`Nimbra::standing`): said already, and it has no
+    /// time to stand still.
+    pub(super) standing: bool,
     /// It reports a failure (`Nimbra::say_failure`): an alert, said at once.
     pub(super) failed: bool,
     /// Drawn in the main window (`NOTICES_IN_WINDOW`), so it is said from there as it
@@ -1428,6 +1451,7 @@ impl Render for NoticeToast {
             Slot::Main
         };
         let role = notice_role(self.failed);
+        let standing = self.standing;
         div()
             .size_full()
             .p(dp(card_margin(self.live)))
@@ -1441,12 +1465,15 @@ impl Render for NoticeToast {
                     .role(role)
                     .aria_label(self.said.clone())
                     .when_some(
-                        crate::a11y::live_of(role).filter(|_| self.live),
+                        crate::a11y::live_of(role).filter(|_| self.live && !standing),
                         |d, live| d.aria_live(live),
                     )
                     // Its time stands still while the pointer is over it (`notices`).
                     .on_hover(move |hovered, _, cx| {
                         let on = *hovered;
+                        if standing {
+                            return;
+                        }
                         hover_owner
                             .update(cx, |owner, cx| owner.notice_hovered(slot, on, cx))
                             .ok();
@@ -1500,13 +1527,13 @@ impl Render for NoticeToast {
                             .h(dp(toast::DISMISS.1))
                             .press_soft()
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                let over = this.over;
+                                let (over, about) = (this.over, this.about.clone());
                                 owner
                                     .update(cx, |owner, cx| {
                                         if over {
                                             owner.close_window_notice(cx);
                                         } else {
-                                            owner.notice = None;
+                                            owner.put_away(&about);
                                         }
                                         cx.notify();
                                     })
@@ -4279,7 +4306,14 @@ impl Nimbra {
         // A draft, in Drafts or in its conversation elsewhere: written, not yet sent.
         let is_draft = self.draft_message(mail) == Some(at);
         let draft = is_draft || (self.mailbox.base() == View::Drafts && !demo);
-        let mut items = Vec::new();
+        let mut items: Vec<_> = self
+            .message_answers
+            .iter()
+            .map(|&kind| {
+                let (icon, label) = super::composer::answer_label(kind);
+                (MessageAction::Answer(kind), icon, label)
+            })
+            .collect();
         // In groups (`MessageAction::group`), each under a line: what keeps or passes it on,
         // how it reads, what is seldom wanted, then what removes it last, away from the
         // harmless ones.
@@ -4587,7 +4621,7 @@ impl Nimbra {
             // From several accounts, the menu only said to pick from one.
             (Menu::Labels, _) if self.targets_account().is_none() => {}
             (Menu::Labels, index) if index == self.menu_labels.len() => {
-                self.open_new_label(false, cx)
+                self.open_new_label(false, "", cx)
             }
             (Menu::Labels, index) => {
                 let id = self.menu_labels.get(index).map(|l| l.id.clone());
@@ -4604,7 +4638,7 @@ impl Nimbra {
             }
             (Menu::Account, 1) => self.open_account_page(self.menu_account.clone(), cx),
             (Menu::MoveTo, index) if index == self.move_targets.len() => {
-                self.open_new_label(true, cx)
+                self.open_new_label(true, "", cx)
             }
             (Menu::MoveTo, index) => {
                 if let Some(target) = self.move_targets.get(index).cloned() {
@@ -4670,6 +4704,10 @@ impl Nimbra {
                 None => {}
             },
             (Menu::Message(at), index) => match self.message_actions.get(index).copied() {
+                Some(MessageAction::Answer(kind)) => self
+                    .in_menu_host(cx, move |this, window, cx| {
+                        this.answer_message(kind, at, window, cx)
+                    }),
                 Some(MessageAction::EditDraft) => {
                     // From a message window: in a window of its own, not under that one.
                     let in_window = self
@@ -5090,17 +5128,7 @@ impl Nimbra {
         };
         // An action's says the longest of what it will say: how far it is, and what it did.
         let widest = match job.and_then(|job| self.jobs.get(job)) {
-            Some(job) => {
-                let title = super::queue::title(&job.kind);
-                let total = job.total();
-                let running = t!("queue-pill-one", title = title, done = total, total = total);
-                let done = super::queue::finished_line(&job.kind, total);
-                if running.len() > done.len() {
-                    running.to_string()
-                } else {
-                    done
-                }
-            }
+            Some(job) => super::queue::widest_line(job),
             None => label.to_string(),
         };
         let width = undo_width(
@@ -5216,6 +5244,9 @@ impl Nimbra {
         if over.is_none() && self.notice_window.is_some() {
             self.notice_shown = None;
         }
+        if over.is_none() {
+            self.standing_shown.clear();
+        }
         cx.notify();
         self.undo_sending = sending.map(|(serial, _)| serial);
         self.undo_gen += 1;
@@ -5267,11 +5298,9 @@ impl Nimbra {
         }
         // The time to read it counts only while it is on screen.
         self.notice_gen += 1;
-        let (Some(toast), Some(frame)) = (toast, self.frame.map(|f| self.popup_frame(f, cx)))
-        else {
+        let Some(toast) = toast else {
             return;
         };
-        let (width, height) = (toast.width, toast.height);
         // Long enough to read it (`notices`); a failure, or one with a button to act on,
         // stays until it is put away. Undo of a deleted note goes as Undo send does (its
         // default, "5 s", when that is off).
@@ -5290,12 +5319,60 @@ impl Nimbra {
         } else {
             reading_time(&said)
         };
+        // Above the failures that stay.
+        let standing = self.standing.iter();
+        let under: f32 = standing
+            .filter_map(|(_, floating)| Some(floating.read(cx)?.toast.height + 10.))
+            .sum();
+        let Some(floating) = self.open_notice_toast(said, toast, failed, under, false, cx) else {
+            return;
+        };
+        self.notice_window = Some(floating);
+        cx.notify();
+        self.start_notice_clock(Slot::Main, keep, shown_for, cx);
+    }
+
+    /// Shows the failures that stay under the newer notice (`standing_failures`), the
+    /// oldest at the bottom, each in a small window as the notice's own.
+    pub(super) fn sync_standing(
+        &mut self,
+        failures: Vec<(SharedString, Toast)>,
+        cx: &mut Context<Self>,
+    ) {
+        for (_, floating) in std::mem::take(&mut self.standing) {
+            floating.remove(cx);
+        }
+        let mut under = 0.;
+        for (text, toast) in failures {
+            let height = toast.height;
+            let opened = self.open_notice_toast(text.clone(), toast, true, under, true, cx);
+            if let Some(floating) = opened {
+                self.standing.push((text, floating));
+                under += height + 10.;
+            }
+        }
+        cx.notify();
+    }
+
+    /// Opens the notice `about` at the bottom centre of the main window, `under` it what
+    /// other notices take there.
+    fn open_notice_toast(
+        &self,
+        about: SharedString,
+        toast: Toast,
+        failed: bool,
+        under: f32,
+        standing: bool,
+        cx: &mut Context<Self>,
+    ) -> Option<Floating<NoticeToast>> {
+        let frame = self.popup_frame(self.frame?, cx);
+        let (width, height) = (toast.width, toast.height);
         // With where its button is on the keyboard, for a screen reader.
-        let said = self.notice_spoken(&said);
+        let said = self.notice_spoken(&about);
         // Above the Undo pill when that is showing too.
         let pill = self.undo_window.as_ref();
         let pill = pill.map_or(0., |_| undo_height(self.undo_sending.is_some()) + 10.);
-        let lift = pill + self.update_lift();
+        let lift = pill + self.update_lift() + under;
         let origin = gpui::point(
             frame.origin.x + (frame.size.width - to_screen(width)) / 2. - to_screen(MENU_MARGIN),
             frame.origin.y + frame.size.height
@@ -5304,7 +5381,7 @@ impl Nimbra {
         );
         let owner = cx.weak_entity();
         let dark = self.dark;
-        let opened = open_notice(
+        open_notice(
             cx,
             Some(((width, height), 24. + lift)),
             gpui::Bounds::new(
@@ -5323,18 +5400,14 @@ impl Nimbra {
                     toast,
                     dark,
                     over: false,
+                    about,
                     said,
+                    standing,
                     failed,
                     live: window.is_none(),
                 })
             },
-        );
-        let Some(floating) = opened else {
-            return;
-        };
-        self.notice_window = Some(floating);
-        cx.notify();
-        self.start_notice_clock(Slot::Main, keep, shown_for, cx);
+        )
     }
 
     /// Says `text` in the window something was asked in: over the message window
@@ -5373,7 +5446,6 @@ impl Nimbra {
             return;
         }
         self.window_notice_shown = wanted.clone();
-        self.forget_gone_failure();
         let room = from_screen(window.bounds().size.width);
         let toast = wanted.map(|(_, text)| {
             let dismiss = t!("actions-menu-dismiss");
@@ -5435,7 +5507,9 @@ impl Nimbra {
                     toast,
                     dark,
                     over: true,
+                    about: said.clone(),
                     said,
+                    standing: false,
                     failed,
                     // Always a pop-up: said from the message window (`window_notice_echo`).
                     live: false,
@@ -5453,10 +5527,11 @@ impl Nimbra {
     /// Puts away the notice over a message window (`window_notice`): its time is up, or
     /// Dismiss.
     pub(super) fn close_window_notice(&mut self, cx: &mut Context<Self>) {
-        self.window_notice = None;
+        if let Some((_, text)) = self.window_notice.take() {
+            self.put_away(&text);
+        }
         self.window_notice_shown = None;
         self.window_notice_gen += 1;
-        self.forget_gone_failure();
         if let Some(floating) = self.window_notice_popup.take() {
             floating.remove(cx);
         }
@@ -5469,6 +5544,10 @@ impl Nimbra {
     pub(super) fn inline_notices(&self, viewport: (f32, f32)) -> Vec<(Bounds4, gpui::AnyView)> {
         let left = if self.sidebar_open { self.side_w() } else { 0. };
         let place = |floating: &dyn Fn(&Self) -> Option<(Bounds4, gpui::AnyView)>| floating(self);
+        let standing = self
+            .standing
+            .iter()
+            .filter_map(|(_, f)| Some((f.inline_bounds(viewport, left)?, f.inline_view()?)));
         [
             place(&|this| {
                 let f = this.update_window.as_ref()?;
@@ -5485,6 +5564,7 @@ impl Nimbra {
         ]
         .into_iter()
         .flatten()
+        .chain(standing)
         .collect()
     }
 
@@ -5626,7 +5706,9 @@ impl Nimbra {
     /// update's progress. Not at all once the update is done: its notice then takes the
     /// progress's place while that window is still on its way out.
     fn update_lift(&self) -> f32 {
-        let shows = self.update_progress.is_some() || self.first_sync_pill().is_some();
+        let shows = self.update_progress.is_some()
+            || self.first_sync_pill().is_some()
+            || self.cooldown_pill().is_some();
         match (shows, &self.update_window_for) {
             (true, Some(place)) if self.update_window.is_some() => place.size.1 + 10.,
             _ => 0.,
@@ -5789,7 +5871,7 @@ impl Nimbra {
                             item(
                                 index,
                                 "tag",
-                                short(self.label_shown(&self.account_id, &label.name), 28),
+                                short(&self.label_shown(&self.account_id, &label.name), 28),
                                 self.label_tint(&t.label_icons(), &self.account_id, at),
                             )
                             .on_click(cx.listener(

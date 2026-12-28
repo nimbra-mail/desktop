@@ -57,6 +57,8 @@ compose-status-saved = Guardado en Borradores
 # The draft could not reach its server (offline, or no answer): kept on this computer for now.
 compose-status-saved-locally = Guardado localmente
 compose-status-sample = Modo de muestra: no se envía nada.
+# The account it would be sent from is signed out.
+compose-status-signed-out = Vuelve a iniciar sesión para enviar.
 compose-status-drop = Suelta archivos aquí para adjuntarlos.
 compose-discard-draft = Descartar borrador
 compose-send-later = Enviar más tarde

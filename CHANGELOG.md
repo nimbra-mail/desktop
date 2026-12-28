@@ -6,6 +6,7 @@
 
 - **Section titles stay in view in the sidebar.** One you scroll past waits at the top, one still to come at the bottom, and a click on it takes you to its section. Turn it off in Settings › Appearance › Sidebar. Thanks, [kurrat](https://github.com/kurrat).
 - **Warnings about scam and look-alike emails.** A red banner says why an email may not be from who it claims, with Move to spam and Trust this sender, and its sender shows as a shield. Weaker signs get a line under the subject. A link that shows one site and opens another asks you first, and a reply that would go to an address you've never written to says so. It is all worked out on your computer, and no warning doesn't mean an email is safe. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- Empty mailboxes have a Compose button.
 
 ### Changed
 
@@ -14,6 +15,13 @@
 - Making your first Space with every account in it no longer adds an empty Personal beside it. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **AI summaries keep the details that matter.** They start with where things stand and what you need to do, by when, with names, amounts and dates kept, and warn you when an email looks like a scam. Points show as bullets and to-dos in bold, and the summary is in the language you use Nimbra in. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - Gatekeeper has an icon of its own, a hat and glasses, in the sidebar, the command palette and over a waiting conversation. The eye now only means Quick look and show or hide. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **In a narrow window, you always see who wrote a message.** The address goes first, then the date gets shorter, then Reply, Reply all and Forward move into the ⋯ menu.
+- **A reply waiting to be sent stays in its conversation**, marked Waiting, until it goes.
+- A change the server refuses names its conversation, and says when it is back in the list.
+- File sizes use your language's decimal mark, and are counted as your system counts them.
+- Search says when there are no results, instead of offering to show them.
+- New folder in the command palette starts with the name you typed.
+- Shortcuts show key names in your language on Windows and Linux, such as Strg or Entrée.
 
 ### Fixed
 
@@ -26,6 +34,22 @@
 - Bright buttons keep their color in the dark theme. In emails with a dark design of their own, a white-on-blue button could lose its background and looked like plain text.
 - After you change the language or the theme, the times in the list, the command palette, the composer's hints and the colors of open fields follow at once. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - Snoozed, Reminders and Scheduled keep showing when an email comes back or goes out after midnight. They could switch to when it came in.
+- **A failure stays on screen until you dismiss it.** The warning that a message may already be sent could be replaced by "Back online."
+- When your sign-in expires while you write, Nimbra says your message will be in Drafts, and the composer offers to sign in again.
+- A search the server is too busy to answer says so and offers to try again, instead of loading forever.
+- Adding an account in a small window: the form scrolls, its buttons stay in view, and so does the reason a password was refused.
+- Opening a message that was removed elsewhere says it is no longer on the server, instead of No content.
+- Actions waiting for a connection say they are waiting, and one you undid is no longer counted.
+- An address typed in To becomes a recipient when you click another field or open Cc and Bcc.
+- Your own replies show your initials, not the other person's.
+- Words found by a search are easy to read in every theme.
+- Notices no longer cover the account form or the sync card, "Sent" is not said twice, and the count beside Drafts follows a draft you save.
+- Dates, buttons, labels and hints fit in small windows and longer languages, in the reader, the composer, Scheduled, search, Snooze and Settings.
+- Greek text no longer shows a small ω as a capital Ω, and Turkish headings keep the dot on İ.
+- "Kept through" in Settings now says "Kept since": the date is that of your oldest mail kept.
+- Problems with a recipient's address, and the Blocked label, are in your language. Wording is corrected and more consistent in many languages.
+- Snooze and Send later understand times typed with a dot, such as 18.00, in Danish and Finnish.
+- Screen readers say the name of each switch when editing a filter.
 
 ## [0.1.88] - 2026-12-27
 

@@ -193,6 +193,7 @@ reading-images-failed = Цей лист не пройшов перевірку �
 reading-image-alt = Зображення: { $alt }
 reading-no-content = Немає вмісту
 reading-load-failed = Не вдалося завантажити цей лист.
+reading-message-gone = Цього листа більше немає на сервері.
 reading-show-failed = Не вдалося показати цей лист.
 reading-try-again = Спробувати ще раз
 # The AI summary over a thread, and how many messages it sums up.

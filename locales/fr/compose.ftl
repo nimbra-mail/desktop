@@ -57,6 +57,8 @@ compose-status-saved = Enregistré dans Brouillons
 # The draft could not reach its server (offline, or no answer): kept on this computer for now.
 compose-status-saved-locally = Enregistré localement
 compose-status-sample = Mode exemple : rien n’est envoyé.
+# The account it would be sent from is signed out.
+compose-status-signed-out = Reconnectez-vous pour envoyer.
 compose-status-drop = Déposez des fichiers ici pour les joindre.
 compose-discard-draft = Supprimer le brouillon
 compose-send-later = Envoyer plus tard
@@ -179,9 +181,9 @@ compose-image-remove = Supprimer
 compose-forgot-attachment = Vous avez écrit « { $word } », mais rien n’est joint. Vouliez-vous joindre des fichiers ?
 compose-send-anyway = Envoyer quand même
 compose-attachment-words = pièce jointe, pièces jointes, ci-joint, ci-jointe, en pièce jointe, je joins
-compose-answer-reply = Répondre
-compose-answer-reply-all = Répondre à tous
-compose-answer-forward = Transférer
+compose-answer-reply = Réponse
+compose-answer-reply-all = Réponse à tous
+compose-answer-forward = Transfert
 compose-answer-tip = Répondre, répondre à tous ou transférer
 
 # Said only to screen readers: the message's text field, the formatting toolbar, the

@@ -136,7 +136,7 @@ settings-spaces-point-switch = Switch in a moment
 # { $first } and { $last } are the keys of the first and the ninth Space (⌃1 and ⌃9 on a Mac).
 settings-spaces-point-switch-detail = At the bottom of the sidebar, with { $first } to { $last }, or a two-finger swipe.
 settings-spaces-point-mute = Quiet when muted
-settings-spaces-point-mute-detail = A muted Space sends no notifications and shows no badge, only a grey dot.
+settings-spaces-point-mute-detail = A muted Space sends no notifications and shows no badge, only a gray dot.
 # Beside New Space.
 settings-spaces-new-note = Pick its accounts when you make it. The rest stay as they are.
 # With Spaces: beside the switcher at the top of the page. { $first } and { $last } as above.

@@ -1244,6 +1244,13 @@ impl Nimbra {
         } else {
             (line.saturating_sub(extras).max(6), line)
         };
+        // Stacked, nothing after the pills to keep clear of: the row itself says what they
+        // leave the names (they are counted wide, so names were cut with room beside them).
+        let sender_max = if text.one_line || past.is_some() {
+            sender_max
+        } else {
+            line
+        };
         let files = files_beside_subject(attached, line, text.char_w()).filter(|_| !clip);
         let subject_max = line - files.unwrap_or(0);
         let subject = m.shown_subject();
@@ -1351,6 +1358,26 @@ impl Nimbra {
             let words = line_of(text.second).child(subject).children(files);
             (None, vec![words.child(snippet)])
         };
+
+        // A scheduled message says when it goes out, shorter where who it goes to needs the
+        // room: past the row's margins and padding, its avatar and the gaps.
+        let time = self.scheduled_time(
+            m,
+            width
+                - LIST_LEFT
+                - LIST_RIGHT
+                - 3. * ROW_PAD
+                - text.avatar
+                - 8.
+                - text_width_in(
+                    &sender,
+                    text.size,
+                    crate::theme::SANS,
+                    FontWeight::SEMIBOLD,
+                    cx,
+                ),
+            cx,
+        );
 
         // Its draft being saved: dimmed, and it does not open until the save is answered.
         let saving = self.draft_saving(m);
@@ -1695,7 +1722,7 @@ impl Nimbra {
                                             )
                                         })
                                         .child(mono(
-                                            m.time.clone(),
+                                            time,
                                             if stand_out && m.unread {
                                                 t.text2
                                             } else {
@@ -2202,23 +2229,7 @@ impl Nimbra {
                     // the icon where the list is narrow). The word ends as far from the line
                     // as the rest of the bar's edges.
                     .when(!files, |d| {
-                        d.child({
-                            let worded = fit.compose != ComposeLook::Icon;
-                            super::reading::action_button(t, "draft", &t!("list-compose"), worded)
-                                .id("compose")
-                                .accessibility_id("compose")
-                                .mr(dp(if worded { -9. } else { -7. }))
-                                .press(t)
-                                .role(gpui::Role::Button)
-                                .labelled_tip(
-                                    t.dark,
-                                    t!("list-new-message"),
-                                    crate::shortcuts::label("compose"),
-                                )
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.open_compose(ComposeKind::New, cx)
-                                }))
-                        })
+                        d.child(self.compose_button(t, fit.compose != ComposeLook::Icon, cx))
                     })
             })
             // While mail is checked, a thin line glides along the top of the list, on the
@@ -2754,14 +2765,31 @@ impl Nimbra {
         self.pull_height().map_or(0., |h| h + pull_gap(h))
     }
 
-    /// The room over the list's first entry, so the new senders' ground (or Gatekeeper's)
-    /// does not touch the header. Kept while the section is folded: its heading stays put.
+    /// The room over the list's first entry, so the new senders' ground (or Gatekeeper's), or
+    /// Scheduled's first row, with no heading over it, does not touch the header. Kept while the section is folded: its heading stays put.
     fn ground_room(&self) -> f32 {
-        if self.in_screener() || self.shows_new_senders() {
+        if self.in_screener() || self.in_scheduled() || self.shows_new_senders() {
             GROUND_ROOM
         } else {
             0.
         }
+    }
+
+    /// The list's Compose, at the end of its bar: its icon and word, or (not `worded`) the icon
+    /// alone. It reaches as far past the bar's edge as its own padding.
+    fn compose_button(&self, t: &Theme, worded: bool, cx: &mut Context<Self>) -> Stateful<Div> {
+        super::reading::action_button(t, "draft", &t!("list-compose"), worded)
+            .id("compose")
+            .accessibility_id("compose")
+            .mr(dp(if worded { -9. } else { -7. }))
+            .press(t)
+            .role(gpui::Role::Button)
+            .labelled_tip(
+                t.dark,
+                t!("list-new-message"),
+                crate::shortcuts::label("compose"),
+            )
+            .on_click(cx.listener(|this, _, _, cx| this.open_compose(ComposeKind::New, cx)))
     }
 
     /// A search's own line above its results: what was searched for (the search field in
@@ -2775,10 +2803,53 @@ impl Nimbra {
         let query = self.typed_query();
         let account = self.account_id.clone();
         let hover = t.hover;
-        let create = (!self.is_demo() && !account.is_empty()).then(|| {
+        let creates = !self.is_demo() && !account.is_empty();
+        let count = self.search_total().map(|(n, exact)| {
+            let count = crate::i18n::number(n as u64);
+            if exact {
+                t!("list-search-count", n = n, count = count)
+            } else {
+                t!("list-search-about", n = n, count = count)
+            }
+        });
+        // The words searched for are what it is there to say: with no room for all of it, Create
+        // filter keeps its icon alone, then the count goes, then the words around the search.
+        let room = self.list_w() - LIST_LEFT - LIST_RIGHT;
+        let title = t!("list-search-for", query = query.as_str());
+        let title_w = text_width_in(&title, 13., crate::theme::SANS, FontWeight::MEDIUM, cx) + 2.;
+        let count_w = count.as_ref().map_or(0., |words| {
+            10. + text_width(words, 12., crate::theme::SANS, cx) + 2.
+        });
+        let create_w = |worded: bool| match (creates, worded) {
+            (false, _) => 0.,
+            (true, false) => 10. + 8. + 13. + 8.,
+            (true, true) => {
+                let word = text_width(&t!("list-create-filter"), 12., crate::theme::SANS, cx);
+                10. + 8. + 13. + 5. + word + 2. + 8.
+            }
+        };
+        let worded = title_w + count_w + create_w(true) <= room;
+        let counted = title_w + count_w + create_w(worded) <= room;
+        let title = if title_w + create_w(worded) <= room {
+            title
+        } else {
+            query.clone().into()
+        };
+        let count = count.filter(|_| counted);
+        let create = creates.then(|| {
             div()
                 .id("create-filter")
-                .a11y_button(t!("list-create-filter"))
+                .map(|d| {
+                    if worded {
+                        d.a11y_button(t!("list-create-filter"))
+                    } else {
+                        d.role(gpui::Role::Button).labelled_tip(
+                            t.dark,
+                            t!("list-create-filter"),
+                            "",
+                        )
+                    }
+                })
                 .flex()
                 .flex_none()
                 .items_center()
@@ -2791,18 +2862,10 @@ impl Nimbra {
                 .text_size(dp(12.))
                 .text_color(t.text2)
                 .child(icon("funnel", 13., t.text3))
-                .child(t!("list-create-filter"))
+                .when(worded, |d| d.child(t!("list-create-filter")))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.open_new_filter(account.clone(), query.clone(), cx)
                 }))
-        });
-        let count = self.search_total().map(|(n, exact)| {
-            let count = crate::i18n::number(n as u64);
-            if exact {
-                t!("list-search-count", n = n, count = count)
-            } else {
-                t!("list-search-about", n = n, count = count)
-            }
         });
         Some(
             div()
@@ -2821,7 +2884,7 @@ impl Nimbra {
                         .text_size(dp(13.))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(t.text2)
-                        .child(t!("list-search-for", query = self.typed_query())),
+                        .child(title),
                 )
                 .children(count.map(|words| meta(words, t.text3).flex_none().whitespace_nowrap()))
                 .children(create),
@@ -2893,6 +2956,19 @@ impl Nimbra {
             .px(dp(EMPTY_SIDE))
             .text_center()
             .bg(t.surface)
+            // The list's bar is gone with the list: its Compose stays, where it was at the
+            // window's end.
+            .relative()
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .right(dp(LIST_RIGHT + crate::csd::reserve()))
+                    .h(dp(crate::ui::top_bar()))
+                    .flex()
+                    .items_center()
+                    .child(self.compose_button(t, true, cx)),
+            )
             .child(empty_tile(t, tile))
             .child(div().h(dp(EMPTY_TILE_GAP)).flex_none())
             .child(empty_heading(
@@ -3372,7 +3448,11 @@ fn day_line(classic: bool) -> Div {
         .gap(dp(12.))
         .child(line)
         .children(
-            author.map(|author| overline(crate::i18n::upper(author), c(0xffffff, author_alpha))),
+            // The author's name keeps its own letters in every language.
+            author.map(|author| {
+                let name = crate::i18n::upper_in(crate::i18n::Language::English, author);
+                overline(name, c(0xffffff, author_alpha))
+            }),
         )
 }
 
@@ -3523,11 +3603,11 @@ impl HeaderFit {
 pub(super) fn row_tag(
     t: &Theme,
     m: &Mail,
-    label: Option<(&str, Hsla)>,
+    label: Option<(std::borrow::Cow<'_, str>, Hsla)>,
 ) -> Option<(SharedString, Hsla)> {
     match &m.tag {
         Some((name, accent)) => Some((name.clone(), t.accent(*accent))),
-        None => label.map(|(name, tint)| (short(name, 18), tint)),
+        None => label.map(|(name, tint)| (short(&name, 18), tint)),
     }
 }
 

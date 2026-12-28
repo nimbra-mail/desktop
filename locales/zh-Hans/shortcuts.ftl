@@ -8,7 +8,7 @@ shortcuts-section-app = 应用
 # command palette and the prompt when two actions want the same key.
 shortcuts-action-next = 下一个对话
 shortcuts-action-prev = 上一个对话
-shortcuts-action-full-view = 全屏阅读
+shortcuts-action-full-view = 完整视图
 shortcuts-action-toggle-original = 原始格式或阅读器
 shortcuts-action-ai-summarize = 用 AI 总结
 shortcuts-action-ai-translate = 翻译邮件
@@ -94,7 +94,7 @@ shortcuts-fixed-toggle-full-compose = 在单独窗口中打开或放回
 shortcuts-fixed-undo = 撤销
 shortcuts-fixed-copy = 拷贝
 shortcuts-fixed-dismiss = 关闭或返回
-shortcuts-fixed-confirm = 全屏阅读
+shortcuts-fixed-confirm = 完整视图
 shortcuts-fixed-zoom-in = 放大
 shortcuts-fixed-zoom-out = 缩小
 shortcuts-fixed-actual-size = 实际大小

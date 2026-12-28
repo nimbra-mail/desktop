@@ -84,6 +84,8 @@ compose-status-saved = Saved to Drafts
 # The draft could not reach its server (offline, or no answer): kept on this computer for now.
 compose-status-saved-locally = Saved locally
 compose-status-sample = Sample mode: nothing is sent.
+# The account it would be sent from is signed out.
+compose-status-signed-out = Sign in again to send.
 compose-status-drop = Drop files here to attach them.
 compose-discard-draft = Discard draft
 compose-send-later = Send later

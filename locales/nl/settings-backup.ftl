@@ -79,6 +79,6 @@ settings-backup-replace-filters =
     }
 settings-backup-replace-filters-trash =
     { $n ->
-        [one] { $n } daarvan verplaatst mail naar de prullenbak.
-       *[other] { $n } daarvan verplaatsen mail naar de prullenbak.
+        [one] { $n } daarvan verplaatst mail naar de prullenmand.
+       *[other] { $n } daarvan verplaatsen mail naar de prullenmand.
     }

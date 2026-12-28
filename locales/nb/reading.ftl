@@ -179,6 +179,7 @@ reading-images-failed = Denne e-posten besto ikke avsenderens kontroll, så bild
 reading-image-alt = Bilde: { $alt }
 reading-no-content = Uten innhold
 reading-load-failed = Denne meldingen kunne ikke lastes inn.
+reading-message-gone = Denne meldingen finnes ikke lenger på serveren.
 reading-show-failed = Denne meldingen kunne ikke vises.
 reading-try-again = Prøv igjen
 # The AI summary over a thread, and how many messages it sums up.
@@ -242,7 +243,7 @@ reading-smime-encrypted-detail = Denne meldingen ble kryptert for deg og dekrypt
 reading-smime-locked-detail = Denne meldingen er kryptert for et sertifikat som ikke finnes på denne { -device }. Importer det i Innstillinger for å lese den.
 reading-openpgp-unverified = Signert, nøkkelen er ikke bekreftet
 reading-openpgp-trusted-detail = Signaturen er gyldig, og du har bekreftet denne OpenPGP-nøkkelen. Meldingen er ikke endret siden den ble signert.
-reading-openpgp-unverified-detail = Signaturen er gyldig. For å være sikker på at nøkkelen tilhører avsenderen, sammenlign fingeravtrykket med vedkommende, og merk den deretter som bekreftet i Innstillinger.
+reading-openpgp-unverified-detail = Signaturen er gyldig. For å være sikker på at nøkkelen tilhører avsenderen, sammenlign fingeravtrykket med vedkommende, og marker den deretter som bekreftet i Innstillinger.
 reading-openpgp-mismatch-detail = Signaturen er gyldig, men OpenPGP-nøkkelen gjelder en annen adresse enn avsenderens.
 reading-openpgp-locked-detail = Denne meldingen er kryptert med OpenPGP. Legg til OpenPGP-nøkkelen din i Innstillinger for å lese den.
 reading-openpgp-changed = OpenPGP-nøkkelen for { $address } er endret. Før du stoler på den, bør du sjekke med vedkommende at det nye fingeravtrykket er deres.
