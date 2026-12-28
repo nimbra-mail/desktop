@@ -2728,7 +2728,25 @@ impl Nimbra {
             ));
             return;
         }
-        if self.confirm.is_some() {
+        // In a window of its own, or in the main window's sheet.
+        let busy = if send_window::ON {
+            self.assistant_asking(cx)
+        } else {
+            self.confirm.is_some()
+        };
+        // The pill of the one before is still up: an assistant's next question waits, so it
+        // can't cut that Undo short. The user's own press can.
+        if send_window::ON && !asked.by_user && self.assistant_held.is_some() {
+            cx.spawn(async move |_, cx| {
+                cx.background_executor().timer(Duration::from_secs(1)).await;
+                if !asked.answer.is_canceled() {
+                    crate::integration::post(crate::integration::Event::McpSend(Box::new(asked)));
+                }
+            })
+            .detach();
+            return;
+        }
+        if busy {
             let _ = asked.answer.send(Err(
                 "Nimbra is asking the user something else: try again in a moment".into(),
             ));
@@ -2755,7 +2773,7 @@ impl Nimbra {
                     .any(|(person, _)| person.address.eq_ignore_ascii_case(address))
             })
         });
-        self.confirm = Some(Ask::SendForAssistant(Arc::new(AssistantSend {
+        let send = Arc::new(AssistantSend {
             client: asked.client,
             account: asked.account,
             email: asked.email,
@@ -2763,10 +2781,112 @@ impl Nimbra {
             edited: asked.edited,
             unknown,
             answer: Answer::new(asked.answer),
-        })));
+        });
+        if send_window::ON && self.ask_in_window(send.clone(), asked.by_user, cx) {
+            return;
+        }
+        self.confirm = Some(Ask::SendForAssistant(send));
         // Nimbra may be behind the assistant's window.
         cx.activate(true);
         cx.notify();
+    }
+
+    /// The question about an assistant's message is up in its window.
+    fn assistant_asking(&self, cx: &App) -> bool {
+        // The pill has the message's sending held: it gives way to another question.
+        self.assistant_held.is_none()
+            && self
+                .assistant_window
+                .is_some_and(|handle| handle.read(cx).is_ok())
+    }
+
+    /// Asks in a small window over the app the user is in. Whether it could.
+    fn ask_in_window(
+        &mut self,
+        send: Arc<AssistantSend>,
+        by_user: bool,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        // The one before goes now, and its pill with it: there is one at a time.
+        self.send_held_now(cx);
+        self.close_assistant_window(cx);
+        let place = send_window::Place::at_pointer(cx);
+        let this = cx.weak_entity();
+        // Not held on to: the window closing drops the question, which is its no.
+        let asked = Arc::downgrade(&send);
+        let tell = Rc::new(move |did, cx: &mut App| {
+            let Some(send) = asked.upgrade() else {
+                return;
+            };
+            this.update(cx, |this, cx| {
+                this.close_assistant_window(cx);
+                match did {
+                    send_window::Did::Send => this.send_for_assistant(send, Some(place), cx),
+                    send_window::Did::Edit => {
+                        this.edit_for_assistant(send, cx);
+                        cx.activate(true);
+                        cx.defer(crate::show_main_window);
+                    }
+                    send_window::Did::Cancel | send_window::Did::Undo => {}
+                }
+                cx.notify();
+            })
+            .ok();
+        });
+        let can_edit = self.compose.is_none();
+        let opened = send_window::ask(send, place, self.dark, can_edit, by_user, tell, cx);
+        let Ok(handle) = opened else {
+            return false;
+        };
+        self.assistant_window = Some(handle);
+        // The assistant stops waiting then: a yes after it would do nothing.
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(crate::mcp::SEND_WAIT).await;
+            this.update(cx, |this, cx| {
+                if this.assistant_window == Some(handle) {
+                    this.close_assistant_window(cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
+        true
+    }
+
+    fn close_assistant_window(&mut self, cx: &mut Context<Self>) {
+        if let Some(handle) = self.assistant_window.take() {
+            cx.defer(move |cx| remove_popup(handle, cx));
+        }
+    }
+
+    /// The pill that counts down to an assistant's message going, where the question was.
+    fn count_down_in_window(
+        &mut self,
+        hold: Duration,
+        place: send_window::Place,
+        cx: &mut Context<Self>,
+    ) {
+        let this = cx.weak_entity();
+        let tell = Rc::new(move |_, cx: &mut App| {
+            this.update(cx, |this, cx| this.undo_assistant_send(cx))
+                .ok();
+        });
+        self.assistant_place = Some(place);
+        self.assistant_window = send_window::leaving(hold, place, self.dark, tell, cx).ok();
+    }
+
+    /// Sends the assistant's message that waits, without the rest of its Undo delay.
+    fn send_held_now(&mut self, cx: &mut Context<Self>) {
+        let Some(serial) = self.assistant_held.take() else {
+            return;
+        };
+        self.update_sending_toast(serial, |toast| toast.can_undo = false, cx);
+        if self.assistant_place.take().is_some() {
+            self.close_assistant_window(cx);
+        }
+        if let Some(job) = self.sends.iter().find(|j| j.composer == Some(serial)) {
+            self.send_job(job.clone(), cx);
+        }
     }
 
     /// An assistant asks to make or delete a filter: it is shown, and only a yes does it.
@@ -2864,7 +2984,13 @@ impl Nimbra {
     /// The user said yes to an assistant's message: it goes out as anything written here
     /// does, after the undo delay (Undo or Z stops it, and it stays in Drafts), and is kept
     /// on disk until it has gone. Its account need not be the one shown.
-    pub(super) fn send_for_assistant(&mut self, send: Arc<AssistantSend>, cx: &mut Context<Self>) {
+    /// Asked in its own window (`send_window`), it counts down there, in `place`.
+    pub(super) fn send_for_assistant(
+        &mut self,
+        send: Arc<AssistantSend>,
+        place: Option<send_window::Place>,
+        cx: &mut Context<Self>,
+    ) {
         let answer = |why: String| send.answer.give(Err(why));
         let Some(client) = self.client_for(Some(&send.account)) else {
             return answer("that account isn't connected in Nimbra right now".into());
@@ -2911,22 +3037,24 @@ impl Nimbra {
             self.send_job(job, cx);
             return;
         }
+        // One waits at a time: the one before goes.
+        self.send_held_now(cx);
         self.assistant_held = Some(serial);
         self.assistant_held_edited = send.edited;
-        self.offer_undo_for(
-            t!("app-assistant-sending", name = short(&send.client, 30)),
-            Some((serial, hold)),
-            cx,
-        );
+        match place {
+            Some(place) => self.count_down_in_window(hold, place, cx),
+            None => self.offer_undo_for(
+                t!("app-assistant-sending", name = short(&send.client, 30)),
+                Some((serial, hold)),
+                cx,
+            ),
+        }
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(hold).await;
             this.update(cx, |this, cx| {
-                if this.assistant_held != Some(serial) {
-                    return; // undone
+                if this.assistant_held == Some(serial) {
+                    this.send_held_now(cx);
                 }
-                this.assistant_held = None;
-                this.update_sending_toast(serial, |toast| toast.can_undo = false, cx);
-                this.send_job(job, cx);
             })
             .ok();
         })
@@ -2949,8 +3077,18 @@ impl Nimbra {
                 job.forget();
             }
         }
-        self.close_undo(cx);
-        self.notice = Some(t!("app-assistant-unsent"));
+        match self.assistant_place.take() {
+            // Said where Undo was, not in the main window, which may be behind.
+            Some(place) => {
+                self.close_assistant_window(cx);
+                let dark = self.dark;
+                cx.defer(move |cx| send_window::unsent(place, dark, cx));
+            }
+            None => {
+                self.close_undo(cx);
+                self.notice = Some(t!("app-assistant-unsent"));
+            }
+        }
         cx.notify();
         true
     }

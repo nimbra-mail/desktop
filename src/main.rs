@@ -833,6 +833,26 @@ fn main() {
             1
         });
     }
+    // An assistant's question alone, about a made-up message (`scripts/assistant-demo.sh`):
+    // no account is read and nothing is sent.
+    #[cfg(all(target_os = "macos", debug_assertions))]
+    if let Some(message) = std::env::var_os("NIMBRA_SEND_WINDOW") {
+        folders::install();
+        popup::install();
+        gpui_platform::application()
+            .with_assets(Assets)
+            .with_quit_mode(gpui::QuitMode::Explicit)
+            .run(move |cx: &mut App| {
+                cx.text_system()
+                    .add_fonts(bundled_fonts())
+                    .expect("bundled fonts should load");
+                let language = crate::settings::load().language;
+                crate::i18n::set(crate::i18n::resolve(language.as_deref()));
+                crate::scrollbars::init();
+                app::send_window::try_out(&message, cx);
+            });
+        return;
+    }
     // In a VM with a virtio GPU, Mesa's virgl OpenGL driver passes GPUI's surface check but
     // never presents a frame: the window stays empty. Software OpenGL (llvmpipe) draws. A
     // VM's own Vulkan driver (Venus), when there is one, is still taken before OpenGL. One

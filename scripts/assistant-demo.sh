@@ -14,6 +14,9 @@ if [ "${1:-}" = build ]; then
     sed -n 's/.*"executable":"\([^"]*\)".*/\1/p' | tail -1)"
   [ -n "$built" ] || { echo "assistant-demo: nothing was built" >&2; exit 1; }
   cp -f "$built" "$kept"
+  # The window that asks before a send is the app's own (src/send_window.rs).
+  cargo build --bin nimbra
+  cp -f "${CARGO_TARGET_DIR:-target}/debug/nimbra" "$kept-window"
   echo "Built. The command for the assistant: $root/scripts/assistant-demo.sh"
   exit
 fi
@@ -22,7 +25,7 @@ fi
 socket="${TMPDIR:-/tmp}/nimbra-assistant-demo.sock"
 if ! nc -z -U "$socket" 2>/dev/null; then
   rm -f "$socket"
-  NIMBRA_ASSISTANT_DEMO="$socket" nohup "$kept" --ignored --exact mcp::demo::assistant_demo \
+  NIMBRA_DEMO_APP="$kept-window" NIMBRA_ASSISTANT_DEMO="$socket" nohup "$kept" --ignored --exact mcp::demo::assistant_demo \
     </dev/null >/dev/null 2>&1 &
   tries=0
   until [ -S "$socket" ]; do

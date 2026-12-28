@@ -1322,6 +1322,7 @@ impl Tools {
                 email: linked.email.clone(),
                 draft,
                 edited: false,
+                by_user: false,
                 answer,
             });
             match tokio::time::timeout(super::SEND_WAIT, answered).await {
@@ -1397,6 +1398,7 @@ impl Tools {
                 email: linked.email.clone(),
                 draft,
                 edited,
+                by_user: true,
                 answer,
             });
             let account = linked.id.clone();

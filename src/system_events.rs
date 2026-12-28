@@ -2228,18 +2228,24 @@ mod window_tests {
             email: "me@example.com".into(),
             draft,
             edited: true,
+            by_user: true,
             answer,
         };
         event(&nimbra, cx, Event::McpSend(Box::new(asked)));
         // Asked, nothing has changed yet.
         assert_eq!(mail.draft(&id).unwrap().body, "Friday?");
         nimbra.update(cx, |n, cx| {
-            let Some(super::super::Ask::SendForAssistant(send)) = n.confirm.take() else {
-                panic!("the question");
-            };
-            n.send_for_assistant(send, cx);
-            assert!(n.undo_assistant_send(cx));
+            if !send_window::ON {
+                let Some(super::super::Ask::SendForAssistant(send)) = n.confirm.take() else {
+                    panic!("the question");
+                };
+                n.send_for_assistant(send, None, cx);
+            }
         });
+        if send_window::ON {
+            answer_in_window(&nimbra, cx, send_window::Did::Send);
+        }
+        nimbra.update(cx, |n, cx| assert!(n.undo_assistant_send(cx)));
         assert!(matches!(answered.try_recv(), Ok(Some(Ok(_)))));
         let bodies = || -> Vec<String> {
             let drafts = mail.drafts.lock().unwrap();
@@ -2254,6 +2260,80 @@ mod window_tests {
         }
         assert_eq!(bodies(), ["Saturday?"]);
         assert!(nimbra.read_with(cx, |n, _| n.sends.is_empty()));
+    }
+
+    /// The user answers in the small window that asks about an assistant's message.
+    fn answer_in_window(
+        nimbra: &gpui::Entity<Nimbra>,
+        cx: &mut gpui::VisualTestContext,
+        did: send_window::Did,
+    ) {
+        let window = nimbra
+            .read_with(cx, |n, _| n.assistant_window)
+            .expect("the question's window");
+        window
+            .update(cx, |window, _, cx| window.answer(did, cx))
+            .expect("still open");
+        cx.run_until_parked();
+    }
+
+    #[test]
+    fn an_assistants_question_is_a_window_of_its_own_and_closing_it_is_a_no() {
+        use nimbra_core::mail::Provider as _;
+        if !send_window::ON {
+            return;
+        }
+        let mut app = gpui::TestAppContext::single();
+        let mail = Fake::new("me@example.com");
+        let (_one, nimbra, cx) = signed_in(&mut app, mail.clone());
+        let account = nimbra.read_with(cx, |n, _| n.account_id.clone());
+        nimbra.update(cx, |n, _| n.settings.undo_send = 10);
+        let out = nimbra_core::mail::Outgoing {
+            to: "ana@example.com".into(),
+            subject: "Lunch".into(),
+            body: "Friday?".into(),
+            ..Default::default()
+        };
+        let id = mail.save_draft(None, &out).unwrap().id;
+        let ask = |by_user, cx: &mut gpui::VisualTestContext| {
+            let (answer, answered) = futures::channel::oneshot::channel();
+            let asked = crate::mcp::SendAsked {
+                client: "Claude".into(),
+                account: account.clone(),
+                email: "me@example.com".into(),
+                draft: mail.draft(&id).unwrap(),
+                edited: false,
+                by_user,
+                answer,
+            };
+            event(&nimbra, cx, Event::McpSend(Box::new(asked)));
+            answered
+        };
+        // Nothing covers the main window, and a second question waits for the first.
+        let mut first = ask(true, cx);
+        assert!(nimbra.read_with(cx, |n, _| n.confirm.is_none()));
+        assert_eq!(first.try_recv(), Ok(None));
+        assert!(matches!(ask(true, cx).try_recv(), Ok(Some(Err(_)))));
+        answer_in_window(&nimbra, cx, send_window::Did::Cancel);
+        crate::app::app_tests::wait(cx, std::time::Duration::from_secs(1));
+        assert!(first.try_recv().is_err(), "dropped: a no");
+        assert!(nimbra.read_with(cx, |n, _| n.sends.is_empty()));
+        // A yes counts down there too, not in the main window. The assistant's next question
+        // doesn't cut that short; the user's own does, and the message goes.
+        let mut second = ask(false, cx);
+        answer_in_window(&nimbra, cx, send_window::Did::Send);
+        assert!(matches!(second.try_recv(), Ok(Some(Ok(_)))));
+        let held = nimbra.read_with(cx, |n, _| n.assistant_held);
+        assert!(held.is_some());
+        let _waiting = ask(false, cx);
+        assert_eq!(nimbra.read_with(cx, |n, _| n.assistant_held), held);
+        let mut third = ask(true, cx);
+        assert_eq!(nimbra.read_with(cx, |n, _| n.assistant_held), None);
+        assert_eq!(third.try_recv(), Ok(None));
+        // Nobody answers: the question goes when the assistant stops waiting.
+        crate::app::app_tests::wait(cx, crate::mcp::SEND_WAIT);
+        crate::app::app_tests::wait(cx, std::time::Duration::from_secs(1));
+        assert!(third.try_recv().is_err());
     }
 
     #[test]

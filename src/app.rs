@@ -92,6 +92,8 @@ mod new_senders;
 mod scheduled_view;
 #[path = "screener.rs"]
 mod screener;
+#[path = "send_window.rs"]
+pub(crate) mod send_window;
 use outgoing::Unreached;
 use scheduled_view::{SCHEDULED_LABEL, scheduled_row};
 
@@ -1500,6 +1502,10 @@ pub struct Nimbra {
     /// That message says more than its draft: Undo saves it there.
     assistant_held_edited: bool,
     assistant_serial: u64,
+    /// The window asking about an assistant's message, or the pill counting down to its
+    /// sending, and where it is (`send_window`).
+    assistant_window: Option<gpui::WindowHandle<send_window::SendWindow>>,
+    assistant_place: Option<send_window::Place>,
     /// The assistants connected now (`mcp`), by name, once per connection.
     pub(super) assistants_connected: Vec<String>,
     /// Not sent, and neither Drafts nor this Mac has them: quitting would lose them.
@@ -2656,6 +2662,8 @@ impl Nimbra {
             sends: Vec::new(),
             assistant_held: None,
             assistant_held_edited: false,
+            assistant_window: None,
+            assistant_place: None,
             assistant_serial: 0,
             assistants_connected: Vec::new(),
             stranded: Vec::new(),
@@ -4126,7 +4134,7 @@ impl Nimbra {
                 }
             }
             Some(Ask::AllowAssistant(_, answer)) => answer.give(true),
-            Some(Ask::SendForAssistant(send)) => self.send_for_assistant(send, cx),
+            Some(Ask::SendForAssistant(send)) => self.send_for_assistant(send, None, cx),
             Some(Ask::FilterForAssistant(asked)) => asked.answer.give(true),
             None => {}
         }

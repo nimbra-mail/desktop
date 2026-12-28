@@ -61,13 +61,17 @@ Nimbra must be running; the helper starts it in the background when it isn't.
 
 ## Sending
 
-`send_draft` never sends by itself. Nimbra comes forward with the whole message: who it's
-from and to (anyone the account has never written with is marked **new**), the subject,
-the text and the files. Only **Send** there sends it, after your undo delay
-(**Settings › Composing**), and **Undo** or `Z` keeps it in Drafts. **Edit** opens it in
-the composer instead, to change and send yourself; the assistant hears it wasn't sent. If
-you don't answer within five minutes, nothing is sent. A message that can't be sent stays
-in Drafts.
+`send_draft` never sends by itself. Nimbra shows you the whole message: its subject, who
+it's to and from, the files and the text, with a warning for anyone you have never written
+to as far as Nimbra knows. Only **Send** there sends it. **Edit** opens it in the composer
+instead, to change and send yourself; the assistant hears it wasn't sent. If you don't
+answer within five minutes, nothing is sent. A message that can't be sent stays in Drafts.
+
+On a Mac this is a small window over the app you are in, also in full screen: Nimbra's own
+window doesn't come forward. It takes the keyboard (Return sends, Esc cancels) only when you
+have just pressed **Send** in the conversation. After a yes it counts down your undo delay
+(**Settings › Composing**), and **Undo send** there, or `Z` in Nimbra, keeps the message in
+Drafts. On Windows and Linux Nimbra comes forward and asks in its main window.
 
 ## The tools
 

@@ -405,15 +405,64 @@ fn mailbox(email: &str, letters: &[Letter], kept: &[Kept]) -> Arc<mail::Client> 
     Arc::new(Told { inner, bodies })
 }
 
-/// Asks what Nimbra's own window would, in a plain dialog (on a Mac), or answers what
-/// `NIMBRA_ASSISTANT_DEMO_ANSWER` says ("yes", or anything else for no). A yes only takes
-/// the draft away.
+/// What the window alone shows (`send_window::try_out`).
+#[cfg(unix)]
+fn message(asked: &super::SendAsked) -> serde_json::Value {
+    let draft = &asked.draft;
+    let known = ["marchand", "solene", "camille"];
+    let unknown: Vec<String> = [&draft.to, &draft.cc, &draft.bcc]
+        .iter()
+        .flat_map(|list| list.split([',', ';']))
+        .map(mail::address_of)
+        .filter(|a| !a.is_empty() && !known.iter().any(|k| a.contains(k)))
+        .collect();
+    serde_json::json!({
+        "client": asked.client,
+        "email": asked.email,
+        "to": draft.to,
+        "cc": draft.cc,
+        "bcc": draft.bcc,
+        "subject": draft.subject,
+        "body": mail::Outgoing::from(draft).body,
+        "files": draft.attachments.iter().map(|a| &a.name).collect::<Vec<_>>(),
+        "unknown": unknown,
+    })
+}
+
+/// Shows it and waits for the first word it prints; the window goes on with its Undo.
+#[cfg(unix)]
+fn window_says_yes(message: &serde_json::Value) -> bool {
+    use std::io::BufRead as _;
+    let Some(app) = std::env::var_os("NIMBRA_DEMO_APP") else {
+        return false;
+    };
+    let path = std::env::temp_dir().join("nimbra-assistant-demo-message.json");
+    if std::fs::write(&path, message.to_string()).is_err() {
+        return false;
+    }
+    let shown = std::process::Command::new(app)
+        .env("NIMBRA_SEND_WINDOW", &path)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn();
+    let Ok(mut shown) = shown else {
+        return false;
+    };
+    let said = shown.stdout.take().and_then(|out| {
+        std::io::BufReader::new(out)
+            .lines()
+            .map_while(Result::ok)
+            .find(|line| line == "send" || line == "cancel")
+    });
+    std::thread::spawn(move || shown.wait());
+    said.as_deref() == Some("send")
+}
+
+/// Asks with Nimbra's own window (`app::send_window`), run alone (`NIMBRA_DEMO_APP`, which
+/// scripts/assistant-demo.sh builds; a Mac's), or answers what `NIMBRA_ASSISTANT_DEMO_ANSWER`
+/// says ("yes", or anything else for no). A yes only takes the draft away.
 #[cfg(unix)]
 async fn answer_sends() {
-    const DIALOG: &str = "on run argv
-        display dialog (item 1 of argv) with title \"Nimbra (demo, nothing is sent)\" \
-            buttons {\"Don't send\", \"Send\"} default button \"Send\" cancel button \"Don't send\"
-    end run";
     let mut events = crate::integration::take_events().expect("the events");
     while let Some(event) = events.next().await {
         let asked = match event {
@@ -450,17 +499,10 @@ async fn answer_sends() {
                     answer == "yes"
                 }
                 Err(_) => {
-                    let text = format!(
-                        "{}\n{}\n\n{}",
-                        asked.draft.to, asked.draft.subject, asked.draft.body
-                    );
-                    let dialog = move || {
-                        std::process::Command::new("osascript")
-                            .args(["-e", DIALOG, &text])
-                            .output()
-                            .is_ok_and(|out| out.status.success())
-                    };
-                    tokio::task::spawn_blocking(dialog).await.unwrap_or(false)
+                    let asked = message(&asked);
+                    tokio::task::spawn_blocking(move || window_says_yes(&asked))
+                        .await
+                        .unwrap_or(false)
                 }
             };
             if !yes {

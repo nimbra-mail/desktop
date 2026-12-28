@@ -76,6 +76,9 @@ pub struct SendAsked {
     pub draft: mail::Draft,
     /// It says more than what is in Drafts: changes made in the conversation.
     pub edited: bool,
+    /// The user has just pressed Send in the conversation: the question may take the
+    /// keyboard. Not when the assistant asks by itself: they may be typing.
+    pub by_user: bool,
     pub answer: oneshot::Sender<Result<String, String>>,
 }
 

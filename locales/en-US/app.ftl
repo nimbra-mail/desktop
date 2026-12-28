@@ -99,6 +99,10 @@ app-assistant-send-cc = Cc
 app-assistant-send-bcc = Bcc
 app-assistant-send-subject = Subject
 app-assistant-send-files = Files
+# { $people }: the addresses, with commas between them.
+app-assistant-send-unknown = You have never written to { $people }.
+# Counts down to the message going, beside Undo send. { $n } is the seconds left.
+app-assistant-send-in = Sending in { $n } s
 app-assistant-sending = Sending for { $name }…
 app-assistant-unsent = Not sent. The draft is still in Drafts.
 # An assistant asks to make or delete a filter, which is shown below. { $name } is the
