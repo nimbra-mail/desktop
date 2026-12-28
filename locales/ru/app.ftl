@@ -97,6 +97,7 @@ app-assistant-send-cc = Копия
 app-assistant-send-bcc = Скрытая
 app-assistant-send-subject = Тема
 app-assistant-send-files = Файлы
+app-assistant-delete-title = Удалить этот черновик?
 app-assistant-send-unknown = Вы ещё никогда не писали на { $people }.
 app-assistant-send-in = Отправка через { $n } с
 app-assistant-sending = Отправка письма от ассистента { $name }…

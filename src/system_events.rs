@@ -2228,6 +2228,7 @@ mod window_tests {
             email: "me@example.com".into(),
             draft,
             edited: true,
+            delete: false,
             by_user: true,
             answer,
         };
@@ -2303,6 +2304,7 @@ mod window_tests {
                 email: "me@example.com".into(),
                 draft: mail.draft(&id).unwrap(),
                 edited: false,
+                delete: false,
                 by_user,
                 answer,
             };

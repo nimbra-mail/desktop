@@ -162,10 +162,9 @@ fn named_level(tool: &str) -> Option<Level> {
         | "snooze_threads"
         | "create_filter"
         | "delete_filter" => Level::Triage,
-        "create_draft" | "read_draft" | "update_draft" | "delete_draft" | "open_draft" => {
-            Level::Drafts
-        }
-        "send_draft" | "ask_to_send" | "send_answer" => Level::Send,
+        "create_draft" | "read_draft" | "update_draft" | "delete_draft" | "open_draft"
+        | "ask_to_delete" | "send_answer" => Level::Drafts,
+        "send_draft" | "ask_to_send" => Level::Send,
         _ => return None,
     })
 }

@@ -418,6 +418,7 @@ fn message(asked: &super::SendAsked) -> serde_json::Value {
         .collect();
     serde_json::json!({
         "client": asked.client,
+        "delete": asked.delete,
         "email": asked.email,
         "to": draft.to,
         "cc": draft.cc,
@@ -514,7 +515,8 @@ async fn answer_sends() {
                 .iter()
                 .find(|(id, _, _)| *id == asked.account)
                 .map(|(_, _, client)| client.clone());
-            if let Some(client) = client {
+            // Who asked deletes it (`write.rs`), where that was the question.
+            if let Some(client) = client.filter(|_| !asked.delete) {
                 let _ = client.delete_draft(&asked.draft.id);
             }
             let _ = asked

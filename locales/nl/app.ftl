@@ -94,6 +94,7 @@ app-assistant-send-cc = Cc
 app-assistant-send-bcc = Bcc
 app-assistant-send-subject = Onderwerp
 app-assistant-send-files = Bestanden
+app-assistant-delete-title = Dit concept verwijderen?
 app-assistant-send-unknown = Je hebt nog nooit geschreven naar { $people }.
 app-assistant-send-in = Wordt over { $n } s verstuurd
 app-assistant-sending = Versturen voor { $name }…

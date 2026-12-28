@@ -94,6 +94,7 @@ app-assistant-send-cc = Másolat
 app-assistant-send-bcc = Titkos másolat
 app-assistant-send-subject = Tárgy
 app-assistant-send-files = Fájlok
+app-assistant-delete-title = Törli ezt a piszkozatot?
 app-assistant-send-unknown = Erre a címre még soha nem írt: { $people }.
 app-assistant-send-in = Küldés { $n } mp múlva
 app-assistant-sending = Küldés { $name } nevében…

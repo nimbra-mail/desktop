@@ -93,6 +93,7 @@ app-assistant-send-cc = 抄送
 app-assistant-send-bcc = 密送
 app-assistant-send-subject = 主题
 app-assistant-send-files = 文件
+app-assistant-delete-title = 删除这份草稿？
 app-assistant-send-unknown = 你从未给 { $people } 写过邮件。
 app-assistant-send-in = { $n } 秒后发送
 app-assistant-sending = 正在代 { $name } 发送…

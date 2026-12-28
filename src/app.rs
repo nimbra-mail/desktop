@@ -607,6 +607,8 @@ pub(crate) struct AssistantSend {
     pub(crate) draft: mail::Draft,
     /// It says more than what is in Drafts (`mcp::SendAsked`).
     pub(crate) edited: bool,
+    /// The question is whether to delete it.
+    pub(crate) delete: bool,
     /// Recipients the account has never written with: worth a second look.
     pub(crate) unknown: Vec<String>,
     pub(crate) answer: Answer<Result<String, String>>,
@@ -3938,6 +3940,11 @@ impl Nimbra {
                 t!("app-allow-assistant-body", name = short(client, 30)),
                 t!("app-allow-assistant"),
             ),
+            Some(Ask::SendForAssistant(send)) if send.delete => (
+                t!("app-assistant-delete-title"),
+                SharedString::default(),
+                t!("reading-delete"),
+            ),
             Some(Ask::SendForAssistant(send)) => (
                 t!(
                     "app-assistant-send-title",
@@ -4001,7 +4008,7 @@ impl Nimbra {
         );
         // Sending is not destructive: the accent's button, with Edit beside it to take the
         // message to the composer (not while one is open: it would open beneath it).
-        let sending = matches!(&self.confirm, Some(Ask::SendForAssistant(_)));
+        let sending = matches!(&self.confirm, Some(Ask::SendForAssistant(send)) if !send.delete);
         let can_edit = sending && self.compose.is_none();
         // Nor is making a filter.
         let primary = sending
@@ -4047,7 +4054,9 @@ impl Nimbra {
                     )])
                     .own_press()
                     .child(title_text(&title, 20., t.text))
-                    .child(div().text_color(t.text2).child(body))
+                    .when(!body.is_empty(), |d| {
+                        d.child(div().text_color(t.text2).child(body))
+                    })
                     .children(picker)
                     .child(
                         crate::ui::dialog_buttons(

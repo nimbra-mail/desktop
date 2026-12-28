@@ -95,6 +95,7 @@ app-assistant-send-cc = Cc
 app-assistant-send-bcc = Bcc
 app-assistant-send-subject = Subiect
 app-assistant-send-files = Fișiere
+app-assistant-delete-title = Ștergeți această ciornă?
 app-assistant-send-unknown = Nu ați scris niciodată la { $people }.
 app-assistant-send-in = Se trimite în { $n } s
 app-assistant-sending = Se trimite pentru { $name }…

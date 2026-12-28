@@ -13,10 +13,12 @@ if [ "${1:-}" = build ]; then
   built="$(cargo test --no-run --bin nimbra --message-format=json |
     sed -n 's/.*"executable":"\([^"]*\)".*/\1/p' | tail -1)"
   [ -n "$built" ] || { echo "assistant-demo: nothing was built" >&2; exit 1; }
-  cp -f "$built" "$kept"
+  # New files: a Mac kills a program whose file was written over.
+  rm -f "$kept" "$kept-window"
+  cp "$built" "$kept"
   # The window that asks before a send is the app's own (src/send_window.rs).
   cargo build --bin nimbra
-  cp -f "${CARGO_TARGET_DIR:-target}/debug/nimbra" "$kept-window"
+  cp "${CARGO_TARGET_DIR:-target}/debug/nimbra" "$kept-window"
   echo "Built. The command for the assistant: $root/scripts/assistant-demo.sh"
   exit
 fi

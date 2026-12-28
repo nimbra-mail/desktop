@@ -96,6 +96,7 @@ app-assistant-send-cc = Копія
 app-assistant-send-bcc = Прихована копія
 app-assistant-send-subject = Тема
 app-assistant-send-files = Файли
+app-assistant-delete-title = Видалити цю чернетку?
 app-assistant-send-unknown = Ви ще ніколи не писали на { $people }.
 app-assistant-send-in = Надсилання через { $n } с
 app-assistant-sending = Надсилання листа від асистента { $name }…

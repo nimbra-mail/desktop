@@ -96,6 +96,7 @@ app-assistant-send-cc = Cc
 app-assistant-send-bcc = Cci
 app-assistant-send-subject = Objet
 app-assistant-send-files = Fichiers
+app-assistant-delete-title = Supprimer ce brouillon ?
 app-assistant-send-unknown = Vous n’avez jamais écrit à { $people }.
 app-assistant-send-in = Envoi dans { $n } s
 app-assistant-sending = Envoi pour { $name }…

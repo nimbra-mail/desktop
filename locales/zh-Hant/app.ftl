@@ -94,6 +94,7 @@ app-assistant-send-cc = 副本
 app-assistant-send-bcc = 密件副本
 app-assistant-send-subject = 主旨
 app-assistant-send-files = 檔案
+app-assistant-delete-title = 刪除這份草稿？
 app-assistant-send-unknown = 你從未寫信給 { $people }。
 app-assistant-send-in = { $n } 秒後寄出
 app-assistant-sending = 正在代替 { $name } 寄出…

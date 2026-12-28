@@ -40,6 +40,7 @@ const SAID: Duration = Duration::from_secs(5);
 /// What the user did in the window. Closed in any other way, it is a no.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Did {
+    /// Yes: to send it, or to delete it.
     Send,
     Edit,
     Cancel,
@@ -273,7 +274,7 @@ impl SendWindow {
         label: SharedString,
         did: Did,
         cx: &mut Context<Self>,
-    ) -> impl IntoElement + use<> {
+    ) -> gpui::Stateful<gpui::Div> {
         button(t, kind, &label, None)
             .id(match did {
                 Did::Send => "send",
@@ -294,10 +295,14 @@ impl SendWindow {
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let draft = &send.draft;
-        let title = t!(
-            "app-assistant-send-title",
-            name = short(&assistant_name(&send.client), 30)
-        );
+        let title = if send.delete {
+            t!("app-assistant-delete-title")
+        } else {
+            t!(
+                "app-assistant-send-title",
+                name = short(&assistant_name(&send.client), 30)
+            )
+        };
         let subject = match text::clean_to_edit(&draft.subject).trim() {
             "" => t!("reading-print-no-subject"),
             subject => SharedString::from(subject.to_string()),
@@ -409,7 +414,7 @@ impl SendWindow {
                     )
                     .child(crate::scrollbars::bar(t, &self.people)),
             )
-            .when(!unknown.is_empty(), |d| {
+            .when(!unknown.is_empty() && !send.delete, |d| {
                 d.child(
                     div()
                         .flex_none()
@@ -457,7 +462,7 @@ impl SendWindow {
                     .border_t_1()
                     .border_color(t.border)
                     .child(crate::ui::dialog_buttons(
-                        can_edit.then(|| {
+                        (can_edit && !send.delete).then(|| {
                             let label = t!("app-assistant-edit");
                             // Its words in line with the message's.
                             div()
@@ -468,14 +473,16 @@ impl SendWindow {
                         [
                             self.press(t, ButtonKind::Secondary, t!("app-cancel"), Did::Cancel, cx)
                                 .into_any_element(),
-                            self.press(
-                                t,
-                                ButtonKind::Primary,
-                                t!("app-assistant-send"),
-                                Did::Send,
-                                cx,
-                            )
-                            .into_any_element(),
+                            if send.delete {
+                                let label = t!("reading-delete");
+                                self.press(t, ButtonKind::Secondary, label, Did::Send, cx)
+                                    .text_color(t.rose)
+                                    .into_any_element()
+                            } else {
+                                let label = t!("app-assistant-send");
+                                self.press(t, ButtonKind::Primary, label, Did::Send, cx)
+                                    .into_any_element()
+                            },
                         ],
                     )),
             )
@@ -569,6 +576,7 @@ pub(crate) fn try_out(path: &std::ffi::OsStr, cx: &mut App) {
             .filter_map(|v| v.as_str().map(String::from))
             .collect()
     };
+    let delete = said["delete"] == true;
     let (answer, _) = futures::channel::oneshot::channel();
     let send = Arc::new(AssistantSend {
         client: word("client"),
@@ -600,6 +608,7 @@ pub(crate) fn try_out(path: &std::ffi::OsStr, cx: &mut App) {
             protection: Default::default(),
         },
         edited: false,
+        delete,
         unknown: words("unknown"),
         answer: super::Answer::new(answer),
     });
@@ -619,6 +628,10 @@ pub(crate) fn try_out(path: &std::ffi::OsStr, cx: &mut App) {
             remove_popup(handle, cx);
         }
         match did {
+            Did::Send if delete => {
+                println!("send");
+                quit_in(Duration::from_millis(300), cx);
+            }
             Did::Send => {
                 println!("send");
                 let undone: Tell = {
@@ -630,7 +643,8 @@ pub(crate) fn try_out(path: &std::ffi::OsStr, cx: &mut App) {
                         unsent(place, dark, cx);
                     })
                 };
-                let delay = Duration::from_secs(10);
+                // As long as the user's own setting has it.
+                let delay = crate::outbox::undo_delay(crate::settings::load().undo_send);
                 showing.set(leaving(delay, place, dark, undone, cx).ok());
                 quit_in(delay + SAID, cx);
             }

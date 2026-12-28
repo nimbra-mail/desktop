@@ -94,6 +94,7 @@ app-assistant-send-cc = Bilgi
 app-assistant-send-bcc = Gizli
 app-assistant-send-subject = Konu
 app-assistant-send-files = Dosyalar
+app-assistant-delete-title = Bu taslak silinsin mi?
 app-assistant-send-unknown = { $people } adresine daha önce hiç yazmadınız.
 app-assistant-send-in = { $n } sn içinde gönderiliyor
 app-assistant-sending = { $name } adına gönderiliyor…

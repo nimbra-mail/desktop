@@ -288,8 +288,8 @@ pub struct EditedIn {
 
 #[derive(Clone, Serialize, JsonSchema)]
 pub struct AskedOut {
-    /// asked: the user is looking at it in Nimbra. sent: they said yes. not_sent: they
-    /// didn't, or it couldn't go (why).
+    /// asked: the user is looking at it in Nimbra. sent or deleted: they said yes.
+    /// not_sent: they didn't, or it couldn't be done (why).
     pub state: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
@@ -1322,6 +1322,7 @@ impl Tools {
                 email: linked.email.clone(),
                 draft,
                 edited: false,
+                delete: false,
                 by_user: false,
                 answer,
             });
@@ -1373,64 +1374,55 @@ impl Tools {
                 "{} to: {} {} {}",
                 input.draft_id, draft.to, draft.cc, draft.bcc
             );
-            let (answer, answered) = oneshot::channel();
-            let asked = AskedOut {
-                state: "asked",
-                why: None,
-            };
-            let (tell, told) = watch::channel(asked.clone());
-            let key = (
-                self.client.to_string(),
-                linked.id.clone(),
-                input.draft_id.clone(),
-            );
-            {
-                let mut asking = ASKING.lock().unwrap_or_else(|e| e.into_inner());
-                // Those answered a while ago have nobody left to ask about them.
-                if asking.len() > 100 {
-                    asking.retain(|_, told| told.borrow().state == "asked");
-                }
-                asking.insert(key, told);
-            }
-            show_send(SendAsked {
-                client: self.client.to_string(),
-                account: linked.id.clone(),
-                email: linked.email.clone(),
+            Ok(Json(self.ask(
+                &linked,
+                &input.draft_id,
+                current,
                 draft,
                 edited,
-                by_user: true,
-                answer,
-            });
-            let account = linked.id.clone();
-            tokio::spawn(async move {
-                let answer = match answered.await {
-                    Ok(Ok(_)) => {
-                        record(move |a| a.forget_draft(&account, &current)).await;
-                        AskedOut {
-                            state: "sent",
-                            why: None,
-                        }
-                    }
-                    Ok(Err(why)) => AskedOut {
-                        state: "not_sent",
-                        why: Some(why),
-                    },
-                    // The question closed: the user's no.
-                    Err(_) => AskedOut {
-                        state: "not_sent",
-                        why: None,
-                    },
-                };
-                let _ = tell.send(answer);
-            });
-            Ok(Json(asked))
+                false,
+            )))
         }
         .await;
         self.logged("ask_to_send", &input.account, detail, result)
     }
 
     #[tool(
-        description = "What the user answered in Nimbra about a draft shown by ask_to_send. Only for Nimbra's own views.",
+        description = "Opens Nimbra's window on a draft, for the user to delete it from there or not. Only for Nimbra's own views: delete_draft is yours.",
+        annotations(read_only_hint = true, open_world_hint = false),
+        meta = views::for_views()
+    )]
+    async fn ask_to_delete(
+        &self,
+        Parameters(input): Parameters<DraftIn>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<Json<AskedOut>, String> {
+        let detail = input.draft_id.clone();
+        let result = async {
+            if !views::shown_by(&context) {
+                return Err("only for Nimbra's own views: use delete_draft".to_string());
+            }
+            let (linked, current) = self
+                .own_draft(&input.account, &input.draft_id, Level::Drafts)
+                .await?;
+            within_limit(&linked.email, "delete", 10)?;
+            let (client, id) = (linked.client.clone(), current.clone());
+            let draft = blocking(move || client.draft(&id)).await?;
+            Ok(Json(self.ask(
+                &linked,
+                &input.draft_id,
+                current,
+                draft,
+                false,
+                true,
+            )))
+        }
+        .await;
+        self.logged("ask_to_delete", &input.account, detail, result)
+    }
+
+    #[tool(
+        description = "What the user answered in Nimbra about a draft shown by ask_to_send or ask_to_delete. Only for Nimbra's own views.",
         annotations(read_only_hint = true, open_world_hint = false),
         meta = views::for_views()
     )]
@@ -1438,7 +1430,7 @@ impl Tools {
         &self,
         Parameters(input): Parameters<DraftIn>,
     ) -> Result<Json<AskedOut>, String> {
-        let linked = self.account(&input.account, Level::Send).await?;
+        let linked = self.account(&input.account, Level::Drafts).await?;
         let key = (self.client.to_string(), linked.id, input.draft_id);
         let told = {
             let asking = ASKING.lock().unwrap_or_else(|e| e.into_inner());
@@ -1452,6 +1444,79 @@ impl Tools {
 }
 
 impl Tools {
+    /// Opens Nimbra's question about a draft for one of its views, which hears the answer
+    /// from `send_answer`: to send it as it is given, or to delete it.
+    fn ask(
+        &self,
+        linked: &super::Linked,
+        shown_id: &str,
+        current: String,
+        draft: mail::Draft,
+        edited: bool,
+        delete: bool,
+    ) -> AskedOut {
+        let (answer, answered) = oneshot::channel();
+        let asked = AskedOut {
+            state: "asked",
+            why: None,
+        };
+        let (tell, told) = watch::channel(asked.clone());
+        let key = (
+            self.client.to_string(),
+            linked.id.clone(),
+            shown_id.to_string(),
+        );
+        {
+            let mut asking = ASKING.lock().unwrap_or_else(|e| e.into_inner());
+            // Those answered a while ago have nobody left to ask about them.
+            if asking.len() > 100 {
+                asking.retain(|_, told| told.borrow().state == "asked");
+            }
+            asking.insert(key, told);
+        }
+        show_send(SendAsked {
+            client: self.client.to_string(),
+            account: linked.id.clone(),
+            email: linked.email.clone(),
+            draft,
+            edited,
+            delete,
+            by_user: true,
+            answer,
+        });
+        let (account, client) = (linked.id.clone(), linked.client.clone());
+        tokio::spawn(async move {
+            let done = match answered.await {
+                Ok(Ok(_)) if delete => {
+                    let _changing = CHANGING.lock().await;
+                    let id = current.clone();
+                    blocking(move || client.delete_draft(&id))
+                        .await
+                        .map_err(Some)
+                }
+                Ok(Ok(_)) => Ok(()),
+                Ok(Err(why)) => Err(Some(why)),
+                // The question closed: the user's no.
+                Err(_) => Err(None),
+            };
+            let answer = match done {
+                Ok(()) => {
+                    record(move |a| a.forget_draft(&account, &current)).await;
+                    AskedOut {
+                        state: if delete { "deleted" } else { "sent" },
+                        why: None,
+                    }
+                }
+                Err(why) => AskedOut {
+                    state: "not_sent",
+                    why,
+                },
+            };
+            let _ = tell.send(answer);
+        });
+        asked
+    }
+
     /// The id now of a draft this assistant wrote, from any it had.
     fn current_id(&self, linked: &super::Linked, draft_id: &str) -> Option<String> {
         access::loaded()?

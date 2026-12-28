@@ -104,6 +104,7 @@ app-assistant-send-cc = Kopie
 app-assistant-send-bcc = Skrytá kopie
 app-assistant-send-subject = Předmět
 app-assistant-send-files = Soubory
+app-assistant-delete-title = Smazat tento koncept?
 app-assistant-send-unknown = Na adresu { $people } jsi nikdy nepsal(a).
 app-assistant-send-in = Odeslání za { $n } s
 app-assistant-sending = Odesílání zprávy od asistenta { $name }…

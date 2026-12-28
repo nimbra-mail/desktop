@@ -94,6 +94,7 @@ app-assistant-send-cc = Cc
 app-assistant-send-bcc = Bcc
 app-assistant-send-subject = Emne
 app-assistant-send-files = Filer
+app-assistant-delete-title = Slet denne kladde?
 app-assistant-send-unknown = Du har aldrig skrevet til { $people }.
 app-assistant-send-in = Sendes om { $n } s
 app-assistant-sending = Sender for { $name }…

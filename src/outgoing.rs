@@ -2779,6 +2779,7 @@ impl Nimbra {
             email: asked.email,
             draft,
             edited: asked.edited,
+            delete: asked.delete,
             unknown,
             answer: Answer::new(asked.answer),
         });
@@ -2991,6 +2992,10 @@ impl Nimbra {
         place: Option<send_window::Place>,
         cx: &mut Context<Self>,
     ) {
+        if send.delete {
+            // Who asked does it (`mcp::write`).
+            return send.answer.give(Ok("Yes".into()));
+        }
         let answer = |why: String| send.answer.give(Err(why));
         let Some(client) = self.client_for(Some(&send.account)) else {
             return answer("that account isn't connected in Nimbra right now".into());

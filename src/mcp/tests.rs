@@ -1650,6 +1650,19 @@ async fn an_app_that_shows_the_draft_is_told_not_to_repeat_it() {
             call(&client, "ask_to_send", late).await.is_error,
             Some(true)
         );
+        // Delete asks the same way, and a yes deletes that draft alone.
+        let other = structured(&call(&client, "create_draft", arguments.clone()).await);
+        let other = json!({"account": "me@example.com", "draft_id": other["draft_id"]});
+        structured(&call(&client, "ask_to_delete", other.clone()).await);
+        let question = questions.recv().await.expect("a question");
+        assert!(question.delete);
+        let now = structured(&call(&client, "read_draft", other.clone()).await);
+        assert_eq!(now["state"], "draft");
+        let _ = question.answer.send(Ok("Yes".into()));
+        let answer = structured(&call(&client, "send_answer", other.clone()).await);
+        assert_eq!(answer, json!({"state": "deleted"}));
+        let now = structured(&call(&client, "read_draft", other).await);
+        assert_eq!(now["state"], "gone");
         structured(&call(&client, "ask_to_send", ask).await);
         let question = questions.recv().await.expect("a question");
         let _ = question.answer.send(Ok("Queued".into()));

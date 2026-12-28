@@ -10,6 +10,10 @@
 .title { flex: 1 1 200px; min-width: 0 }
 .title h2 { font-size: 16px; line-height: 21px }
 .title p { font-size: 12px; line-height: 17px; color: var(--text3); overflow-wrap: anywhere }
+.title .state { display: inline-flex; align-items: center; gap: 5px; margin-top: 5px; padding: 2px 8px 2px 6px; border-radius: 7px; background: var(--hover); font-size: 12px; line-height: 17px; font-weight: 500; color: light-dark(#18794e, #4cc38a) }
+.state svg { width: 13px; height: 13px }
+.title .state.edited { color: light-dark(#8a4b00, #f0b45c) }
+.title .state.off { color: var(--text3) }
 .acts { display: flex; gap: 6px }
 .act.go { padding: 0 14px; background: linear-gradient(100deg, #6e5cf6, #d6216d); color: #fff; font-weight: 600 }
 .act.go:hover:enabled { background: linear-gradient(100deg, #6250ea, #c41c62); color: #fff }
@@ -46,8 +50,8 @@ const WORDS = {
     noSubject: 'No subject', text: 'Text of the draft', subject: 'Subject', to: 'To', cc: 'Cc', bcc: 'Bcc', from: a => `From ${a}`, remove: a => `Remove ${a}`, nobody: 'It needs a recipient.', wrong: a => `${a} is not an email address.`,
     open: 'Open', opening: 'Opening…', opened: 'Open in Nimbra’s composer.', back: 'Edit here',
     signedQuoted: 'The signature and the quoted message go below.', signed: 'The signature goes below.', quoted: 'The quoted message goes below.',
-    confirm: 'You’ll confirm in Nimbra.', kept: 'In your drafts, to send from Nimbra.', saving: 'Saving…', saved: 'Saved in your drafts.', failed: w => `It didn’t work: ${w}`, unsaved: w => `Not saved yet: ${w}`,
-    store: 'Save', edits: 'Your changes aren’t in your drafts yet.', send: 'Send', drop: 'Delete', sure: 'Delete this draft?', keep: 'Keep it', asking: 'Waiting for your confirmation in Nimbra…', sent: 'Confirmed: Nimbra is sending it.', declined: 'Not sent.',
+    confirm: 'You’ll confirm in Nimbra.', kept: 'In your drafts, to send from Nimbra.', failed: w => `It didn’t work: ${w}`,
+    edits: 'Your changes go with the message. Open keeps them in Nimbra.', stored: 'Saved in Drafts', edited: 'Changed here', send: 'Send', drop: 'Delete', asking: 'Waiting for your confirmation in Nimbra…', sent: 'Confirmed: Nimbra is sending it.', declined: 'Not sent.',
     deleted: 'Draft deleted.', gone: 'This draft has been sent, deleted or taken up in Nimbra.', scheduled: 'Scheduled in Nimbra: cancel it there to change it.',
     changed: 'This draft has changed elsewhere in the meantime.', theirs: 'See the new one', mine: 'Keep mine', writing: 'Writing the draft…',
   },
@@ -55,13 +59,15 @@ const WORDS = {
     noSubject: 'Sans objet', text: 'Texte du brouillon', subject: 'Objet', to: 'À', cc: 'Cc', bcc: 'Cci', from: a => `Depuis ${a}`, remove: a => `Retirer ${a}`, nobody: 'Il manque un destinataire.', wrong: a => `${a} n’est pas une adresse mail.`,
     open: 'Ouvrir', opening: 'Ouverture…', opened: 'Ouvert dans Nimbra.', back: 'Modifier ici',
     signedQuoted: 'La signature et le message cité suivent.', signed: 'La signature suit.', quoted: 'Le message cité suit.',
-    confirm: 'La confirmation se fait dans Nimbra.', kept: 'Dans les brouillons, à envoyer depuis Nimbra.', saving: 'Enregistrement…', saved: 'Enregistré dans les brouillons.', failed: w => `Ça n’a pas marché : ${w}`, unsaved: w => `Pas encore enregistré : ${w}`,
-    store: 'Enregistrer', edits: 'Tes modifications ne sont pas encore dans les brouillons.', send: 'Envoyer', drop: 'Supprimer', sure: 'Supprimer ce brouillon ?', keep: 'Garder', asking: 'Nimbra attend la confirmation…', sent: 'Confirmé : Nimbra l’envoie.', declined: 'Pas envoyé.',
+    confirm: 'La confirmation se fait dans Nimbra.', kept: 'Dans les brouillons, à envoyer depuis Nimbra.', failed: w => `Ça n’a pas marché : ${w}`,
+    edits: 'Tes modifications partent avec le mail. Ouvrir les garde dans Nimbra.', stored: 'Enregistré dans les brouillons', edited: 'Modifié ici', send: 'Envoyer', drop: 'Supprimer', asking: 'Nimbra attend la confirmation…', sent: 'Confirmé : Nimbra l’envoie.', declined: 'Pas envoyé.',
     deleted: 'Brouillon supprimé.', gone: 'Ce brouillon a été envoyé, supprimé ou repris dans Nimbra.', scheduled: 'Programmé dans Nimbra : il faut l’annuler là-bas pour le modifier.',
     changed: 'Ce brouillon a changé ailleurs entre-temps.', theirs: 'Voir la nouvelle version', mine: 'Garder la mienne', writing: 'Le brouillon s’écrit…',
   },
 };
 const ICONS = {
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  pen: '<path d="M12 20h9"/><path d="M16.4 3.6a2 2 0 0 1 3 3L7.4 18.6 3 20l1.4-4.4z"/>',
   mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
   open: '<path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
   send: '<path d="M14.5 21.7a.5.5 0 0 0 .94-.03l6.5-19a.5.5 0 0 0-.64-.63l-19 6.5a.5.5 0 0 0-.02.94l7.93 3.18a2 2 0 0 1 1.11 1.11z"/><path d="m21.9 2.1-10.9 11"/>',
@@ -71,8 +77,8 @@ const ICONS = {
 
 // ----- What is shown -----
 // draft: as Nimbra last gave it. saved: what it says there, field by field. state: writing
-// (by the assistant), draft, sending, sent, opened (in Nimbra), deleted, gone or scheduled.
-let draft, saved = {}, state = 'writing', note = null, asking = false, other = null, timer, saving = null, looked = 0;
+// (by the assistant), draft, sending, deleting, sent, opened (in Nimbra), deleted, gone or scheduled.
+let draft, saved = {}, state = 'writing', note = null, other = null, timer, looked = 0;
 const FIELDS = ['to', 'cc', 'bcc', 'subject', 'written'], PEOPLE = FIELDS.slice(0, 3);
 const people = { to: [], cc: [], bcc: [] }, shownRows = new Set(['to']), typed = {}, chips = {}, rows = {};
 
@@ -86,8 +92,8 @@ function parse(list) {
 // A name with a mark that would split the list goes without it: the address is what counts.
 const said = p => p.name && !/[",<>\\]/.test(p.name) ? `${p.name} <${p.address}>` : p.address;
 const area = document.createElement('textarea'), subject = document.createElement('input');
-const title = node('h2'), from = node('p'), top_ = node('div', 'acts'), below = node('div'), line = node('p'), end = node('div', 'end');
-line.role = 'status';
+const title = node('h2'), from = node('p'), top_ = node('div', 'acts'), below = node('div'), line = node('p'), badge = node('p', 'state'), end = node('div', 'end');
+line.role = badge.role = 'status';
 const mine_ = () => ({ ...Object.fromEntries(PEOPLE.map(k => [k, people[k].map(said).join(', ')])), subject: subject.value, written: area.value });
 const theirs_ = d => ({ ...Object.fromEntries(PEOPLE.map(k => [k, parse(d[k] || '').map(said).join(', ')])), subject: d.subject, written: d.written });
 const loose = text => text.split(/\s+/).join(' ').trim();
@@ -100,7 +106,7 @@ function put(field, value) {
 function take(now) { draft = now; saved = theirs_(now); FIELDS.forEach(k => put(k, saved[k])); }
 const open = () => state === 'draft' && !!host.serverTools;
 
-function edited() { note = null; asking = false; fit(); bottom(); later(); }
+function edited() { note = null; fit(); bottom(); later(); }
 area.oninput = subject.oninput = edited;
 for (const field of [area, subject]) { field.onblur = tell; field.onfocus = look; }
 function look() { if (Date.now() - looked > 5000) refresh(); }
@@ -181,7 +187,10 @@ function draw() {
   below.replaceChildren(...[signed && quotes ? W.signedQuoted : signed ? W.signed : quotes ? W.quoted : '', ...attachments].filter(Boolean).map(text => node('p', 'with', text)));
   view.className = open() || state === 'writing' ? '' : 'over';
   from.textContent = draft.from ? W.from(draft.from) : '';
-  show(node('div', 'top', node('div', 'sign', icon('mail')), node('div', 'title', title, from), top_),
+  const top = node('div', 'top', node('div', 'sign', icon('mail')), node('div', 'title', title, from, badge), top_);
+  // Nothing left of it: only its name, and what became of it.
+  if (['deleted', 'gone'].includes(state)) { show(top); bottom(); return; }
+  show(top,
     ...PEOPLE.filter(k => k === 'to' ? draft.from || people.to.length : people[k].length || open() && shownRows.has(k)).map(row),
     node('div', 'field subject', subject), area, below, end);
   bottom();
@@ -205,25 +214,32 @@ function bottom() {
   const open_ = can && button(W.open, openThere, { sign: 'open', edge: true });
   if (open_) open_.disabled ||= !!other;
   keep(top_, [], [open_, send_]);
-  const text = { writing: W.writing, sending: W.asking, opening: W.opening, sent: W.sent, opened: W.opened, deleted: W.deleted, gone: W.gone, scheduled: W.scheduled }[state]
-    || (other ? W.changed : asking ? W.sure : note || (can && touched().length && W.edits) || (!PEOPLE.some(k => people[k].length) ? W.nobody : draft.can_send ? W.confirm : W.kept));
+  const edits = can && touched().length > 0, over = ['deleted', 'gone', 'scheduled', 'sent'].includes(state);
+  badge.hidden = !draft.draft_id;
+  badge.className = `state${edits ? ' edited' : state === 'deleted' || state === 'gone' ? ' off' : ''}`;
+  const says = over ? W[state] : edits ? W.edited : W.stored;
+  if (badge.dataset.what !== says) { badge.dataset.what = says; badge.replaceChildren(icon(edits ? 'pen' : state === 'deleted' || state === 'gone' ? 'remove' : 'check'), says); }
+  // What became of it is said under its name already.
+  end.style.display = over ? 'none' : '';
+  const text = { writing: W.writing, sending: W.asking, deleting: W.asking, opening: W.opening, opened: W.opened }[state]
+    || (other ? W.changed : note || (edits && W.edits) || (!PEOPLE.some(k => people[k].length) ? W.nobody : draft.can_send ? W.confirm : W.kept));
+  if (over) return;
   if (line.textContent !== text) line.textContent = text;
   keep(end, [line], state === 'opened' ? [button(W.back, () => { state = 'draft'; note = null; draw(); refresh(); }, { edge: true })]
     : !can ? [] : other ? [button(W.theirs, theirs), button(W.mine, mine, { edge: true })]
-      : asking ? [button(W.keep, () => { asking = false; bottom(); }), button(W.drop, drop, { edge: true })]
-        : [touched().length > 0 && button(W.store, save, { edge: true }), button(W.drop, () => { asking = true; bottom(); end.querySelector('button').focus(); })]);
+      : [button(W.drop, drop)]);
 }
 
 // ----- What the user does -----
 const which = () => ({ account: draft.account, draft_id: draft.draft_id });
 // The draft as it is now: the assistant, Nimbra or another card may have changed it.
 async function refresh() {
-  if (!open() || saving) return;
+  if (!open()) return;
   looked = Date.now();
   try {
     const before = saved, now = await call('read_draft', which());
-    // Meanwhile saved from here, or being sent: what came is older.
-    if (state !== 'draft' || saving || saved !== before) return;
+    // Meanwhile being sent, or read again: what came is older.
+    if (state !== 'draft' || saved !== before) return;
     if (now.state !== 'draft') { clearTimeout(timer); if (now.draft && !touched().length) take(now.draft); state = now.state; draw(); return; }
     const there = theirs_(now.draft), here = touched(), changed = FIELDS.filter(k => loose(there[k]) !== loose(saved[k]));
     if (changed.some(k => here.includes(k) && loose(there[k]) !== loose(mine_()[k]))) { other = now.draft; bottom(); return; }
@@ -234,7 +250,7 @@ async function refresh() {
     if (changed.length || !same) draw();
   } catch { /* As it was. */ }
 }
-// Kept here until the user saves, sends or opens it: apps ask before each change a view
+// Kept here until the user sends or opens it: apps ask before each change a view
 // makes, which would be at every pause in the typing. The assistant is told, to go on from
 // the user's words.
 let told = '';
@@ -255,33 +271,12 @@ function changes() {
   }
   return change;
 }
-async function save() {
-  if (saving || other || !open() || !PEOPLE.every(add) || !touched().length) return;
-  const now = mine_();
-  let failed;
-  note = W.saving;
-  bottom();
-  saving = (async () => {
-    try {
-      draft = await call('update_draft', { ...which(), ...changes() });
-      saved = now;
-      note = W.saved;
-    } catch (error) { failed = error; }
-  })();
-  await saving;
-  saving = null;
-  if (failed) note = /decline/i.test(failed.message) ? null : W.unsaved(failed.message);
-  bottom();
-  if (failed) refresh(); else tell();
-}
 function theirs() { take(other); other = note = null; draw(); }
 function mine() { draft = other; saved = theirs_(other); other = note = null; draw(); tell(); }
 // Has Nimbra do something with the draft as it is here, saved or not.
 async function hand(during, run) {
   if (!open() || other || !PEOPLE.every(add)) return;
   tell();
-  while (saving) await saving;
-  if (!open() || other) return;
   note = null;
   state = during;
   draw();
@@ -298,17 +293,15 @@ const send = () => hand('sending', async () => {
   return 'draft';
 });
 const openThere = () => hand('opening', async () => { await call('open_draft', { ...which(), ...changes() }); return 'opened'; });
-async function drop() {
-  clearTimeout(timer);
-  while (saving) await saving;
-  asking = false;
-  busy = true;
-  bottom();
-  try { await call('delete_draft', which()); state = 'deleted'; } catch (error) { note = W.failed(error.message); }
-  busy = false;
-  draw();
-  if (state === 'draft') refresh();
-}
+// Nimbra asks, as for a send: one question, in its own window.
+const drop = () => hand('deleting', async () => {
+  const asked = which();
+  let answer = await call('ask_to_delete', asked);
+  while (answer.state === 'asked') answer = await call('send_answer', asked);
+  if (answer.state === 'deleted') return 'deleted';
+  note = answer.why ? W.failed(answer.why) : null;
+  return 'draft';
+});
 
 // ----- Hello -----
 show(node('p', 'note', W.writing));

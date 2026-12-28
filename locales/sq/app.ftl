@@ -94,6 +94,7 @@ app-assistant-send-cc = Cc
 app-assistant-send-bcc = Bcc
 app-assistant-send-subject = Subjekti
 app-assistant-send-files = Skedarët
+app-assistant-delete-title = Të fshihet kjo skicë?
 app-assistant-send-unknown = Nuk i keni shkruar kurrë { $people }.
 app-assistant-send-in = Dërgohet pas { $n } s
 app-assistant-sending = Po dërgohet për { $name }…

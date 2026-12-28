@@ -94,6 +94,7 @@ app-assistant-send-cc = Kopio
 app-assistant-send-bcc = Piilokopio
 app-assistant-send-subject = Aihe
 app-assistant-send-files = Tiedostot
+app-assistant-delete-title = Poistetaanko tämä luonnos?
 app-assistant-send-unknown = Et ole koskaan kirjoittanut osoitteeseen { $people }.
 app-assistant-send-in = Lähetetään { $n } s kuluttua
 app-assistant-sending = Lähetetään { $name } -avustajan viestiä…

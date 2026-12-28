@@ -93,6 +93,7 @@ app-assistant-send-cc = Cc
 app-assistant-send-bcc = Bcc
 app-assistant-send-subject = 件名
 app-assistant-send-files = ファイル
+app-assistant-delete-title = この下書きを削除しますか？
 app-assistant-send-unknown = { $people } にメールを送ったことはありません。
 app-assistant-send-in = { $n } 秒後に送信
 app-assistant-sending = { $name }の代わりに送信中…

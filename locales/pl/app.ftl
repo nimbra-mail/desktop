@@ -96,6 +96,7 @@ app-assistant-send-cc = DW
 app-assistant-send-bcc = UDW
 app-assistant-send-subject = Temat
 app-assistant-send-files = Pliki
+app-assistant-delete-title = Usunąć tę wersję roboczą?
 app-assistant-send-unknown = Nigdy nie pisano na adres { $people }.
 app-assistant-send-in = Wysyłka za { $n } s
 app-assistant-sending = Wysyłanie wiadomości od asystenta { $name }…

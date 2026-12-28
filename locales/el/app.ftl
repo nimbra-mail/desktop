@@ -94,6 +94,7 @@ app-assistant-send-cc = Κοιν.
 app-assistant-send-bcc = Κρυφή κοιν.
 app-assistant-send-subject = Θέμα
 app-assistant-send-files = Αρχεία
+app-assistant-delete-title = Διαγραφή αυτού του πρόχειρου;
 app-assistant-send-unknown = Δεν έχετε γράψει ποτέ στη διεύθυνση { $people }.
 app-assistant-send-in = Αποστολή σε { $n } δ
 app-assistant-sending = Αποστολή για το { $name }…

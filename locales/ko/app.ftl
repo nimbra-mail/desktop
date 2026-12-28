@@ -94,6 +94,7 @@ app-assistant-send-cc = 참조
 app-assistant-send-bcc = 숨은 참조
 app-assistant-send-subject = 제목
 app-assistant-send-files = 파일
+app-assistant-delete-title = 이 임시 저장 메일을 삭제할까요?
 app-assistant-send-unknown = { $people }(으)로 메일을 보낸 적이 없습니다.
 app-assistant-send-in = { $n }초 후 보냄
 app-assistant-sending = { $name } 대신 보내는 중…

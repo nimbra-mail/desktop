@@ -127,11 +127,11 @@ file names from the mail itself. Nimbra must be running to bring snoozed mail ba
 
 In the same apps, a draft an assistant writes shows in the conversation as a message you can
 change there: the people it goes to, its subject and its text. What you change stays
-in the conversation, and the assistant is told; **Save** puts it in Drafts. If the draft changed elsewhere in the
+in the conversation until you send or open it, and the assistant is told. If the draft changed elsewhere in the
 meantime, you choose which version to keep. **Open** goes on in Nimbra's composer with
 your changes. **Send** is there on accounts at the Send level: it shows the message as you
 changed it in Nimbra, which asks you as for any send ([Sending](#sending)). Until your yes
-nothing is saved or sent.
+nothing is saved or sent. **Delete** asks in the same window.
 
 The two views (`src/mcp/mail.html`, `src/mcp/draft.html`) load nothing from the network and
 can do only what the account's level allows. `scripts/assistant-demo.sh` is the same server

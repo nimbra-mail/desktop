@@ -94,6 +94,7 @@ app-assistant-send-cc = Cc
 app-assistant-send-bcc = Bcc
 app-assistant-send-subject = Betreff
 app-assistant-send-files = Dateien
+app-assistant-delete-title = Diesen Entwurf löschen?
 app-assistant-send-unknown = Du hast noch nie an { $people } geschrieben.
 app-assistant-send-in = Wird in { $n } s gesendet
 app-assistant-sending = Wird für { $name } gesendet…

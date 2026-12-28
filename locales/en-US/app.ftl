@@ -99,6 +99,7 @@ app-assistant-send-cc = Cc
 app-assistant-send-bcc = Bcc
 app-assistant-send-subject = Subject
 app-assistant-send-files = Files
+app-assistant-delete-title = Delete this draft?
 # { $people }: the addresses, with commas between them.
 app-assistant-send-unknown = You have never written to { $people }.
 # Counts down to the message going, beside Undo send. { $n } is the seconds left.
