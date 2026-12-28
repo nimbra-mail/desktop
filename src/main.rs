@@ -256,7 +256,8 @@ static ICONS: &[(&str, &[u8])] = icons![
     "mail",
     "mail-dot",
     "mail-open",
-    "user-round-x",
+    "user-x",
+    "user-clock",
     "fold",
     "unfold",
     "bold",
@@ -451,6 +452,9 @@ pub fn fixed_bindings() -> Vec<KeyBinding> {
         // Copies text selected in the reader.
         crate::shortcuts::fixed("secondary-c", input::Copy, Some("Mail")),
         KeyBinding::new("ctrl-c", input::Copy, Some("Mail")),
+        // Windows' and Linux's older key for it (`input::insert_keys`).
+        #[cfg(not(target_os = "macos"))]
+        KeyBinding::new("ctrl-insert", input::Copy, Some("Mail")),
         // Selects all of the email that has the keyboard (Linux's WPE views draw in the app).
         #[cfg(target_os = "linux")]
         KeyBinding::new("ctrl-a", input::SelectAll, Some("NimbraEmail")),
