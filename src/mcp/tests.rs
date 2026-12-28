@@ -1426,10 +1426,17 @@ async fn emails_shown_name_their_senders_themselves_and_a_snooze_leaves_the_inbo
     assert_eq!(shown["groups"][1]["items"].as_array().unwrap().len(), 1);
     assert_eq!(shown["errors"].as_array().unwrap().len(), 3, "{shown}");
     // What has its own row is not archived with the rest, nor what can't be.
-    assert_eq!(
-        shown["rest"],
-        json!([{"account": "work@example.com", "thread_ids": ["t2", "t3"]}])
+    let rest: Vec<_> = shown["rest"].as_array().unwrap().iter().collect();
+    assert_eq!(rest.len(), 2);
+    assert!(rest.iter().all(|r| r["account"] == "work@example.com"));
+    assert!(
+        rest.iter()
+            .any(|r| r["thread_id"] == "t2" && r["from"] == "Sender t2")
     );
+    // Whose mailbox each is from; nobody new, as this isn't a look at the inbox.
+    let boxes = shown["mailboxes"].as_array().unwrap();
+    assert_eq!(boxes.len(), 2);
+    assert_eq!(shown["new_senders"], Value::Null);
     // Nothing found is an answer; nothing of what was named is not.
     let none = json!({"title": "Invoices", "summary": "None before 2024", "groups": []});
     let none = structured(&call(&client, "show_mail", none).await);
@@ -1672,4 +1679,121 @@ async fn an_app_that_shows_the_draft_is_told_not_to_repeat_it() {
         assert_eq!(now["state"], "gone");
     }
     *super::write::TEST_SENDS.lock().unwrap() = None;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn what_the_user_presses_in_a_view_waits_for_their_yes_in_nimbra() {
+    use super::choices::{Choice, TEST_CHOICES, TEST_LEFT};
+    use nimbra_core::listing::Row;
+    let _serial = super::tests_serial().await;
+    let work = Fake::new("work@example.com");
+    let home = Fake::new("home@example.com");
+    for id in ["t1", "t2", "new"] {
+        work.add(Fake::thread(id, &["INBOX", "UNREAD"], 1_000));
+    }
+    home.add(Fake::thread("h1", &["INBOX"], 1_000));
+    *TEST_ACCOUNTS.lock().unwrap() = vec![
+        ("w".into(), work.email.clone(), work.clone() as _),
+        ("h".into(), home.email.clone(), home.clone() as _),
+    ];
+    let mut levels = Access::default();
+    levels.levels.insert("w".into(), Level::Triage);
+    levels.levels.insert("h".into(), Level::Triage);
+    access::set_loaded(allowing(levels, &["Test"]));
+    let waits = Row::from_summary(Fake::thread("new", &["INBOX", "UNREAD"], 1_000));
+    *super::TEST_WAITING.lock().unwrap() = vec![("w".into(), waits)];
+    let (user, mut questions) = tokio::sync::mpsc::unbounded_channel();
+    *TEST_CHOICES.lock().unwrap() = Some(user);
+    let connect = |views: bool| async move {
+        let (server_end, client_end) = tokio::io::duplex(1024 * 1024);
+        tokio::spawn(async move {
+            let server = Tools::new("Test").serve(server_end).await.expect("server");
+            let _ = server.waiting().await;
+        });
+        let mut hello = rmcp::model::ClientConfig::default();
+        if views {
+            hello.capabilities = serde_json::from_value(
+                json!({"extensions": {"io.modelcontextprotocol/ui": {"mimeTypes": ["text/html;profile=mcp-app"]}}}),
+            )
+            .unwrap();
+        }
+        hello.serve(client_end).await.expect("client")
+    };
+    let call = |client: &rmcp::service::RunningService<rmcp::RoleClient, _>,
+                name: &'static str,
+                args: Value| {
+        let peer = client.peer().clone();
+        async move {
+            let args = args.as_object().cloned().unwrap();
+            peer.call_tool(CallToolRequestParams::new(name).with_arguments(args))
+                .await
+                .unwrap()
+        }
+    };
+    let client = connect(true).await;
+    let thread = |account: &str, id: &str| json!({"account": format!("{account}@example.com"), "thread_id": id});
+
+    // Someone new has a place of their own, wherever the assistant put them.
+    let look = json!({
+        "title": "Today", "whole_inbox": true,
+        "groups": [{"items": [thread("work", "t1")]}],
+        "rest": [{"account": "work@example.com", "thread_ids": ["t2", "new"]}],
+    });
+    let shown = structured(&call(&client, "show_mail", look).await);
+    assert_eq!(shown["new_senders"][0]["thread_id"], "new");
+    assert_eq!(shown["rest"].as_array().unwrap().len(), 1);
+    assert_eq!(shown["groups"][0]["items"][0]["unread"], true);
+
+    // One question about two mailboxes; a no changes nothing, a yes archives.
+    let archive =
+        json!({"change": "archive", "threads": [thread("work", "t1"), thread("home", "h1")]});
+    for yes in [false, true] {
+        let asked = structured(&call(&client, "ask_to_change", archive.clone()).await);
+        assert_eq!(asked["state"], "asked");
+        let question = questions.recv().await.expect("a question");
+        assert_eq!(question.choice, Choice::Archive);
+        assert_eq!(question.emails, ["work@example.com", "home@example.com"]);
+        assert!(work.labels_of("t1").contains(&"INBOX".to_string()));
+        if yes {
+            let _ = question.answer.send(Ok(()));
+        } else {
+            drop(question);
+        }
+        let id = json!({"id": asked["id"]});
+        let told = structured(&call(&client, "change_answer", id).await);
+        assert_eq!(told["state"], if yes { "done" } else { "no" });
+        let inbox = work.labels_of("t1").contains(&"INBOX".to_string());
+        assert_eq!(inbox, !yes);
+        let inbox = home.labels_of("h1").contains(&"INBOX".to_string());
+        assert_eq!(inbox, !yes);
+    }
+
+    // Only who waits is accepted or blocked, and only by the user.
+    let accept = |id: &str| json!({"change": "accept", "threads": [thread("work", id)]});
+    let known = call(&client, "ask_to_change", accept("t2")).await;
+    assert_eq!(known.is_error, Some(true));
+    let asked = structured(&call(&client, "ask_to_change", accept("new")).await);
+    assert_eq!(asked["state"], "asked");
+    let question = questions.recv().await.expect("a question");
+    assert_eq!(question.choice, Choice::LetIn);
+    assert_eq!(question.people[0].1, "new@example.com");
+
+    // A letter without a list to ask is not offered, nor asked.
+    let lists = json!({"threads": [thread("work", "t2")]});
+    let lists = structured(&call(&client, "find_lists", lists).await);
+    assert_eq!(lists["threads"], json!([]));
+    let leave = json!({"change": "unsubscribe", "threads": [thread("work", "t2")]});
+    assert_eq!(
+        call(&client, "ask_to_change", leave).await.is_error,
+        Some(true)
+    );
+    assert!(TEST_LEFT.lock().unwrap().is_empty());
+
+    // An assistant without views has none of this.
+    let plain = connect(false).await;
+    let refused = call(&plain, "ask_to_change", archive).await;
+    assert_eq!(refused.is_error, Some(true));
+    assert!(questions.try_recv().is_err());
+    *TEST_CHOICES.lock().unwrap() = None;
+    super::TEST_WAITING.lock().unwrap().clear();
 }

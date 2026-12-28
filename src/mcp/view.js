@@ -7,7 +7,7 @@ let locale = navigator.language || 'en', spoken, zone, W = WORDS.en;
 const speak = () => { W = WORDS[locale.slice(0, 2).toLowerCase()] || WORDS.en; document.documentElement.lang = W === WORDS.en ? 'en' : locale; };
 
 // ----- The assistant's app (MCP Apps: JSON-RPC with the window around this one) -----
-let asked = 0, host = {};
+let asked = 0, host = {}, hostName = '';
 const waiting = new Map();
 const post = message => parent.postMessage({ jsonrpc: '2.0', ...message }, '*');
 const request = (method, params) => new Promise((yes, no) => { const id = ++asked; waiting.set(id, { yes, no }); post({ id, method, params }); });
@@ -97,4 +97,4 @@ let tall = 0;
 speak();
 new ResizeObserver(() => { const height = Math.ceil(document.documentElement.getBoundingClientRect().height); if (height !== tall) { tall = height; notify('ui/notifications/size-changed', { height }); } }).observe(document.body);
 request('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'nimbra', version: '1' }, appCapabilities: { availableDisplayModes: ['inline'] } })
-  .then(hello => { host = hello.hostCapabilities || {}; wear(hello.hostContext); notify('ui/notifications/initialized'); });
+  .then(hello => { host = hello.hostCapabilities || {}; hostName = hello.hostInfo?.name || ''; wear(hello.hostContext); notify('ui/notifications/initialized'); });

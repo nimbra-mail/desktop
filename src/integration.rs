@@ -92,6 +92,8 @@ pub enum Event {
     /// An assistant snoozes threads, or cancels their snooze: the snoozed list is the app's.
     #[cfg_attr(test, allow(dead_code))]
     McpSnooze(Box<crate::mcp::show::SnoozeAsked>),
+    /// The user presses something in the emails shown in the conversation: Nimbra asks first.
+    McpChoice(Box<crate::mcp::choices::ChoiceAsked>),
     /// The user opens a file shown in the conversation: Quick Look has it.
     McpPreview(Box<crate::mcp::PreviewAsked>),
     /// An assistant connected, or its connection ended.

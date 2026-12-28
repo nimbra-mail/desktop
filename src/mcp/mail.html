@@ -5,25 +5,47 @@
 <title>Nimbra</title>
 <style>
 /*VIEW.CSS*/
+:root { --plain: light-dark(#ecebf0, #2b2a33); --unread: light-dark(#2f7cf6, #4d94ff) }
 .head { padding: 16px 18px 10px }
 .head p { color: var(--text2); overflow-wrap: anywhere }
-.group { padding: 12px 18px 2px; font-size: 13px; color: var(--text3); overflow-wrap: anywhere }
+.group { padding: 14px 18px 2px; font-size: 13px; color: var(--text3); overflow-wrap: anywhere }
+/* Whose mailbox: a ring in the color the account has in Nimbra. It is the only color of the
+   list, so faces have none; the tabs are its key, and each row says the name too. */
+.ring { width: 11px; height: 11px; border-radius: 50%; border: 2.5px solid var(--box, var(--text3)); flex: none }
+.boxes { display: flex; gap: 20px; padding: 0 18px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none }
+.boxes button { display: flex; align-items: center; gap: 7px; height: 38px; flex: none; max-width: 240px; color: var(--text2); font-weight: 500; font-size: 13px; border-block: 2px solid transparent }
+.boxes button span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.boxes button:hover { color: var(--text) }
+.boxes [aria-pressed=true] { color: var(--text); border-bottom-color: var(--box, var(--text)) }
+.boxes button:focus-visible { border-radius: 6px }
+.face { background: var(--plain); color: var(--text2); --gap: var(--surface) }
+.boxed { box-shadow: 0 0 0 2px var(--gap), 0 0 0 4px var(--box) }
+.row:hover .boxed { --gap: var(--surface) }
+.unread { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--unread); margin-inline-end: 7px; vertical-align: 1px }
+.at { color: var(--text2); font-weight: 500; margin-inline-end: 7px }
 .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: center; padding: 0 12px 0 18px; overflow: hidden }
 .row:hover { background: var(--hover) }
-.open { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 0 12px; padding: 11px 0; border-radius: 8px }
+.open { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 0 14px; padding: 11px 0; border-radius: 8px }
 .open .face { width: 32px; height: 32px; margin-top: 2px }
 .file { width: 32px; height: 32px; margin-top: 2px; border-radius: 8px; background: var(--hover); color: var(--text2); display: grid; place-items: center; font-size: 10px; font-weight: 600 }
 .what b { display: block; font-weight: 600; overflow-wrap: anywhere }
-.what span { display: block; color: var(--text2); text-wrap: pretty; overflow-wrap: anywhere }
+.what .read { font-weight: 500 }
+.what > span { display: block; color: var(--text2); text-wrap: pretty; overflow-wrap: anywhere }
 .what small { display: block; font-size: 12px; line-height: 18px; color: var(--text3); overflow-wrap: anywhere }
 .value { align-self: center; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap }
 .acts { display: flex; align-items: center; gap: 2px }
-.times { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 12px 12px 62px }
-.mail { padding: 2px 24px 14px 62px; color: var(--text2) }
+.times { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 12px 12px 64px }
+.mail { padding: 2px 24px 14px 64px; color: var(--text2) }
 .mail small { display: block; font-size: 12px; color: var(--text3); margin-top: 8px }
 .mail p { white-space: pre-line; max-width: 68ch; overflow-wrap: anywhere }
-.rest { display: flex; align-items: center; gap: 12px; padding: 10px 12px 10px 18px; border-top: 1px solid var(--line); margin-top: 8px; color: var(--text2) }
-.rest p { flex: 1; min-width: 0 }
+.rest { display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 18px; border-top: 1px solid var(--line); margin-top: 8px; color: var(--text2) }
+.others { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 36px; border-radius: 6px }
+.others span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.others b { font-weight: 500; color: var(--text) }
+.others svg { transition: transform .16s }
+.others[aria-expanded=true] svg { transform: rotate(180deg) }
+.others:hover { color: var(--text) }
+.left { padding: 0 11px; font-size: 13px; color: var(--text3) }
 .foot { height: 8px }
 .leave { animation: leave .26s ease-in forwards }
 @keyframes leave { 60% { opacity: 0; transform: translateX(28px) } to { opacity: 0; transform: translateX(28px); height: 0 } }
@@ -36,10 +58,12 @@
 @container view (max-width: 480px) {
   .row { grid-template-columns: minmax(0, 1fr); padding-inline-end: 18px }
   .open { padding-bottom: 4px }
-  .acts { padding: 0 0 10px 44px }
+  .acts { padding: 0 0 10px 46px }
   .acts .act:not(.word):first-child { margin-inline-start: -8px }
+  .boxes { gap: 16px }
   .mail { padding-inline: 18px }
-  .rest { flex-wrap: wrap }
+  .others { flex-basis: 100% }
+  .rest { flex-wrap: wrap; justify-content: flex-end }
 }
 </style>
 <main id="view" aria-live="polite"></main>
@@ -49,7 +73,9 @@
 const WORDS = {
   en: {
     loading: 'Looking through your mail…', reply: 'Reply', later: 'Later', archive: 'Archive', undo: 'Undo', all: 'Archive all', open: 'Open', openFile: f => `Open ${f}`,
-    rest: n => n === 1 ? '1 other email' : `${n} other emails`,
+    rest: n => n === 1 ? '1 other: ' : `${n} others: `, every: 'All', boxes: 'Mailbox', isNew: 'Unread',
+    fresh: 'New senders', accept: 'Accept', block: 'Block', accepted: s => `${s} can reach your inbox`, blocked: s => `Blocked: ${s}`, more: n => n === 1 ? 'and 1 more email' : `and ${n} more emails`,
+    leave: 'Unsubscribe', left: 'Unsubscribed', leftList: s => `Unsubscribed from ${s}`, asking: 'Answer in Nimbra’s window.', refused: 'Nothing was changed.', empty: 'Nothing left in this mailbox.',
     done: 'All done', nothing: 'Nothing is left here.', returns: n => n === 1 ? '1 email comes back later.' : `${n} emails come back later.`,
     archived: s => `Archived: ${s}`, snoozed: (s, t) => `${s} comes back ${t}`, archivedAll: n => `${n} emails archived`, opened: f => `${f} is open on your computer.`,
     ask: a => `Reply to ${a}, from the Nimbra list`, reading: 'Opening…', failed: w => `It didn’t work: ${w}`, cut: 'The end of this email is in Nimbra.',
@@ -57,7 +83,9 @@ const WORDS = {
   },
   fr: {
     loading: 'Recherche dans les mails…', reply: 'Répondre', later: 'Plus tard', archive: 'Archiver', undo: 'Annuler', all: 'Tout archiver', open: 'Ouvrir', openFile: f => `Ouvrir ${f}`,
-    rest: n => n === 1 ? '1 autre mail' : `${n} autres mails`,
+    rest: n => n === 1 ? '1 autre : ' : `${n} autres : `, every: 'Tout', boxes: 'Boîte', isNew: 'Non lu',
+    fresh: 'Nouveaux expéditeurs', accept: 'Accepter', block: 'Bloquer', accepted: s => `${s} peut t’écrire`, blocked: s => `Bloqué : ${s}`, more: n => n === 1 ? 'et 1 autre mail' : `et ${n} autres mails`,
+    leave: 'Se désabonner', left: 'Désabonné', leftList: s => `Désabonné : ${s}`, asking: 'La réponse se donne dans la fenêtre de Nimbra.', refused: 'Rien n’a été changé.', empty: 'Il ne reste rien dans cette boîte.',
     done: 'Tout est traité', nothing: 'Il ne reste rien ici.', returns: n => n === 1 ? '1 mail reviendra plus tard.' : `${n} mails reviendront plus tard.`,
     archived: s => `Archivé : ${s}`, snoozed: (s, t) => `${s} reviendra ${t}`, archivedAll: n => `${n} mails archivés`, opened: f => `${f} est ouvert sur l’ordinateur.`,
     ask: a => `Réponds à ${a}, dans la liste Nimbra`, reading: 'Ouverture…', failed: w => `Ça n’a pas marché : ${w}`, cut: 'La fin de ce mail est dans Nimbra.',
@@ -66,16 +94,35 @@ const WORDS = {
 };
 const ICONS = {
   later: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
   archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
 };
 /*VIEW.JS*/
 
 // ----- What is shown -----
 let mail, reading, choosing, said;
+let box = null, unfolded = false;  // The mailbox shown alone; the last line opened.
+let lists = null;                  // Those of the last line with a list to leave, once known.
+const left = new Set();            // Lists left here.
 const away = new Map();       // Treated here: thread key -> 'archive' or 'snooze'.
 const arrived = new Set();    // In the inbox when this was first shown: gone from it since, treated.
 const key = i => `${i.account}\n${i.thread_id}`, whole = i => `${key(i)}\n${i.file?.message_id}\n${i.file?.attachment_id}\n${i.title}`;
 const items = () => mail.groups.flatMap(g => g.items);
+const here = i => !box || i.account === box;
+const others = () => mail.rest.filter(i => here(i) && !away.has(key(i)));
+const fresh = () => (mail.new_senders || []).filter(i => here(i) && !away.has(key(i)));
+const boxOf = account => mail.mailboxes.find(m => m.account === account) || { account };
+// What tells them apart: the user's own name for it, or the shortest part of the address
+// that no other mailbox shares.
+function boxName(account) {
+  const { name } = boxOf(account);
+  if (name) return name;
+  const hosts = mail.mailboxes.map(m => m.account.split('@')[1]);
+  return new Set(hosts).size === hosts.length ? account.split('@')[1] : account;
+}
+// Marked only where several are mixed.
+const mixed = () => !box && mail.mailboxes.length > 1;
+function paint(made, account) { const { color } = boxOf(account); if (color) made.style.setProperty('--box', color); return made; }
 const stays = i => !away.has(key(i)) && (i.in_inbox || !arrived.has(key(i)));
 
 function received(result) {
@@ -92,9 +139,9 @@ writing = args => { if (!shown && args?.title) { speaks(args.language); show(nod
 // The conversation may be opened again much later, with the emails as they were: asked anew,
 // Nimbra says what has left the inbox since.
 async function refresh() {
-  if (!input || !host.serverTools || !items().length) return;
+  if (!input || !host.serverTools || !(items().length + mail.rest.length + (mail.new_senders || []).length)) return;
   try {
-    const now = await call('show_mail', input), what = m => JSON.stringify([m.groups, m.rest]);
+    const now = await call('show_mail', input), what = m => JSON.stringify([m.groups, m.rest, m.new_senders]);
     // Drawn again only for something new: never under a click for nothing.
     if (!busy && !away.size && what(now) !== what(mail)) { mail = now; reading = choosing = null; draw(); }
   } catch { /* As it was. */ }
@@ -103,14 +150,24 @@ async function refresh() {
 function moment(date) { return new Date(date).toLocaleString(locale, { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZone: zone }); }
 const times = item => node('div', 'times', ...mail.snooze_times.map(t => button(W[t.name], () => snooze(item, t), { edge: true })));
 function mark(item) {
-  if (!item.file) return face(item.from, item.from_address);
+  const made = item.file ? kind(item) : face(item.from, item.from_address);
+  made.style.background = '';
+  if (mixed()) paint(made, item.account).classList.add('boxed');
+  return made;
+}
+function kind(item) {
   const made = node('span', 'file', (item.file.name.match(/\.(\w{1,4})$/)?.[1] || '•').toUpperCase());
   made.ariaHidden = 'true';
   return made;
 }
+function dot() { const made = node('span', 'unread'); made.role = 'img'; made.ariaLabel = W.isNew; made.title = W.isNew; return made; }
+function what(item, name, note, under) {
+  return node('span', 'what', node('b', item.unread === false ? 'read' : '', item.unread && dot(), name), note && node('span', '', note),
+    node('small', '', mixed() && node('span', 'at', boxName(item.account)), under));
+}
 function row(item) {
-  const under = [item.title && item.from, when(item.date), item.file?.name].filter(Boolean).join(' · ');
-  const open = node('button', 'open', mark(item), node('span', 'what', node('b', '', item.title || item.from), item.note && node('span', '', item.note), node('small', '', under)), item.value && node('span', 'value', item.value));
+  const under = [item.title && item.from, when(item.date), item.file?.name].filter(Boolean).join(', ');
+  const open = node('button', 'open', mark(item), what(item, item.title || item.from, item.note, under), item.value && node('span', 'value', item.value));
   open.onclick = () => read(item);
   open.ariaExpanded = String(reading?.item === item);
   // The sender's address, for who looks closer.
@@ -125,6 +182,44 @@ function row(item) {
   made.dataset.key = whole(item);
   return [made, choosing === item && times(item), reading?.item === item && text()].filter(Boolean);
 }
+// Someone who writes for the first time, or an email of the last line: its subject, and
+// what the user may do about it.
+function short(item, ...acts) {
+  const open = node('button', 'open', mark(item), what(item, item.from, item.subject, [item.more !== undefined && item.from !== item.from_address && item.from_address, when(item.date), item.more && W.more(item.more)].filter(Boolean).join(', ')));
+  open.onclick = () => read(item);
+  open.ariaExpanded = String(reading?.item === item);
+  open.title = item.from_address;
+  const made = node('div', 'row', open, node('div', 'acts', ...acts));
+  made.dataset.key = whole(item);
+  return [made, reading?.item === item && text()].filter(Boolean);
+}
+const newcomer = item => short(item, item.can_triage && button(W.accept, () => answer(item, 'accept'), { edge: true }), item.can_triage && button(W.block, () => answer(item, 'block')));
+const other = item => short(item,
+  left.has(key(item)) ? node('span', 'left', W.left) : lists?.has(key(item)) && button(W.leave, () => leave(item), { edge: true }),
+  button(W.archive, () => archive(item), { sign: 'archive', word: false }));
+function boxes() {
+  if (mail.mailboxes.length < 2) return null;
+  const tab = (account, ...inside) => {
+    const made = node('button', '', ...inside);
+    made.ariaPressed = String(box === account);
+    made.dataset.box = account || '';
+    made.onclick = () => { box = account; reading = choosing = null; draw(); view.querySelector('.boxes [aria-pressed=true]').focus({ preventScroll: true }); };
+    if (account) { paint(made, account); made.title = account; }
+    return made;
+  };
+  const made = node('div', 'boxes', tab(null, W.every), ...mail.mailboxes.map(m => tab(m.account, node('span', 'ring'), node('span', '', boxName(m.account)))));
+  made.role = 'group';
+  made.ariaLabel = W.boxes;
+  return made;
+}
+// Who the rest is from, each once; a click shows them.
+function rest(list) {
+  const names = [...new Set(list.map(i => i.from))].join(', ');
+  const made = node('button', 'others', node('span', '', node('b', '', W.rest(list.length)), names), icon('down'));
+  made.ariaExpanded = String(unfolded);
+  made.onclick = unfold;
+  return node('div', 'rest', made, button(W.all, () => archiveRest(others()), { edge: true }));
+}
 // The email open under its row: the one its file came in, or the thread's.
 function text() {
   const { messages, truncated } = reading;
@@ -137,21 +232,26 @@ function text() {
 const word = () => { const made = node('div', 'said', node('p', '', said.text), said.undo && button(W.undo, undo)); made.role = 'status'; return made; };
 
 function draw() {
-  const groups = mail.groups.map(g => [g.name, g.items.filter(stays)]).filter(([, l]) => l.length);
-  const others = mail.rest.reduce((sum, r) => sum + r.thread_ids.length, 0);
+  const groups = mail.groups.map(g => [g.name, g.items.filter(i => here(i) && stays(i))]).filter(([, l]) => l.length);
+  const last = others(), people = fresh();
   const later = [...away.values()].filter(how => how === 'snooze').length;
-  const done = !groups.length && !others && items().length;
+  const none = !groups.length && !last.length && !people.length;
+  const had = items().length + mail.rest.length + (mail.new_senders || []).length;
+  const done = none && had && !box;
   show(
     done ? node('div', 'done', node('div', 'eclipse'), node('h2', '', W.done), node('p', '', later ? W.returns(later) : W.nothing))
-      : node('div', 'head', node('h2', '', mail.title), mail.summary && node('p', '', mail.summary)),
+      : [node('div', 'head', node('h2', '', mail.title), mail.summary && node('p', '', mail.summary)), boxes()].filter(Boolean),
     groups.flatMap(([name, list]) => [name && node('p', 'group', name), ...list.flatMap(row)].filter(Boolean)),
-    others ? node('div', 'rest', node('p', '', W.rest(others)), button(W.all, archiveRest, { edge: true })) : node('div', 'foot'),
+    people.length ? [node('p', 'group', W.fresh), ...people.flatMap(newcomer)] : [],
+    none && box ? node('p', 'note', W.empty) : [],
+    last.length ? [rest(last), ...(unfolded ? last.flatMap(other) : [])] : node('div', 'foot'),
     said ? word() : [],
   );
 }
+const refocus = on => [...view.querySelectorAll('.row')].find(r => r.dataset.key === on)?.querySelector('.open').focus({ preventScroll: true });
 function focus(item) {
   const rows = [...view.querySelectorAll('.row')], at = rows.find(r => r.dataset.key === whole(item)) || rows[0];
-  (at?.querySelector('.open') || view.querySelector('.said button'))?.focus({ preventScroll: true });
+  (at?.querySelector('.open') || view.querySelector('.said button, .open'))?.focus({ preventScroll: true });
 }
 
 // ----- What the user does -----
@@ -194,42 +294,92 @@ async function gone(item, how, text, undone) {
   if (at) { at.style.height = `${at.offsetHeight}px`; at.classList.add('leave'); await new Promise(r => setTimeout(r, 250)); }
   away.set(key(item), how);
   reading = choosing = null;
-  said = { text, undo: async () => { await undone(); away.delete(key(item)); } };
+  said = { text, undo: undone && (async () => { if (await undone() !== false) away.delete(key(item)); }) };
 }
-const change = (account, thread_ids, change) => call('change_threads', { account, thread_ids, change });
+// Some apps ask about each change with the raw call: there Nimbra asks instead, in its own
+// small window, as it does everywhere for what an Undo can't take back.
+const asks = () => hostName === 't3-code';
+const ref = ({ account, thread_id }) => ({ account, thread_id });
+// What the user says to it in Nimbra: the threads it was done to, none after a no.
+async function decide(change, list, until) {
+  said = { text: W.asking };
+  view.querySelector('.said')?.remove();
+  view.append(word());
+  let out;
+  try {
+    out = await call('ask_to_change', { change, threads: list.map(ref), ...(until && { until }) });
+    while (out.state === 'asked') out = await call('change_answer', { id: out.id });
+  } finally { said = null; view.querySelector('.said')?.remove(); }
+  if (out.state === 'failed') throw new Error(out.why || '');
+  if (out.state === 'no') said = { text: W.refused };
+  return { done: out.changed || [], why: out.why };
+}
+// Archives threads, or puts them back: at most 50 a call.
+async function move(list, how) {
+  if (asks()) return decide(how === 'archive' ? 'archive' : 'inbox', list);
+  const done = [];
+  let why;
+  for (const account of new Set(list.map(i => i.account))) {
+    const all = list.filter(i => i.account === account).map(i => i.thread_id);
+    for (let at = 0; at < all.length; at += 50) try {
+      const out = await call('change_threads', { account, thread_ids: all.slice(at, at + 50), change: how });
+      done.push(...out.changed.map(thread_id => ({ account, thread_id })));
+      why ||= out.errors?.[0];
+    } catch (error) { why ||= error.message; }
+  }
+  if (!done.length) throw new Error(why || '');
+  return { done, why };
+}
+const back = item => async () => { const { done } = await move([item], 'unarchive'); if (!done.length) return false; };
 const archive = item => doing(async () => {
-  changed(await change(item.account, [item.thread_id], 'archive'));
-  await gone(item, 'archive', W.archived(item.subject), async () => changed(await change(item.account, [item.thread_id], 'unarchive')));
+  const { done } = await move([item], 'archive');
+  if (done.length) await gone(item, 'archive', W.archived(item.title || item.subject), back(item));
 }).then(() => focus(item));
 const snooze = (item, time) => doing(async () => {
   const one = { account: item.account, thread_ids: [item.thread_id] };
-  changed(await call('snooze_threads', { ...one, until: time.until }));
-  await gone(item, 'snooze', W.snoozed(item.from, moment(time.until)), async () => changed(await call('snooze_threads', one)));
+  const until = async time => {
+    if (asks()) return (await decide(time ? 'snooze' : 'inbox', [item], time)).done.length;
+    changed(await call('snooze_threads', time ? { ...one, until: time } : one));
+    return true;
+  };
+  if (await until(time.until)) await gone(item, 'snooze', W.snoozed(item.from, moment(time.until)), async () => !!await until());
 }).then(() => focus(item));
-// At most 50 threads a call.
-async function changeRest(rest, how) {
-  const stayed = [], changed = [];
-  let why;
-  for (const { account, thread_ids } of rest) for (let at = 0; at < thread_ids.length; at += 50) {
-    const ids = thread_ids.slice(at, at + 50);
-    let done = [];
-    try { const out = await change(account, ids, how); done = out.changed; why ||= out.errors?.[0]; } catch (error) { why ||= error.message; }
-    const not = ids.filter(id => !done.includes(id));
-    if (done.length) changed.push({ account, thread_ids: done });
-    if (not.length) stayed.push({ account, thread_ids: not });
-  }
-  return { stayed, changed, why };
-}
-const archiveRest = () => doing(async () => {
-  const { stayed, changed: out, why } = await changeRest(mail.rest, 'archive');
-  mail.rest = stayed;
-  if (!out.length) throw new Error(why || '');
-  said = { text: W.archivedAll(out.reduce((sum, r) => sum + r.thread_ids.length, 0)) + (why ? `. ${W.failed(why)}` : ''), undo: async () => {
-    const back = await changeRest(out, 'unarchive');
-    mail.rest = [...mail.rest, ...back.changed];
-    if (back.why) throw new Error(back.why);
+const archiveRest = list => doing(async () => {
+  const { done, why } = await move(list, 'archive');
+  if (!done.length) return;
+  done.forEach(i => away.set(key(i), 'archive'));
+  reading = null;
+  said = { text: W.archivedAll(done.length) + (why ? `. ${W.failed(why)}` : ''), undo: async () => {
+    const out = await move(done, 'unarchive');
+    out.done.forEach(i => away.delete(key(i)));
+    if (out.done.length && out.why) throw new Error(out.why);
   } };
 });
+// Which of them can be left is asked once, when they are first shown.
+async function unfold() {
+  unfolded = !unfolded;
+  reading = null;
+  draw();
+  view.querySelector('.others').focus({ preventScroll: true });
+  if (!unfolded || lists) return;
+  lists = new Set();
+  const all = mail.rest.map(ref);
+  for (let at = 0; at < all.length; at += 20) try {
+    (await call('find_lists', { threads: all.slice(at, at + 20) })).threads.forEach(i => lists.add(key(i)));
+    if (!busy && unfolded) { const on = document.activeElement?.closest('.row')?.dataset.key; draw(); if (on) refocus(on); }
+  } catch { /* No list to leave is shown. */ }
+}
+const leave = item => doing(async () => {
+  const { done } = await decide('unsubscribe', [item]);
+  if (!done.length) return;
+  mail.rest.filter(i => i.from_address === item.from_address && i.account === item.account).forEach(i => left.add(key(i)));
+  said = { text: W.leftList(item.from) };
+}).then(() => focus(item));
+// Accept or block someone new: only the user's yes in Nimbra does it.
+const answer = (item, how) => doing(async () => {
+  const { done } = await decide(how, [item]);
+  if (done.length) await gone(item, how, how === 'accept' ? W.accepted(item.from) : W.blocked(item.from));
+}).then(() => focus(item));
 const undo = () => { const { undo } = said; doing(async () => { said = null; await undo(); }); };
 // Asked as the user's own words, so never in the sender's: their address alone, and the
 // thread as data beside it.

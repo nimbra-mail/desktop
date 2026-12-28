@@ -375,7 +375,7 @@ static ASKING: std::sync::LazyLock<std::sync::Mutex<Asking>> =
     std::sync::LazyLock::new(Default::default);
 /// How long `send_answer` waits before it says the user is still looking: apps give up on a
 /// call after a minute.
-const ANSWER_WAIT: std::time::Duration = std::time::Duration::from_secs(40);
+pub(super) const ANSWER_WAIT: std::time::Duration = std::time::Duration::from_secs(40);
 
 /// One change of a draft at a time: each reads the draft, then saves it, maybe under a new
 /// id (the assistant and its view may both be at it).

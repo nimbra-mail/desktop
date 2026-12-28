@@ -14,6 +14,7 @@
 //! for the server.
 
 pub mod access;
+pub mod choices;
 pub mod connect;
 #[cfg(test)]
 mod demo;
@@ -62,6 +63,10 @@ pub struct Linked {
     /// The drafts of this account the user has set to go out later. They go as the user
     /// left them, with nobody asked again: assistants keep their hands off them.
     pub scheduled: Vec<String>,
+    /// The colour it is told apart by in lists (`Nimbra::account_color`).
+    pub color: Option<String>,
+    /// The mail that waits in its Screener.
+    pub waiting: Vec<nimbra_core::listing::Row>,
     /// Its kept mail, whose files `search_files` lists; none before it is open.
     pub kept: Option<Arc<nimbra_core::mailstore::MailStore>>,
 }
@@ -241,6 +246,23 @@ pub static TEST_KEPT: Mutex<Option<HashMap<String, Arc<nimbra_core::mailstore::M
 #[cfg(test)]
 pub static TEST_SCHEDULED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
+/// Tests' mail that waits in the Screener, by account id.
+#[cfg(test)]
+pub static TEST_WAITING: Mutex<Vec<(String, nimbra_core::listing::Row)>> = Mutex::new(Vec::new());
+
+/// Tests' accounts the user named and gave a colour: (id, name, colour).
+#[cfg(test)]
+pub static TEST_LOOKS: Mutex<Vec<(&str, &str, &str)>> = Mutex::new(Vec::new());
+
+#[cfg(test)]
+fn test_look(id: &str) -> (String, Option<String>) {
+    let looks = TEST_LOOKS.lock().unwrap_or_else(PoisonError::into_inner);
+    let look = looks.iter().find(|(account, _, _)| *account == id);
+    look.map_or_else(Default::default, |(_, name, color)| {
+        (name.to_string(), Some(color.to_string()))
+    })
+}
+
 /// The end-to-end tests share the accounts and levels: one at a time.
 #[cfg(test)]
 pub async fn tests_serial() -> tokio::sync::MutexGuard<'static, ()> {
@@ -259,14 +281,26 @@ pub async fn accounts() -> Result<Vec<Linked>, String> {
             email: email.clone(),
             kind: "imap",
             client: client.clone(),
-            account: serde_json::from_value(serde_json::json!({"id": id, "email": email}))
-                .expect("an account"),
+            account: serde_json::from_value(serde_json::json!({
+                "id": id,
+                "email": email,
+                "nickname": test_look(id).0,
+            }))
+            .expect("an account"),
             settings: Arc::new(Settings::default()),
             protection: Protection::default(),
             scheduled: TEST_SCHEDULED
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .clone(),
+            color: test_look(id).1,
+            waiting: TEST_WAITING
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .iter()
+                .filter(|(account, _)| account == id)
+                .map(|(_, row)| row.clone())
+                .collect(),
             kept: TEST_KEPT
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
@@ -530,6 +564,8 @@ pub fn linked(
     protection: impl Fn(&str) -> Protection,
     scheduled: impl Fn(&str) -> Vec<String>,
     kept: impl Fn(&str) -> Option<Arc<nimbra_core::mailstore::MailStore>>,
+    color: impl Fn(&str) -> Option<String>,
+    waiting: impl Fn(&str) -> Vec<nimbra_core::listing::Row>,
 ) -> Vec<Linked> {
     use nimbra_core::accounts::Kind;
     let shared = Arc::new(settings.clone());
@@ -551,6 +587,8 @@ pub fn linked(
                 settings: shared.clone(),
                 protection: protection(&account.id),
                 scheduled: scheduled(&account.id),
+                color: color(&account.id),
+                waiting: waiting(&account.id),
                 kept: kept(&account.id),
             })
         })

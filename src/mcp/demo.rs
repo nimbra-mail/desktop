@@ -38,6 +38,10 @@ impl mail::Provider for Told {
                 body.split("\n\n").map(str::to_string).collect::<Vec<_>>(),
             );
         }
+        if let Some(message) = messages.last_mut().filter(|_| LISTS.contains(&id)) {
+            message.unsubscribe = Some(format!("https://listes.{id}.example/partir"));
+            message.one_click = true;
+        }
         Ok(messages)
     }
     /// With what it quotes on its own, as a real server's drafts come.
@@ -121,6 +125,16 @@ type Letter = (
     &'static str,
 );
 
+/// The letters from a list that takes the user off when it is asked (nothing is asked here:
+/// `choices::TEST_LEFT`).
+const LISTS: &[&str] = &["jardin", "librairie", "velo", "salon"];
+
+/// Those the user has read.
+const READ: &[&str] = &["aubert", "mutuelle", "velo", "salon"];
+
+/// Those from people who write for the first time.
+const NEW: &[&str] = &["hugo", "ines"];
+
 const HOME: &[Letter] = &[
     (
         "lea",
@@ -171,6 +185,14 @@ const HOME: &[Letter] = &[
         "Dix romans choisis par nos libraires, à lire au chaud.",
     ),
     (
+        "hugo",
+        "Hugo Petit",
+        "hugo.petit@lycee-berlioz.example",
+        "Stage de seconde en juin",
+        6,
+        "Bonjour,\n\nJe suis en seconde et je cherche un stage de deux semaines en juin. Votre métier m’intéresse beaucoup.\n\nPourrais-je vous appeler ?\n\nHugo Petit",
+    ),
+    (
         "velo",
         "Vélo Partagé",
         "news@velo-partage.example",
@@ -188,6 +210,14 @@ const WORK: &[Letter] = &[
         "Contrat Solène, article 4",
         18,
         "Salut,\n\nLe client a relu le contrat. Tout lui va, sauf l’article 4 : il voudrait payer à 45 jours au lieu de 30.\n\nÇa te convient, ou je tiens sur 30 ?\n\nKarim",
+    ),
+    (
+        "ines",
+        "Inès Caron",
+        "ines@caron-conseil.example",
+        "Doublez vos ventes en 30 jours",
+        7,
+        "Bonjour,\n\nJ’aide les studios comme le vôtre à doubler leurs ventes. Quinze minutes cette semaine ?\n\nInès Caron",
     ),
     (
         "outil",
@@ -363,12 +393,29 @@ fn mailbox(email: &str, letters: &[Letter], kept: &[Kept]) -> Arc<mail::Client> 
     let inner = Fake::new(email);
     let now = access::now_ms();
     for (id, sender, address, subject, hours, body) in letters {
-        let mut row = Fake::thread(id, &["INBOX", "UNREAD"], now - hours * 3_600_000);
+        let labels: &[&str] = if READ.contains(id) {
+            &["INBOX"]
+        } else {
+            &["INBOX", "UNREAD"]
+        };
+        let mut row = Fake::thread(id, labels, now - hours * 3_600_000);
         row.sender = sender.to_string();
         row.sender_address = address.to_string();
         row.senders = vec![address.to_string()];
         row.subject = subject.to_string();
         row.snippet = body.replace("\n\n", " ");
+        if NEW.contains(id) {
+            let account = if std::ptr::eq(letters, HOME) {
+                "home"
+            } else {
+                "work"
+            };
+            let waits = nimbra_core::listing::Row::from_summary(row.clone());
+            super::TEST_WAITING
+                .lock()
+                .unwrap()
+                .push((account.into(), waits));
+        }
         inner.add(row);
     }
     for (id, sender, address, subject, day, body, file) in kept {
@@ -480,6 +527,59 @@ fn open_in_sample(message: &serde_json::Value) {
         .ok();
 }
 
+/// Asks about mail with Nimbra's own window, as `answer_sends`. A yes to someone new, or a
+/// no, takes them out of those who wait.
+#[cfg(unix)]
+async fn answer_choice(asked: super::choices::ChoiceAsked) {
+    use super::choices::Choice;
+    let (choice, until, site) = match &asked.choice {
+        Choice::Archive => ("archive", None, ""),
+        Choice::Inbox => ("inbox", None, ""),
+        Choice::Snooze(until) => ("snooze", Some(*until), ""),
+        Choice::Unsubscribe(site) => ("unsubscribe", None, site.as_str()),
+        Choice::LetIn => ("accept", None, ""),
+        Choice::Block => ("block", None, ""),
+    };
+    let (names, people): (Vec<_>, Vec<_>) = asked.people.iter().cloned().unzip();
+    let shown = serde_json::json!({
+        "stage": "choice",
+        "choice": choice,
+        "until": until,
+        "site": site,
+        "names": names,
+        "people": people,
+        "emails": asked.emails,
+    });
+    let yes = match std::env::var("NIMBRA_ASSISTANT_DEMO_ANSWER") {
+        Ok(answer) => {
+            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+            answer == "yes"
+        }
+        Err(_) => {
+            let said = tokio::task::spawn_blocking(move || answer_of(&shown)).await;
+            said.ok().flatten().as_deref() == Some("send")
+        }
+    };
+    if !yes {
+        return; // The answer dropped: the user said no.
+    }
+    if matches!(asked.choice, Choice::LetIn | Choice::Block) {
+        let gone = &asked.people[0].1;
+        let mut waiting = super::TEST_WAITING.lock().unwrap();
+        for (_, row) in waiting.iter().filter(|(_, r)| r.sender_address == *gone) {
+            if asked.choice == Choice::Block {
+                let account = TEST_ACCOUNTS.lock().unwrap();
+                let client = account.iter().find(|(id, _, _)| *id == asked.account);
+                if let (Some((_, _, client)), Some(id)) = (client, &row.id) {
+                    let _ = client.change(id, mail::Change::Archive);
+                }
+            }
+        }
+        waiting.retain(|(_, row)| row.sender_address != *gone);
+    }
+    let _ = asked.answer.send(Ok(()));
+}
+
 /// Asks with Nimbra's own window (`app::send_window`), run alone (`NIMBRA_DEMO_APP`, which
 /// scripts/assistant-demo.sh builds; a Mac's), or answers what `NIMBRA_ASSISTANT_DEMO_ANSWER`
 /// says ("yes", or anything else for no). A yes only takes the draft away.
@@ -492,6 +592,10 @@ async fn answer_sends() {
             crate::integration::Event::McpOpenDraft(asked) => {
                 open_in_sample(&message(&asked.draft));
                 let _ = asked.answer.send(Ok(()));
+                continue;
+            }
+            crate::integration::Event::McpChoice(asked) => {
+                tokio::spawn(answer_choice(*asked));
                 continue;
             }
             crate::integration::Event::McpPreview(asked) => {
@@ -575,6 +679,8 @@ async fn assistant_demo() {
             mailbox("camille@studio.example", WORK, &[]),
         ),
     ];
+    *super::TEST_LOOKS.lock().unwrap() =
+        vec![("home", "Perso", "#4a86e8"), ("work", "Studio", "#ffad47")];
     let mut levels = Access::default();
     levels.levels.insert("home".into(), Level::Send);
     levels.levels.insert("work".into(), Level::Drafts);

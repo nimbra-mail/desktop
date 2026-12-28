@@ -53,7 +53,8 @@ impl Tools {
                 + Self::notes_router()
                 + Self::filters_router()
                 + Self::files_router()
-                + Self::show_router(),
+                + Self::show_router()
+                + Self::choices_router(),
         }
     }
 
@@ -160,6 +161,9 @@ fn named_level(tool: &str) -> Option<Level> {
         | "set_sender_category"
         | "set_note"
         | "snooze_threads"
+        | "ask_to_change"
+        | "change_answer"
+        | "find_lists"
         | "create_filter"
         | "delete_filter" => Level::Triage,
         "create_draft" | "read_draft" | "update_draft" | "delete_draft" | "open_draft"
@@ -1035,6 +1039,8 @@ mod tests {
             settings: Default::default(),
             protection: Default::default(),
             scheduled: Vec::new(),
+            color: None,
+            waiting: Vec::new(),
             kept: None,
         }
     }
@@ -1113,7 +1119,8 @@ mod tests {
             + Tools::write_router()
             + Tools::notes_router()
             + Tools::filters_router()
-            + Tools::show_router();
+            + Tools::show_router()
+            + Tools::choices_router();
         let unnamed: Vec<String> = tools
             .list_all()
             .into_iter()

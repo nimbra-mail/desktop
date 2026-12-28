@@ -651,6 +651,8 @@ impl Nimbra {
                     |id| self.new_protection(id),
                     |id| self.leaving_later(id),
                     |id| self.db_of(id),
+                    |id| self.account_color(id).map(String::from),
+                    |id| self.waiting_from(id).to_vec(),
                 );
                 let _ = answer.send(linked);
             }
@@ -687,6 +689,7 @@ impl Nimbra {
                 cx.activate(true);
             }
             Event::McpFilter(asked) => self.ask_about_filter_for_assistant(*asked, cx),
+            Event::McpChoice(asked) => self.ask_about_mail_for_assistant(*asked, cx),
             Event::McpSnooze(asked) => self.snooze_for_assistant(*asked, cx),
             Event::McpConnected { client, on } => {
                 if on {
@@ -2336,6 +2339,39 @@ mod window_tests {
         crate::app::app_tests::wait(cx, crate::mcp::SEND_WAIT);
         crate::app::app_tests::wait(cx, std::time::Duration::from_secs(1));
         assert!(third.try_recv().is_err());
+    }
+
+    /// What the user presses in the emails shown in a conversation is asked in the small
+    /// window: only a yes there answers yes.
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_change_pressed_in_the_conversation_waits_for_a_yes_in_the_window() {
+        use crate::mcp::choices::{Choice, ChoiceAsked};
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        let ask = |cx: &mut gpui::VisualTestContext| {
+            let (answer, answered) = futures::channel::oneshot::channel();
+            let asked = ChoiceAsked {
+                choice: Choice::Archive,
+                account: String::new(),
+                emails: vec!["me@example.com".into()],
+                people: vec![("Ana".into(), "ana@example.com".into())],
+                answer,
+            };
+            event(&nimbra, cx, Event::McpChoice(Box::new(asked)));
+            answered
+        };
+        let mut first = ask(cx);
+        assert_eq!(first.try_recv(), Ok(None));
+        // One question at a time.
+        assert!(matches!(ask(cx).try_recv(), Ok(Some(Err(_)))));
+        answer_in_window(&nimbra, cx, send_window::Did::Cancel);
+        crate::app::app_tests::wait(cx, std::time::Duration::from_secs(1));
+        assert!(first.try_recv().is_err(), "dropped: a no");
+        let mut second = ask(cx);
+        answer_in_window(&nimbra, cx, send_window::Did::Send);
+        assert_eq!(second.try_recv(), Ok(Some(Ok(()))));
+        assert!(nimbra.read_with(cx, |n, _| n.assistant_window.is_none()));
     }
 
     #[test]

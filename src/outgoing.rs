@@ -2840,7 +2840,86 @@ impl Nimbra {
             return false;
         };
         self.assistant_window = Some(handle);
-        // The assistant stops waiting then: a yes after it would do nothing.
+        self.close_unanswered(handle, cx);
+        true
+    }
+
+    /// The user pressed something in the emails an assistant shows (`mcp::choices`): the
+    /// small window asks, and only a yes there does it. Letting a sender in or blocking them
+    /// is done here; the server does the rest.
+    pub(super) fn ask_about_mail_for_assistant(
+        &mut self,
+        asked: crate::mcp::choices::ChoiceAsked,
+        cx: &mut Context<Self>,
+    ) {
+        use crate::mcp::choices::Choice;
+        let no = |why: &str| Err(why.to_string());
+        if self.is_demo() {
+            let _ = asked.answer.send(no("Nimbra is showing sample mail"));
+            return;
+        }
+        if !send_window::ON {
+            let _ = asked.answer.send(no("Do it in Nimbra on this computer"));
+            return;
+        }
+        if self.assistant_asking(cx) {
+            let _ = asked.answer.send(no("Nimbra is asking you something else"));
+            return;
+        }
+        // The user's own press: the message before goes now (`ask_in_window`).
+        self.send_held_now(cx);
+        self.close_assistant_window(cx);
+        let choice = Arc::new(super::AssistantChoice {
+            choice: asked.choice,
+            account: asked.account,
+            emails: asked.emails,
+            people: asked.people,
+            answer: Answer::new(asked.answer),
+        });
+        let place = send_window::Place::at_pointer(cx);
+        let this = cx.weak_entity();
+        // Not held on to: the window closing drops the question, which is its no.
+        let asked = Arc::downgrade(&choice);
+        let tell = Rc::new(move |did, cx: &mut App| {
+            let Some(asked) = asked.upgrade() else {
+                return;
+            };
+            this.update(cx, |this, cx| {
+                this.close_assistant_window(cx);
+                if did != send_window::Did::Send {
+                    return;
+                }
+                let let_in = asked.choice == Choice::LetIn;
+                if (let_in || asked.choice == Choice::Block)
+                    && let Some((name, address)) = asked.people.first()
+                {
+                    let address = mail::address_of(address).trim().to_lowercase();
+                    if !let_in && this.offline {
+                        let why = t!("screener-offline").to_string();
+                        asked.answer.give(Err(why));
+                        return;
+                    }
+                    this.answer(&asked.account, &address, &short(name, 40), let_in, cx);
+                }
+                asked.answer.give(Ok(()));
+                cx.notify();
+            })
+            .ok();
+        });
+        let Ok(handle) = send_window::ask_choice(choice, place, self.dark, tell, cx) else {
+            return;
+        };
+        self.assistant_window = Some(handle);
+        self.close_unanswered(handle, cx);
+    }
+
+    /// Closes a question once the assistant has stopped waiting: a yes after it would do
+    /// nothing.
+    fn close_unanswered(
+        &self,
+        handle: gpui::WindowHandle<send_window::SendWindow>,
+        cx: &mut Context<Self>,
+    ) {
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(crate::mcp::SEND_WAIT).await;
             this.update(cx, |this, cx| {
@@ -2851,7 +2930,6 @@ impl Nimbra {
             .ok();
         })
         .detach();
-        true
     }
 
     fn close_assistant_window(&mut self, cx: &mut Context<Self>) {

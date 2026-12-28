@@ -16,8 +16,12 @@ use gpui::{
 
 use super::menus::{MENU_MARGIN, popup_shadows, remove_popup};
 use super::reading::button_width;
-use super::{AssistantSend, assistant_name, assistant_send_text, short, text_width, title_text};
+use super::{
+    AssistantChoice, AssistantSend, assistant_name, assistant_send_text, short, text_width,
+    title_text,
+};
 use crate::a11y::Accessible as _;
+use crate::mcp::choices::Choice;
 use crate::mcp::text;
 use crate::theme::Theme;
 use crate::ui::{ButtonKind, OwnPress as _, Press as _, button, dp, icon, to_screen};
@@ -29,6 +33,8 @@ pub(super) const ON: bool = cfg!(target_os = "macos");
 const WIDTH: f32 = 440.;
 const MOST_HEIGHT: f32 = 600.;
 const PILL_HEIGHT: f32 = 48.;
+/// The most people a question about mail names; a number says how many more.
+const MOST_NAMED: usize = 6;
 
 /// Send does nothing this soon after the window opens: the second click of a double click
 /// on the conversation's own Send, or a Return meant for what was there.
@@ -40,7 +46,7 @@ const SAID: Duration = Duration::from_secs(5);
 /// What the user did in the window. Closed in any other way, it is a no.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Did {
-    /// Yes: to send it, or to delete it.
+    /// Yes: to send it, to delete it, or to what was asked about mail.
     Send,
     Edit,
     Cancel,
@@ -86,6 +92,8 @@ enum Stage {
         send: Arc<AssistantSend>,
         can_edit: bool,
     },
+    /// About mail in the conversation: leave a list, let someone in…
+    Choosing(Arc<AssistantChoice>),
     /// The user said yes: it goes at this moment.
     Leaving(Instant),
     /// They pressed Undo.
@@ -119,6 +127,25 @@ pub(super) fn ask(
         place,
         dark,
         keyboard,
+        tell,
+        cx,
+    )
+}
+
+/// Asks about mail the user pressed something on, in the conversation.
+pub(super) fn ask_choice(
+    choice: Arc<AssistantChoice>,
+    place: Place,
+    dark: bool,
+    tell: Tell,
+    cx: &mut App,
+) -> anyhow::Result<WindowHandle<SendWindow>> {
+    open(
+        Stage::Choosing(choice),
+        place.bounds(WIDTH, MOST_HEIGHT),
+        place,
+        dark,
+        true,
         tell,
         cx,
     )
@@ -253,7 +280,7 @@ impl SendWindow {
     }
 
     fn key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
-        if !matches!(self.stage, Stage::Asking { .. })
+        if !matches!(self.stage, Stage::Asking { .. } | Stage::Choosing(_))
             || event.is_held
             || event.keystroke.modifiers.modified()
         {
@@ -490,6 +517,128 @@ impl SendWindow {
             .into_any_element()
     }
 
+    /// What a yes does, in the app's own words for it, to whose mail and in which account.
+    fn choosing(
+        &self,
+        t: &Theme,
+        asked: &AssistantChoice,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
+        // Its button's word, the title where that says more, and a line under it.
+        let same = |label: SharedString, says| (label.clone(), label, says);
+        let (label, title, says) = match &asked.choice {
+            Choice::Archive => same(t!("system-notification-archive"), None),
+            Choice::Inbox => same(t!("list-move-to-inbox"), None),
+            Choice::Snooze(until) => {
+                let until = chrono::DateTime::from_timestamp_millis(*until)
+                    .unwrap_or_default()
+                    .with_timezone(&chrono::Local);
+                let when = crate::when::soon(until, crate::when::now_local());
+                same(t!("snooze-menu-confirm"), Some(when.into()))
+            }
+            Choice::Unsubscribe(site) => same(
+                t!("reading-unsubscribe"),
+                Some(t!("reading-unsubscribe-asks", host = short(site, 48))),
+            ),
+            Choice::LetIn => (t!("screener-yes"), t!("screener-yes-tip"), None),
+            Choice::Block => (t!("screener-no"), t!("screener-no-tip"), None),
+        };
+        let row = |label: SharedString| {
+            div().flex().gap(dp(10.)).child(
+                div()
+                    .w(dp(56.))
+                    .flex_none()
+                    .text_color(t.text3)
+                    .child(label),
+            )
+        };
+        let value = || div().flex_1().min_w_0().flex().flex_col();
+        let more = asked.people.len().saturating_sub(MOST_NAMED);
+        let people = asked.people.iter().take(MOST_NAMED).map(|(name, address)| {
+            let named = !name.is_empty();
+            div()
+                .flex()
+                .flex_wrap()
+                .gap_x(dp(6.))
+                .when(named, |d| {
+                    d.child(div().max_w_full().child(text::clean(name)))
+                })
+                .child(
+                    div()
+                        .max_w_full()
+                        .when(named, |d| d.text_color(t.text3))
+                        .child(text::clean(address)),
+                )
+        });
+        div()
+            .id("choice-question")
+            .role(gpui::Role::AlertDialog)
+            .aria_label(title.clone())
+            .w_full()
+            .flex()
+            .flex_col()
+            .rounded(dp(14.))
+            .overflow_hidden()
+            .bg(t.raised)
+            .border_1()
+            .border_color(t.border_strong)
+            .child(
+                div()
+                    .px(dp(20.))
+                    .pt(dp(16.))
+                    .pb(dp(14.))
+                    .flex()
+                    .flex_col()
+                    .gap(dp(4.))
+                    .child(title_text(&title, 17., t.text))
+                    .children(says.map(|says: SharedString| div().text_color(t.text2).child(says))),
+            )
+            .child(
+                div()
+                    .px(dp(20.))
+                    .pb(dp(16.))
+                    .flex()
+                    .flex_col()
+                    .gap(dp(4.))
+                    .line_height(dp(20.))
+                    .child(
+                        row(t!("app-assistant-send-from")).child(
+                            value()
+                                .children(people)
+                                .when(more > 0, |d| d.child(format!("+{more}"))),
+                        ),
+                    )
+                    .child(
+                        row(t!("app-assistant-send-to"))
+                            .child(value().children(asked.emails.iter().map(|e| text::clean(e)))),
+                    ),
+            )
+            .child(
+                div()
+                    .px(dp(14.))
+                    .py(dp(12.))
+                    .border_t_1()
+                    .border_color(t.border)
+                    .child(crate::ui::dialog_buttons(
+                        None,
+                        [
+                            self.press(t, ButtonKind::Secondary, t!("app-cancel"), Did::Cancel, cx)
+                                .into_any_element(),
+                            if asked.choice == Choice::Block {
+                                self.press(t, ButtonKind::Secondary, label, Did::Send, cx)
+                                    .text_color(t.rose)
+                                    .into_any_element()
+                            } else {
+                                self.press(t, ButtonKind::Primary, label, Did::Send, cx)
+                                    .into_any_element()
+                            },
+                        ],
+                    )),
+            )
+            .own_press()
+            .into_any_element()
+    }
+
     fn pill(&self, t: &Theme, says: SharedString, undo: bool, cx: &mut Context<Self>) -> gpui::Div {
         div()
             .h(dp(PILL_HEIGHT))
@@ -524,6 +673,10 @@ impl Render for SendWindow {
             Stage::Asking { send, can_edit } => {
                 let (send, can_edit) = (send.clone(), *can_edit);
                 self.question(&t, &send, can_edit, cx)
+            }
+            Stage::Choosing(asked) => {
+                let asked = asked.clone();
+                self.choosing(&t, &asked, cx)
             }
             Stage::Leaving(at) => {
                 let left = at.saturating_duration_since(Instant::now());
@@ -607,7 +760,8 @@ pub(crate) fn try_out(path: &std::ffi::OsStr, cx: &mut App) {
     let (said, draft) = made_up(path);
     let word = |key: &str| said[key].as_str().unwrap_or_default().to_string();
     let unknown = said["unknown"].as_array().cloned().unwrap_or_default();
-    let delete = said["delete"] == true;
+    // Without an Undo delay to count down: a draft to delete, a question about mail.
+    let delete = said["delete"] == true || said["stage"] == "choice";
     let (answer, _) = futures::channel::oneshot::channel();
     let send = Arc::new(AssistantSend {
         client: word("client"),
@@ -679,6 +833,30 @@ pub(crate) fn try_out(path: &std::ffi::OsStr, cx: &mut App) {
         let _ = std::io::stdout().flush();
     });
     match said["stage"].as_str() {
+        Some("choice") => {
+            let words = |key: &str| -> Vec<String> {
+                let list = said[key].as_array().cloned().unwrap_or_default();
+                list.iter()
+                    .filter_map(|w| w.as_str().map(String::from))
+                    .collect()
+            };
+            let (answer, _) = futures::channel::oneshot::channel();
+            let choice = Arc::new(AssistantChoice {
+                choice: match word("choice").as_str() {
+                    "archive" => Choice::Archive,
+                    "inbox" => Choice::Inbox,
+                    "snooze" => Choice::Snooze(said["until"].as_i64().unwrap_or_default()),
+                    "accept" => Choice::LetIn,
+                    "block" => Choice::Block,
+                    _ => Choice::Unsubscribe(word("site")),
+                },
+                account: String::new(),
+                emails: words("emails"),
+                people: words("names").into_iter().zip(words("people")).collect(),
+                answer: super::Answer::new(answer),
+            });
+            shown.set(ask_choice(choice, place, dark, tell, cx).ok());
+        }
         Some("leaving") => {
             leaving(Duration::from_secs(10), place, dark, tell, cx).ok();
         }

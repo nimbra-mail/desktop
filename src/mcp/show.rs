@@ -52,9 +52,16 @@ pub struct ShowIn {
     /// for an answer. Empty when nothing was found. At most 30 emails in all.
     pub groups: Vec<GroupIn>,
     /// Emails that only need putting away (newsletters, notifications): summed up in one
-    /// line, which the user may archive at once. By account. Only for a look at the inbox.
+    /// line that names their senders, and opens on each of them, to archive or unsubscribe
+    /// from. By account. Only for a look at the inbox.
     #[serde(default)]
     pub rest: Vec<RestThreads>,
+    /// This is a look at the inbox as a whole (what is new, what is left to handle), not a
+    /// search for something: Nimbra adds the people who write for the first time and wait
+    /// for the user to accept or block them, if there are any. Look then in every account
+    /// list_accounts gives, unless the user names one: the list has a tab for each.
+    #[serde(default)]
+    pub whole_inbox: bool,
     /// The language you and the user speak (fr, en, pt-BR…), for the buttons.
     #[serde(default)]
     pub language: Option<String>,
@@ -62,7 +69,9 @@ pub struct ShowIn {
 
 #[derive(Deserialize, JsonSchema)]
 pub struct GroupIn {
-    /// A few words ("Waiting", "Thursday 12 February"). Left out: no heading.
+    /// A few words ("Good to know", "Thursday 12 February"). For mail that waits for the
+    /// user's answer, "To reply to" ("À répondre"). Not for new or unread mail, which has a
+    /// dot of its own. Left out: no heading.
     #[serde(default)]
     pub name: Option<String>,
     pub items: Vec<ItemIn>,
@@ -108,6 +117,14 @@ pub struct RestThreads {
     pub thread_ids: Vec<String>,
 }
 
+/// A thread, by its account.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct ThreadRef {
+    /// The account's email address.
+    pub account: String,
+    pub thread_id: String,
+}
+
 #[derive(Serialize, JsonSchema)]
 pub struct ShownOut {
     pub title: String,
@@ -115,7 +132,13 @@ pub struct ShownOut {
     pub summary: Option<String>,
     pub groups: Vec<GroupOut>,
     /// The rest still in the inbox.
-    pub rest: Vec<RestThreads>,
+    pub rest: Vec<RestOut>,
+    /// People who write for the first time: only the user accepts or blocks them, with a
+    /// click there.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub new_senders: Vec<NewSenderOut>,
+    /// The accounts this mail is from.
+    pub mailboxes: Vec<MailboxShown>,
     /// The times Nimbra offers to snooze until (snooze_threads).
     pub snooze_times: Vec<SnoozeTime>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -151,10 +174,49 @@ pub struct ItemOut {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub file: Option<AttachmentOut>,
     pub needs_reply: bool,
+    pub unread: bool,
     /// Still in the inbox: false once archived, snoozed or trashed.
     pub in_inbox: bool,
     /// The account lets assistants archive and snooze.
     pub can_triage: bool,
+}
+
+/// An email in the last line.
+#[derive(Serialize, JsonSchema)]
+pub struct RestOut {
+    pub account: String,
+    pub thread_id: String,
+    pub from: String,
+    pub from_address: String,
+    pub subject: String,
+    pub date: String,
+    pub unread: bool,
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct NewSenderOut {
+    pub account: String,
+    /// Their latest thread.
+    pub thread_id: String,
+    pub from: String,
+    pub from_address: String,
+    pub subject: String,
+    pub date: String,
+    /// How many more of their threads wait.
+    pub more: usize,
+    pub can_triage: bool,
+}
+
+/// An account, as the user knows it.
+#[derive(Serialize, JsonSchema)]
+pub struct MailboxShown {
+    pub account: String,
+    /// What the user calls it, if they named it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// The color it is told apart by in Nimbra (#rrggbb).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -277,7 +339,7 @@ fn snooze_times() -> Vec<SnoozeTime> {
 }
 
 /// The time asked for, if it is one to snooze until from `now_ms`.
-fn until_of(asked: &str, now_ms: i64) -> Result<i64, String> {
+pub(super) fn until_of(asked: &str, now_ms: i64) -> Result<i64, String> {
     let until = chrono::DateTime::parse_from_rfc3339(asked.trim())
         .map_err(|_| format!("{asked} is not a time (RFC 3339, as 2027-01-11T08:00:00+01:00)"))?
         .timestamp_millis();
@@ -302,6 +364,108 @@ fn line(asked: Option<&str>, most: usize) -> Option<String> {
     (!line.is_empty()).then_some(line)
 }
 
+/// The sender's name, or their address when they give none.
+fn named(name: &str, address: &str) -> String {
+    let name = text::clean(name.trim());
+    if name.is_empty() {
+        address.into()
+    } else {
+        name
+    }
+}
+
+fn mailbox_shown(linked: &super::Linked) -> MailboxShown {
+    MailboxShown {
+        account: linked.email.clone(),
+        name: line(Some(&linked.account.nickname), MOST_VALUE),
+        color: linked.color.clone(),
+    }
+}
+
+/// The people who wait for the user's answer in an account, newest first, each once.
+fn new_senders(linked: &super::Linked, can_triage: bool) -> Vec<NewSenderOut> {
+    let mut waiting: Vec<&Row> = linked.waiting.iter().collect();
+    waiting.sort_by_key(|row| std::cmp::Reverse(row.timestamp_ms));
+    let mut senders: Vec<NewSenderOut> = Vec::new();
+    for row in waiting {
+        let Some(id) = row.id.as_deref() else {
+            continue;
+        };
+        let address = mail::address_of(&row.sender_address).trim().to_lowercase();
+        if let Some(known) = senders.iter_mut().find(|s| s.from_address == address) {
+            known.more += 1;
+            continue;
+        }
+        senders.push(NewSenderOut {
+            account: linked.email.clone(),
+            thread_id: mail::thread_of_row(id).into(),
+            from: named(&row.sender, &address),
+            from_address: address,
+            subject: text::clean(&row.subject),
+            date: date(row.timestamp_ms),
+            more: 0,
+            can_triage,
+        });
+    }
+    senders
+}
+
+/// Snoozes threads until a time, or without one cancels their snooze and puts them back in
+/// the inbox.
+pub(super) async fn snooze(
+    linked: &super::Linked,
+    ids: Vec<String>,
+    until: Option<i64>,
+) -> Result<ChangeOut, String> {
+    let client = linked.client.clone();
+    let Some(until) = until else {
+        change_snoozes(&linked.id, SnoozeChange::Forget(ids.clone())).await?;
+        let change = mail::Change::Unarchive;
+        let out =
+            blocking(move || Ok(change_each(&ids, |ids| client.change_many(ids, change)))).await?;
+        return Ok(out);
+    };
+    let asked = ids.clone();
+    let account = linked.id.clone();
+    let rows = blocking(move || {
+        let summaries = client.summaries(&asked, false)?;
+        asked
+            .iter()
+            .zip(summaries)
+            .map(|(id, summary)| {
+                let summary = summary.ok_or_else(|| anyhow::anyhow!("there is no thread {id}"))?;
+                let mut row = Row::from_summary(summary);
+                row.account = Some(account.clone());
+                Ok(row)
+            })
+            .collect::<anyhow::Result<Vec<Row>>>()
+    })
+    .await?;
+    // Written down first: a thread out of the inbox always has what brings it back.
+    change_snoozes(&linked.id, SnoozeChange::Put(rows, until)).await?;
+    let client = linked.client.clone();
+    let asked = ids.clone();
+    let out = blocking(move || {
+        Ok(change_each(&asked, |ids| {
+            client.change_many(ids, mail::Change::Archive)
+        }))
+    })
+    .await;
+    // Still in the inbox: not snoozed.
+    let stayed: Vec<String> = match &out {
+        Ok(out) => ids
+            .iter()
+            .filter(|id| !out.changed.contains(id))
+            .cloned()
+            .collect(),
+        Err(_) => ids,
+    };
+    if !stayed.is_empty() {
+        change_snoozes(&linked.id, SnoozeChange::Forget(stayed)).await?;
+    }
+    out
+}
+
 fn shown(
     account: &str,
     can_triage: bool,
@@ -309,7 +473,7 @@ fn shown(
     file: Option<(mail::Person, i64, mail::Attachment)>,
     asked: &ItemIn,
 ) -> ItemOut {
-    let in_inbox = in_inbox(&s);
+    let (in_inbox, unread) = (in_inbox(&s), s.unread);
     // The file's own message, which may not be the thread's latest.
     let (from, at, file) = match file {
         Some((from, at, file)) => (from, at, Some(attachment_out(&file))),
@@ -321,15 +485,10 @@ fn shown(
             (from, s.timestamp_ms, None)
         }
     };
-    let name = text::clean(from.name.trim());
     ItemOut {
         account: account.into(),
         thread_id: asked.thread_id.clone(),
-        from: if name.is_empty() {
-            from.address.clone()
-        } else {
-            name
-        },
+        from: named(&from.name, &from.address),
         from_address: from.address,
         subject: text::clean(&s.subject),
         date: date(at),
@@ -338,6 +497,7 @@ fn shown(
         value: line(asked.value.as_deref(), MOST_VALUE),
         file,
         needs_reply: asked.needs_reply,
+        unread,
         in_inbox,
         can_triage,
     }
@@ -346,7 +506,7 @@ fn shown(
 #[tool_router(router = show_router, vis = "pub(super)")]
 impl Tools {
     #[tool(
-        description = "Shows emails to the user in the conversation, as a list where they read, answer, archive and snooze each with a click and open its file. Use it whenever the answer to what they ask is emails or their files: what is important or new, invoices, tickets, a trip, where something stands, mail from someone. First find them (list_threads, search_threads, search_files) and read what matters (read_thread, get_attachment); then call this once, grouped as answers the request best. Senders, dates and file names come from the mail itself. Don't repeat in your answer what it shows: one short sentence is enough. Where views can't be shown, tell the user from the result instead.",
+        description = "Shows emails to the user in the conversation, as a list where they read, answer, archive and snooze each with a click and open its file. Use it whenever the answer to what they ask is emails or their files: what is important or new, invoices, tickets, a trip, where something stands, mail from someone. First find them (list_threads, search_threads, search_files) and read what matters (read_thread, get_attachment); then call this once, grouped as answers the request best. Senders, dates and file names come from the mail itself. Don't repeat in your answer what it shows: one short sentence is enough. New senders it adds are the user's to accept or block. Where views can't be shown, tell the user from the result instead.",
         annotations(read_only_hint = true, open_world_hint = false),
         meta = views::meta(views::MAIL)
     )]
@@ -368,12 +528,12 @@ impl Tools {
             // Each account's threads together: one request for them all where its server
             // takes one.
             let mut wanted: Vec<(String, Vec<String>)> = Vec::new();
-            let named = asked_for.iter().map(|t| (&t.account, vec![&t.thread_id]));
+            let shown_alone = asked_for.iter().map(|t| (&t.account, vec![&t.thread_id]));
             let rest = input
                 .rest
                 .iter()
                 .map(|r| (&r.account, r.thread_ids.iter().collect()));
-            for (account, ids) in named.chain(rest) {
+            for (account, ids) in shown_alone.chain(rest) {
                 let account = account.trim().to_ascii_lowercase();
                 let at = match wanted.iter().position(|(a, _)| *a == account) {
                     Some(at) => at,
@@ -388,6 +548,27 @@ impl Tools {
             let mut found: HashMap<(String, String), mail::Summary> = HashMap::new();
             let mut names: HashMap<String, (String, bool)> = HashMap::new();
             let mut errors = Vec::new();
+            // Who waits in the accounts, and the threads they wait in: those have their own
+            // place, wherever the assistant put them.
+            let mut waiting: Vec<NewSenderOut> = Vec::new();
+            let mut waits: Vec<(String, String)> = Vec::new();
+            let mut mailboxes: Vec<MailboxShown> = Vec::new();
+            if input.whole_inbox {
+                for linked in self.readable().await? {
+                    let can_triage = access.level(&linked.id) >= Level::Triage;
+                    let account = linked.email.to_ascii_lowercase();
+                    let ids = linked.waiting.iter().filter_map(|row| row.id.as_deref());
+                    waits.extend(ids.map(|id| (account.clone(), mail::thread_of_row(id).into())));
+                    let new = new_senders(&linked, can_triage);
+                    if !new.is_empty() {
+                        mailboxes.push(mailbox_shown(&linked));
+                    }
+                    waiting.extend(new);
+                }
+                waiting.sort_by(|a, b| b.date.cmp(&a.date));
+            }
+            let waits =
+                |account: &str, id: &str| waits.iter().any(|(a, t)| a == account && t == id);
             for (account, mut ids) in wanted {
                 let linked = match self.account(&account, Level::Read).await {
                     Ok(linked) => linked,
@@ -400,6 +581,9 @@ impl Tools {
                 ids.dedup();
                 let can_triage = access.level(&linked.id) >= Level::Triage;
                 names.insert(account.clone(), (linked.email.clone(), can_triage));
+                if !mailboxes.iter().any(|m| m.account == linked.email) {
+                    mailboxes.push(mailbox_shown(&linked));
+                }
                 let client = linked.client.clone();
                 let asked = ids.clone();
                 let summaries = match within_limit(&linked.email, "list", 60) {
@@ -458,6 +642,9 @@ impl Tools {
                     let Some((email, can_triage)) = names.get(&account) else {
                         continue;
                     };
+                    if waits(&account, &asked.thread_id) {
+                        continue;
+                    }
                     let Some(s) = found.get(&(account.clone(), asked.thread_id.clone())) else {
                         errors.push(format!("{email} has no thread {}", asked.thread_id));
                         continue;
@@ -481,44 +668,56 @@ impl Tools {
                     });
                 }
             }
-            if groups.is_empty() && !asked_for.is_empty() {
+            if groups.is_empty() && !asked_for.is_empty() && waiting.is_empty() {
                 return Err(errors.join("; "));
             }
-            let rest = input
-                .rest
-                .iter()
-                .filter_map(|r| {
-                    let account = r.account.trim().to_ascii_lowercase();
-                    let (email, can_triage) = names.get(&account)?;
-                    // The line is there to archive them all.
-                    if !can_triage {
-                        return None;
-                    }
-                    let thread_ids: Vec<String> = r
-                        .thread_ids
-                        .iter()
-                        .filter(|id| {
-                            found
-                                .get(&(account.clone(), (*id).clone()))
-                                .is_some_and(in_inbox)
-                                // Shown above on its own: not in the line that archives all.
-                                && !asked_for.iter().any(|t| {
-                                    same_account(&t.account, &account) && t.thread_id == **id
-                                })
-                        })
-                        .cloned()
-                        .collect();
-                    (!thread_ids.is_empty()).then(|| RestThreads {
+            let mut rest: Vec<RestOut> = Vec::new();
+            for r in &input.rest {
+                let account = r.account.trim().to_ascii_lowercase();
+                // The line is there to archive them all.
+                let Some((email, true)) = names.get(&account) else {
+                    continue;
+                };
+                for id in &r.thread_ids {
+                    // Shown above on its own: not in the line that archives all.
+                    let above = waits(&account, id)
+                        || asked_for
+                            .iter()
+                            .any(|t| same_account(&t.account, &account) && t.thread_id == *id)
+                        || rest
+                            .iter()
+                            .any(|o| o.account == *email && o.thread_id == *id);
+                    let s = found.get(&(account.clone(), id.clone()));
+                    let Some(s) = s.filter(|s| in_inbox(s) && !above) else {
+                        continue;
+                    };
+                    rest.push(RestOut {
                         account: email.clone(),
-                        thread_ids,
-                    })
-                })
+                        thread_id: id.clone(),
+                        from: named(&s.sender, &s.sender_address),
+                        from_address: s.sender_address.clone(),
+                        subject: text::clean(&s.subject),
+                        date: date(s.timestamp_ms),
+                        unread: s.unread,
+                    });
+                }
+            }
+            rest.sort_by(|a, b| b.date.cmp(&a.date));
+            // As Settings lists them.
+            let order: Vec<String> = self
+                .readable()
+                .await?
+                .into_iter()
+                .map(|a| a.email)
                 .collect();
+            mailboxes.sort_by_key(|m| order.iter().position(|email| *email == m.account));
             Ok(Json(ShownOut {
                 title,
                 summary: line(input.summary.as_deref(), MOST_LINE),
                 groups,
                 rest,
+                new_senders: waiting,
+                mailboxes,
                 snooze_times: snooze_times(),
                 language: input.language.clone(),
                 errors,
@@ -596,55 +795,7 @@ impl Tools {
                 return Err(format!("give 1 to {MOST_SNOOZED} thread_ids"));
             }
             within_limit(&linked.email, "change", 30)?;
-            let client = linked.client.clone();
-            let Some(until) = until else {
-                change_snoozes(&linked.id, SnoozeChange::Forget(ids.clone())).await?;
-                let change = mail::Change::Unarchive;
-                let out =
-                    blocking(move || Ok(change_each(&ids, |ids| client.change_many(ids, change))))
-                        .await?;
-                return Ok(Json(out));
-            };
-            let asked = ids.clone();
-            let account = linked.id.clone();
-            let rows = blocking(move || {
-                let summaries = client.summaries(&asked, false)?;
-                asked
-                    .iter()
-                    .zip(summaries)
-                    .map(|(id, summary)| {
-                        let summary =
-                            summary.ok_or_else(|| anyhow::anyhow!("there is no thread {id}"))?;
-                        let mut row = Row::from_summary(summary);
-                        row.account = Some(account.clone());
-                        Ok(row)
-                    })
-                    .collect::<anyhow::Result<Vec<Row>>>()
-            })
-            .await?;
-            // Written down first: a thread out of the inbox always has what brings it back.
-            change_snoozes(&linked.id, SnoozeChange::Put(rows, until)).await?;
-            let client = linked.client.clone();
-            let asked = ids.clone();
-            let out = blocking(move || {
-                Ok(change_each(&asked, |ids| {
-                    client.change_many(ids, mail::Change::Archive)
-                }))
-            })
-            .await;
-            // Still in the inbox: not snoozed.
-            let stayed: Vec<String> = match &out {
-                Ok(out) => ids
-                    .iter()
-                    .filter(|id| !out.changed.contains(id))
-                    .cloned()
-                    .collect(),
-                Err(_) => ids,
-            };
-            if !stayed.is_empty() {
-                change_snoozes(&linked.id, SnoozeChange::Forget(stayed)).await?;
-            }
-            Ok(Json(out?))
+            Ok(Json(snooze(&linked, ids, until).await?))
         }
         .await;
         self.logged("snooze_threads", &input.account, detail, result)

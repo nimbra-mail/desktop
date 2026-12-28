@@ -97,6 +97,7 @@ Accounts are named by their email address.
 | `change_messages`  | Triage | Trash, untrash, star, unstar, read or unread single messages of a thread. |
 | `label_threads`    | Triage | Adds one of the account's labels to threads, or removes it ([Labels](#labels)). |
 | `snooze_threads`   | Triage | Snoozes threads until a time, or cancels their snooze and puts them back in the inbox. |
+| `ask_to_change`, `change_answer`, `find_lists` | Triage | The buttons of that list: opens Nimbra's question, then says what you answered. Assistants can't use them. |
 | `set_note`         | Triage | Writes your private note on a conversation, or removes it.      |
 | `create_filter`    | Triage | Makes a filter for new mail from now on: archive, mark read, star, add a label, move to a folder, or trash. Asks you first. |
 | `delete_filter`    | Triage | Deletes one of the account's filters. Asks you first.           |
@@ -118,6 +119,17 @@ in the conversation: the emails, in groups that suit what you asked, each with t
 the figure that matters. Open one to read it, or its file to see it with Quick Look. Archive
 or snooze it, each with an Undo. **Reply** asks the assistant for a draft. Elsewhere, the
 assistant tells you the same in words.
+
+A blue dot marks unread mail. With several accounts, **All** shows them together, each email
+with the name and the color of its mailbox in Nimbra, and a tab shows one alone. The last
+line names who the rest is from (newsletters, notifications): click it to see each email,
+archive it, or **Unsubscribe** where the list takes you off without a page to open. When
+people who write to you for the first time wait in Gatekeeper, they have a section of their own with
+**Accept** and **Block**.
+
+Unsubscribe, Accept and Block ask you in Nimbra's small window (on a Mac, for now), so an
+assistant can't do them for you. In T3 Code, Archive and Snooze ask there too, in place of
+that app's own question.
 
 The assistant chooses the emails and writes the titles, notes and figures: check a figure
 that matters in the email or its file, a click away. Nimbra takes the senders, dates and

@@ -614,6 +614,16 @@ pub(crate) struct AssistantSend {
     pub(crate) answer: Answer<Result<String, String>>,
 }
 
+/// What the user pressed in the emails shown in an assistant's conversation, as the small
+/// window asks about it (`mcp::choices`).
+pub(crate) struct AssistantChoice {
+    pub(crate) choice: crate::mcp::choices::Choice,
+    pub(crate) account: String,
+    pub(crate) emails: Vec<String>,
+    pub(crate) people: Vec<(String, String)>,
+    pub(crate) answer: Answer<Result<(), String>>,
+}
+
 /// An answer the assistants' server waits for, kept with a sheet that may be copied.
 pub(crate) struct Answer<T>(Arc<std::sync::Mutex<Option<futures::channel::oneshot::Sender<T>>>>);
 
