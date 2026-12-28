@@ -360,6 +360,7 @@ reading-person-menu = Історія листування: { $name }
 # Beside "Conversations" and beside "Files", each listing the last three.
 reading-person-show-all = Показати всі
 reading-person-none = Інших розмов немає
+reading-person-about = Про відправника
 reading-person-count =
     { $n ->
         [one] { $n } інша розмова

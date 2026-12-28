@@ -360,6 +360,7 @@ reading-person-menu = История переписки: { $name }
 # Beside "Conversations" and beside "Files", each listing the last three.
 reading-person-show-all = Показать все
 reading-person-none = Других цепочек нет
+reading-person-about = Об отправителе
 reading-person-count =
     { $n ->
         [one] { $n } другая цепочка

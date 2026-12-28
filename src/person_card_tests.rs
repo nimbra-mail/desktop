@@ -692,10 +692,16 @@ fn the_picture_and_the_line_under_the_name_open_the_card_as_the_name_does() {
         nimbra.update(cx, |n, _| n.menu_dismissed = None);
         click_on(cx, selector);
         filled(&nimbra, cx);
+        redraw(cx);
+        assert!(
+            cx.debug_bounds("person-card-open").is_some(),
+            "its arrow up"
+        );
         let (talks, _) = listed(&nimbra, cx);
         assert_eq!(talks, ["Subject plan", "Subject mine", "Subject trio"]);
         cx.simulate_keystrokes("escape");
         cx.run_until_parked();
+        assert!(cx.debug_bounds("person-card-open").is_none(), "and down");
     }
 }
 

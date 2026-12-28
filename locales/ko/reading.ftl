@@ -330,6 +330,7 @@ reading-person-menu = { $name }와(과) 주고받은 기록
 # Beside "Conversations" and beside "Files", each listing the last three.
 reading-person-show-all = 모두 표시
 reading-person-none = 다른 대화 없음
+reading-person-about = 보낸 사람 정보
 reading-person-count =
     { $n ->
        *[other] 다른 대화 { $n }개

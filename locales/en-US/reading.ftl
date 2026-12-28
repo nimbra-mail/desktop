@@ -373,6 +373,8 @@ reading-person-menu = History with { $name }
 # Beside "Conversations" and beside "Files", each listing the last three.
 reading-person-show-all = Show all
 reading-person-none = No other conversations
+# In the place of that count when there is none: opens the sender's card.
+reading-person-about = About the sender
 # Under a sender's name: how many conversations there are with them besides the open one.
 reading-person-count =
     { $n ->

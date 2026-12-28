@@ -330,6 +330,7 @@ reading-person-menu = { $name } とのやり取り
 # Beside "Conversations" and beside "Files", each listing the last three.
 reading-person-show-all = すべて表示
 reading-person-none = ほかの会話はありません
+reading-person-about = 差出人について
 reading-person-count =
     { $n ->
        *[other] ほかの会話 { $n } 件

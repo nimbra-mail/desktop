@@ -340,6 +340,7 @@ reading-person-menu = Historik med { $name }
 # Beside "Conversations" and beside "Files", each listing the last three.
 reading-person-show-all = Vis alle
 reading-person-none = Ingen andre samtaler
+reading-person-about = Om afsenderen
 reading-person-count =
     { $n ->
         [one] { $n } anden samtale

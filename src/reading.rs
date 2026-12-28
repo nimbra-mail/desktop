@@ -4386,6 +4386,7 @@ impl Nimbra {
                         .ceil()
                         + 2.,
                     address: beside_w,
+                    checked: shows_address,
                     seal: if seal.is_some() { 15. } else { 0. },
                     state: state
                         .as_ref()
@@ -4442,13 +4443,14 @@ impl Nimbra {
         // Who it went to, opening the details, in the room it has: beside the name, else on
         // a line of its own under it.
         let recipients = |room: Option<f32>, wide: bool, cx: &mut Context<Self>| {
+            let whole = short(&summary, 90);
+            // The arrow, on a line of its own, and beside the name when some are cut: it
+            // says there is more to read.
+            let arrow = has_details
+                && (wide || room.is_some_and(|room| fit_meta(&whole, room, cx) != *whole));
             let summary_shown = match room {
-                // The arrow, on a line of its own alone.
-                Some(room) => {
-                    let arrow = if wide { arrow_w } else { 0. };
-                    fit_meta(&short(&summary, 90), room - arrow, cx)
-                }
-                None => short(&summary, 90).to_string(),
+                Some(room) => fit_meta(&whole, room - if arrow { arrow_w } else { 0. }, cx),
+                None => whole.to_string(),
             };
             let thread = thread.clone();
             let to_said = to_said.clone();
@@ -4504,7 +4506,7 @@ impl Nimbra {
                         .whitespace_nowrap()
                         .child(meta(summary_shown, t.text3)),
                 )
-                .when(has_details && wide, |d| {
+                .when(arrow, |d| {
                     d.child(icon(if open { "up" } else { "down" }, 12., t.text3))
                 })
         };
@@ -7889,6 +7891,8 @@ const NAME_ENOUGH: f32 = 160.;
 struct HeaderParts {
     name: f32,
     address: f32,
+    /// What is beside the name is an address to check: its end counts more than the date's.
+    checked: bool,
     /// The seal of a signed or encrypted message.
     seal: f32,
     /// The chip of a draft or a deleted message, with its word and as its icon alone.
@@ -7922,7 +7926,7 @@ struct HeaderFit {
 /// read: what is beside the name (whom it went to, or an address to check), then the time
 /// gets shorter, the answers fold into the ⋯, the time goes to the end of the line under the
 /// name, the paperclip goes (its files show with the message) and a draft's chip keeps its
-/// icon alone. Only then is the name cut. All of it before the row was ever drawn (`row` is
+/// icon alone. Only then is the name cut. An address to check has the time shorter first. All of it before the row was ever drawn (`row` is
 /// none).
 fn header_fit(row: Option<f32>, parts: &HeaderParts) -> HeaderFit {
     let Some(row) = row else {
@@ -7938,8 +7942,8 @@ fn header_fit(row: Option<f32>, parts: &HeaderParts) -> HeaderFit {
     };
     let beside = |width: f32, gap: f32| if width > 0. { width + gap } else { 0. };
     // How many of the steps are taken, in their order.
-    let after = |steps: usize| {
-        let short_time = steps >= 1;
+    let after = |steps: usize, brief: bool| {
+        let short_time = brief || steps >= 1;
         let folded = steps >= 2 && parts.menu.is_some();
         let time_under = steps >= 3;
         let clip = steps < 4;
@@ -7980,10 +7984,17 @@ fn header_fit(row: Option<f32>, parts: &HeaderParts) -> HeaderFit {
         }
     };
     let enough = parts.name.min(NAME_ENOUGH);
+    let first = after(0, false);
+    if parts.checked
+        && first.name >= enough
+        && first.address.is_none_or(|room| room < parts.address)
+    {
+        return after(0, true);
+    }
     (0..5)
-        .map(after)
+        .map(|steps| after(steps, false))
         .find(|fit| fit.name >= enough)
-        .unwrap_or_else(|| after(5))
+        .unwrap_or_else(|| after(5, false))
 }
 
 /// How many details chips go on each line, given their widths (without a copy button) and
@@ -9266,6 +9277,23 @@ mod tests {
             arrow: 14.,
             ..HeaderParts::default()
         };
+        // The date gives way to an address to check, and to nothing else beside the name.
+        let whole = |checked, row| {
+            let parts = HeaderParts { checked, ..parts };
+            let fit = header_fit(Some(row), &parts);
+            (
+                fit.address.is_some_and(|room| room >= parts.address),
+                fit.short_time,
+            )
+        };
+        assert_eq!(whole(true, 1000.), (true, false));
+        let tight = (300..1000)
+            .map(|row| row as f32)
+            .find(|row| whole(false, *row).0)
+            .expect("wide enough")
+            - 1.;
+        assert_eq!(whole(false, tight), (false, false));
+        assert_eq!(whole(true, tight), (true, true));
         // How many of the steps each width takes.
         let taken = |row: f32| {
             let fit = header_fit(Some(row), &parts);

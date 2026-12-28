@@ -17,6 +17,8 @@ const HOLDS: Duration = Duration::from_secs(10);
 const MOST: usize = 64;
 /// The line's height.
 const LINE: f32 = 20.;
+/// What can be pressed in it is a little taller, over what is around it.
+const TARGET: f32 = 24.;
 /// Room at the sides of what can be pressed in it.
 const PAD: f32 = 7.;
 
@@ -29,6 +31,14 @@ pub(super) enum Count {
 }
 
 impl Count {
+    /// What the line shows: with no other conversation, what its card has all the same.
+    fn shown(self) -> SharedString {
+        match self {
+            Count::Exactly(0) => t!("reading-person-about"),
+            count => count.said(),
+        }
+    }
+
     pub(super) fn said(self) -> SharedString {
         match self {
             Count::Exactly(0) => t!("reading-person-none"),
@@ -176,7 +186,7 @@ impl Nimbra {
                 .flex()
                 .items_center()
                 .min_w(dp(0.))
-                .h(dp(LINE))
+                .h(dp(TARGET))
                 .ml(dp(-PAD))
                 .px(dp(PAD))
                 .rounded(dp(7.))
@@ -192,10 +202,21 @@ impl Nimbra {
                         .gap(dp(5.))
                         .child(menus::anchor_for(&self.menu_anchors, Menu::Person(index)))
                         .children(
-                            count.map(|count| meta(count.said(), t.text2).min_w(dp(0.)).truncate()),
+                            count
+                                .map(|count| meta(count.shown(), t.text2).min_w(dp(0.)).truncate()),
                         )
                         .when(count.is_some(), |d| {
-                            d.child(icon("down", 12., t.text3).flex_none())
+                            let open = self
+                                .person_card
+                                .as_ref()
+                                .is_some_and(|card| card.open == self.thread_key(mail))
+                                && self.is_open(Menu::Person(index), cx);
+                            d.child(
+                                div()
+                                    .flex_none()
+                                    .when(open, |d| d.debug_selector(|| "person-card-open".into()))
+                                    .child(icon(if open { "up" } else { "down" }, 12., t.text3)),
+                            )
                         }),
                 )
                 .on_click(cx.listener(move |this, _, window, cx| {
@@ -252,7 +273,7 @@ impl Nimbra {
             t!("reading-unsubscribe")
         };
         let account = mail.account.clone();
-        let (hover, lit) = (t.hover, t.text);
+        let hover = t.hover;
         Some(
             div()
                 .id("unsubscribe")
@@ -262,20 +283,18 @@ impl Nimbra {
                 .flex()
                 .flex_none()
                 .items_center()
-                .h(dp(LINE))
+                .h(dp(TARGET))
                 .px(dp(PAD))
                 .rounded(dp(7.))
                 .whitespace_nowrap()
                 .text_size(dp(12.))
                 .font_weight(FontWeight::MEDIUM)
-                .text_color(t.text2)
+                .text_color(t.violet)
                 .map(|d| {
                     if asked || left {
                         d.aria_disabled(true).cursor_default().opacity(0.6)
                     } else {
-                        d.cursor_pointer()
-                            .hover(move |s| s.bg(hover).text_color(lit))
-                            .press(t)
+                        d.cursor_pointer().hover(move |s| s.bg(hover)).press(t)
                     }
                 })
                 .tooltip(tip(t.dark, hint, ""))

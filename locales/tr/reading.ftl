@@ -340,6 +340,7 @@ reading-person-menu = { $name } ile geçmiş
 # Beside "Conversations" and beside "Files", each listing the last three.
 reading-person-show-all = Tümünü göster
 reading-person-none = Başka görüşme yok
+reading-person-about = Gönderen hakkında
 reading-person-count =
     { $n ->
        *[other] { $n } görüşme daha

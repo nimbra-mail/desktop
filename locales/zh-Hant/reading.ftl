@@ -330,6 +330,7 @@ reading-person-menu = 與 { $name } 的往來記錄
 # Beside "Conversations" and beside "Files", each listing the last three.
 reading-person-show-all = 全部顯示
 reading-person-none = 沒有其他對話
+reading-person-about = 關於寄件人
 reading-person-count =
     { $n ->
        *[other] 另外 { $n } 個對話

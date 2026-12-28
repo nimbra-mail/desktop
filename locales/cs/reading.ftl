@@ -377,6 +377,7 @@ reading-person-menu = Historie: { $name }
 # Beside "Conversations" and beside "Files", each listing the last three.
 reading-person-show-all = Zobrazit vše
 reading-person-none = Žádné další konverzace
+reading-person-about = O odesílateli
 reading-person-count =
     { $n ->
         [one] { $n } další konverzace

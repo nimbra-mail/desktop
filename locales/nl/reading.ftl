@@ -340,6 +340,7 @@ reading-person-menu = Geschiedenis met { $name }
 # Beside "Conversations" and beside "Files", each listing the last three.
 reading-person-show-all = Alles tonen
 reading-person-none = Geen andere gesprekken
+reading-person-about = Over de afzender
 reading-person-count =
     { $n ->
         [one] { $n } ander gesprek

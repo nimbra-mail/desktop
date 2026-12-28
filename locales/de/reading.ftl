@@ -340,6 +340,7 @@ reading-person-menu = Verlauf mit { $name }
 # Beside "Conversations" and beside "Files", each listing the last three.
 reading-person-show-all = Alle zeigen
 reading-person-none = Keine weiteren Konversationen
+reading-person-about = Über den Absender
 reading-person-count =
     { $n ->
         [one] { $n } weitere Konversation

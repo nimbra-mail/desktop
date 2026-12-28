@@ -340,6 +340,7 @@ reading-person-menu = Ιστορικό με { $name }
 # Beside "Conversations" and beside "Files", each listing the last three.
 reading-person-show-all = Εμφάνιση όλων
 reading-person-none = Καμία άλλη συζήτηση
+reading-person-about = Σχετικά με τον αποστολέα
 reading-person-count =
     { $n ->
         [one] { $n } άλλη συζήτηση

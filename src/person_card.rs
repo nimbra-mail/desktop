@@ -77,7 +77,7 @@ struct Place {
 #[derive(Clone)]
 pub(super) struct PersonCard {
     /// The conversation it was opened from, which it leaves out.
-    open: ThreadKey,
+    pub(super) open: ThreadKey,
     /// What was shown then: past it, the card is another place's, and is no longer told nor
     /// followed.
     place: Place,

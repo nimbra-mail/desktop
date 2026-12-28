@@ -360,6 +360,7 @@ reading-person-menu = Historia: { $name }
 # Beside "Conversations" and beside "Files", each listing the last three.
 reading-person-show-all = Pokaż wszystkie
 reading-person-none = Brak innych wątków
+reading-person-about = O nadawcy
 reading-person-count =
     { $n ->
         [one] { $n } inny wątek
