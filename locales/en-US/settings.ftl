@@ -255,7 +255,7 @@ settings-colors-gruvbox = Gruvbox
 settings-colors-rosepine = Rosé Pine
 settings-colors-custom = Custom
 settings-theme-json = Theme as JSON
-settings-theme-json-detail = Copy these colors to share them, or paste a theme someone shared
+settings-theme-json-detail = Copy these colors to share them, or paste a theme someone shared.
 settings-theme-json-copied = Copied. Paste it anywhere to share it.
 settings-theme-json-pasted = The theme you pasted is now your Custom colors
 settings-theme-json-pasted-name = “{ $name }” is now your Custom colors
@@ -263,7 +263,7 @@ settings-theme-json-none = There is no theme on the clipboard. Copy its JSON, th
 # $field is the colour's place in the JSON (dark.accent), $value what it says.
 settings-theme-json-bad-color = { $field } is “{ $value }”, not a color like #6e5cf6
 settings-community-themes = Community themes
-settings-community-themes-detail = A gallery in your browser: copy a theme there, then paste it here
+settings-community-themes-detail = A gallery in your browser: copy a theme there, then paste it here.
 settings-community-themes-open = Browse
 settings-custom-start = Start from
 settings-custom-start-detail = Copies a set's light and dark colors, to change from there
@@ -418,7 +418,7 @@ settings-images-from-remove = Remove
 settings-reader-images = Show images in reader mode
 settings-reader-images-detail = Turn off for plain reading. An email with images can still show them.
 settings-dark-emails = Darken emails in dark theme
-settings-dark-emails-detail = Pictures keep their colours.
+settings-dark-emails-detail = Pictures keep their colors.
 
 # Settings › Composing
 
@@ -711,7 +711,7 @@ settings-fact-sign-ins =
     }
 settings-fact-sign-ins-detail = Passwords and sign-ins are never written to a file.
 settings-fact-scopes = Only what it needs
-settings-fact-scopes-detail = Nimbra asks to read, organise and send. Deleting forever asks once.
+settings-fact-scopes-detail = Nimbra asks to read, organize and send. Deleting forever asks once.
 settings-fact-safe = Mail is shown safely
 settings-fact-safe-detail = Scripts never run and links open in your browser. Remote images, which can tell senders you opened their mail, are your choice in Settings › Reading.
 settings-shortcuts-how = Click a shortcut to change it. Esc cancels.
@@ -841,7 +841,7 @@ settings-account-clear-detail = Frees about { $size }. Its mail stays on the ser
 
 settings-assistants-loading = Loading…
 settings-assistants-on = Let assistants use Nimbra
-settings-assistants-on-detail = Claude, Cursor and other apps that speak MCP can reach the accounts you allow below. Nothing is shared until you choose an account’s level.
+settings-assistants-on-detail = Claude, Cursor and other apps that speak MCP can reach the accounts you allow. Nothing is shared until you choose an account’s level.
 settings-assistants-accounts = Accounts
 settings-assistants-live = Using Nimbra now
 settings-assistants-off = Off
@@ -902,7 +902,7 @@ settings-assistants-did-search = { $name } searched your mail
 settings-assistants-did-read = { $name } read a conversation
 settings-assistants-did-open = { $name } looked at what you have open
 settings-assistants-did-attachments = { $name } looked at attachments
-settings-assistants-did-change = { $name } organised conversations
+settings-assistants-did-change = { $name } organized conversations
 settings-assistants-did-draft = { $name } wrote a draft
 settings-assistants-did-edit-draft = { $name } edited a draft
 settings-assistants-did-delete-draft = { $name } deleted a draft

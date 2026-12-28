@@ -49,6 +49,7 @@ app-view-trash = ゴミ箱
 app-view-search = 検索
 # A label whose name is not known yet.
 app-view-label = ラベル
+app-view-blocked = ブロック中
 
 ## Search fields.
 
@@ -222,7 +223,7 @@ app-contacts-count = { $n ->
 ## Settings › Privacy, the hint under “Keep mail on this { -device } for”: how far the mail kept is filled in.
 
 # { $date } is a month and year ("March 2025").
-app-kept-through = { $date }まで保存済み
+app-kept-through = { $date }以降を保存済み
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
        *[other] メールを数えています：これまでに{ $count }件の会話
@@ -257,13 +258,14 @@ app-loading-slow = メールサーバーの応答に時間がかかっていま�
 app-loading-rate-limited = メールサービスから、少し速度を落とすよう求められました。自動的に再試行するので、操作は必要ありません。
 
 # The card at the bottom of the window while an account's mail service holds it back for
-# asking too much (Gmail's bandwidth limit). { $account } is its address.
-app-cooldown-card = { $account } の同期を一時停止中：メールサービスの上限に達しました
+# asking too much (Gmail's bandwidth limit), under app-cooldown-title. { $account } is its
+# address.
+app-cooldown-card = メールサービスの上限に達しました：{ $account }
 # Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
 app-cooldown-left = { $time } 後に再試行
 # The same, once the wait is over and it is being checked.
 app-cooldown-now = 再試行中…
-# The notification when that starts.
+# The card's title, and the notification when that starts.
 app-cooldown-title = 同期を一時停止しました
 app-cooldown-body = { $account } がメールサービスの上限に達しました。Nimbraは { $time } 後に自動的に再試行します。
 

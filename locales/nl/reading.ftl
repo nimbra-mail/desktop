@@ -179,6 +179,7 @@ reading-images-failed = Deze e-mail is niet door de controle van de afzender gek
 reading-image-alt = Afbeelding: { $alt }
 reading-no-content = Geen inhoud
 reading-load-failed = Dit bericht kon niet worden geladen.
+reading-message-gone = Dit bericht staat niet meer op de server.
 reading-show-failed = Dit bericht kon niet worden getoond.
 reading-try-again = Probeer opnieuw
 # The AI summary over a thread, and how many messages it sums up.

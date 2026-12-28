@@ -1102,7 +1102,7 @@ impl Nimbra {
     /// Why (`why_waiting`), and how much is waiting to go out: the shown account's changes
     /// and messages, and the changes of every other account.
     pub(super) fn offline_label(&self) -> String {
-        let waiting = self.outbox.changes.len()
+        let waiting = super::queue::still_waiting(&self.outbox.changes).len()
             + self.mail_to_go()
             + self.drafts_to_go()
             + self.away_changes();
@@ -1345,6 +1345,10 @@ impl Nimbra {
                 .get(index)
                 .and_then(|l| self.shared_folder_name(l))
                 .map_or(label.name.clone(), |name| name.to_string()),
+            // One at the top, not a user's own inside another label or a shared mailbox.
+            None if label.above.len() == usize::from(label.inbox) => {
+                keyboard::label_said(&label.name).into_owned()
+            }
             None => label.name.clone(),
         };
         let selected = self.mailbox == view;

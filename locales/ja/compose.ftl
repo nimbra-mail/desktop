@@ -57,6 +57,8 @@ compose-status-saved = 下書きに保存しました
 # The draft could not reach its server (offline, or no answer): kept on this computer for now.
 compose-status-saved-locally = ローカルに保存しました
 compose-status-sample = サンプルモード：何も送信されません。
+# The account it would be sent from is signed out.
+compose-status-signed-out = 送信するには、もう一度サインインしてください。
 compose-status-drop = ここにファイルをドロップして添付します。
 compose-discard-draft = 下書きを破棄
 compose-send-later = あとで送信

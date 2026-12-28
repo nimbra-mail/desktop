@@ -1604,10 +1604,12 @@ pub struct Nimbra {
     /// The button the notice with this text offers; any other notice has none.
     notice_action: Option<(SharedString, NoticeAction)>,
     notice_gen: usize,
-    /// The notice with this text reports a failure (`say_failure`): it stays until put away, and
-    /// a screen reader is told it at once (`menus::notices`). Forgotten once no notice has
-    /// these words any more (`forget_gone_failure`).
-    notice_failure: Option<SharedString>,
+    /// The failures said (`say_failure`) and not put away yet: each stays until it is, and a
+    /// screen reader is told it at once (`menus::notices`).
+    failures: Vec<menus::Failure>,
+    /// Those showing under a newer notice (`standing_failures`), each with its text.
+    standing: Vec<(SharedString, menus::Floating<NoticeToast>)>,
+    standing_shown: Vec<SharedString>,
     /// The time the main window's notice, the one over a message window, and the Undo
     /// pill have left on screen (`menus::notices`).
     notice_clock: menus::NoticeClock,
@@ -1804,6 +1806,8 @@ pub struct Nimbra {
     more_failed: HashSet<View>,
     /// Threads whose content could not be loaded.
     body_failed: HashSet<ThreadKey>,
+    /// Those of them the server said it has no more (`load_body`).
+    body_gone: HashSet<ThreadKey>,
     /// The open conversation as it was, while it is read again (`Nimbra::install`): only
     /// for the reader to draw (`with_held`). Its row has no content until that is read.
     held: Option<Mail>,
@@ -1903,8 +1907,8 @@ pub struct Nimbra {
     /// Where a row's right-click menu opens (window coordinates), and what its items do.
     menu_at: (f32, f32),
     row_actions: Vec<RowAction>,
-    /// How wide each message header's sender address could be when last drawn, by
-    /// window, thread and message, so the address is cut with "…" to fit.
+    /// How wide each message's header row, and the line under its name, was when last
+    /// drawn, by window, thread and message: what they show is fitted to it (`header_fit`).
     address_room: std::rc::Rc<std::cell::RefCell<HashMap<String, f32>>>,
     /// Sidebar sections showing their hidden mailboxes for now.
     revealing: Vec<&'static str>,
@@ -1912,6 +1916,8 @@ pub struct Nimbra {
     more_actions: Vec<menus::MoreAction>,
     /// What a message's own ⋯ menu offered, in order, when it opened (`message_menu`).
     message_actions: Vec<menus::MessageAction>,
+    /// The answers that message's header has no room for: first in that menu.
+    message_answers: Vec<ComposeKind>,
     /// The message (by its place in the reader) the next writing help card is about, when
     /// asked from its own ⋯; `None` for the whole conversation (`open_ai_card`).
     ai_message: Option<usize>,
@@ -2698,7 +2704,9 @@ impl Nimbra {
             notice_shown: None,
             notice_action: None,
             notice_gen: 0,
-            notice_failure: None,
+            failures: Vec::new(),
+            standing: Vec::new(),
+            standing_shown: Vec::new(),
             notice_clock: Default::default(),
             window_notice_clock: Default::default(),
             undo_clock: Default::default(),
@@ -2758,6 +2766,7 @@ impl Nimbra {
             next_pages: HashMap::new(),
             more_failed: HashSet::new(),
             body_failed: HashSet::new(),
+            body_gone: HashSet::new(),
             held: None,
             loading_more: false,
             loading_from: Vec::new(),
@@ -2914,6 +2923,7 @@ impl Nimbra {
             row_actions: Vec::new(),
             more_actions: Vec::new(),
             message_actions: Vec::new(),
+            message_answers: Vec::new(),
             ai_message: None,
             more_from: None,
             more_original: None,
@@ -4764,7 +4774,7 @@ impl Nimbra {
                 .iter()
                 .find(|a| a.id == out.account)
                 .map(|a| a.email.clone());
-            self.say_failure(match whose {
+            self.say_load_failure(match whose {
                 Some(whose) => t!("app-other-sign-in-expired", whose = whose),
                 None => t!("app-another-sign-in-expired"),
             });
@@ -4776,13 +4786,18 @@ impl Nimbra {
             // and store are here) for its Drafts once it signs in again: not another
             // account's.
             let shown = self.account_id.clone();
-            self.keep_writing_of(&shown, cx);
+            let kept = self.keep_writing_of(&shown, cx);
+            // Its composer closes under the user: whether what it had is safe.
+            let mut closed_kept = false;
             if self
                 .compose
                 .as_ref()
                 .is_some_and(|c| c.account.as_deref().unwrap_or(&shown) == shown)
             {
-                self.compose = None;
+                closed_kept = self.compose.take().is_some_and(|c| {
+                    let saved = !c.saving && !c.dirty();
+                    c.has_content(cx) && (saved || kept.contains(&c.serial))
+                });
                 self.composer_gone(cx);
             }
             self.connection = None;
@@ -4819,7 +4834,7 @@ impl Nimbra {
             self.selected = 0;
             self.palette = false;
             self.status = Status::SignedOut;
-            self.say_failure(if self.is_microsoft(&self.account_id) {
+            let why = if self.is_microsoft(&self.account_id) {
                 t!("app-microsoft-expired")
             } else if self.jmap_password(&self.account_id) {
                 t!("app-password-refused")
@@ -4829,6 +4844,11 @@ impl Nimbra {
                 t!("app-password-refused")
             } else {
                 t!("app-google-expired")
+            };
+            self.say_load_failure(if closed_kept {
+                t!("sending-why-drafts-later", why = why)
+            } else {
+                why
             });
         // A rate limit, or a server slow to answer, before anything loaded: keep loading,
         // and try again by itself.
@@ -4839,7 +4859,7 @@ impl Nimbra {
             self.status = Status::Failed(error_text(&error).into());
         // A rate limit while mail is shown: what asked is tried again later, quietly.
         } else if !self.limited(&self.account_id, &error) {
-            self.say_failure(error_text(&error));
+            self.say_load_failure(error_text(&error));
         }
         cx.notify();
     }
@@ -5337,6 +5357,11 @@ fn short(text: &str, max: usize) -> SharedString {
 /// The width of `text` on one line.
 fn text_width(text: &str, size: f32, family: &'static str, cx: &App) -> f32 {
     text_width_in(text, size, family, FontWeight::NORMAL, cx)
+}
+
+/// How wide `ui::mono` draws `text`: its medium runs a little wider than what is measured.
+fn mono_width(text: &str, cx: &App) -> f32 {
+    (text_width(text, 11., crate::theme::MONO, cx) * 1.07).ceil()
 }
 
 /// As `text_width`, in `weight` (an open mailbox's name is drawn in medium).
@@ -6282,27 +6307,47 @@ impl Nimbra {
         // A new message (or none): show it in its window, after this frame. Only while
         // Nimbra is the app in use and its window is out: the pill floats above every app,
         // so one from a background check would land on top of whatever else is in use.
-        // It waits until then, and goes away meanwhile.
-        let notice = self
-            .notice
-            .clone()
-            .filter(|_| crate::integration::app_is_active() && crate::blur::is_visible(window));
-        if notice != self.notice_shown {
-            self.notice_shown = notice.clone();
-            self.forget_gone_failure();
+        // It waits until then, and goes away meanwhile; so it does under the Add account
+        // sheet, whose buttons it would cover.
+        let seen = crate::integration::app_is_active()
+            && crate::blur::is_visible(window)
+            && !self.account_sheet_over_main();
+        let notice = self.notice.clone().filter(|_| seen);
+        let mut standing = self.standing_failures();
+        standing.retain(|_| seen);
+        let changed = !standing
+            .iter()
+            .map(|(text, _)| text)
+            .eq(&self.standing_shown);
+        if changed || notice != self.notice_shown {
             let room = from_screen(window.bounds().size.width);
+            let dismiss = t!("actions-menu-dismiss");
+            let toast = |text: &SharedString, action| {
+                Toast::with_action(text, action, &dismiss, room, window.text_system())
+            };
+            let under = changed.then(|| {
+                self.standing_shown = standing.iter().map(|(text, _)| text.clone()).collect();
+                standing
+                    .into_iter()
+                    .map(|(text, action)| (text.clone(), toast(&text, action)))
+                    .collect()
+            });
+            // The notice stands on them, so it moves with them.
+            self.notice_shown = notice.clone();
             let action = self
                 .notice_action
                 .as_ref()
                 .filter(|(text, _)| notice.as_ref() == Some(text))
                 .map(|(_, action)| action.clone());
-            let toast = notice.as_ref().map(|text| {
-                let dismiss = t!("actions-menu-dismiss");
-                Toast::with_action(text, action, &dismiss, room, window.text_system())
-            });
+            let over = notice.as_ref().map(|text| toast(text, action));
             cx.spawn(async move |this, cx| {
-                this.update(cx, |this, cx| this.sync_notice_window(toast, cx))
-                    .ok();
+                this.update(cx, |this, cx| {
+                    if let Some(under) = under {
+                        this.sync_standing(under, cx);
+                    }
+                    this.sync_notice_window(over, cx);
+                })
+                .ok();
             })
             .detach();
         }
@@ -6389,10 +6434,17 @@ impl Nimbra {
                     t!("actions-menu-update"),
                 ),
             ];
+            let mut size = toast::fitting(&cards, room, window.text_system());
+            // Wider for all of why an account is held back, and taller by its line.
+            if let menus::Pill::Cooldown { account, .. } = p {
+                let why = t!("app-cooldown-card", account = account.as_str());
+                let why = toast::fitting(&[(why, "".into())], room, window.text_system());
+                size = (size.0.max(why.0), size.1 + menus::COOLDOWN_LINE);
+            }
             UpdatePlace {
                 frame: self.popup_frame(window.bounds(), cx),
                 dark: self.dark,
-                size: toast::fitting(&cards, room, window.text_system()),
+                size,
             }
         });
         let pushed = self

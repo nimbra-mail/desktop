@@ -796,6 +796,8 @@ const ONE_LANGUAGE: &[&str] = &[
 struct Words {
     notice: Option<SharedString>,
     notice_shown: Option<SharedString>,
+    /// The failures not put away.
+    failures: Vec<SharedString>,
     /// The Undo pill's: what it opened with, and what it says since.
     undo: Option<(SharedString, Option<SharedString>)>,
     /// Why the list is not there.
@@ -812,6 +814,7 @@ impl Words {
         Self {
             notice: nimbra.notice.clone(),
             notice_shown: nimbra.notice_shown.clone(),
+            failures: nimbra.failures.iter().map(|f| f.text.clone()).collect(),
             undo: nimbra
                 .undo_window
                 .as_ref()
@@ -867,7 +870,22 @@ impl Words {
         }
         nimbra.notice = self.notice.as_deref().map(again);
         nimbra.notice_shown = self.notice_shown.as_deref().map(again);
-        if let (Some(text), Some(floating)) = (&nimbra.notice_shown, &mut nimbra.notice_window) {
+        // Those under it are said under their new words too, wherever they are kept.
+        for (failure, said) in nimbra.failures.iter_mut().zip(&self.failures) {
+            let old = std::mem::replace(&mut failure.text, again(said));
+            for text in nimbra
+                .standing_shown
+                .iter_mut()
+                .chain(nimbra.standing.iter_mut().map(|(text, _)| text))
+                .filter(|text| **text == old)
+            {
+                *text = failure.text.clone();
+            }
+        }
+        let shown = nimbra.notice_shown.as_ref();
+        let notices = shown.zip(nimbra.notice_window.as_mut()).into_iter();
+        let standing = nimbra.standing.iter_mut().map(|(text, f)| (&*text, f));
+        for (text, floating) in notices.chain(standing) {
             let room = crate::ui::from_screen(window.bounds().size.width);
             let dismiss = t!("actions-menu-dismiss");
             let action = floating
@@ -879,6 +897,7 @@ impl Words {
             }
             floating.update(cx, |notice, cx| {
                 notice.toast = toast;
+                notice.about = text.clone();
                 notice.dark = dark;
                 cx.notify();
             });
@@ -1197,18 +1216,6 @@ impl Flow {
         self.step(format!("Click: {option}"), from);
     }
 
-    /// Clicks the one of this role that has `n` before it, where they have no name. `what`
-    /// is what the user reads beside it.
-    fn click_nth(&mut self, role: &str, n: usize, what: &str) {
-        let from = Instant::now();
-        let Some(node) = self.tree().with_role(role).into_iter().nth(n) else {
-            self.fail(&format!("no {role} for \"{what}\" to click"));
-        };
-        self.press_node(&node);
-        wait(&mut self.cx, Duration::from_secs(1));
-        self.step(format!("Click: {what}"), from);
-    }
-
     fn press_node(&mut self, node: &A11yNode) {
         let [x0, y0, x1, y1] = node.bounds().expect("a node's bounds");
         let scale = f64::from(self.cx.update(|window, _| window.scale_factor()));
@@ -1523,6 +1530,27 @@ impl Flow {
             self.fail(&format!("\"{text}\" is not drawn"));
         }
         self.checked(format!("Visible: {text}"), from);
+    }
+
+    /// The one of this role is on screen, all of it: not past the window's end.
+    fn whole(&mut self, role: &str) {
+        let from = Instant::now();
+        let (size, scale) = self
+            .cx
+            .update(|window, _| (window.viewport_size(), window.scale_factor()));
+        let (right, bottom) = (
+            f64::from(f32::from(size.width) * scale),
+            f64::from(f32::from(size.height) * scale),
+        );
+        let nodes = self.tree().with_role(role);
+        let there = nodes.first().and_then(|node| node.bounds());
+        let whole = there.is_some_and(|[x0, y0, x1, y1]| {
+            x0 >= 0. && y0 >= 0. && x1 <= right && y1 <= bottom && y1 > y0
+        });
+        if !whole {
+            self.fail(&format!("{role} is at {there:?}, in {right} by {bottom}"));
+        }
+        self.checked(format!("Whole: {role}"), from);
     }
 
     fn see_gone(&mut self, text: &str) {

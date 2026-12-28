@@ -29,8 +29,6 @@ actions-menu-version = Nimbra { $version }
 actions-menu-restart = 重新啟動
 actions-menu-update = 更新
 actions-menu-updating = 正在更新至 Nimbra { $version }…
-# How much of the update was downloaded, in megabytes. { $size } is a number like 12.4.
-actions-menu-downloaded = { $size } MB
 actions-menu-checking = 正在檢查 Nimbra { $version }…
 
 # Notices and the Undo pill.
@@ -169,11 +167,19 @@ actions-snooze-next-week = 下週
 actions-snooze-no-reply-three-days = 3 天內沒有回覆時提醒我
 actions-snooze-no-reply-week = 一週內沒有回覆時提醒我
 
-# After snoozing. { $when } is the date and time it comes back ("Fri, Nov 21, 9:41 PM").
+# After snoozing. { $when } is when it comes back, as said in a sentence: "today at 9:41 PM",
+# "tomorrow at 9:00 AM", "Mon 9:00 AM" or "Fri, Nov 21, 9:41 PM".
 actions-snoozed-reminder = 如果沒有人回覆，我會在 { $when } 把它帶回來
 actions-snoozed-until = 已延後至 { $when }
 # The same, as a notice: { $said } is one of the two above.
 actions-snoozed-notice = { $said }。
+# The server refused a change (Archive, Star, a move). { $error } is its own explanation, often in
+# English; { $back } is "yes" when the conversation had left the list and is in it again.
+actions-change-refused =
+    { $back ->
+        [yes] 「{ $subject }」無法變更，已放回清單：{ $error }
+       *[no] 「{ $subject }」無法變更：{ $error }
+    }
 
 # A snoozed conversation coming back: the notification's title.
 actions-woke-no-reply = 尚未收到回覆

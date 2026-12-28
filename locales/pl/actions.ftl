@@ -32,8 +32,6 @@ actions-menu-version = Nimbra { $version }
 actions-menu-restart = Uruchom ponownie
 actions-menu-update = Uaktualnij
 actions-menu-updating = Uaktualnianie do Nimbry { $version }…
-# How much of the update was downloaded, in megabytes. { $size } is a number like 12.4.
-actions-menu-downloaded = { $size } MB
 actions-menu-checking = Sprawdzanie Nimbry { $version }…
 
 # Notices and the Undo pill.
@@ -178,11 +176,19 @@ actions-snooze-next-week = W przyszłym tygodniu
 actions-snooze-no-reply-three-days = Przypomnij, jeśli brak odpowiedzi w 3 dni
 actions-snooze-no-reply-week = Przypomnij, jeśli brak odpowiedzi w tydzień
 
-# After snoozing. { $when } is the date and time it comes back ("Fri, Nov 21, 9:41 PM").
+# After snoozing. { $when } is when it comes back, as said in a sentence: "today at 9:41 PM",
+# "tomorrow at 9:00 AM", "Mon 9:00 AM" or "Fri, Nov 21, 9:41 PM".
 actions-snoozed-reminder = Jeśli nikt nie odpowie, przywrócę go: { $when }
 actions-snoozed-until = Odłożono do: { $when }
 # The same, as a notice: { $said } is one of the two above.
 actions-snoozed-notice = { $said }.
+# The server refused a change (Archive, Star, a move). { $error } is its own explanation, often in
+# English; { $back } is "yes" when the conversation had left the list and is in it again.
+actions-change-refused =
+    { $back ->
+        [yes] Nie udało się zmienić wiadomości „{ $subject }” i wróciła na listę: { $error }
+       *[no] Nie udało się zmienić wiadomości „{ $subject }”: { $error }
+    }
 
 # A snoozed conversation coming back: the notification's title.
 actions-woke-no-reply = Jeszcze bez odpowiedzi

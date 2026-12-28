@@ -57,6 +57,8 @@ compose-status-saved = Sparat i Utkast
 # The draft could not reach its server (offline, or no answer): kept on this computer for now.
 compose-status-saved-locally = Sparat lokalt
 compose-status-sample = Exempelläge: inget skickas.
+# The account it would be sent from is signed out.
+compose-status-signed-out = Logga in igen för att skicka.
 compose-status-drop = Släpp filer här för att bifoga dem.
 compose-discard-draft = Släng utkast
 compose-send-later = Skicka senare

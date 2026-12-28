@@ -422,6 +422,40 @@ fn readable_at(ink: Hsla, behind: &[Hsla], dark: bool, ratio: f32) -> Hsla {
     with(enough)
 }
 
+impl Theme {
+    /// A word a search found, lit up: its ink and the amber behind it. The amber is as
+    /// strong as lets the ink read on every background a row has.
+    pub fn found(&self) -> (Hsla, Hsla) {
+        let ratio = if self.heightened {
+            HIGH_TEXT_CONTRAST
+        } else {
+            TEXT_CONTRAST
+        };
+        let rows: Vec<Hsla> = [self.surface, self.raised]
+            .into_iter()
+            .flat_map(|ground| {
+                let selected = over(self.selected, ground);
+                [
+                    ground,
+                    over(self.hover, ground),
+                    selected,
+                    over(self.hover, selected),
+                ]
+            })
+            .collect();
+        // Percents, from the usual amber down to one that is still seen.
+        for percent in (15..=40).rev().step_by(5) {
+            let amber = self.amber.opacity(percent as f32 / 100.);
+            let lit: Vec<Hsla> = rows.iter().map(|row| over(amber, *row)).collect();
+            let ink = readable_at(self.text, &lit, self.dark, ratio);
+            if percent == 15 || lit.iter().all(|lit| contrast(ink, *lit) >= ratio) {
+                return (ink, amber);
+            }
+        }
+        unreachable!("the last amber is always taken")
+    }
+}
+
 /// `color` as `0xRRGGBB`.
 fn to_hex(color: Hsla) -> u32 {
     let rgba = color.to_rgb();
@@ -1525,6 +1559,23 @@ mod tests {
                         contrast(t.error, behind),
                         TEXT_CONTRAST,
                     );
+                }
+                // A word a search found, on every row of the list and the search panel.
+                let (found, amber) = t.found();
+                for ground in [surface, raised] {
+                    let selected = over(t.selected, ground);
+                    for row in [
+                        ground,
+                        over(t.hover, ground),
+                        selected,
+                        over(t.hover, selected),
+                    ] {
+                        check(
+                            format!("{theme} found words"),
+                            contrast(found, over(amber, row)),
+                            TEXT_CONTRAST,
+                        );
+                    }
                 }
                 check(
                     format!("{theme} text3 on a hovered selected row"),

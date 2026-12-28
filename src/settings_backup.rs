@@ -1028,7 +1028,7 @@ mod tests {
             ),
             format!(
                 "Your preferences, shortcuts, quick actions and swipe actions become the ones in “b.json”, and so do \
-                 the signatures, addresses and label colours of a@x.example and b@x.example. \
+                 the signatures, addresses and label colors of a@x.example and b@x.example. \
                  m@x.example is not on this {device}: add it, then import again to bring back its \
                  signatures. It also adds c@x.example, signed out: sign in once it is done."
             )

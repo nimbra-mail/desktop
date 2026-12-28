@@ -57,6 +57,8 @@ compose-status-saved = Bewaard in Concepten
 # The draft could not reach its server (offline, or no answer): kept on this computer for now.
 compose-status-saved-locally = Lokaal bewaard
 compose-status-sample = Voorbeeldmodus: er wordt niets verstuurd.
+# The account it would be sent from is signed out.
+compose-status-signed-out = Log opnieuw in om te versturen.
 compose-status-drop = Sleep bestanden hierheen om ze bij te voegen.
 compose-discard-draft = Gooi concept weg
 compose-send-later = Verstuur later

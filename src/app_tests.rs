@@ -1889,6 +1889,57 @@ pub(super) fn expire_shown(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestCon
 }
 
 #[test]
+fn an_expired_sign_in_says_that_what_was_being_written_will_be_in_drafts() {
+    let expired = t!("app-google-expired");
+    let later = t!("sending-why-drafts-later", why = expired.clone());
+    for (written, said) in [(true, later), (false, expired)] {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+        if written {
+            write_new(cx, "mira@example.com", "Lunch", "See you at noon");
+        }
+        expire_shown(&nimbra, cx);
+        nimbra.read_with(cx, |n, _| {
+            assert!(n.compose.is_none());
+            assert_eq!(n.notice, Some(said));
+        });
+    }
+}
+
+#[test]
+fn opening_scheduled_puts_away_the_notice_that_offers_to() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    nimbra.update(cx, |n, cx| {
+        n.notice_action = Some(("Scheduled.".into(), NoticeAction::ViewScheduled));
+        n.notice = Some("Scheduled.".into());
+        n.select_mailbox(View::Scheduled, cx);
+        assert_eq!(n.notice, None);
+    });
+}
+
+#[test]
+fn a_snooze_says_when_as_a_sentence_does() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    nimbra.update(cx, |n, cx| {
+        let until = super::composer::now_local() + chrono::Duration::days(1);
+        let choice = SnoozeChoice {
+            icon: "clock",
+            label: "Tomorrow".into(),
+            hint: "Tomorrow, as the menu says it".into(),
+            until_ms: until.timestamp_millis(),
+            no_reply: false,
+        };
+        n.snooze(choice, cx);
+        let when = crate::when::soon(until, super::composer::now_local());
+        assert!(when.starts_with("tomorrow at "), "{when}");
+        let said = t!("actions-snoozed-until", when = when);
+        assert_eq!(n.undo_said, Some(said));
+    });
+}
+
+#[test]
 fn all_inboxes_opens_from_an_account_that_needs_signing_in_again() {
     // Left on its own Inbox or on All inboxes, with its sign-in ended or failed.
     for (on_all, failed) in [(false, false), (true, false), (false, true)] {
@@ -4078,26 +4129,106 @@ fn a_reply_that_is_not_sent_goes_from_its_conversation() {
     );
 }
 
+/// Whether a reply shows among `shown` as waiting to go out (`outgoing::waits_to_go`).
+fn waits_to_go(shown: &[String]) -> bool {
+    shown.iter().any(|k| k.ends_with(":waiting"))
+}
+
+/// The server cannot be reached as the reply to t1 leaves; its draft's id there.
+fn reply_left_waiting(
+    fake: &Arc<Fake>,
+    nimbra: &Entity<Nimbra>,
+    cx: &mut gpui::VisualTestContext,
+) -> String {
+    let (_, draft) = reply_waiting_to_go(fake, nimbra, cx);
+    fake.offline
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let undo = undo_time(nimbra, cx);
+    wait(cx, undo);
+    assert!(sent(fake).is_empty());
+    assert_eq!(nimbra.read_with(cx, |n, _| n.queue.len()), 1, "it waits");
+    draft
+}
+
 #[test]
-fn a_reply_left_waiting_offline_goes_from_its_conversation() {
+fn a_reply_left_waiting_offline_stays_in_its_conversation_and_shows_once_when_sent() {
     let fake = Fake::new("me@example.com");
     fake.add_message("t1", "m1", &["INBOX"], 1_000);
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
-    reply_waiting_to_go(&fake, &nimbra, cx);
-    fake.offline
-        .store(true, std::sync::atomic::Ordering::SeqCst);
-    let undo = undo_time(&nimbra, cx);
-    wait(cx, undo);
-    assert!(sent(&fake).is_empty());
-    assert_eq!(nimbra.read_with(cx, |n, _| n.queue.len()), 1, "it waits");
-    // It goes out with the outbox, which says nothing of it to the conversation: it shows
-    // once its own copy is read, as any other message.
+    let draft = reply_left_waiting(&fake, &nimbra, cx);
     let shown = shown_in_t1(&nimbra, cx);
-    assert!(
-        shown.contains(&"m1".to_string()) && !on_its_way(&shown),
-        "{shown:?}"
-    );
+    assert!(shown.contains(&"m1".to_string()), "{shown:?}");
+    assert!(waits_to_go(&shown) && shown.len() == 2, "{shown:?}");
+    // Back online: its own copy takes its place, once.
+    fake.add_message("t1", &draft, &["SENT"], 2_000);
+    fake.offline
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    wait(cx, crate::outbox::RETRY_EVERY);
+    wait(cx, Duration::from_secs(10));
+    assert_eq!(sent(&fake).len(), 1);
+    assert_eq!(shown_in_t1(&nimbra, cx), ["m1".to_string(), draft]);
+    // Nothing of it goes, or shows, again.
+    wait(cx, super::outgoing::ON_ITS_WAY_FOR);
+    assert_eq!(sent(&fake).len(), 1);
+    assert_eq!(shown_in_t1(&nimbra, cx).len(), 2);
+}
+
+#[test]
+fn a_reply_left_waiting_whose_copy_is_not_listed_yet_shows_as_sent() {
+    let fake = Fake::new("me@example.com");
+    fake.add_message("t1", "m1", &["INBOX"], 1_000);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let draft = reply_left_waiting(&fake, &nimbra, cx);
+    without_draft(&fake, &draft);
+    fake.offline
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    wait(cx, crate::outbox::RETRY_EVERY);
+    assert_eq!(sent(&fake).len(), 1);
+    let shown = shown_in_t1(&nimbra, cx);
+    assert!(on_its_way(&shown) && !waits_to_go(&shown), "{shown:?}");
+    assert_eq!(shown.len(), 2, "{shown:?}");
+}
+
+#[test]
+fn a_reply_left_waiting_goes_from_its_conversation_when_called_back() {
+    let fake = Fake::new("me@example.com");
+    fake.add_message("t1", "m1", &["INBOX"], 1_000);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    reply_left_waiting(&fake, &nimbra, cx);
+    nimbra.update(cx, |n, cx| n.cancel_mail(cx));
+    cx.run_until_parked();
+    let shown = shown_in_t1(&nimbra, cx);
+    assert!(!on_its_way(&shown), "{shown:?}");
+    fake.offline
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    wait(cx, crate::outbox::RETRY_EVERY * 2);
+    assert!(sent(&fake).is_empty(), "never sent");
+    assert!(!on_its_way(&shown_in_t1(&nimbra, cx)));
+}
+
+#[test]
+fn a_reply_left_waiting_that_may_have_gone_is_not_shown_as_sent() {
+    let fake = Fake::new("me@example.com");
+    fake.add_message("t1", "m1", &["INBOX"], 1_000);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    reply_left_waiting(&fake, &nimbra, cx);
+    fake.send_answer_lost
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    fake.offline
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    wait(cx, crate::outbox::RETRY_EVERY);
+    wait(cx, Duration::from_secs(1));
+    let shown = shown_in_t1(&nimbra, cx);
+    assert!(!on_its_way(&shown), "{shown:?}");
+    // And its warning is a failure, which stays.
+    nimbra.read_with(cx, |n, _| {
+        let said = n.notice.clone().expect("said");
+        assert!(n.is_failure(&said), "{said}");
+    });
 }
 
 #[test]
@@ -5536,12 +5667,27 @@ fn a_long_address_in_to_never_runs_under_reply_and_cc_bcc() {
     cx.run_until_parked();
     let pill = cx.debug_bounds("recipient-0-0").expect("the To pill");
     let switch = cx.debug_bounds("reply-kind").expect("the Reply switch");
+    // Under it, in so narrow a pane.
     assert!(
-        pill.right() <= switch.left(),
-        "the pill ({:?}) ends before the switch ({:?})",
-        pill.right(),
-        switch.left()
+        pill.right() <= switch.left() || pill.bottom() <= switch.top(),
+        "the pill ({pill:?}) is clear of the switch ({switch:?})"
     );
+}
+
+#[test]
+fn the_users_own_reply_has_their_initials_not_the_other_persons() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    nimbra.update(cx, |n, _| {
+        let at = n.selected;
+        n.mails[at].initials = "MC".into();
+        n.mails[at].header.from = mail::Person {
+            name: String::new(),
+            address: "me@example.com".into(),
+        };
+        let me = crate::data::initials(&t!("reading-me"));
+        assert_eq!(n.latest_look(&n.mails[at]).1, me);
+    });
 }
 
 #[test]
@@ -6006,6 +6152,8 @@ fn a_sent_message_whose_copy_is_kept_on_this_device_says_so() {
         super::outgoing::with_copy_note(t!("sending-sent"), Some(mail::SentCopy::SavedLocally));
     assert_eq!(notice, Some(said));
     assert!(notice.is_some_and(|n| n.contains(t!("sending-copy-later").as_ref())));
+    // Not "Sent" beside it too.
+    assert!(nimbra.read_with(cx, |n, _| n.undo_window.is_none()));
 }
 
 #[test]

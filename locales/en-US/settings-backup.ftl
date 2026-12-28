@@ -3,7 +3,7 @@
 settings-backup = Backup
 settings-backup-title = Back up settings
 # Shown under the buttons until one is used.
-settings-backup-detail = Preferences, accounts, signatures, templates, filters, addresses, notes, label colours, shortcuts, quick actions and swipe actions, in one file. Passwords, sign-ins and mail stay out. The file is not encrypted.
+settings-backup-detail = Preferences, accounts, signatures, templates, filters, addresses, notes, label colors, shortcuts, quick actions and swipe actions, in one file. Passwords, sign-ins and mail stay out. The file is not encrypted.
 settings-backup-export = Export…
 settings-backup-import = Import…
 # The button of the system's Open dialog.
@@ -59,7 +59,7 @@ settings-backup-replace = Replace
 # { $name } is the file's name.
 settings-backup-replace-detail = Your preferences, shortcuts, quick actions and swipe actions become the ones in “{ $name }”.
 # { $accounts } lists the addresses ("a, b and c").
-settings-backup-replace-detail-accounts = Your preferences, shortcuts, quick actions and swipe actions become the ones in “{ $name }”, and so do the signatures, addresses and label colours of { $accounts }.
+settings-backup-replace-detail-accounts = Your preferences, shortcuts, quick actions and swipe actions become the ones in “{ $name }”, and so do the signatures, addresses and label colors of { $accounts }.
 # Follows the sentence above. { $accounts } lists the addresses; { $n } is how many.
 settings-backup-replace-missing =
     { $n ->

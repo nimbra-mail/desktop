@@ -87,9 +87,9 @@ settings-backup-replace-missing =
 settings-backup-replace-added = Přidá také { $accounts }, bez přihlášení: po importu se přihlas.
 settings-backup-replace-spaces =
     { $n ->
-        [one] Jeho { $n } prostor nahradí ty vaše.
-        [few] Jeho { $n } prostory nahradí ty vaše.
-       *[other] Jeho { $n } prostorů nahradí ty vaše.
+        [one] Jeho { $n } prostor nahradí ty tvé.
+        [few] Jeho { $n } prostory nahradí ty tvé.
+       *[other] Jeho { $n } prostorů nahradí ty tvé.
     }
 settings-backup-replace-templates =
     { $n ->

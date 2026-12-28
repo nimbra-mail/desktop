@@ -337,11 +337,7 @@ impl Age {
 /// When a message of a thread came, as the reader shows it: "9:41 PM" today, "Fri, Nov 21,
 /// 9:41 PM" this year, "Fri, Nov 21, 2025 at 9:41 PM" before; empty when unknown.
 pub fn sent(timestamp_ms: i64, now: DateTime<Local>) -> String {
-    let Some(when) = Local
-        .timestamp_millis_opt(timestamp_ms)
-        .single()
-        .filter(|_| timestamp_ms > 0)
-    else {
+    let Some(when) = known(timestamp_ms) else {
         return String::new();
     };
     match Age::of(when, now, week_start()) {
@@ -349,6 +345,21 @@ pub fn sent(timestamp_ms: i64, now: DateTime<Local>) -> String {
         Age::Year(_) => local(when, LONG),
         _ => local(when, WEEKDAY_DAY_TIME),
     }
+}
+
+/// `sent` where there is little room for it: as the list's rows say it (`Age::label`).
+pub fn sent_briefly(timestamp_ms: i64, now: DateTime<Local>) -> String {
+    known(timestamp_ms).map_or_else(String::new, |when| {
+        Age::of(when, now, week_start()).label(when)
+    })
+}
+
+/// A message's time, if it is known.
+fn known(timestamp_ms: i64) -> Option<DateTime<Local>> {
+    Local
+        .timestamp_millis_opt(timestamp_ms)
+        .single()
+        .filter(|_| timestamp_ms > 0)
 }
 
 #[cfg(target_os = "macos")]

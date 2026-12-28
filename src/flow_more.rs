@@ -71,14 +71,9 @@ pub(super) fn label_new(f: &mut Flow) {
 pub(super) fn move_to(f: &mut Flow) {
     f.click("ListBoxOption", "Studio Nord");
     f.keys("v");
-    let new = if f.on == On::Gmail {
-        t!("palette-new-label")
-    } else {
-        t!("palette-new-folder")
-    };
-    f.types(&new);
-    f.keys("enter");
+    // Found nowhere: "New folder…" is what is left, and starts with it.
     f.types("Bills");
+    f.keys("enter");
     f.keys("enter");
     f.waits(Duration::from_secs(5));
     f.listed("Invoice 2024-031", false);
@@ -168,6 +163,8 @@ fn signs_in(f: &mut Flow, email: &str) {
     f.types("wrong");
     f.keys("enter");
     f.waits(Duration::from_secs(2));
+    // Why is in view, however short the window.
+    f.whole("Alert");
     f.types("right");
     f.signs_in_with("enter");
 }
@@ -222,9 +219,7 @@ pub(super) fn filter(f: &mut Flow) {
     f.click("TextInput", &t!("settings-filter-from"));
     f.types("invoice@example.com");
     f.scrolls_down();
-    // FIXME: the form's switches have no name, which a screen reader needs too. In order:
-    // Has an attachment, Skip the inbox, Mark as read, Star it.
-    f.click_nth("Switch", 3, "Star it");
+    f.click("Switch", &t!("settings-filter-star"));
     f.click("Button", &t!("settings-filter-create"));
     f.see_drawn("from:invoice@example.com");
     f.see_drawn(&t!("settings-filter-star"));

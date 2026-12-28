@@ -57,6 +57,8 @@ compose-status-saved = Uloženo do konceptů
 # The draft could not reach its server (offline, or no answer): kept on this computer for now.
 compose-status-saved-locally = Uloženo místně
 compose-status-sample = Ukázkový režim: nic se neodešle.
+# The account it would be sent from is signed out.
+compose-status-signed-out = Pro odeslání se přihlas znovu.
 compose-status-drop = Přetáhni sem soubory a přilož je.
 compose-discard-draft = Zahodit koncept
 compose-send-later = Odeslat později
@@ -198,9 +200,9 @@ compose-image-beside = Vedle textu
 compose-image-inline = V textu
 compose-image-alt = Alternativní text
 compose-image-alt-edit = Upravit alternativní text
-compose-image-alt-placeholder = Popište obrázek pro ty, kdo ho nevidí
+compose-image-alt-placeholder = Popiš obrázek pro ty, kdo ho nevidí
 compose-image-remove = Odstranit
-compose-forgot-attachment = Napsali jste „{ $word }“, ale nic není přiloženo. Chtěli jste přiložit soubory?
+compose-forgot-attachment = Píšeš „{ $word }“, ale nic není přiloženo. Chceš přiložit soubory?
 compose-send-anyway = Přesto odeslat
 compose-attachment-words = v příloze, přiložen*, přikládám, příloha, přílohu, přílohy, attached, attachment
 compose-answer-reply = Odpovědět

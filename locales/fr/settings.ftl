@@ -247,21 +247,21 @@ settings-colors-mono = Mono
 settings-colors-one = One
 settings-colors-nord = Nord
 settings-colors-jetbrains = JetBrains
-settings-colors-meridian = Méridien
+settings-colors-meridian = Meridian
 settings-colors-catppuccin = Catppuccin
 settings-colors-tokyonight = Tokyo Night
 settings-colors-gruvbox = Gruvbox
 settings-colors-rosepine = Rosé Pine
 settings-colors-custom = Personnalisé
 settings-theme-json = Thème en JSON
-settings-theme-json-detail = Copiez ces couleurs pour les partager, ou collez un thème qu’on vous a partagé
+settings-theme-json-detail = Copiez ces couleurs pour les partager, ou collez un thème qu’on vous a partagé.
 settings-theme-json-copied = Copié. Collez-le où vous voulez pour le partager.
 settings-theme-json-pasted = Le thème collé remplace vos couleurs personnalisées
 settings-theme-json-pasted-name = « { $name } » remplace vos couleurs personnalisées
 settings-theme-json-none = Il n’y a pas de thème dans le presse-papiers. Copiez son JSON, puis collez-le ici.
 settings-theme-json-bad-color = { $field } vaut « { $value } », pas une couleur comme #6e5cf6
 settings-community-themes = Thèmes de la communauté
-settings-community-themes-detail = Une galerie dans votre navigateur : copiez-y un thème, puis collez-le ici
+settings-community-themes-detail = Une galerie dans votre navigateur : copiez-y un thème, puis collez-le ici.
 settings-community-themes-open = Parcourir
 settings-custom-start = Partir de
 settings-custom-start-detail = Copie les couleurs claires et sombres d’un ensemble, à modifier ensuite
@@ -328,7 +328,7 @@ settings-inbox-zero = Inbox Zero
 settings-inbox-zero-daylight = Soleil et lune
 settings-inbox-zero-classic = Classique
 settings-row-buttons = Boutons sur une conversation, jusqu’à quatre
-settings-row-button-done = Marquer comme traité
+settings-row-button-done = Marquer comme terminé
 settings-row-button-snooze = Reporter
 settings-row-button-remind = Me rappeler sans réponse
 settings-row-button-read = Marquer comme lu ou non lu
@@ -540,7 +540,7 @@ settings-signature-delete-confirm = Supprimer
 # { $preset } is a set of keys to start from, named after an app: Nimbra, Gmail, Apple
 # Mail or Outlook.
 
-settings-shortcuts-keys-like = Touches comme
+settings-shortcuts-keys-like = Reprendre les touches de
 # Under "Keys like": how many shortcuts were changed from the preset's.
 settings-shortcuts-changed-from =
     { $n ->
@@ -816,7 +816,7 @@ settings-account-clear-detail = Libère environ { $size }. Son courrier reste su
 
 settings-assistants-loading = Chargement…
 settings-assistants-on = Laisser les assistants utiliser Nimbra
-settings-assistants-on-detail = Claude, Cursor et les autres apps compatibles MCP peuvent accéder aux comptes que vous autorisez ci-dessous. Rien n’est partagé tant que vous n’avez pas choisi le niveau d’un compte.
+settings-assistants-on-detail = Claude, Cursor et les autres apps compatibles MCP peuvent accéder aux comptes que vous autorisez. Rien n’est partagé tant que vous n’avez pas choisi le niveau d’un compte.
 settings-assistants-accounts = Comptes
 settings-assistants-live = Utilisent Nimbra en ce moment
 settings-assistants-off = Désactivé
@@ -1020,7 +1020,7 @@ settings-filter-words = Contient les mots
 settings-filter-without = Ne contient pas
 settings-filter-attachment = Contient une pièce jointe
 settings-filter-from-placeholder = Nom, adresse ou domaine
-settings-filter-any = Tous
+settings-filter-any = Indifférent
 settings-filter-words-placeholder = Mots ou termes de recherche, comme livraison OR expédié
 settings-filter-none = Aucun
 settings-filter-count =

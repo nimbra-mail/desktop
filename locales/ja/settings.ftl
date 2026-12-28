@@ -235,14 +235,14 @@ settings-colors-gruvbox = Gruvbox
 settings-colors-rosepine = Rosé Pine
 settings-colors-custom = カスタム
 settings-theme-json = テーマのJSON
-settings-theme-json-detail = この配色をコピーして共有するか、共有されたテーマをペーストします
+settings-theme-json-detail = この配色をコピーして共有するか、共有されたテーマをペーストします。
 settings-theme-json-copied = コピーしました。好きな場所にペーストして共有できます。
 settings-theme-json-pasted = ペーストしたテーマをカスタムの色にしました
 settings-theme-json-pasted-name = 「{ $name }」をカスタムの色にしました
 settings-theme-json-none = クリップボードにテーマがありません。JSONをコピーしてから、ここにペーストしてください。
 settings-theme-json-bad-color = { $field } の「{ $value }」は #6e5cf6 のような色ではありません
 settings-community-themes = コミュニティのテーマ
-settings-community-themes-detail = ブラウザで開くギャラリーです。テーマをコピーして、ここにペーストします
+settings-community-themes-detail = ブラウザで開くギャラリーです。テーマをコピーして、ここにペーストします。
 settings-community-themes-open = 見る
 settings-custom-start = 元にするセット
 settings-custom-start-detail = セットのライトとダークの色をコピーし、そこから変更します
@@ -731,7 +731,7 @@ settings-account-color = カラー
 settings-account-color-detail = このアカウントの表示中、サイドバーの選択をこの色で示します。外観の「アカウントの色」がオンのときは、このアカウントのメールにもこの色が付きます。
 settings-account-avatar-color = アバターの色
 settings-account-avatar-color-detail = 写真がない場所でイニシャルの背景に使われます。自分のメールにも反映されます。
-settings-inbox-categories = 受信トレイのカテゴリ
+settings-inbox-categories = 受信ボックスのカテゴリ
 settings-inbox-categories-detail = カテゴリ（人、通知、ニュースレター）または「重要」と「その他」。
 settings-gmail-sorting = Gmail でも振り分ける
 settings-gmail-sorting-detail = 自動送信メールを Gmail 上でも「メイン」から移動し、差出人ごとにメールの振り分け先を選べるようにします。
@@ -787,7 +787,7 @@ settings-account-clear-detail = 約{ $size }の空きができます。メール
 
 settings-assistants-loading = 読み込み中…
 settings-assistants-on = アシスタントにNimbraの使用を許可
-settings-assistants-on-detail = Claude、CursorなどMCPに対応したアプリは、下で許可したアカウントにアクセスできます。アカウントごとにレベルを選ぶまで、何も共有されません。
+settings-assistants-on-detail = Claude、CursorなどMCPに対応したアプリは、許可したアカウントにアクセスできます。アカウントごとにレベルを選ぶまで、何も共有されません。
 settings-assistants-accounts = アカウント
 settings-assistants-live = 現在Nimbraを使用中
 settings-assistants-off = オフ
@@ -999,7 +999,7 @@ settings-filter-count =
        *[other] { $count } 件の既存のスレッドが一致
     }
 settings-filter-count-many = { $count } 件を超える既存のスレッドが一致
-settings-filter-archive = 受信トレイをスキップ
+settings-filter-archive = 受信ボックスをスキップ
 settings-filter-read = 既読にする
 settings-filter-star = スターを付ける
 settings-filter-label = ラベルを付ける
@@ -1025,7 +1025,7 @@ settings-filter-applied =
        *[other] { $count } 件のスレッドに適用しました。
     }
 settings-filter-not-applied = 既存のメッセージに適用できませんでした。接続を確認し、フィルタを編集してもう一度お試しください。
-settings-filter-does-archive = 受信トレイをスキップ
+settings-filter-does-archive = 受信ボックスをスキップ
 settings-filter-does-read = 既読にする
 settings-filter-does-star = スターを付ける
 settings-filter-does-label = ラベル「{ $name }」

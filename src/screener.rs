@@ -319,10 +319,10 @@ impl Nimbra {
 
     /// Puts the Screener's rows on screen, keeping the open one.
     pub(super) fn show_screener(&mut self, cx: &mut Context<Self>) {
-        let notice = self.notice.clone();
+        let said = self.said_now();
         let rows = self.screener_rows(self.mailbox.is_every());
         self.install(rows, cx);
-        self.notice = notice;
+        self.say_again(said);
     }
 
     /// The Screener opened: what waits is listed again from the servers.

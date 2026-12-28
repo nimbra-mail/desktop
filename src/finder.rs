@@ -91,8 +91,20 @@ pub(super) const SEARCH_TIPS: &[(&str, &str)] = &[
     (crate::notes::HAS_NOTE, "search-tip-note"),
     ("is:unread", "search-tip-unread"),
     ("after:", "search-tip-after"),
-    ("-word  a OR b", "search-tip-combine"),
+    ("", COMBINE_TIP),
 ];
+
+/// The tip whose words are only an example, so they are the language's own ("-mot  a OR b").
+const COMBINE_TIP: &str = "search-tip-combine";
+
+/// What a tip shows to type, its message `what`.
+fn tip_words(typed: &'static str, what: &str) -> SharedString {
+    if what == COMBINE_TIP {
+        t!("search-tip-combine-words")
+    } else {
+        typed.into()
+    }
+}
 
 /// A place a search looks in, as a search word (`in:sent`, `in:"Work/Clients"`,
 /// `is:starred`), and how it is shown: the chip before the field (`place_here`), or one
@@ -319,10 +331,11 @@ async fn count_search(
 }
 
 /// The last row's words: "See all results for “q”", with how many when the accounts said:
-/// "about" when any of them could only estimate.
+/// "about" when any of them could only estimate. "No results for “q”" when they have none.
 fn see_all_label(query: &str, count: Option<(usize, bool)>) -> String {
     let query = short(query, 40);
     match count {
+        Some((0, true)) => t!("search-no-results", query = query),
         Some((1, true)) => t!("search-see-one", query = query),
         Some((n, true)) => t!(
             "search-see-count",
@@ -330,6 +343,8 @@ fn see_all_label(query: &str, count: Option<(usize, bool)>) -> String {
             count = crate::i18n::number(n as u64),
             query = query
         ),
+        // Guessed at none: not a number to give.
+        Some((0, false)) => t!("search-see-all", query = query),
         Some((n, false)) => t!(
             "search-see-about",
             n = n,
@@ -634,8 +649,11 @@ pub(super) fn lit(t: &Theme, text: impl Into<SharedString>, words: &[String]) ->
     if ranges.is_empty() {
         return text.into_any_element();
     }
+    // The brightest ink, whatever the line's own: its grey would not read on the amber.
+    let (ink, amber) = t.found();
     let style = gpui::HighlightStyle {
-        background_color: Some(t.amber.opacity(0.4)),
+        color: Some(ink),
+        background_color: Some(amber),
         ..Default::default()
     };
     StyledText::new(text)
@@ -1825,8 +1843,8 @@ impl Nimbra {
                 self.finder
                     .update(cx, |input, cx| input.set(text, usize::MAX, cx));
                 self.finder_changed(cx);
-            } else if let Some((tip, _)) = SEARCH_TIPS.get(self.finder_sel - recent.len()) {
-                self.use_tip(tip, cx);
+            } else if let Some((tip, what)) = SEARCH_TIPS.get(self.finder_sel - recent.len()) {
+                self.use_tip(&tip_words(tip, what), cx);
             }
             return;
         }
@@ -1978,9 +1996,16 @@ impl Nimbra {
             t!("search-count-a11y", n = self.finder_hits.len())
         } else if self.finder_coming.any() {
             t!("search-searching")
+        } else if self.found_none() {
+            see_all_label(&self.finder_query, self.finder_count).into()
         } else {
             t!("search-nothing-yet")
         }
+    }
+
+    /// The accounts said that nothing has what was typed: the first row says so.
+    fn found_none(&self) -> bool {
+        self.finder_count == Some((0, true)) && self.finder_complete.is_none()
     }
 
     /// The search panel.
@@ -2107,6 +2132,7 @@ impl Nimbra {
                 // What it does on one line, cut with "…" to what the row leaves it (the
                 // panel less its border and padding, the row's padding, the icon, the tip
                 // and their gaps); the whole of it in the tooltip when cut.
+                let typed = tip_words(typed, what);
                 let what = crate::i18n::lookup(what, None);
                 let room = panel_w
                     - 2.
@@ -2114,12 +2140,12 @@ impl Nimbra {
                     - 2. * ROW_PAD
                     - 15.
                     - 2. * ROW_GAP
-                    - text_width(typed, 12.5, crate::theme::MONO, cx);
+                    - text_width(&typed, 12.5, crate::theme::MONO, cx);
                 let shown = super::sidebar::fit_at(&what, room, 13., cx);
                 let cut = shown != what;
                 rows.push(
                     row_base(i, self.finder_sel == i)
-                        .aria_label(*typed)
+                        .aria_label(typed.clone())
                         .aria_description(what.clone())
                         .child(icon("zap", 15., t.text3))
                         .child(
@@ -2127,7 +2153,7 @@ impl Nimbra {
                                 .flex_none()
                                 .font_family(crate::theme::MONO)
                                 .text_size(dp(12.5))
-                                .child(*typed),
+                                .child(typed.clone()),
                         )
                         .child(
                             div()
@@ -2139,7 +2165,7 @@ impl Nimbra {
                                 .child(shown),
                         )
                         .when(cut, |d| d.tooltip(tip(t.dark, what.clone(), "")))
-                        .on_click(cx.listener(move |this, _, _, cx| this.use_tip(typed, cx)))
+                        .on_click(cx.listener(move |this, _, _, cx| this.use_tip(&typed, cx)))
                         .into_any_element(),
                 );
             }
@@ -2379,7 +2405,7 @@ impl Nimbra {
                                                 .chain(second.map(|(index, label)| {
                                                     let name =
                                                         self.label_shown(account, &label.name);
-                                                    (short(name, 18), tint(index))
+                                                    (short(&name, 18), tint(index))
                                                 }))
                                                 .map(|(label, tint)| pill(t, &label, tint)),
                                             )
@@ -2521,7 +2547,11 @@ impl Nimbra {
                         .into_any_element(),
                 );
             }
-            if self.finder_hits.is_empty() && people == 0 && !self.finder_coming.any() {
+            if self.finder_hits.is_empty()
+                && people == 0
+                && !self.finder_coming.any()
+                && !self.found_none()
+            {
                 rows.push(
                     div()
                         .px(dp(12.))
@@ -3492,6 +3522,14 @@ mod tests {
         assert_eq!(
             see_all_label("vercel", Some((37, true))),
             "See all 37 results for “vercel”"
+        );
+        assert_eq!(
+            see_all_label("vercel", Some((0, true))),
+            "No results for “vercel”"
+        );
+        assert_eq!(
+            see_all_label("vercel", Some((0, false))),
+            "See all results for “vercel”"
         );
         assert_eq!(
             see_all_label("vercel", Some((4120, false))),

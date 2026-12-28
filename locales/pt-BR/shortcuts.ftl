@@ -8,7 +8,7 @@ shortcuts-section-app = App
 # command palette and the prompt when two actions want the same key.
 shortcuts-action-next = Próxima conversa
 shortcuts-action-prev = Conversa anterior
-shortcuts-action-full-view = Tela cheia
+shortcuts-action-full-view = Visualização completa
 shortcuts-action-toggle-original = Formatação original ou leitor
 shortcuts-action-ai-summarize = Resumir com IA
 shortcuts-action-ai-translate = Traduzir mensagem
@@ -94,7 +94,7 @@ shortcuts-fixed-toggle-full-compose = Abrir em uma janela própria, ou voltar
 shortcuts-fixed-undo = Desfazer
 shortcuts-fixed-copy = Copiar
 shortcuts-fixed-dismiss = Fechar ou voltar
-shortcuts-fixed-confirm = Tela cheia
+shortcuts-fixed-confirm = Visualização completa
 shortcuts-fixed-zoom-in = Ampliar
 shortcuts-fixed-zoom-out = Reduzir
 shortcuts-fixed-actual-size = Tamanho real

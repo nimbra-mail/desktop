@@ -179,6 +179,7 @@ reading-images-failed = Αυτό το email δεν πέρασε τον έλεγ�
 reading-image-alt = Εικόνα: { $alt }
 reading-no-content = Χωρίς περιεχόμενο
 reading-load-failed = Δεν ήταν δυνατή η φόρτωση αυτού του μηνύματος.
+reading-message-gone = Αυτό το μήνυμα δεν υπάρχει πλέον στον διακομιστή.
 reading-show-failed = Δεν ήταν δυνατή η εμφάνιση αυτού του μηνύματος.
 reading-try-again = Δοκιμάστε ξανά
 # The AI summary over a thread, and how many messages it sums up.

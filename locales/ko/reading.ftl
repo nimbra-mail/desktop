@@ -172,6 +172,7 @@ reading-images-failed = 이 이메일은 보낸 사람 확인을 통과하지 �
 reading-image-alt = 이미지: { $alt }
 reading-no-content = 내용 없음
 reading-load-failed = 이 메시지를 불러올 수 없습니다.
+reading-message-gone = 이 메시지는 더 이상 서버에 없습니다.
 reading-show-failed = 이 메시지를 표시할 수 없습니다.
 reading-try-again = 다시 시도
 # The AI summary over a thread, and how many messages it sums up.
@@ -274,7 +275,7 @@ reading-attachments-a11y = 첨부 파일
 reading-more-files = +{ $n }개 더
 reading-more-files-a11y =
     { $n ->
-       *[other] 첨부파일 { $n }개 더 보기
+       *[other] 첨부 파일 { $n }개 더 보기
     }
 reading-labels-a11y = 라벨
 

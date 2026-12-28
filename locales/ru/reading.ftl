@@ -193,6 +193,7 @@ reading-images-failed = Это письмо не прошло проверку �
 reading-image-alt = Изображение: { $alt }
 reading-no-content = Нет содержимого
 reading-load-failed = Не удалось загрузить это письмо.
+reading-message-gone = Этого письма больше нет на сервере.
 reading-show-failed = Не удалось показать это письмо.
 reading-try-again = Повторить
 # The AI summary over a thread, and how many messages it sums up.

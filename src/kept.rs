@@ -1120,6 +1120,10 @@ impl Nimbra {
             eprintln!("nimbra: the server asked to slow down; checking again next time");
             self.reached.asked = false;
             self.sync_owed = true;
+            // But for a search, which is never run again by itself (`keep_up`).
+            if self.mailbox.base() == View::Search {
+                self.search_not_answered();
+            }
             cx.notify();
             return;
         }
@@ -1130,6 +1134,18 @@ impl Nimbra {
         }
         self.reached.asked = false;
         self.fail(error, cx);
+    }
+
+    /// The server was too busy to search: said, with Try again, where the results would be, or
+    /// over those this computer found.
+    fn search_not_answered(&mut self) {
+        let why = t!("errors-busy");
+        if self.mails.is_empty() && self.status != Status::Ready {
+            self.status = Status::Failed(why);
+        } else {
+            self.notice_action = Some((why.clone(), NoticeAction::CheckAgain));
+            self.say_load_failure(why);
+        }
     }
 
     /// Every fill takes its next step now (`Backfill::wake`): the network came back, or the
@@ -2468,7 +2484,7 @@ mod tests {
             oldest_ms: Some(1_742_000_000_000),
             ..Default::default()
         };
-        assert_eq!(fill_hint(&done).as_deref(), Some("Kept through March 2025"));
+        assert_eq!(fill_hint(&done).as_deref(), Some("Kept since March 2025"));
         assert_eq!(fill_hint(&mailstore::Progress::default()), None);
     }
 

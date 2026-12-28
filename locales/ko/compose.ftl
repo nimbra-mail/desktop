@@ -57,6 +57,8 @@ compose-status-saved = 임시 보관함에 저장됨
 # The draft could not reach its server (offline, or no answer): kept on this computer for now.
 compose-status-saved-locally = 로컬에 저장됨
 compose-status-sample = 샘플 모드: 아무것도 보내지 않습니다.
+# The account it would be sent from is signed out.
+compose-status-signed-out = 보내려면 다시 로그인하십시오.
 compose-status-drop = 첨부하려면 여기에 파일을 놓으십시오.
 compose-discard-draft = 임시 저장 메일 폐기
 compose-send-later = 나중에 보내기

@@ -179,6 +179,7 @@ reading-images-failed = Det här mejlet klarade inte avsändarens kontroll, så 
 reading-image-alt = Bild: { $alt }
 reading-no-content = Inget innehåll
 reading-load-failed = Meddelandet kunde inte läsas in.
+reading-message-gone = Meddelandet finns inte längre på servern.
 reading-show-failed = Meddelandet kunde inte visas.
 reading-try-again = Försök igen
 # The AI summary over a thread, and how many messages it sums up.

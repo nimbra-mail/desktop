@@ -1,6 +1,8 @@
 //! The mail window without a mouse: which pane has the keys, the sidebar's rows in the
 //! order the arrows walk them, picking threads with Shift, and the shortcuts sheet.
 
+use std::borrow::Cow;
+
 use crate::mail::View;
 
 /// Where Up, Down, Enter and Escape go.
@@ -232,13 +234,24 @@ impl<'a> Holders<'a> {
 /// Inbox row; one of Proton Mail Bridge's without Bridge's ("Work" for "Folders/Work"), as
 /// the sidebar has it under Folders or Labels. The name the server knows it by stays the
 /// whole one.
-pub fn shown_label<'a>(name: &'a str, holders: Holders) -> &'a str {
+pub fn shown_label<'a>(name: &'a str, holders: Holders) -> Cow<'a, str> {
     if let Some(rest) = holders.inbox.and(inside_inbox(name)) {
-        return rest;
+        return label_said(rest);
     }
-    match Proton::part(name) {
+    label_said(match Proton::part(name) {
         Some((_, rest)) if holders.proton => rest,
         _ => name,
+    })
+}
+
+/// A label's name in words: the one Nimbra keeps the blocked senders' mail under in the
+/// language shown, any other as its owner wrote it. Only for what is drawn or spoken: the
+/// server, and everything that compares names, knows it as `blocking::LABEL`.
+pub fn label_said(name: &str) -> Cow<'_, str> {
+    if name == crate::blocking::LABEL {
+        t!("app-view-blocked").to_string().into()
+    } else {
+        name.into()
     }
 }
 

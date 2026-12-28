@@ -172,6 +172,7 @@ reading-images-failed = このメールは送信者の確認に合格しなか�
 reading-image-alt = 画像：{ $alt }
 reading-no-content = 内容なし
 reading-load-failed = このメッセージを読み込めませんでした。
+reading-message-gone = このメッセージはサーバー上にもうありません。
 reading-show-failed = このメッセージを表示できませんでした。
 reading-try-again = もう一度試す
 # The AI summary over a thread, and how many messages it sums up.

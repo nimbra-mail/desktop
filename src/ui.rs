@@ -1478,12 +1478,10 @@ fn callout_as(
 /// ("saving the sign-in to the system keychain: …"). Text that already does, or a script
 /// without capitals, is left as it is.
 pub fn sentence(text: SharedString) -> SharedString {
-    let mut chars = text.chars();
-    match chars.next() {
-        Some(first) if first.is_lowercase() => {
-            first.to_uppercase().chain(chars).collect::<String>().into()
-        }
-        _ => text,
+    if text.starts_with(char::is_lowercase) {
+        crate::i18n::capitalized(&text).into()
+    } else {
+        text
     }
 }
 

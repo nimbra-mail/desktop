@@ -57,6 +57,8 @@ compose-status-saved = Tallennettu luonnoksiin
 # The draft could not reach its server (offline, or no answer): kept on this computer for now.
 compose-status-saved-locally = Tallennettu paikallisesti
 compose-status-sample = Esittelytila: mitään ei lähetetä.
+# The account it would be sent from is signed out.
+compose-status-signed-out = Kirjaudu uudelleen lähettääksesi.
 compose-status-drop = Pudota tiedostot tähän liittääksesi ne.
 compose-discard-draft = Hylkää luonnos
 compose-send-later = Lähetä myöhemmin

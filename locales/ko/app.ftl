@@ -49,6 +49,7 @@ app-view-trash = 휴지통
 app-view-search = 검색
 # A label whose name is not known yet.
 app-view-label = 라벨
+app-view-blocked = 차단됨
 
 ## Search fields.
 
@@ -223,7 +224,7 @@ app-contacts-count = { $n ->
 ## Settings › Privacy, the hint under “Keep mail on this { -device } for”: how far the mail kept is filled in.
 
 # { $date } is a month and year ("March 2025").
-app-kept-through = { $date }까지 보관됨
+app-kept-through = { $date }부터 보관됨
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
        *[other] 메일 세는 중: 지금까지 대화 { $count }개
@@ -258,13 +259,14 @@ app-loading-slow = 메일 서버의 응답이 늦어지고 있습니다. 편지�
 app-loading-rate-limited = 메일 서비스에서 Nimbra에 잠시 속도를 늦추도록 요청했습니다. 자동으로 계속 시도하므로 따로 하실 일은 없습니다.
 
 # The card at the bottom of the window while an account's mail service holds it back for
-# asking too much (Gmail's bandwidth limit). { $account } is its address.
-app-cooldown-card = { $account } 동기화 일시 중지됨: 메일 서비스 한도에 도달함
+# asking too much (Gmail's bandwidth limit), under app-cooldown-title. { $account } is its
+# address.
+app-cooldown-card = 메일 서비스 한도에 도달함: { $account }
 # Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
 app-cooldown-left = { $time } 후 다시 시도
 # The same, once the wait is over and it is being checked.
 app-cooldown-now = 다시 시도하는 중…
-# The notification when that starts.
+# The card's title, and the notification when that starts.
 app-cooldown-title = 동기화 일시 중지됨
 app-cooldown-body = { $account } 계정이 메일 서비스 한도에 도달했습니다. Nimbra가 { $time } 후 자동으로 다시 시도합니다.
 

@@ -133,7 +133,7 @@ impl Nimbra {
             Ok((pending, url)) => {
                 cx.open_url(&url);
                 self.status = Status::SigningIn;
-                self.notice = None;
+                self.mailbox_loaded();
                 cx.spawn(async move |this, cx| {
                     let result = cx
                         .background_executor()
@@ -188,7 +188,7 @@ impl Nimbra {
             Ok((pending, url)) => {
                 cx.open_url(&url);
                 self.status = Status::SigningIn;
-                self.notice = None;
+                self.mailbox_loaded();
                 cx.spawn(async move |this, cx| {
                     let result = cx
                         .background_executor()
@@ -388,8 +388,7 @@ impl Nimbra {
                             this.open_store(cx);
                         }
                         Err(error) => {
-                            this.notice =
-                                Some(t!("accounts-not-added", error = error_text(&error)));
+                            this.say_failure(t!("accounts-not-added", error = error_text(&error)));
                             cx.notify();
                         }
                     })
@@ -1241,6 +1240,7 @@ impl Nimbra {
         self.prefetching = false;
         self.loading_more = false;
         self.body_failed.clear();
+        self.body_gone.clear();
         self.mailbox = View::Inbox;
         self.mails.clear();
         self.done.clear();
@@ -1898,9 +1898,7 @@ impl Nimbra {
         }
         self.back.clear();
         self.forward.clear();
-        if self.notice != self.must_show {
-            self.notice = None;
-        }
+        self.mailbox_loaded();
         self.loaded();
         self.cache.insert(self.mailbox, self.listed_light());
         self.count_listed();

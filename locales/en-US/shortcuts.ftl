@@ -1,6 +1,6 @@
 # Settings › Shortcuts: its sections.
 shortcuts-section-reading = Reading
-shortcuts-section-organising = Organising
+shortcuts-section-organising = Organizing
 shortcuts-section-writing = Writing
 shortcuts-section-app = App
 
@@ -83,7 +83,7 @@ shortcuts-action-settings = Settings
 shortcuts-action-print = Print conversation
 shortcuts-action-print-message = Print this message
 shortcuts-action-close-window = Close window
-shortcuts-action-minimise = Minimise
+shortcuts-action-minimise = Minimize
 shortcuts-action-hide-app = Hide Nimbra
 
 # What a key that cannot be changed does, in the prompt when a new shortcut takes it:
@@ -104,7 +104,7 @@ shortcuts-fixed-text-default = Default text size
 shortcuts-fixed-quit = Quit
 shortcuts-fixed-hide-app = Hide Nimbra
 shortcuts-fixed-hide-others = Hide others
-shortcuts-fixed-minimize = Minimise
+shortcuts-fixed-minimize = Minimize
 shortcuts-fixed-open-settings = Settings
 shortcuts-fixed-report-problem = Report a problem
 shortcuts-fixed-diagnostics = Diagnostics

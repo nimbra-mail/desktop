@@ -1187,6 +1187,51 @@ mod tests {
         keys
     }
 
+    /// The characters `font` has a glyph for, by the ranges of its character maps (format 4,
+    /// the one the bundled fonts have). A range is taken whole, so it can only say more than
+    /// the font has.
+    fn mapped(font: &[u8]) -> Vec<std::ops::RangeInclusive<u32>> {
+        let u16_at = |at: usize| u32::from(u16::from_be_bytes([font[at], font[at + 1]]));
+        let u32_at = |at: usize| ((u16_at(at) << 16) | u16_at(at + 2)) as usize;
+        let cmap = (0..u16_at(4) as usize)
+            .map(|n| 12 + n * 16)
+            .find(|&at| &font[at..at + 4] == b"cmap")
+            .map(|at| u32_at(at + 8))
+            .expect("a character map");
+        (0..u16_at(cmap + 2) as usize)
+            .flat_map(|n| {
+                let map = cmap + u32_at(cmap + 4 + n * 8 + 4);
+                assert_eq!(u16_at(map), 4, "the character map's format");
+                // The ranges' ends, two bytes more, then their starts.
+                let size = u16_at(map + 6) as usize;
+                (0..size / 2).map(move |n| {
+                    let end = map + 14 + n * 2;
+                    u16_at(end + size + 2)..=u16_at(end)
+                })
+            })
+            .collect()
+    }
+
+    /// Geist comes with six Greek letters only, and draws ω as Ω ("ΓνΩστοποιήσεις"). They are
+    /// taken out of the fonts' character maps, so the system's font draws the whole word. A
+    /// new version of the fonts brings them back.
+    #[test]
+    fn no_bundled_font_has_a_few_greek_letters() {
+        // The micro sign is no Greek letter: Geist keeps its own ("µs").
+        let geist = mapped(&super::bundled_fonts()[0]);
+        assert!(geist.iter().any(|r| r.contains(&0xb5)));
+        for (n, font) in super::bundled_fonts().iter().enumerate() {
+            let mapped = mapped(font);
+            assert!(mapped.iter().any(|r| r.contains(&u32::from('A'))), "{n}");
+            for letter in 0x370..=0x3ff {
+                assert!(
+                    !mapped.iter().any(|r| r.contains(&letter)),
+                    "font {n} maps {letter:#x}"
+                );
+            }
+        }
+    }
+
     #[test]
     fn keys_in_a_sheet_never_reach_the_window_beneath() {
         let keymap = keymap();
