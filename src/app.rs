@@ -3040,7 +3040,8 @@ impl Nimbra {
             person_serial: 0,
             person_file: None,
             person_counts: Default::default(),
-            brief_shown: false,
+            // NIMBRA_SCREEN=summary: the sample's summary open (screenshots).
+            brief_shown: screen == "summary",
             copy_from: None,
             #[cfg(target_os = "linux")]
             email_menu: None,
@@ -5222,9 +5223,9 @@ impl Nimbra {
 // ---------------------------------------------------------------- helpers
 
 /// Breaks a title into lines for `width` (in points) at `size`, the way a typesetter
-/// would: only at spaces (so "(PR #3345)" or "owner/repo" never split), and balanced, so
-/// the lines are about even and the last is never a lone word. The breaks are returned as
-/// newlines in place of those spaces, so character positions do not change.
+/// would: only at spaces (so "(PR #3345)" or "owner/repo" never split), and with no word or
+/// two left alone on the last (`title_lines`). The breaks are returned as newlines in place
+/// of those spaces, so character positions do not change.
 fn balance_title(text: &str, size: f32, width: f32, cx: &App) -> String {
     if width <= 0. || !text.contains(' ') {
         return text.to_string();
@@ -5233,9 +5234,24 @@ fn balance_title(text: &str, size: f32, width: f32, cx: &App) -> String {
         |s: &str| -> f32 { text_width_in(s, size, crate::theme::SANS, SUBJECT_WEIGHT, cx) };
     let words: Vec<&str> = text.split(' ').collect();
     let widths: Vec<f32> = words.iter().map(|w| measure(w)).collect();
-    let space = measure(" ");
-    // Greedy line filling at a given width: the index of the first word of each line.
-    let fill = |limit: f32| -> Vec<usize> {
+    // A little slack: the italic tail and kerning make real lines slightly wider.
+    let starts = title_lines(&widths, measure(" "), width * 0.97);
+    let mut out = String::with_capacity(text.len());
+    for (i, word) in words.iter().enumerate() {
+        if i > 0 {
+            out.push(if starts.contains(&i) { '\n' } else { ' ' });
+        }
+        out.push_str(word);
+    }
+    out
+}
+
+/// The first word of each line of a title whose words are `widths` wide, in `limit`: each
+/// line filled, so no blank is left beside the title. When that leaves a last line under a
+/// third of the room, the lines are about even instead, and no more of them.
+fn title_lines(widths: &[f32], space: f32, limit: f32) -> Vec<usize> {
+    // The lines at a given width, and how wide the last is.
+    let fill = |limit: f32| -> (Vec<usize>, f32) {
         let mut starts = vec![0];
         let mut line = 0.;
         for (i, w) in widths.iter().enumerate() {
@@ -5247,38 +5263,38 @@ fn balance_title(text: &str, size: f32, width: f32, cx: &App) -> String {
                 line = next;
             }
         }
-        starts
+        (starts, line)
     };
-    // A little slack: the italic tail and kerning make real lines slightly wider.
-    let limit = width * 0.97;
-    let lines = fill(limit).len();
-    if lines == 1 {
-        return text.to_string();
+    let (full, last) = fill(limit);
+    if full.len() == 1 || last >= limit / 3. {
+        return full;
     }
     // The narrowest width that still needs no more lines than that: balanced lines.
     let (mut lo, mut hi) = (limit * 0.4, limit);
     for _ in 0..14 {
         let mid = (lo + hi) / 2.;
-        if fill(mid).len() <= lines {
+        if fill(mid).0.len() <= full.len() {
             hi = mid;
         } else {
             lo = mid;
         }
     }
-    // Not quite that narrow: lines fill at least four fifths of the room, so a long title
-    // reads wide rather than as a tall block.
-    let starts = fill(hi.max(limit * 0.8));
-    let mut out = String::with_capacity(text.len());
-    for (i, word) in words.iter().enumerate() {
-        if i > 0 {
-            out.push(if starts.contains(&i) { '\n' } else { ' ' });
-        }
-        out.push_str(word);
-    }
-    out
+    fill(hi).0
 }
 
-/// An open email's subject: Geist in semibold, its lines balanced by `balance_title`.
+#[cfg(test)]
+#[test]
+fn a_title_fills_its_lines_unless_the_last_would_be_short() {
+    // Ten words of 50 in 300: five on the first line, and as many on the second.
+    assert_eq!(title_lines(&[50.; 10], 10., 300.), [0, 5]);
+    // Eight: three on the last line are enough to leave the first full.
+    assert_eq!(title_lines(&[50.; 8], 10., 300.), [0, 5]);
+    // Six would leave one alone: three and three.
+    assert_eq!(title_lines(&[50.; 6], 10., 300.), [0, 3]);
+    assert_eq!(title_lines(&[50.; 3], 10., 300.), [0]);
+}
+
+/// An open email's subject: Geist in semibold, broken into lines by `balance_title`.
 fn subject_title(text: impl IntoElement, size: f32, color: Hsla) -> Div {
     div()
         .font_family(crate::theme::SANS)
