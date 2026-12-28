@@ -3869,6 +3869,15 @@ impl Nimbra {
             .map(|(_, c)| c)
     }
 
+    /// The composer holds words its draft doesn't have yet: they are saved with the user's
+    /// next change, or when it closes.
+    pub(super) fn composer_unsaved(&mut self) {
+        if let Some(composer) = &mut self.compose {
+            composer.edits += 1;
+            composer.saved = false;
+        }
+    }
+
     /// Something in the composer changed: save the draft once typing pauses.
     pub(super) fn composer_changed(&mut self, cx: &mut Context<Self>) {
         let Some(composer) = &mut self.compose else {

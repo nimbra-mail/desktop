@@ -477,6 +477,10 @@ fn message(draft: &mail::Draft) -> serde_json::Value {
 #[cfg(unix)]
 fn answer_of(message: &serde_json::Value) -> Option<String> {
     use std::io::BufRead as _;
+    // Elsewhere the app has no such window (`main`), and would start as the user's own.
+    if !cfg!(target_os = "macos") {
+        return None;
+    }
     let app = std::env::var_os("NIMBRA_DEMO_APP")?;
     let path = std::env::temp_dir().join("nimbra-assistant-demo-message.json");
     if std::fs::write(&path, message.to_string()).is_err() {
@@ -484,6 +488,7 @@ fn answer_of(message: &serde_json::Value) -> Option<String> {
     }
     let shown = std::process::Command::new(app)
         .env("NIMBRA_SEND_WINDOW", &path)
+        .env("NIMBRA_DEMO", "1")
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
         .spawn();

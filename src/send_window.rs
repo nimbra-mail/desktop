@@ -37,7 +37,7 @@ const PILL_HEIGHT: f32 = 48.;
 const MOST_NAMED: usize = 6;
 
 /// Send does nothing this soon after the window opens: the second click of a double click
-/// on the conversation's own Send, or a Return meant for what was there.
+/// on the conversation's own Send.
 const SETTLE: Duration = Duration::from_millis(600);
 
 /// How long "Not sent" stays.
@@ -105,6 +105,9 @@ pub(super) struct SendWindow {
     dark: bool,
     opened: Instant,
     focus: FocusHandle,
+    /// The button Tab went to, which Return presses. None at first: the window may take the
+    /// keyboard while the user types somewhere else, and that Return is no answer.
+    picked: Option<Did>,
     people: ScrollHandle,
     text: ScrollHandle,
     tell: Tell,
@@ -222,6 +225,7 @@ fn open(
             dark,
             opened: Instant::now(),
             focus: cx.focus_handle(),
+            picked: None,
             people: ScrollHandle::new(),
             text: ScrollHandle::new(),
             tell,
@@ -279,15 +283,51 @@ impl SendWindow {
         self.did(did, cx);
     }
 
+    /// A key pressed there, and the button Tab is on after it.
+    #[cfg(test)]
+    pub(super) fn press_key(
+        &mut self,
+        event: &KeyDownEvent,
+        cx: &mut Context<Self>,
+    ) -> Option<Did> {
+        self.opened -= SETTLE;
+        self.key(event, cx);
+        self.picked
+    }
+
     fn key(&mut self, event: &KeyDownEvent, cx: &mut Context<Self>) {
-        if !matches!(self.stage, Stage::Asking { .. } | Stage::Choosing(_))
-            || event.is_held
-            || event.keystroke.modifiers.modified()
-        {
+        let stops: &[Did] = match &self.stage {
+            Stage::Asking { send, can_edit } if *can_edit && !send.delete => {
+                &[Did::Edit, Did::Cancel, Did::Send]
+            }
+            Stage::Asking { .. } | Stage::Choosing(_) => &[Did::Cancel, Did::Send],
+            _ => return,
+        };
+        let modifiers = event.keystroke.modifiers;
+        let key = event.keystroke.key.as_str();
+        let back = key == "tab" && modifiers.shift && modifiers.number_of_modifiers() == 1;
+        if event.is_held || modifiers.modified() && !back {
             return;
         }
-        match event.keystroke.key.as_str() {
-            "enter" => self.did(Did::Send, cx),
+        match key {
+            "tab" => {
+                let at = stops.iter().position(|s| Some(*s) == self.picked);
+                let last = stops.len() - 1;
+                self.picked = Some(
+                    stops[match at {
+                        None if back => last,
+                        None => 0,
+                        Some(at) if back => at.checked_sub(1).unwrap_or(last),
+                        Some(at) => (at + 1) % stops.len(),
+                    }],
+                );
+                cx.notify();
+            }
+            "enter" | "space" => {
+                if let Some(did) = self.picked {
+                    self.did(did, cx);
+                }
+            }
             "escape" => self.did(Did::Cancel, cx),
             _ => return,
         }
@@ -311,6 +351,10 @@ impl SendWindow {
             })
             .a11y_button(label)
             .press_soft()
+            .relative()
+            .when(self.picked == Some(did), |d| {
+                d.child(crate::ui::focus_edge(t, 9.))
+            })
             .on_click(cx.listener(move |this, _, _, cx| this.did(did, cx)))
     }
 

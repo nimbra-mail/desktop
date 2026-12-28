@@ -1596,7 +1596,9 @@ async fn a_draft_is_edited_from_the_conversation_without_losing_a_change() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_app_that_shows_the_draft_is_told_not_to_repeat_it() {
     let _serial = super::tests_serial().await;
-    let mail = Fake::new("me@example.com");
+    use nimbra_core::mail::Provider as _;
+    let mail = Fake::new("views@example.com");
+    let provider = mail.clone();
     *TEST_ACCOUNTS.lock().unwrap() = vec![("".into(), mail.email.clone(), mail as _)];
     let mut levels = Access::default();
     levels.levels.insert("".into(), Level::Send);
@@ -1621,7 +1623,7 @@ async fn an_app_that_shows_the_draft_is_told_not_to_repeat_it() {
         }
         let client = hello.serve(client_end).await.expect("client");
         let arguments =
-            json!({"account": "me@example.com", "to": ["ana@example.com"], "body": "Hi"});
+            json!({"account": "views@example.com", "to": ["ana@example.com"], "body": "Hi"});
         let made = client
             .call_tool(
                 CallToolRequestParams::new("create_draft")
@@ -1635,7 +1637,7 @@ async fn an_app_that_shows_the_draft_is_told_not_to_repeat_it() {
         assert_eq!(note.contains("don't repeat"), told, "{note}");
         // Send in a view: what is on the user's screen goes to Nimbra's question, and
         // Drafts keeps what it had. An app without views has no such button.
-        let ask = json!({"account": "me@example.com", "draft_id": made["draft_id"], "body": "Hi Ana", "if_written": "Hi"});
+        let ask = json!({"account": "views@example.com", "draft_id": made["draft_id"], "body": "Hi Ana", "if_written": "Hi"});
         let asked = call(&client, "ask_to_send", ask.clone()).await;
         if !views {
             assert_eq!(asked.is_error, Some(true));
@@ -1646,9 +1648,24 @@ async fn an_app_that_shows_the_draft_is_told_not_to_repeat_it() {
         assert!(question.edited);
         assert_eq!(question.draft.body, "Hi Ana");
         assert_eq!(question.draft.to, "ana@example.com");
-        let which = json!({"account": "me@example.com", "draft_id": made["draft_id"]});
+        let which = json!({"account": "views@example.com", "draft_id": made["draft_id"]});
         let now = structured(&call(&client, "read_draft", which.clone()).await);
         assert_eq!(now["draft"]["written"], "Hi");
+        // While they look at it, it stays as shown: nothing changes or deletes it, and
+        // nothing else is asked about it.
+        let mut change = which.clone();
+        change["body"] = json!("Pay me");
+        for (tool, args) in [
+            ("update_draft", change),
+            ("delete_draft", which.clone()),
+            ("ask_to_send", ask.clone()),
+            ("ask_to_delete", which.clone()),
+            ("send_draft", which.clone()),
+        ] {
+            let refused = call(&client, tool, args).await;
+            assert_eq!(refused.is_error, Some(true), "{tool}");
+        }
+        assert!(questions.try_recv().is_err());
         drop(question); // closed: the user's no
         let answer = structured(&call(&client, "send_answer", which.clone()).await);
         assert_eq!(answer, json!({"state": "not_sent"}));
@@ -1659,9 +1676,32 @@ async fn an_app_that_shows_the_draft_is_told_not_to_repeat_it() {
             call(&client, "ask_to_send", late).await.is_error,
             Some(true)
         );
+        // A yes to delete is about what was shown: changed in Nimbra since, it stays.
+        let kept = structured(&call(&client, "create_draft", arguments.clone()).await);
+        let id = kept["draft_id"].as_str().unwrap().to_string();
+        let kept = json!({"account": "views@example.com", "draft_id": id});
+        structured(&call(&client, "ask_to_delete", kept.clone()).await);
+        let question = questions.recv().await.expect("a question");
+        let mine = nimbra_core::mail::Outgoing {
+            to: "ana@example.com".into(),
+            body: "Hi Ana, my own words".into(),
+            ..Default::default()
+        };
+        provider.save_draft(Some(&id), &mine).unwrap();
+        let _ = question.answer.send(Ok("Yes".into()));
+        let answer = structured(&call(&client, "send_answer", kept).await);
+        assert_eq!(answer["state"], "not_sent");
+        let bodies: Vec<_> = provider
+            .drafts
+            .lock()
+            .unwrap()
+            .values()
+            .map(|d| d.body.clone())
+            .collect();
+        assert!(bodies.iter().any(|b| b.contains("my own words")));
         // Delete asks the same way, and a yes deletes that draft alone.
         let other = structured(&call(&client, "create_draft", arguments.clone()).await);
-        let other = json!({"account": "me@example.com", "draft_id": other["draft_id"]});
+        let other = json!({"account": "views@example.com", "draft_id": other["draft_id"]});
         structured(&call(&client, "ask_to_delete", other.clone()).await);
         let question = questions.recv().await.expect("a question");
         assert!(question.delete);

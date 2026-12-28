@@ -26,8 +26,6 @@ function wear(context) {
   if (!context) return;
   if (context.theme) document.documentElement.dataset.theme = context.theme;
   for (const [name, value] of Object.entries(context.styles?.variables || {})) if (value && name.startsWith('--')) document.documentElement.style.setProperty(name, value);
-  const fonts = context.styles?.css?.fonts;
-  if (fonts && !document.getElementById('fonts')) { const style = document.createElement('style'); style.id = 'fonts'; style.textContent = fonts; document.head.append(style); }
   if (context.platform) document.documentElement.toggleAttribute('data-phone', phone = context.platform === 'mobile');
   if (context.locale && !spoken) locale = context.locale;
   if (context.timeZone) zone = context.timeZone;

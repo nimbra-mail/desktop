@@ -318,9 +318,9 @@ async fn change_snoozes(account: &str, change: SnoozeChange) -> Result<(), Strin
     Ok(())
 }
 
-/// A file named: its account, message and id. And what is found: its message's sender and
+/// A file named: its account, thread, message and id. And what is found: its message's sender and
 /// date, and the file.
-type FileKey = (String, String, String);
+type FileKey = (String, String, String, String);
 type FileFound = (mail::Person, i64, mail::Attachment);
 
 /// Whether an account as asked for is this one (in lower case).
@@ -431,10 +431,13 @@ pub(super) async fn snooze(
 ) -> Result<ChangeOut, String> {
     let client = linked.client.clone();
     let Some(until) = until else {
-        change_snoozes(&linked.id, SnoozeChange::Forget(ids.clone())).await?;
         let change = mail::Change::Unarchive;
         let out =
             blocking(move || Ok(change_each(&ids, |ids| client.change_many(ids, change)))).await?;
+        // Only those back in the inbox: the others still have what brings them back.
+        if !out.changed.is_empty() {
+            change_snoozes(&linked.id, SnoozeChange::Forget(out.changed.clone())).await?;
+        }
         return Ok(out);
     };
     let asked = ids.clone();
@@ -614,17 +617,20 @@ impl Tools {
                     let (client, email) = (linked.client.clone(), linked.email.clone());
                     async move {
                         within_limit(&email, "show", 60)?;
-                        blocking(move || client.thread(&id)).await
+                        let asked = id.clone();
+                        let messages = blocking(move || client.thread(&asked)).await?;
+                        Ok::<_, String>((id, messages))
                     }
                 });
                 let mut reads = futures::stream::iter(reads).buffered(4);
                 while let Some(read) = reads.next().await {
                     match read {
-                        Ok(messages) => {
+                        Ok((thread, messages)) => {
                             for m in messages {
                                 for a in m.attachments {
                                     let key = (
                                         account.clone(),
+                                        thread.clone(),
                                         a.message_id.clone(),
                                         a.attachment_id.clone(),
                                     );
@@ -662,7 +668,12 @@ impl Tools {
                         continue;
                     };
                     let file = asked.file.as_ref().and_then(|f| {
-                        let key = (account, f.message_id.clone(), f.attachment_id.clone());
+                        let key = (
+                            account,
+                            asked.thread_id.clone(),
+                            f.message_id.clone(),
+                            f.attachment_id.clone(),
+                        );
                         files.get(&key).cloned()
                     });
                     if asked.file.is_some() && file.is_none() {
@@ -755,6 +766,10 @@ impl Tools {
             // The user's click: an app without views has none.
             if !views::shown_by(&context) {
                 return Err("only the user opens files: get_attachment reads one".into());
+            }
+            // Quick Look is a Mac's: elsewhere nothing would show, so nothing is saved.
+            if !cfg!(target_os = "macos") {
+                return Err("open this file in Nimbra on this computer".into());
             }
             let linked = self.account(&input.account, Level::Read).await?;
             within_limit(&linked.email, "read", 30)?;

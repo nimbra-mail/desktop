@@ -68,8 +68,9 @@ instead, to change and send yourself; the assistant hears it wasn't sent. If you
 answer within five minutes, nothing is sent. A message that can't be sent stays in Drafts.
 
 On a Mac this is a small window over the app you are in, also in full screen: Nimbra's own
-window doesn't come forward. It takes the keyboard (Return sends, Esc cancels) only when you
-have just pressed **Send** in the conversation. After a yes it counts down your undo delay
+window doesn't come forward. It takes the keyboard only when you have just pressed
+**Send** in the conversation: Esc cancels, and Tab goes to a button for Return to press, so a
+Return you were typing elsewhere never sends. After a yes it counts down your undo delay
 (**Settings › Composing**), and **Undo send** there, or `Z` in Nimbra, keeps the message in
 Drafts. On Windows and Linux Nimbra comes forward and asks in its main window.
 

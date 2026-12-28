@@ -2365,8 +2365,8 @@ mod window_tests {
         crate::app::app_tests::wait(cx, std::time::Duration::from_secs(1));
         assert!(first.try_recv().is_err(), "dropped: a no");
         assert!(nimbra.read_with(cx, |n, _| n.sends.is_empty()));
-        // A yes counts down there too, not in the main window. The assistant's next question
-        // doesn't cut that short; the user's own does, and the message goes.
+        // A yes counts down there too, not in the main window. No other question cuts that
+        // short: it comes once the message has gone.
         let mut second = ask(false, cx);
         answer_in_window(&nimbra, cx, send_window::Did::Send);
         assert!(matches!(second.try_recv(), Ok(Some(Ok(_)))));
@@ -2375,8 +2375,30 @@ mod window_tests {
         let _waiting = ask(false, cx);
         assert_eq!(nimbra.read_with(cx, |n, _| n.assistant_held), held);
         let mut third = ask(true, cx);
-        assert_eq!(nimbra.read_with(cx, |n, _| n.assistant_held), None);
+        assert_eq!(nimbra.read_with(cx, |n, _| n.assistant_held), held);
         assert_eq!(third.try_recv(), Ok(None));
+        drop(_waiting);
+        crate::app::app_tests::wait(cx, std::time::Duration::from_secs(12));
+        assert_eq!(nimbra.read_with(cx, |n, _| n.assistant_held), None);
+        assert!(nimbra.update(cx, |n, cx| n.assistant_asking(cx)));
+        // Return is no yes before Tab has gone to the button.
+        let window = nimbra
+            .read_with(cx, |n, _| n.assistant_window)
+            .expect("the question's window");
+        let picked = |cx: &mut gpui::VisualTestContext, key: &'static str| {
+            let event = gpui::KeyDownEvent {
+                keystroke: gpui::Keystroke::parse(key).unwrap(),
+                is_held: false,
+                prefer_character_input: false,
+            };
+            window
+                .update(cx, |w, _, cx| w.press_key(&event, cx))
+                .expect("still open")
+        };
+        assert_eq!(picked(cx, "enter"), None);
+        cx.run_until_parked();
+        assert_eq!(third.try_recv(), Ok(None));
+        assert_eq!(picked(cx, "shift-tab"), Some(send_window::Did::Send));
         // Nobody answers: the question goes when the assistant stops waiting.
         crate::app::app_tests::wait(cx, crate::mcp::SEND_WAIT);
         crate::app::app_tests::wait(cx, std::time::Duration::from_secs(1));

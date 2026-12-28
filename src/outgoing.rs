@@ -2970,13 +2970,14 @@ impl Nimbra {
         } else {
             self.confirm.is_some()
         };
-        // The pill of the one before is still up: an assistant's next question waits, so it
-        // can't cut that Undo short. The user's own press can.
-        if send_window::ON && !asked.by_user && self.assistant_held.is_some() {
-            cx.spawn(async move |_, cx| {
+        // The pill of the one before is still up: the next question waits, so nothing an
+        // assistant asks can cut that Undo short.
+        if send_window::ON && self.assistant_held.is_some() {
+            cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(Duration::from_secs(1)).await;
                 if !asked.answer.is_canceled() {
-                    crate::integration::post(crate::integration::Event::McpSend(Box::new(asked)));
+                    this.update(cx, |this, cx| this.ask_to_send_for_assistant(asked, cx))
+                        .ok();
                 }
             })
             .detach();
@@ -3022,15 +3023,30 @@ impl Nimbra {
         if send_window::ON && self.ask_in_window(send.clone(), asked.by_user, cx) {
             return;
         }
+        // The assistant stops waiting then: a yes after it must do nothing.
+        let shown = Arc::downgrade(&send);
         self.confirm = Some(Ask::SendForAssistant(send));
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(crate::mcp::SEND_WAIT).await;
+            this.update(cx, |this, cx| {
+                let still = matches!(&this.confirm, Some(Ask::SendForAssistant(send))
+                    if std::ptr::eq(Arc::as_ptr(send), shown.as_ptr()));
+                if still {
+                    this.confirm = None;
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
         // Nimbra may be behind the assistant's window.
         cx.activate(true);
         cx.notify();
     }
 
     /// The question about an assistant's message is up in its window.
-    fn assistant_asking(&self, cx: &App) -> bool {
-        // The pill has the message's sending held: it gives way to another question.
+    pub(super) fn assistant_asking(&self, cx: &App) -> bool {
+        // The pill has the message's sending held: another question waits for it.
         self.assistant_held.is_none()
             && self
                 .assistant_window
@@ -3044,8 +3060,6 @@ impl Nimbra {
         by_user: bool,
         cx: &mut Context<Self>,
     ) -> bool {
-        // The one before goes now, and its pill with it: there is one at a time.
-        self.send_held_now(cx);
         self.close_assistant_window(cx);
         let place = send_window::Place::at_pointer(cx);
         let this = cx.weak_entity();
@@ -3102,8 +3116,18 @@ impl Nimbra {
             let _ = asked.answer.send(no("Nimbra is asking you something else"));
             return;
         }
-        // The user's own press: the message before goes now (`ask_in_window`).
-        self.send_held_now(cx);
+        // Behind the pill of a message on its way, as for a send.
+        if self.assistant_held.is_some() {
+            cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(Duration::from_secs(1)).await;
+                if !asked.answer.is_canceled() {
+                    this.update(cx, |this, cx| this.ask_about_mail_for_assistant(asked, cx))
+                        .ok();
+                }
+            })
+            .detach();
+            return;
+        }
         self.close_assistant_window(cx);
         let choice = Arc::new(super::AssistantChoice {
             choice: asked.choice,
@@ -3130,12 +3154,11 @@ impl Nimbra {
                     && let Some((name, address)) = asked.people.first()
                 {
                     let address = mail::address_of(address).trim().to_lowercase();
-                    if !let_in && this.offline {
-                        let why = t!("screener-offline").to_string();
-                        asked.answer.give(Err(why));
-                        return;
-                    }
-                    this.answer(&asked.account, &address, &short(name, 40), let_in, cx);
+                    let answer = asked.answer.clone();
+                    let tell = move |done| answer.give(done);
+                    let name = short(name, 40);
+                    this.answer_and_tell(&asked.account, &address, &name, let_in, tell, cx);
+                    return;
                 }
                 asked.answer.give(Ok(()));
                 cx.notify();
@@ -3275,13 +3298,23 @@ impl Nimbra {
             ));
             return;
         }
-        if self.edit_draft(asked.draft, Some(asked.account), cx) && asked.edited {
-            self.composer_changed(cx); // saved as any change made there
+        let opened = self.edit_draft(asked.draft, Some(asked.account), cx);
+        if opened && asked.edited {
+            self.composer_unsaved(); // opening it changes nothing on the server
         }
         // Nimbra may be behind the assistant's window, and its own closed.
         cx.activate(true);
         cx.defer(crate::show_main_window);
-        let _ = asked.answer.send(Ok(()));
+        // Open there already, as it is there: forward is all that was asked, unless there
+        // were changes to bring.
+        let _ = asked.answer.send(if opened || !asked.edited {
+            Ok(())
+        } else {
+            Err(
+                "Nimbra has this draft open or on its way already: your changes are still here"
+                    .into(),
+            )
+        });
         cx.notify();
     }
 
@@ -3328,6 +3361,12 @@ impl Nimbra {
             return send.answer.give(Ok("Yes".into()));
         }
         let answer = |why: String| send.answer.give(Err(why));
+        // Taken up by the user while the question was there: it would go twice.
+        if self.leaving_later(&send.account).contains(&send.draft.id)
+            || self.draft_holder(&send.account, &send.draft.id).is_some()
+        {
+            return answer("the user has opened or scheduled this draft in Nimbra since".into());
+        }
         let Some(client) = self.client_for(Some(&send.account)) else {
             return answer("that account isn't connected in Nimbra right now".into());
         };

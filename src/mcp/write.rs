@@ -381,6 +381,48 @@ pub(super) const ANSWER_WAIT: std::time::Duration = std::time::Duration::from_se
 /// id (the assistant and its view may both be at it).
 static CHANGING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
+/// The drafts Nimbra is asking the user about, by account: until they answer, no assistant
+/// changes or deletes one, so what they say yes to is what they are looking at.
+static SHOWN: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
+
+/// Holds a draft in `SHOWN`.
+struct Shown((String, String));
+
+impl Shown {
+    fn new(account: &str, id: &str) -> Result<Shown, String> {
+        let which = (account.to_string(), id.to_string());
+        let mut shown = SHOWN.lock().unwrap_or_else(|e| e.into_inner());
+        if shown.contains(&which) {
+            return Err(BEING_SHOWN.into());
+        }
+        shown.push(which.clone());
+        Ok(Shown(which))
+    }
+
+    fn has(account: &str, id: &str) -> bool {
+        let shown = SHOWN.lock().unwrap_or_else(|e| e.into_inner());
+        shown.iter().any(|(a, i)| a == account && i == id)
+    }
+}
+
+impl Drop for Shown {
+    fn drop(&mut self) {
+        let mut shown = SHOWN.lock().unwrap_or_else(|e| e.into_inner());
+        shown.retain(|which| *which != self.0);
+    }
+}
+
+const BEING_SHOWN: &str = "Nimbra is asking the user about that draft: wait for their answer";
+
+/// What a draft says, to tell whether it changed: people, subject, text and files.
+fn says(d: &mail::Draft) -> ([String; 5], Vec<(String, u64)>) {
+    let files = d.attachments.iter();
+    (
+        [&d.to, &d.cc, &d.bcc, &d.subject, &d.body].map(String::clone),
+        files.map(|f| (f.name.clone(), f.size)).collect(),
+    )
+}
+
 fn change_of(name: &str) -> Result<Change, String> {
     Ok(match name.trim().to_ascii_lowercase().as_str() {
         "archive" => Change::Archive,
@@ -1303,13 +1345,16 @@ impl Tools {
     ) -> Result<Json<SentOut>, String> {
         let mut detail = input.draft_id.clone();
         let result = async {
+            let changing = CHANGING.lock().await;
             let (linked, current) = self
                 .own_draft(&input.account, &input.draft_id, Level::Send)
                 .await?;
             within_limit(&linked.email, "send", 10)?;
+            let _shown = Shown::new(&linked.id, &current)?;
             let client = linked.client.clone();
             let id = current.clone();
             let draft = blocking(move || client.draft(&id)).await?;
+            drop(changing);
             // The log keeps who it went to, never what it said.
             detail = format!(
                 "{} to: {} {} {}",
@@ -1364,10 +1409,12 @@ impl Tools {
             if !views::shown_by(&context) {
                 return Err("only for Nimbra's own views: use send_draft".to_string());
             }
+            let _changing = CHANGING.lock().await;
             let (linked, current) = self
                 .own_draft(&input.account, &input.draft_id, Level::Send)
                 .await?;
             within_limit(&linked.email, "send", 10)?;
+            let shown = Shown::new(&linked.id, &current)?;
             let (draft, edited) = edited(&linked, &current, &input).await?;
             // The log keeps who it goes to, never what it says.
             detail = format!(
@@ -1377,7 +1424,7 @@ impl Tools {
             Ok(Json(self.ask(
                 &linked,
                 &input.draft_id,
-                current,
+                (current, shown),
                 draft,
                 edited,
                 false,
@@ -1402,16 +1449,18 @@ impl Tools {
             if !views::shown_by(&context) {
                 return Err("only for Nimbra's own views: use delete_draft".to_string());
             }
+            let _changing = CHANGING.lock().await;
             let (linked, current) = self
                 .own_draft(&input.account, &input.draft_id, Level::Drafts)
                 .await?;
             within_limit(&linked.email, "delete", 10)?;
+            let shown = Shown::new(&linked.id, &current)?;
             let (client, id) = (linked.client.clone(), current.clone());
             let draft = blocking(move || client.draft(&id)).await?;
             Ok(Json(self.ask(
                 &linked,
                 &input.draft_id,
-                current,
+                (current, shown),
                 draft,
                 false,
                 true,
@@ -1450,11 +1499,12 @@ impl Tools {
         &self,
         linked: &super::Linked,
         shown_id: &str,
-        current: String,
+        (current, shown): (String, Shown),
         draft: mail::Draft,
         edited: bool,
         delete: bool,
     ) -> AskedOut {
+        let said = says(&draft);
         let (answer, answered) = oneshot::channel();
         let asked = AskedOut {
             state: "asked",
@@ -1485,19 +1535,35 @@ impl Tools {
             answer,
         });
         let (account, client) = (linked.id.clone(), linked.client.clone());
+        let (tools, email) = (self.clone(), linked.email.clone());
         tokio::spawn(async move {
-            let done = match answered.await {
-                Ok(Ok(_)) if delete => {
+            let done = match tokio::time::timeout(super::SEND_WAIT, answered).await {
+                Ok(Ok(Ok(_))) if delete => {
                     let _changing = CHANGING.lock().await;
-                    let id = current.clone();
-                    blocking(move || client.delete_draft(&id))
-                        .await
-                        .map_err(Some)
+                    // The user may have taken it up in Nimbra while the question was there.
+                    match tools.account(&email, Level::Drafts).await {
+                        Ok(now) if now.scheduled.contains(&current) => {
+                            Err(Some("the user has scheduled it since".into()))
+                        }
+                        Ok(_) => {
+                            let id = current.clone();
+                            blocking(move || {
+                                anyhow::ensure!(
+                                    says(&client.draft(&id)?) == said,
+                                    "the draft has changed since"
+                                );
+                                client.delete_draft(&id)
+                            })
+                            .await
+                            .map_err(Some)
+                        }
+                        Err(why) => Err(Some(why)),
+                    }
                 }
-                Ok(Ok(_)) => Ok(()),
-                Ok(Err(why)) => Err(Some(why)),
-                // The question closed: the user's no.
-                Err(_) => Err(None),
+                Ok(Ok(Ok(_))) => Ok(()),
+                Ok(Ok(Err(why))) => Err(Some(why)),
+                // The question closed, or nobody answered it: the user's no.
+                _ => Err(None),
             };
             let answer = match done {
                 Ok(()) => {
@@ -1512,6 +1578,7 @@ impl Tools {
                     why,
                 },
             };
+            drop(shown);
             let _ = tell.send(answer);
         });
         asked
@@ -1538,6 +1605,9 @@ impl Tools {
                 "draft {draft_id} isn't one this assistant wrote: it can only change, delete or send its own"
             ));
         };
+        if Shown::has(&linked.id, &id) {
+            return Err(BEING_SHOWN.into());
+        }
         if linked.scheduled.contains(&id) {
             return Err(format!(
                 "the user has scheduled draft {draft_id} to be sent: they have to cancel that in Nimbra before it can be changed"
