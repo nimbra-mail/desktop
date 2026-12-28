@@ -568,6 +568,7 @@ fn a_draft_edited_in_its_conversation_is_written_there_in_its_place() {
         });
         // Its text is not shown twice, Mira's message still is.
         assert!(cx.debug_bounds("message-body-0").is_none());
+        assert!(cx.debug_bounds("message-body-1").is_some());
         // Closed as it was, the draft is a message again.
         nimbra.update(cx, |n, cx| n.close_compose(cx));
         cx.run_until_parked();
@@ -643,149 +644,152 @@ fn a_draft_discarded_where_it_is_written_leaves_its_conversation() {
     }
 }
 
-/// The draft in Mira's conversation edited there before the server gave it, which it does
-/// not while it is out of reach.
-fn edited_before_it_came<'a>(
-    app: &'a mut gpui::TestAppContext,
-    fake: &Arc<Fake>,
-) -> (
-    super::app_tests::OneApp,
-    Entity<Nimbra>,
-    &'a mut gpui::VisualTestContext,
-) {
-    let (one, nimbra, cx) = signed_in(app, fake.clone());
-    a_reply_in_drafts_open(View::Inbox, &nimbra, cx);
-    nimbra.update(cx, |n, _| {
-        n.drafts_ready.clear();
-        let row = n.selected;
-        n.mails[row].header.references = vec!["<m1@example.com>".into()];
-    });
-    fake.offline.store(true, SeqCst);
-    let at = cx.debug_bounds("edit-message-draft-0").expect("Edit");
-    cx.simulate_click(at.center(), gpui::Modifiers::none());
-    nimbra.read_with(cx, |n, cx| {
-        let composer = n.compose.as_ref().expect("open at the click");
-        assert!(composer.awaits.is_some());
-        let out = composer.outgoing(cx);
-        let reply = out.reply.expect("still a reply");
-        assert_eq!(reply.message_id, "<m1@example.com>");
-        assert_eq!(reply.thread_id, "t1");
-        assert!(n.compose_docked());
-    });
-    (one, nimbra, cx)
-}
-
-/// Types at the end of the open message.
-fn types(nimbra: &Entity<Nimbra>, text: &str, cx: &mut gpui::VisualTestContext) {
-    nimbra.update(cx, |n, cx| {
-        let composer = n.compose.as_mut().expect("writing");
-        let line = composer.lines.last().cloned().expect("a line");
-        let now = format!("{}{text}", line.read(cx).text());
-        line.update(cx, |input, cx| input.set(now, usize::MAX, cx));
-        n.composer_changed(cx);
-    });
-}
-
-fn bodies(fake: &Fake) -> Vec<String> {
-    let drafts = fake.drafts.lock().unwrap();
-    drafts.values().map(|d| d.body.clone()).collect()
-}
-
+/// Saved by hand in the original view, the conversation around it stays, and is read again
+/// once the composer closes.
 #[test]
-fn a_draft_written_in_before_it_came_is_saved_over_itself() {
-    // Still open as it comes, or closed before.
-    for closed in [false, true] {
-        let fake = a_reply_in_drafts();
-        let mut app = gpui::TestAppContext::single();
-        let (_one, nimbra, cx) = edited_before_it_came(&mut app, &fake);
-        types(&nimbra, " or one", cx);
-        if closed {
-            nimbra.update(cx, |n, cx| n.close_compose(cx));
-        }
-        wait(cx, Duration::from_secs(20));
-        fake.offline.store(false, SeqCst);
-        wait(cx, Duration::from_secs(20));
-        let bodies = bodies(&fake);
-        assert_eq!(bodies.len(), 1, "no second draft, closed: {closed}");
-        assert!(bodies[0].contains(" or one"), "{bodies:?}");
-        assert_eq!(open(&nimbra, cx).is_some(), !closed);
-    }
-}
-
-#[test]
-fn a_draft_sent_before_it_came_goes_once_and_leaves_no_draft() {
+fn a_draft_saved_in_its_conversation_leaves_the_rest_on_screen() {
+    use super::reading::ReplyPlace;
     let fake = a_reply_in_drafts();
     let mut app = gpui::TestAppContext::single();
-    let (_one, nimbra, cx) = edited_before_it_came(&mut app, &fake);
-    types(&nimbra, " or one", cx);
-    nimbra.update(cx, |n, cx| n.send_mail(cx));
-    wait(cx, Duration::from_secs(20));
-    assert!(fake.sent.lock().unwrap().is_empty());
-    fake.offline.store(false, SeqCst);
-    wait(cx, Duration::from_secs(60));
-    assert_eq!(fake.sent.lock().unwrap().len(), 1);
-    assert!(fake.drafts.lock().unwrap().is_empty());
+    let (_one, nimbra, cx) = edited_in_its_conversation(&mut app, &fake, true);
+    nimbra.update(cx, |n, _| n.original = true);
+    cx.simulate_input("Hello ");
+    nimbra.update(cx, |n, cx| n.save_draft(cx));
+    let in_place = |n: &Nimbra| {
+        assert!(n.mails[n.selected].loaded, "not the loading view");
+        assert_eq!(n.reply_place(&n.mails[n.selected]), Some(ReplyPlace::Top));
+    };
+    nimbra.read_with(cx, |n, _| in_place(n));
+    wait(cx, Duration::from_secs(5));
+    nimbra.read_with(cx, |n, _| in_place(n));
+    let read = fake.threads_read().len();
+    nimbra.update(cx, |n, cx| n.close_compose(cx));
+    wait(cx, Duration::from_secs(5));
+    assert!(fake.threads_read().len() > read, "read again");
+    nimbra.read_with(cx, |n, _| {
+        let mail = &n.mails[n.selected];
+        assert!(mail.loaded && n.draft_message(mail).is_some());
+    });
+    assert_eq!(fake.drafts.lock().unwrap().len(), 1);
 }
 
+/// Changed on a phone while its conversation stayed open here: what was fetched back then is
+/// not opened, to be saved over it.
 #[test]
-fn a_draft_only_opened_before_it_came_is_left_as_it_is() {
-    for closed in [false, true] {
+fn a_draft_fetched_ahead_long_ago_is_asked_for_again() {
+    for old in [false, true] {
         let fake = a_reply_in_drafts();
         let mut app = gpui::TestAppContext::single();
-        let (_one, nimbra, cx) = edited_before_it_came(&mut app, &fake);
-        if closed {
-            nimbra.update(cx, |n, cx| n.close_compose(cx));
-        }
-        fake.offline.store(false, SeqCst);
-        wait(cx, Duration::from_secs(20));
-        assert_eq!(bodies(&fake), ["See you at noon"]);
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        a_reply_in_drafts_open(View::Inbox, &nimbra, cx);
+        nimbra.update(cx, |n, cx| {
+            assert_eq!(n.drafts_ready.len(), 1);
+            // Ready still, a click in the conversation does not ask for it again.
+            n.load_selected(cx);
+            assert!(n.drafts_fetching.is_empty());
+            if old {
+                n.drafts_ready
+                    .values_mut()
+                    .for_each(|(_, at)| *at -= 120_000);
+            }
+        });
+        put_draft(&fake, "d1", "Make it one");
+        click(cx, "edit-message-draft-0");
         nimbra.read_with(cx, |n, cx| {
-            // Its message here had other words than the draft: as the server has it.
-            let written = n.compose.as_ref().map(|c| c.outgoing(cx).body);
-            assert_eq!(written, (!closed).then(|| "See you at noon".to_string()));
+            let body = n.compose.as_ref().expect("open").outgoing(cx).body;
+            assert_eq!(body.contains("Make it one"), old, "{body}");
         });
     }
 }
 
 #[test]
-fn a_draft_gone_before_it_came_keeps_only_what_was_written() {
-    for written in [false, true] {
+fn a_draft_floats_where_replies_do() {
+    let fake = a_reply_in_drafts();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    nimbra.update(cx, |n, _| n.composer_place.reply_floats = true);
+    a_reply_in_drafts_open(View::Inbox, &nimbra, cx);
+    click(cx, "edit-message-draft-0");
+    assert!(open(&nimbra, cx).is_some());
+    nimbra.read_with(cx, |n, _| {
+        assert!(!n.compose_docked());
+        assert_eq!(written_at(n), (None, None), "its message shows behind it");
+    });
+}
+
+/// The summary goes over the newest message still shown, in either order.
+#[test]
+fn what_is_said_over_the_latest_stays_while_it_is_written() {
+    for newest_first in [false, true] {
         let fake = a_reply_in_drafts();
         let mut app = gpui::TestAppContext::single();
-        let (_one, nimbra, cx) = edited_before_it_came(&mut app, &fake);
-        if written {
-            types(&nimbra, " or one", cx);
-        }
-        fake.drafts.lock().unwrap().clear();
-        fake.draft_threads.lock().unwrap().clear();
-        fake.offline.store(false, SeqCst);
-        wait(cx, Duration::from_secs(20));
-        assert_eq!(open(&nimbra, cx).is_some(), written);
+        let (_one, nimbra, cx) = edited_in_its_conversation(&mut app, &fake, newest_first);
+        assert!(cx.debug_bounds("over-shown").is_none(), "nothing to say");
+        assert!(cx.debug_bounds("message-body-1").is_some());
+        nimbra.update(cx, |n, cx| {
+            let row = n.selected;
+            n.brief_shown = true;
+            n.mails[row].brief = "Lunch on Friday, at noon.".into();
+            cx.notify();
+        });
+        cx.run_until_parked();
+        nimbra.read_with(cx, |n, _| assert_eq!(written_at(n).1, Some(0)));
+        let over = cx.debug_bounds("over-shown").expect("the summary");
+        let message = cx.debug_bounds("message-body-1").expect("the message");
+        assert!(over.size.height > gpui::px(12.) && over.bottom() <= message.top());
     }
 }
 
 #[test]
-fn a_formatted_draft_opens_whole_from_its_message() {
-    use super::composer::shown_as_draft;
-    let written = "<div>See you at noon</div><img src=\"data:image/png;base64,AAAA\">";
-    let quote =
-        crate::editor::message_html(written, None, Some("On Friday, Mira wrote:\n> Lunch?"));
-    let mut mail = crate::data::inbox().remove(0);
-    mail.earlier.clear();
-    mail.header = Default::default();
-    mail.loaded = true;
-    mail.subject = "Lunch".into();
-    mail.html = Some(quote.as_str().into());
-    mail.header.draft = true;
-    mail.header.key = "m-d1".into();
-    mail.header.references = vec!["<m0@example.com>".into(), "<m1@example.com>".into()];
-    let draft = shown_as_draft(&mail, 0, "t1").expect("all of it is shown");
-    assert_eq!(draft.subject, "Re: Lunch");
-    assert_eq!(draft.reply.expect("a reply").message_id, "<m1@example.com>");
-    let (own, quoted) = crate::editor::draft_parts(&quote).expect("a quote");
-    assert!(own.contains("data:image/png") && quoted.contains("Lunch?"));
-    assert_eq!(draft.html.as_deref(), Some(quote.as_str()));
-    // A picture not read, or two drafts: the server's is waited for.
-    mail.html = Some("<img src=\"cid:logo\">".into());
-    assert!(shown_as_draft(&mail, 0, "t1").is_none());
+fn writing_help_answers_the_conversation_not_the_draft() {
+    use crate::ai::context::Thread;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, a_reply_in_drafts());
+    a_reply_in_drafts_open(View::Inbox, &nimbra, cx);
+    nimbra.read_with(cx, |n, _| {
+        let mail = &n.mails[n.selected];
+        assert_eq!(Thread::from_shown(mail).messages.len(), 2);
+        assert_eq!(Thread::to_answer(mail).messages.len(), 1);
+    });
+}
+
+/// Asked for before a save and answered after it: what comes is from before, and is not kept.
+#[test]
+fn a_draft_on_its_way_as_another_save_ends_is_asked_for_again() {
+    for wanted in [false, true] {
+        let fake = a_reply_in_drafts();
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        a_reply_in_drafts_open(View::Inbox, &nimbra, cx);
+        nimbra.update(cx, |n, cx| {
+            n.drafts_ready.clear();
+            let row = n.selected;
+            match wanted {
+                true => n.open_draft(row, false, cx),
+                false => n.prefetch_draft(row, cx),
+            }
+            assert_eq!(n.drafts_fetching.len(), 1);
+            n.drafts_saved_over();
+            assert_eq!(n.drafts_outdated.len(), 1);
+        });
+        wait(cx, Duration::from_secs(5));
+        nimbra.read_with(cx, |n, _| {
+            assert!(n.drafts_outdated.is_empty() && n.drafts_fetching.is_empty());
+            assert_eq!(n.drafts_ready.len(), usize::from(!wanted));
+            assert_eq!(n.compose.is_some(), wanted);
+        });
+    }
+}
+
+/// A click in the conversation while its draft is written there asks for nothing.
+#[test]
+fn a_draft_being_written_is_not_fetched_again() {
+    let fake = a_reply_in_drafts();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = edited_in_its_conversation(&mut app, &fake, false);
+    nimbra.update(cx, |n, cx| {
+        assert!(n.compose.is_some() && n.drafts_ready.is_empty());
+        n.load_selected(cx);
+        assert!(n.drafts_fetching.is_empty());
+    });
 }

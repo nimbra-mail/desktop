@@ -3949,6 +3949,26 @@ impl Nimbra {
                                         .into_any_element(),
                                 );
                             }
+                            // What is said over the latest's text (the summary, its images held
+                            // back) goes over the newest message still shown.
+                            if written == Some(0)
+                                && let Some(shown) =
+                                    earlier_entries.iter_mut().find(|e| e.is_some())
+                                && let Some(over) = over.take()
+                            {
+                                let entry = div()
+                                    .flex()
+                                    .flex_col()
+                                    .child(
+                                        div()
+                                            .px(dp(across))
+                                            .pb(dp(12.))
+                                            .debug_selector(|| "over-shown".into())
+                                            .child(over),
+                                    )
+                                    .children(shown.take());
+                                *shown = Some(entry.into_any_element());
+                            }
                             // The hidden messages' line, where the first of them would be.
                             let mut hidden_entry = (!hidden.is_empty()).then(|| {
                                 self.hidden_line(t, m, hidden.clone(), cx)

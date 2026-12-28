@@ -542,7 +542,7 @@ impl Nimbra {
                 let (draft, _) = self.take_local(at);
                 self.pending.forget(View::Drafts, &job.account, &draft.row);
                 self.tally.touch(&job.account);
-                self.drafts_ready.clear();
+                self.drafts_saved_over();
                 self.draft_kept(draft.serial, Vec::new(), cx);
                 self.draft_resaved(&job.account, before.as_deref(), &now, cx);
                 self.drafts_changed(&job.account, cx);

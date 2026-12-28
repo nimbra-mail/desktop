@@ -251,6 +251,9 @@ pub(super) fn draft_in_place(f: &mut Flow) {
     f.keys("secondary-enter");
     f.waits(Duration::from_secs(30));
     flow_troubles::sent_count(f, 1);
+    f.server("no draft left", |server| {
+        server.drafts.lock().unwrap().is_empty()
+    });
 }
 
 /// Opens a signed message: its seal says that the signature is not verified, and whose it is.

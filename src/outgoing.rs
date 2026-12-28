@@ -1571,7 +1571,6 @@ impl Nimbra {
             .chain(closing)
             .filter(of)
             .filter(|c| c.saving || (c.dirty() && c.has_content(cx)))
-            .filter(|c| !c.only_opened())
             .filter_map(|composer| {
                 let client = self.client_for(composer.account.as_deref())?;
                 let mail = QueuedMail {
@@ -1646,8 +1645,7 @@ impl Nimbra {
                 Some(After::Schedule(at)) => Some(at),
                 _ => composer.moved_time,
             };
-            let unsaved = !composer.only_opened()
-                && (composer.saving || (composer.dirty() && composer.has_content(cx)));
+            let unsaved = composer.saving || (composer.dirty() && composer.has_content(cx));
             if at.is_none() && !unsaved {
                 // Emptied since it was kept here: nothing to bring back.
                 if let Some(old) = &composer.local_job {
