@@ -798,6 +798,9 @@ impl Nimbra {
     pub(super) fn fit_panes(&mut self, window: &Window, cx: &mut Context<Self>) {
         let width = from_screen(window.bounds().size.width);
         let mut narrow = Narrow::at(width, 0.);
+        // With the panel beside the mail, the sidebar goes before the email is squeezed.
+        let (side, ask) = (self.side_w(), self.ask_room());
+        narrow.no_sidebar |= ask > 0. && width - side - ask < READER_MIN - 0.5;
         let was = self.narrow;
         self.narrow.no_sidebar = narrow.no_sidebar;
         if narrow.no_sidebar != was.no_sidebar {
@@ -821,10 +824,16 @@ impl Nimbra {
         // The split, with the sidebar as it now is: docked (or on its way in), it takes its
         // room from the panes.
         let docked = if self.sidebar_open { self.side_w() } else { 0. };
-        narrow = Narrow::at(width, docked);
+        narrow.no_split = Narrow::at(width, docked).no_split;
+        // The panel takes its room from the split too.
+        let for_ask = ask > 0. && !narrow.no_split && width - docked - ask < LIST_MIN + READER_MIN;
+        narrow.no_split |= for_ask;
+        let reading = !self.reader_waits();
         self.narrow = narrow;
         if narrow.no_split != was.no_split && !self.look.no_split {
             self.reset_list();
+            // The conversation stays in view: it is what the panel is asked about.
+            self.list_open = !(for_ask && reading);
         }
     }
 
@@ -866,7 +875,7 @@ impl Nimbra {
         let window = self.frame.map_or(f32::MAX, |f| from_screen(f.size.width));
         let side = if self.sidebar_open { self.side_w() } else { 0. };
         self.list_width
-            .min(window - side - READER_MIN)
+            .min(window - side - self.ask_room() - READER_MIN)
             .max(LIST_MIN)
     }
 
@@ -876,6 +885,7 @@ impl Nimbra {
             self.frame
                 .map_or(self.list_width, |f| from_screen(f.size.width))
                 - self.sidebar_width(0.)
+                - self.ask_room()
         } else {
             self.list_shown()
         }

@@ -11,6 +11,7 @@ shortcuts-action-prev = Conversazione precedente
 shortcuts-action-full-view = Vista completa
 shortcuts-action-toggle-original = Formattazione originale o vista lettura
 shortcuts-action-ai-summarize = Riassumi con l’IA
+shortcuts-action-ai-ask = Fai una domanda sulla tua posta
 shortcuts-action-ai-translate = Traduci messaggio
 shortcuts-action-ai-translate-to = Traduci messaggio in…
 shortcuts-action-subscriptions = Mostra le tue iscrizioni

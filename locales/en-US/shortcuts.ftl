@@ -11,6 +11,7 @@ shortcuts-action-prev = Previous conversation
 shortcuts-action-full-view = Full view
 shortcuts-action-toggle-original = Original formatting or reader
 shortcuts-action-ai-summarize = Summarize with AI
+shortcuts-action-ai-ask = Ask about your mail
 shortcuts-action-ai-translate = Translate message
 shortcuts-action-ai-translate-to = Translate message to…
 shortcuts-action-subscriptions = Show your subscriptions

@@ -11,6 +11,7 @@ shortcuts-action-prev = Предыдущая цепочка
 shortcuts-action-full-view = Во всё окно
 shortcuts-action-toggle-original = Исходное форматирование или режим чтения
 shortcuts-action-ai-summarize = Пересказать с помощью ИИ
+shortcuts-action-ai-ask = Спросить о своей почте
 shortcuts-action-ai-translate = Перевести письмо
 shortcuts-action-ai-translate-to = Перевести письмо на…
 shortcuts-action-subscriptions = Показать ваши подписки

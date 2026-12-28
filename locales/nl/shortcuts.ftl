@@ -11,6 +11,7 @@ shortcuts-action-prev = Vorig gesprek
 shortcuts-action-full-view = Volledige weergave
 shortcuts-action-toggle-original = Originele opmaak of lezer
 shortcuts-action-ai-summarize = Vat samen met AI
+shortcuts-action-ai-ask = Stel een vraag over je e-mail
 shortcuts-action-ai-translate = Vertaal bericht
 shortcuts-action-ai-translate-to = Vertaal bericht naar…
 shortcuts-action-subscriptions = Toon je abonnementen

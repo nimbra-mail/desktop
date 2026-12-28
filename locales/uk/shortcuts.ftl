@@ -11,6 +11,7 @@ shortcuts-action-prev = Попередня розмова
 shortcuts-action-full-view = На все вікно
 shortcuts-action-toggle-original = Оригінал або режим читача
 shortcuts-action-ai-summarize = Підсумувати за допомогою ШІ
+shortcuts-action-ai-ask = Запитати про свою пошту
 shortcuts-action-ai-translate = Перекласти лист
 shortcuts-action-ai-translate-to = Перекласти лист мовою…
 shortcuts-action-subscriptions = Показати ваші підписки

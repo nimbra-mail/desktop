@@ -11,6 +11,7 @@ shortcuts-action-prev = Önceki görüşme
 shortcuts-action-full-view = Tam görünüm
 shortcuts-action-toggle-original = Özgün biçim veya okuyucu
 shortcuts-action-ai-summarize = Yapay zekâ ile özetle
+shortcuts-action-ai-ask = Postanız hakkında soru sor
 shortcuts-action-ai-translate = İletiyi çevir
 shortcuts-action-ai-translate-to = İletiyi şu dile çevir…
 shortcuts-action-subscriptions = Aboneliklerinizi göster

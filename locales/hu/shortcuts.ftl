@@ -11,6 +11,7 @@ shortcuts-action-prev = Előző beszélgetés
 shortcuts-action-full-view = Teljes nézet
 shortcuts-action-toggle-original = Eredeti formázás vagy olvasónézet
 shortcuts-action-ai-summarize = Összefoglalás MI-vel
+shortcuts-action-ai-ask = Kérdezés a leveleiről
 shortcuts-action-ai-translate = Üzenet lefordítása
 shortcuts-action-ai-translate-to = Üzenet lefordítása erre a nyelvre…
 shortcuts-action-subscriptions = Feliratkozások megjelenítése

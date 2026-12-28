@@ -822,12 +822,12 @@ thread_local! {
 
 /// A paragraph of an answer, as the card shows it.
 #[derive(Debug, Default, PartialEq)]
-struct Paragraph {
-    text: String,
+pub(super) struct Paragraph {
+    pub(super) text: String,
     /// The parts of `text` in bold.
-    bold: Vec<std::ops::Range<usize>>,
+    pub(super) bold: Vec<std::ops::Range<usize>>,
     /// A point of a list.
-    point: bool,
+    pub(super) point: bool,
 }
 
 /// The answer's paragraphs. A summary's lines are each their own, with its points and its
@@ -851,7 +851,7 @@ fn paragraphs_of(kind: &CardKind, text: &str) -> Vec<Paragraph> {
         .collect()
 }
 
-fn summary_line(line: &str) -> Paragraph {
+pub(super) fn summary_line(line: &str) -> Paragraph {
     let point = ["- ", "* ", "• "]
         .iter()
         .find_map(|mark| line.strip_prefix(mark));

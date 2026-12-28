@@ -3241,7 +3241,9 @@ impl Nimbra {
         let m = &self.mails[self.selected];
         // The subject is broken into lines by hand (see `balance_title`), for the width the
         // reader gives it.
-        let pane_w = self.frame.map_or(0., |f| from_screen(f.size.width)) - self.pane_left();
+        let pane_w = self.frame.map_or(0., |f| from_screen(f.size.width))
+            - self.pane_left()
+            - self.ask_room();
         // Done, Delete and Snooze have their words (a narrow pane keeps every action but
         // drops them); replying is each message's own (its header's buttons, R, A and F). A narrow
         // pane also drops the previous and next arrows (the list, J and K do that too). Show
@@ -3252,6 +3254,8 @@ impl Nimbra {
                 &self.done_word(),
                 cx,
             ) + if self.quick_button() { 32. } else { 0. };
+        // Edit draft leaves no room for Ask in the narrowest pane; its keys still open it.
+        let ask_fits = self.mailbox.base() != View::Drafts || pane_w >= list::READER_MIN + 32.;
         let visible = self.visible();
         let pos = visible
             .iter()
@@ -3459,6 +3463,7 @@ impl Nimbra {
                                 )
                         })
                     })
+                    .children(self.ask_button(t, cx).filter(|_| ask_fits))
                     // The conversation's actions, for a screen reader.
                     .id("reader-toolbar")
                     .role(gpui::Role::Toolbar)
@@ -8503,8 +8508,8 @@ pub(super) fn worded_toolbar(draft: bool, done: &str, cx: &App) -> f32 {
         + word(&t!("reading-snooze"))
         + 5. * 30.
         + rule(7., 7.)
-        + 2. * 30.
-        + 13. * 2.;
+        + 3. * 30.
+        + 14. * 2.;
     if draft {
         // Edit draft between its two spaces (`reading`), in its semibold 13pt.
         let button = button_width(&t!("reading-edit-draft"), cx);

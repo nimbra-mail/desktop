@@ -723,6 +723,11 @@ pub fn icon_button_nudged(t: &Theme, name: &str, dx: f32, dy: f32) -> Div {
     )
 }
 
+/// `icon_button` for the end of a line of small text.
+pub fn icon_button_small(t: &Theme, name: &str) -> Div {
+    icon_button_of(t, icon(name, 14., t.text3)).size(dp(26.))
+}
+
 /// `icon_button` with its glyph turning (`spinning`): while what it started is under way.
 pub fn icon_button_spinning(t: &Theme, name: &str) -> Div {
     icon_button_of(

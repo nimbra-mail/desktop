@@ -11,6 +11,7 @@ shortcuts-action-prev = Föregående konversation
 shortcuts-action-full-view = Helvy
 shortcuts-action-toggle-original = Originalformat eller läsläge
 shortcuts-action-ai-summarize = Sammanfatta med AI
+shortcuts-action-ai-ask = Fråga om din e-post
 shortcuts-action-ai-translate = Översätt meddelandet
 shortcuts-action-ai-translate-to = Översätt meddelandet till…
 shortcuts-action-subscriptions = Visa dina prenumerationer
