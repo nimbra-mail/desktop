@@ -10,6 +10,8 @@
 .title { flex: 1 1 200px; min-width: 0 }
 .title h2 { font-size: 16px; line-height: 21px }
 .title p { font-size: 12px; line-height: 17px; color: var(--text3); overflow-wrap: anywhere }
+.end .made { font-weight: 500; color: light-dark(#18794e, #4cc38a) }
+.title .state[hidden] { display: none }
 .title .state { display: inline-flex; align-items: center; gap: 5px; margin-top: 5px; padding: 2px 8px 2px 6px; border-radius: 7px; background: var(--hover); font-size: 12px; line-height: 17px; font-weight: 500; color: light-dark(#18794e, #4cc38a) }
 .state svg { width: 13px; height: 13px }
 .title .state.edited { color: light-dark(#8a4b00, #f0b45c) }
@@ -50,8 +52,8 @@ const WORDS = {
     noSubject: 'No subject', text: 'Text of the draft', subject: 'Subject', to: 'To', cc: 'Cc', bcc: 'Bcc', from: a => `From ${a}`, remove: a => `Remove ${a}`, nobody: 'It needs a recipient.', wrong: a => `${a} is not an email address.`,
     open: 'Open', opening: 'Opening…', opened: 'Open in Nimbra’s composer.', back: 'Edit here',
     signedQuoted: 'The signature and the quoted message go below.', signed: 'The signature goes below.', quoted: 'The quoted message goes below.',
-    confirm: 'You’ll confirm in Nimbra.', kept: 'In your drafts, to send from Nimbra.', failed: w => `It didn’t work: ${w}`,
-    edits: 'Your changes go with the message. Open keeps them in Nimbra.', stored: 'Saved in Drafts', edited: 'Changed here', send: 'Send', drop: 'Delete', asking: 'Waiting for your confirmation in Nimbra…', sent: 'Confirmed: Nimbra is sending it.', declined: 'Not sent.',
+    made: 'Draft created, available in Nimbra.', kept: 'Draft created, to send from Nimbra.', failed: w => `It didn’t work: ${w}`,
+    edits: 'Your changes go with the message. Open keeps them in Nimbra.', edited: 'Changed here', send: 'Send', drop: 'Delete draft', asking: 'Waiting for your confirmation in Nimbra…', sent: 'Confirmed: Nimbra is sending it.', declined: 'Not sent.',
     deleted: 'Draft deleted.', gone: 'This draft has been sent, deleted or taken up in Nimbra.', scheduled: 'Scheduled in Nimbra: cancel it there to change it.',
     changed: 'This draft has changed elsewhere in the meantime.', theirs: 'See the new one', mine: 'Keep mine', writing: 'Writing the draft…',
   },
@@ -59,8 +61,8 @@ const WORDS = {
     noSubject: 'Sans objet', text: 'Texte du brouillon', subject: 'Objet', to: 'À', cc: 'Cc', bcc: 'Cci', from: a => `Depuis ${a}`, remove: a => `Retirer ${a}`, nobody: 'Il manque un destinataire.', wrong: a => `${a} n’est pas une adresse mail.`,
     open: 'Ouvrir', opening: 'Ouverture…', opened: 'Ouvert dans Nimbra.', back: 'Modifier ici',
     signedQuoted: 'La signature et le message cité suivent.', signed: 'La signature suit.', quoted: 'Le message cité suit.',
-    confirm: 'La confirmation se fait dans Nimbra.', kept: 'Dans les brouillons, à envoyer depuis Nimbra.', failed: w => `Ça n’a pas marché : ${w}`,
-    edits: 'Tes modifications partent avec le mail. Ouvrir les garde dans Nimbra.', stored: 'Enregistré dans les brouillons', edited: 'Modifié ici', send: 'Envoyer', drop: 'Supprimer', asking: 'Nimbra attend la confirmation…', sent: 'Confirmé : Nimbra l’envoie.', declined: 'Pas envoyé.',
+    made: 'Brouillon créé, disponible dans Nimbra.', kept: 'Brouillon créé, à envoyer depuis Nimbra.', failed: w => `Ça n’a pas marché : ${w}`,
+    edits: 'Tes modifications partent avec le mail. Ouvrir les garde dans Nimbra.', edited: 'Modifié ici', send: 'Envoyer', drop: 'Supprimer le brouillon', asking: 'Nimbra attend la confirmation…', sent: 'Confirmé : Nimbra l’envoie.', declined: 'Pas envoyé.',
     deleted: 'Brouillon supprimé.', gone: 'Ce brouillon a été envoyé, supprimé ou repris dans Nimbra.', scheduled: 'Programmé dans Nimbra : il faut l’annuler là-bas pour le modifier.',
     changed: 'Ce brouillon a changé ailleurs entre-temps.', theirs: 'Voir la nouvelle version', mine: 'Garder la mienne', writing: 'Le brouillon s’écrit…',
   },
@@ -215,14 +217,16 @@ function bottom() {
   if (open_) open_.disabled ||= !!other;
   keep(top_, [], [open_, send_]);
   const edits = can && touched().length > 0, over = ['deleted', 'gone', 'scheduled', 'sent'].includes(state);
-  badge.hidden = !draft.draft_id;
+  // Unchanged, the line below says it is there.
+  badge.hidden = !over && !edits;
   badge.className = `state${edits ? ' edited' : state === 'deleted' || state === 'gone' ? ' off' : ''}`;
-  const says = over ? W[state] : edits ? W.edited : W.stored;
+  const says = over ? W[state] : edits ? W.edited : '';
   if (badge.dataset.what !== says) { badge.dataset.what = says; badge.replaceChildren(icon(edits ? 'pen' : state === 'deleted' || state === 'gone' ? 'remove' : 'check'), says); }
   // What became of it is said under its name already.
   end.style.display = over ? 'none' : '';
   const text = { writing: W.writing, sending: W.asking, deleting: W.asking, opening: W.opening, opened: W.opened }[state]
-    || (other ? W.changed : note || (edits && W.edits) || (!PEOPLE.some(k => people[k].length) ? W.nobody : draft.can_send ? W.confirm : W.kept));
+    || (other ? W.changed : note || (edits && W.edits) || (!PEOPLE.some(k => people[k].length) ? W.nobody : draft.can_send ? W.made : W.kept));
+  line.className = can && [W.made, W.kept].includes(text) ? 'made' : '';
   if (over) return;
   if (line.textContent !== text) line.textContent = text;
   keep(end, [line], state === 'opened' ? [button(W.back, () => { state = 'draft'; note = null; draw(); refresh(); }, { edge: true })]
