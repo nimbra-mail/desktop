@@ -373,5 +373,13 @@ reading-person-menu = History with { $name }
 # Beside "Conversations" and beside "Files", each listing the last three.
 reading-person-show-all = Show all
 reading-person-none = No other conversations
+# Under a sender's name: how many conversations there are with them besides the open one.
+reading-person-count =
+    { $n ->
+        [one] { $n } other conversation
+       *[other] { $n } other conversations
+    }
+# As above, when there are more than were counted.
+reading-person-count-over = More than { $n } other conversations
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name }: { $text }

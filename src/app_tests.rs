@@ -4524,13 +4524,13 @@ fn another_conversation_opens_at_its_top_not_where_the_last_was_scrolled() {
     nimbra.update(cx, |nimbra, cx| {
         nimbra
             .reader_scroll
-            .set_offset(gpui::point(px(0.), px(-100.)));
+            .set_offset(gpui::point(px(0.), px(-60.)));
         cx.notify();
     });
     cx.run_until_parked();
     assert_eq!(
         offset(&nimbra, cx),
-        -100.,
+        -60.,
         "the first stays where it was scrolled"
     );
 

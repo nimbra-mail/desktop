@@ -1047,7 +1047,7 @@ impl Render for MessageWindow {
             };
             // Remote images held back: the buttons that load them here, or their sender's
             // from now on, as in the pane.
-            let mut under = Vec::new();
+            let mut over = Vec::new();
             let held = (original && !images)
                 .then(|| {
                     let images_from = &self.owner.read(cx).settings.images_from;
@@ -1075,7 +1075,7 @@ impl Render for MessageWindow {
                             }),
                         )
                     });
-                under.push(
+                over.push(
                     super::reading::images_hidden(
                         &t,
                         "message-window-load-images",
@@ -1092,8 +1092,8 @@ impl Render for MessageWindow {
             // The writing help's card asked for here, as the main window's reader has it.
             let here = Some(window.window_handle());
             let content = self.owner.update(cx, |n, cx| {
-                under.splice(0..0, n.ai_card_view(&t, &m, here, &selectable, cx));
-                n.conversation(&t, &conversation, under, None, cx)
+                over.splice(0..0, n.ai_card_view(&t, &m, here, &selectable, cx));
+                n.conversation(&t, &conversation, Vec::new(), over, None, cx)
             });
             let scroll = div()
                 .id("message-window-scroll")

@@ -330,5 +330,10 @@ reading-person-menu = 与 { $name } 的往来记录
 # Beside "Conversations" and beside "Files", each listing the last three.
 reading-person-show-all = 全部显示
 reading-person-none = 没有其他对话
+reading-person-count =
+    { $n ->
+       *[other] 另外 { $n } 个对话
+    }
+reading-person-count-over = 另外超过 { $n } 个对话
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name }：{ $text }

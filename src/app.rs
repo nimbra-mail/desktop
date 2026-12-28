@@ -192,6 +192,8 @@ mod note_card;
 
 #[path = "person_card.rs"]
 mod person_card;
+#[path = "person_line.rs"]
+mod person_line;
 #[path = "scam_card.rs"]
 mod scam_card;
 
@@ -2108,6 +2110,10 @@ pub struct Nimbra {
     person_card: Option<person_card::PersonCard>,
     person_serial: u64,
     person_file: Option<(String, mail::Attachment)>,
+    /// How many conversations there are with the senders shown (`person_line`).
+    person_counts: std::rc::Rc<std::cell::RefCell<person_line::Counts>>,
+    /// The sample mail's Brief is open (its Summarize).
+    brief_shown: bool,
     /// The reader a right-click opened the Copy menu in, and its window.
     copy_from: Option<(selection::Place, gpui::AnyWindowHandle)>,
     /// What a right-click in an email offers (`open_email_menu`), while its menu is open.
@@ -3033,6 +3039,8 @@ impl Nimbra {
             person_card: None,
             person_serial: 0,
             person_file: None,
+            person_counts: Default::default(),
+            brief_shown: false,
             copy_from: None,
             #[cfg(target_os = "linux")]
             email_menu: None,
