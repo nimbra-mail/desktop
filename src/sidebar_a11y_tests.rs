@@ -343,3 +343,30 @@ fn the_download_note_says_what_it_does_as_a_polite_status() {
     assert_eq!(status.role(), "Status");
     assert_eq!(status.live(), Some("Polite"));
 }
+
+#[test]
+fn a_muted_label_says_so_after_its_name() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched_accessible(&mut app);
+    let news = r#"{"id":"Label_news","name":"News"}"#;
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra
+            .labels
+            .push(serde_json::from_str(news).expect("a label"));
+        cx.notify();
+    });
+    redraw(cx);
+    let muted = t!("settings-notify-muted");
+    let says = |cx: &mut gpui::VisualTestContext| {
+        let row = item(&A11yTree::of(cx), "News");
+        row.description().is_some_and(|said| said.contains(&*muted))
+    };
+    assert!(!says(cx));
+    nimbra.update(cx, |nimbra, cx| {
+        let account = nimbra.account_id.clone();
+        nimbra.settings.mute_label(&account, "Label_news", true);
+        cx.notify();
+    });
+    redraw(cx);
+    assert!(says(cx), "{}", A11yTree::of(cx).dump());
+}

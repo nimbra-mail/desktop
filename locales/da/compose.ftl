@@ -57,6 +57,8 @@ compose-status-saved = Gemt i Kladder
 # The draft could not reach its server (offline, or no answer): kept on this computer for now.
 compose-status-saved-locally = Gemt lokalt
 compose-status-sample = Eksempeltilstand: intet sendes.
+# The account it would be sent from is signed out.
+compose-status-signed-out = Log ind igen for at sende.
 compose-status-drop = Slip filer her for at vedhæfte dem.
 compose-discard-draft = Kassér kladde
 compose-send-later = Send senere

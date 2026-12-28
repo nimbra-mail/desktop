@@ -4,16 +4,57 @@
 
 ### New
 
-- **Section titles stay in view in the sidebar.** One you scroll past waits at the top, one still to come at the bottom, and a click on it takes you to its section. Turn it off in Settings › Appearance › Sidebar. Thanks, [kurrat](https://github.com/kurrat).
-- **Warnings about scam and look-alike emails.** A red banner says why an email may not be from who it claims, with Move to spam and Trust this sender, and its sender shows as a shield. Weaker signs get a line under the subject. A link that shows one site and opens another asks you first, and a reply that would go to an address you've never written to says so. It is all worked out on your computer, and no warning doesn't mean an email is safe. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Undo and redo in every text field.** ⌘Z (Ctrl+Z on Windows and Linux) takes back what you typed, deleted or pasted, a word at a time, and ⇧⌘Z (Ctrl+Shift+Z or Ctrl+Y) does it again. In a field you have not typed in, it still undoes the last thing you did to your mail. Password fields keep nothing to undo.
+- **Run a quick action from the right-click menu.** Right-click a conversation in the list and choose **Quick actions**. It runs on that conversation, or on all those you selected if it is one of them, and the one you have open stays open. Thanks, [kurrat](https://github.com/kurrat).
+- **Manage your subscriptions.** **Manage subscriptions**, over the Newsletters category, lists who sends you newsletters and offers, with how many of their emails you opened in Nimbra. Tick the ones you want to leave and Nimbra unsubscribes from them together, and can archive their conversations in your inbox. What a sender only takes on its website or by email waits under **To finish by hand**. It is also in the command palette, as **Show your subscriptions**. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- **Scam warnings before you accept a new sender.** The New senders lines over the inbox show the same warnings as an open email: a red shield and what is wrong when it is strong, a small amber shield when it is not. Point at the name for the reasons and the real address. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **A quick action's key works in a message's own window**, on that window's conversation. Thanks, [kurrat](https://github.com/kurrat).
+- **Copy, paste and cut with Ctrl+Insert, Shift+Insert and Shift+Delete** in text fields on Windows and Linux. Ctrl+Insert also copies text selected in an email. Thanks, [kurrat](https://github.com/kurrat).
+- **Do more from a person's card.** Copy their name or address, click their initials to pick the color behind them, and choose where their mail goes with **Always show in**, where your inbox is sorted into categories. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Ask about your mail.** Once writing help is set up, ⌥⌘J (Ctrl+Alt+J on Windows and Linux), or the sparkles over a conversation, opens a panel beside your mail. Describe an email and it finds it, or ask a question and it answers from your mail, with the emails each answer comes from a click away. It can also start a reply to someone. Nimbra asks before your mail goes to a company, and the panel never sends one your encrypted mail. Thanks, [corentinclichy](https://github.com/corentinclichy).
 
 ### Changed
 
-- **The first download of your mail is much faster on IMAP accounts.** Nimbra no longer pauses between batches, unless the server asks it to slow down.
+- **A calmer top for an open email.** A line under the sender's name says how many other conversations you have with them and opens their card, with Unsubscribe beside it. Summarize is a button beside Reply, labels sit by the subject, and only notices that warn have a color. The sender's address is in their card. It stays beside the name when you should check it: on mail with a warning, that failed its checks, in Spam or from someone new. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- In a message's ⋯ menu, the history with its sender is just above Block, and both have icons in the same style. Thanks, [kwinchester531](https://github.com/kwinchester531).
+
+### Fixed
+
+- **Ctrl+Backspace deletes one word on Windows and Linux.** It emptied the field up to the cursor. Ctrl+Delete, Ctrl+← / Ctrl+→ and Ctrl+Shift+← / Ctrl+Shift+→ go by word too, in every text field.
+- **Home and End go to the ends of the line you are on** in fields of several lines, such as private notes, not of the whole text. Ctrl+Home and Ctrl+End (⌘↑ and ⌘↓ on a Mac) go to the ends of the text.
+- **Open menus and cards follow the theme.** Switch between light and dark with the shortcut while a sender's card, a menu or a notice is open, and it changes with the rest of the window.
+- **A message goes out even when the first save of its draft never answers.** It stayed on "Sending…" until that save ended, which could take a minute or more. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- A quick action that takes off the label you are looking at takes the conversation off the list at once, and Undo brings it back. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- A reply on its way shows the picture in your signature instead of an empty frame. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- On IMAP accounts, the preview of an email in the list no longer runs into the sender's signature. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Scam warnings show in the inbox before you open the email.** Mail already kept on your computer is checked in the background, so a suspicious one gets its shield in the list. Thanks, [kwinchester531](https://github.com/kwinchester531).
+
+## [0.1.89] - 2026-12-28
+
+### New
+
+- **Section titles stay in view in the sidebar.** One you scroll past waits at the top, one still to come at the bottom, and a click on it takes you to its section. Turn it off in Settings › Appearance › Sidebar. Thanks, [kurrat](https://github.com/kurrat).
+- **Warnings about scam and look-alike emails.** A red banner says why an email may not be from who it claims, with Move to spam and Trust this sender, and its sender shows as a shield. Weaker signs get a line under the subject. A link that shows one site and opens another asks you first, and a reply that would go to an address you've never written to says so. It is all worked out on your computer, and no warning doesn't mean an email is safe. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Color rules.** Give emails in the list a background color by sender, domain, subject, label, attachments, read or unread, or any search. Choose **Color mail like this…** in a conversation's right-click menu, or set them up in Settings › Appearance › Color rules, where their order decides which one wins. An email with a scam warning never gets a color. The rules stay on your computer, encrypted, and go in your backup. Thanks, [codefriar](https://github.com/codefriar).
+- **Mute one label or folder.** Right-click it in the sidebar and choose **Mute notifications**: its new mail stops notifying, and unread counts stay as they are. Settings › Notifications lists what is muted under Except. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **See your history with someone from their name.** Click a sender's name in a message for your last conversations and the files you've sent each other, with Show all for the rest. It's also in the command palette, as Show history with the sender. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- Empty mailboxes have a Compose button.
+
+### Changed
+
+- **The first download of your mail is 12 to 19 times faster on IMAP accounts.** In our test, 20,000 emails in one account took 18 seconds instead of 5 and a half minutes, and 66,000 in 15 accounts took 28 seconds instead of more than 5 and a half minutes. How fast it is for you depends on your mail server and connection.
+- Downloading your mail uses less of the processor, and mailboxes and conversations load faster from your computer.
 - Loading more mail or sending a message in one account no longer holds up the download of older mail in the others.
 - Making your first Space with every account in it no longer adds an empty Personal beside it. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **AI summaries keep the details that matter.** They start with where things stand and what you need to do, by when, with names, amounts and dates kept, and warn you when an email looks like a scam. Points show as bullets and to-dos in bold, and the summary is in the language you use Nimbra in. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - Gatekeeper has an icon of its own, a hat and glasses, in the sidebar, the command palette and over a waiting conversation. The eye now only means Quick look and show or hide. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **In a narrow window, you always see who wrote a message.** The address goes first, then the date gets shorter, then Reply, Reply all and Forward move into the ⋯ menu.
+- **A reply waiting to be sent stays in its conversation**, marked Waiting, until it goes.
+- A change the server refuses names its conversation, and says when it is back in the list.
+- File sizes use your language's decimal mark, and are counted as your system counts them.
+- Search says when there are no results, instead of offering to show them.
+- New folder in the command palette starts with the name you typed.
+- Shortcuts show key names in your language on Windows and Linux, such as Strg or Entrée.
 
 ### Fixed
 
@@ -26,6 +67,26 @@
 - Bright buttons keep their color in the dark theme. In emails with a dark design of their own, a white-on-blue button could lose its background and looked like plain text.
 - After you change the language or the theme, the times in the list, the command palette, the composer's hints and the colors of open fields follow at once. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - Snoozed, Reminders and Scheduled keep showing when an email comes back or goes out after midnight. They could switch to when it came in.
+- **A failure stays on screen until you dismiss it.** The warning that a message may already be sent could be replaced by "Back online."
+- When your sign-in expires while you write, Nimbra says your message will be in Drafts, and the composer offers to sign in again.
+- A search the server is too busy to answer says so and offers to try again, instead of loading forever.
+- Adding an account in a small window: the form scrolls, its buttons stay in view, and so does the reason a password was refused.
+- Opening a message that was removed elsewhere says it is no longer on the server, instead of No content.
+- Actions waiting for a connection say they are waiting, and one you undid is no longer counted.
+- An address typed in To becomes a recipient when you click another field or open Cc and Bcc.
+- Your own replies show your initials, not the other person's.
+- Selecting text past the edge of a one-line field scrolls it, and a click near the edge shows more of the text there.
+- In the New Space sheet, the focus ring around an account has the same space on every side.
+- Words found by a search are easy to read in every theme.
+- Notices no longer cover the account form or the sync card, "Sent" is not said twice, and the count beside Drafts follows a draft you save.
+- Dates, buttons, labels and hints fit in small windows and longer languages, in the reader, the composer, Scheduled, search, Snooze and Settings.
+- Greek text no longer shows a small ω as a capital Ω, and Turkish headings keep the dot on İ.
+- "Kept through" in Settings now says "Kept since": the date is that of your oldest mail kept.
+- Problems with a recipient's address, and the Blocked label, are in your language. Wording is corrected and more consistent in many languages.
+- Snooze and Send later understand times typed with a dot, such as 18.00, in Danish and Finnish.
+- Screen readers say the name of each switch when editing a filter.
+- **A signed email's details fit in their tooltip.** Pointing at the seal showed four lines on a background made for one, on Windows and the Mac. The verdict now comes first, then what it means and who signed it, and long tooltips wrap instead of being cut off. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- **Emails no longer turn into a huge, blurry picture while you scroll on Windows.** It happened to an open email further down a long conversation, which was drawn from a tiny square until the scrolling stopped. Thanks, [kua8](https://github.com/kua8).
 
 ## [0.1.88] - 2026-12-27
 

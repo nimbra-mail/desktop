@@ -58,7 +58,8 @@ enum On {
     Long,
     /// One account whose server does not answer as the app opens (`back_online`).
     Down,
-    /// One account where a message has several recipients and a file (`Rich`).
+    /// One account where a message has several recipients and a file, and another is signed
+    /// (`Rich`).
     Rich,
     /// One account that keeps all of its mail on this computer.
     Kept,
@@ -211,7 +212,12 @@ impl Page {
     /// Draws the window as it is now, or says that it is the approved picture.
     fn draw(&mut self, cx: &mut gpui::VisualTestContext) {
         if flow_fit::asked().is_some() {
-            let texts = flow_fit::texts(cx);
+            // Those of the look before.
+            crate::tooltip::fit::noted();
+            let mut texts = flow_fit::texts(cx);
+            // All was drawn again, so all of its tooltips are noted.
+            let tooltips = flow_fit::tooltips(cx);
+            texts.as_array_mut().expect("texts").extend(tooltips);
             if flow_fit::any_wrong(&texts) {
                 let name = format!("{:02}.png", self.texts.len() + 1);
                 let image = render(cx);
@@ -324,8 +330,8 @@ fn mail(fake: &Fake) {
     }
 }
 
-/// `Fake` where the message `trip` went to several people and has a file: everything else is
-/// the fake's.
+/// `Fake` where the message `trip` went to several people and has a file, and `lease` is
+/// signed with a certificate not trusted here: everything else is the fake's.
 struct Rich(Arc<Fake>);
 
 impl mail::Provider for Rich {
@@ -349,6 +355,20 @@ impl mail::Provider for Rich {
                     size: 48_000,
                     rfc_message_id: None,
                 }];
+            }
+        }
+        if id == "lease" {
+            for message in &mut messages {
+                message.security.signature = Some(crate::smime::Signature {
+                    verdict: crate::smime::Verdict::Untrusted,
+                    signer: Some(crate::smime::Certificate {
+                        name: "Ana Silva".into(),
+                        addresses: vec!["ana@example.com".into()],
+                        issuer: "Example Certificate Authority".into(),
+                        expires_ms: 1_830_297_600_000,
+                        fingerprint: "3A:7F:0C:91:5E:D2:44:B8".into(),
+                    }),
+                });
             }
         }
         Ok(messages)
@@ -389,10 +409,18 @@ fn before(on: On, ids: &[String], servers: &[Arc<Fake>]) {
     let mut settings = crate::settings::load();
     if on == On::Kept {
         settings.keep_mail = nimbra_core::mailstore::Window::Everything;
-        // Two of its messages have a file, for Files.
+        // Mira wrote both of hers from one address, for her card.
+        for thread in servers[0].threads.lock().unwrap().iter_mut() {
+            if thread.id == "old" {
+                thread.sender_address = "lunch@example.com".into();
+                thread.senders = vec![thread.sender_address.clone()];
+            }
+        }
+        // Three of its messages have a file, for Files.
         for (id, name, mime) in [
             ("invoice", "Invoice 2024-031.pdf", "application/pdf"),
             ("trip", "The canal.jpg", "image/jpeg"),
+            ("old", "Map of the walk.pdf", "application/pdf"),
         ] {
             let file = mail::Attachment {
                 message_id: format!("{id}-1"),
@@ -775,6 +803,7 @@ const ONE_LANGUAGE: &[&str] = &[
     "files",
     "filter",
     "label_new",
+    "mute_label",
     "move_to",
     "note",
     "schedule_cancelled",
@@ -796,6 +825,8 @@ const ONE_LANGUAGE: &[&str] = &[
 struct Words {
     notice: Option<SharedString>,
     notice_shown: Option<SharedString>,
+    /// The failures not put away.
+    failures: Vec<SharedString>,
     /// The Undo pill's: what it opened with, and what it says since.
     undo: Option<(SharedString, Option<SharedString>)>,
     /// Why the list is not there.
@@ -812,6 +843,7 @@ impl Words {
         Self {
             notice: nimbra.notice.clone(),
             notice_shown: nimbra.notice_shown.clone(),
+            failures: nimbra.failures.iter().map(|f| f.text.clone()).collect(),
             undo: nimbra
                 .undo_window
                 .as_ref()
@@ -837,7 +869,6 @@ impl Words {
         use crate::i18n::said::{again, again_of};
         // Not the mailbox's name.
         let sent_pill = |said: &str| again_of(said, "actions-");
-        let dark = nimbra.dark;
         if nimbra.palette {
             nimbra.palette_language_changed(cx);
             nimbra.light_palette_row(self.palette_sel);
@@ -850,24 +881,30 @@ impl Words {
         }
         if let Some((menu, ..)) = &nimbra.menu_inline {
             menu.update(cx, |menu, cx| {
-                let (rows, was_dark) = menu.rows();
-                let (was, now) = (Theme::of(*was_dark), Theme::of(dark));
-                *was_dark = dark;
-                for ((_, words, tint), said) in rows.iter_mut().zip(&self.menu) {
+                for ((_, words, _), said) in menu.rows().iter_mut().zip(&self.menu) {
                     *words = again(said);
-                    for (from, to) in [(was.text2, now.text2), (was.text3, now.text3)] {
-                        if *tint == from {
-                            *tint = to;
-                            break;
-                        }
-                    }
                 }
                 cx.notify();
             });
         }
         nimbra.notice = self.notice.as_deref().map(again);
         nimbra.notice_shown = self.notice_shown.as_deref().map(again);
-        if let (Some(text), Some(floating)) = (&nimbra.notice_shown, &mut nimbra.notice_window) {
+        // Those under it are said under their new words too, wherever they are kept.
+        for (failure, said) in nimbra.failures.iter_mut().zip(&self.failures) {
+            let old = std::mem::replace(&mut failure.text, again(said));
+            for text in nimbra
+                .standing_shown
+                .iter_mut()
+                .chain(nimbra.standing.iter_mut().map(|(text, _)| text))
+                .filter(|text| **text == old)
+            {
+                *text = failure.text.clone();
+            }
+        }
+        let shown = nimbra.notice_shown.as_ref();
+        let notices = shown.zip(nimbra.notice_window.as_mut()).into_iter();
+        let standing = nimbra.standing.iter_mut().map(|(text, f)| (&*text, f));
+        for (text, floating) in notices.chain(standing) {
             let room = crate::ui::from_screen(window.bounds().size.width);
             let dismiss = t!("actions-menu-dismiss");
             let action = floating
@@ -879,7 +916,7 @@ impl Words {
             }
             floating.update(cx, |notice, cx| {
                 notice.toast = toast;
-                notice.dark = dark;
+                notice.about = text.clone();
                 cx.notify();
             });
         }
@@ -898,7 +935,6 @@ impl Words {
             floating.update(cx, |pill, cx| {
                 pill.label = label;
                 pill.sent = sent;
-                pill.dark = dark;
                 cx.notify();
             });
         }
@@ -979,6 +1015,7 @@ impl Flow {
                 has_twin.extend(twins.iter().map(|twin| !twin.is_null()));
             }
         }
+        crate::tooltip::fit::noted();
         let mut app = gpui::TestAppContext::single();
         let headless = dir().is_some().then(|| drawn_app(&mut app));
         // Nothing slides: a picture is of where things are, not of their way there.
@@ -1086,6 +1123,18 @@ impl Flow {
         // As on screen: only what the app itself had drawn again is.
         settle(&mut self.cx);
         let acted = from.elapsed();
+        // Those of the pictures are looked at in every language, by `flow_fit`.
+        if self.pages.is_empty() {
+            let out = flow_fit::tooltips_out(&mut self.cx);
+            assert!(
+                out.is_empty(),
+                "{} on {}, {what}: tooltips out of their background: {out:?}",
+                self.name,
+                self.on.name()
+            );
+        } else {
+            crate::tooltip::fit::noted();
+        }
         self.drawn += 1;
         let mut drawn = Duration::ZERO;
         if !self.pages.is_empty() {
@@ -1180,6 +1229,28 @@ impl Flow {
         self.press_node(&node);
     }
 
+    /// Opens the right-click menu of `name`.
+    fn right_clicks(&mut self, role: &str, name: &str) {
+        let from = Instant::now();
+        let Some(node) = self
+            .tree()
+            .with_role(role)
+            .into_iter()
+            .find(|node| node.label() == Some(name))
+        else {
+            self.fail(&format!("no {role} \"{name}\" to right-click"));
+        };
+        let [x0, y0, x1, y1] = node.bounds().expect("a node's bounds");
+        let scale = f64::from(self.cx.update(|window, _| window.scale_factor()));
+        let middle = |a: f64, b: f64| gpui::px(((a + b) / 2. / scale) as f32);
+        let at = gpui::point(middle(x0, x1), middle(y0, y1));
+        let (right, none) = (gpui::MouseButton::Right, gpui::Modifiers::none());
+        self.cx.simulate_mouse_down(at, right, none);
+        self.cx.simulate_mouse_up(at, right, none);
+        wait(&mut self.cx, Duration::from_secs(1));
+        self.step(format!("Right-click: {name}"), from);
+    }
+
     /// Picks `option` of the setting `name`: a row of buttons, or a list to open where its
     /// words have no room for one.
     fn chooses(&mut self, name: &str, option: &str) {
@@ -1195,18 +1266,6 @@ impl Flow {
         self.cx = gpui::VisualTestContext::from_window(window, &self.cx.cx);
         wait(&mut self.cx, Duration::from_secs(1));
         self.step(format!("Click: {option}"), from);
-    }
-
-    /// Clicks the one of this role that has `n` before it, where they have no name. `what`
-    /// is what the user reads beside it.
-    fn click_nth(&mut self, role: &str, n: usize, what: &str) {
-        let from = Instant::now();
-        let Some(node) = self.tree().with_role(role).into_iter().nth(n) else {
-            self.fail(&format!("no {role} for \"{what}\" to click"));
-        };
-        self.press_node(&node);
-        wait(&mut self.cx, Duration::from_secs(1));
-        self.step(format!("Click: {what}"), from);
     }
 
     fn press_node(&mut self, node: &A11yNode) {
@@ -1525,6 +1584,27 @@ impl Flow {
         self.checked(format!("Visible: {text}"), from);
     }
 
+    /// The one of this role is on screen, all of it: not past the window's end.
+    fn whole(&mut self, role: &str) {
+        let from = Instant::now();
+        let (size, scale) = self
+            .cx
+            .update(|window, _| (window.viewport_size(), window.scale_factor()));
+        let (right, bottom) = (
+            f64::from(f32::from(size.width) * scale),
+            f64::from(f32::from(size.height) * scale),
+        );
+        let nodes = self.tree().with_role(role);
+        let there = nodes.first().and_then(|node| node.bounds());
+        let whole = there.is_some_and(|[x0, y0, x1, y1]| {
+            x0 >= 0. && y0 >= 0. && x1 <= right && y1 <= bottom && y1 > y0
+        });
+        if !whole {
+            self.fail(&format!("{role} is at {there:?}, in {right} by {bottom}"));
+        }
+        self.checked(format!("Whole: {role}"), from);
+    }
+
     fn see_gone(&mut self, text: &str) {
         let from = Instant::now();
         if self.draws(text) {
@@ -1721,6 +1801,7 @@ flows! {
     spam on [Imap, Gmail];
     reply_all on [Rich];
     forward on [Rich];
+    signed on [Rich];
     copies on [Imap];
     files on [Imap, Gmail];
     files_too_large on [Imap];
@@ -1741,11 +1822,13 @@ flows! {
     several on [Imap, Gmail, Offline];
     search_kept on [Kept];
     files_place on [Kept];
+    person on [Kept];
     account_first on [New];
     account_second on [Imap];
 
     gatekeeper on [Imap];
     filter on [Imap];
+    mute_label on [Gmail];
     spaces on [Spaces];
     template on [Imap];
     message_out on [Imap];

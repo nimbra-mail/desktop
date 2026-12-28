@@ -179,6 +179,7 @@ reading-images-failed = Este correo no superó la comprobación de su remitente,
 reading-image-alt = Imagen: { $alt }
 reading-no-content = Sin contenido
 reading-load-failed = No se pudo cargar este mensaje.
+reading-message-gone = Este mensaje ya no está en el servidor.
 reading-show-failed = No se pudo mostrar este mensaje.
 reading-try-again = Reintentar
 # The AI summary over a thread, and how many messages it sums up.
@@ -332,3 +333,20 @@ scam-link-title = Este enlace lleva a otro sitio
 scam-link-detail = El texto dice { $shown }, pero el enlace abre { $opens }.
 scam-link-stay = No abrir
 scam-link-open = Abrir de todos modos
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = Historial con { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Mostrar todo
+reading-person-none = No hay más conversaciones
+reading-person-about = Sobre el remitente
+reading-person-count =
+    { $n ->
+        [one] { $n } conversación más
+       *[other] { $n } conversaciones más
+    }
+reading-person-count-over = Más de { $n } conversaciones más
+reading-person-show-in = Mostrar siempre en
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

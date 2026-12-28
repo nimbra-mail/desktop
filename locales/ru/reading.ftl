@@ -193,6 +193,7 @@ reading-images-failed = Это письмо не прошло проверку �
 reading-image-alt = Изображение: { $alt }
 reading-no-content = Нет содержимого
 reading-load-failed = Не удалось загрузить это письмо.
+reading-message-gone = Этого письма больше нет на сервере.
 reading-show-failed = Не удалось показать это письмо.
 reading-try-again = Повторить
 # The AI summary over a thread, and how many messages it sums up.
@@ -352,3 +353,21 @@ scam-link-title = Эта ссылка ведёт в другое место
 scam-link-detail = В тексте указано { $shown }, но ссылка открывает { $opens }.
 scam-link-stay = Не открывать
 scam-link-open = Всё равно открыть
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = История переписки: { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Показать все
+reading-person-none = Других цепочек нет
+reading-person-about = Об отправителе
+reading-person-count =
+    { $n ->
+        [one] { $n } другая цепочка
+        [few] { $n } другие цепочки
+       *[other] { $n } других цепочек
+    }
+reading-person-count-over = Более { $n } других цепочек
+reading-person-show-in = Всегда показывать в
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

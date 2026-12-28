@@ -188,6 +188,8 @@ pub(super) struct Composer {
     pub(super) save_failed: bool,
     /// Sent, with its time to undo over: it goes once the save that is running ends.
     pub(super) going: bool,
+    /// How many times sending it was put off for the save of its draft (`finish_parked`).
+    pub(super) put_off: u32,
     /// That it waits for the network was said.
     pub(super) said_waiting: bool,
     /// The account it is written from, when not the one shown (a reply in All inboxes).
@@ -304,16 +306,38 @@ pub(super) enum Grab {
 
 pub(super) const COMPOSER_MIN: (f32, f32) = (460., 320.);
 
-/// How wide the row of buttons under the message must be to show Send later's and Send's
-/// shortcuts: its padding, the paperclip, `switches` and the bin, the two buttons with their
-/// keys, a little of what it says, and the 8pt gaps between them.
-fn foot_needs(switches: usize, later_key: Option<&str>, icons: f32, side: f32, cx: &App) -> f32 {
+/// How wide the row of buttons under the message must be to show Send later and Send, with
+/// their shortcuts (`keys`: Send later's, if it has one) or without: its padding, the
+/// paperclip, `switches` and the bin, the two buttons, and the 8pt gaps between them and
+/// what it says.
+fn foot_needs(switches: usize, keys: Option<Option<&str>>, icons: f32, side: f32, cx: &App) -> f32 {
     use super::reading::{button_width, key_width};
-    let later =
-        button_width(&t!("compose-send-later"), cx) + later_key.map_or(0., |k| key_width(k, cx));
-    let send = button_width(&t!("compose-send"), cx) + key_width("⌘↵", cx);
+    let key = |key: Option<&str>| key.map_or(0., |key| key_width(key, cx));
+    let later = button_width(&t!("compose-send-later"), cx) + key(keys.flatten());
+    let send = button_width(&t!("compose-send"), cx) + key(keys.map(|_| "⌘↵"));
     let items = 6 + switches;
-    icons + side + 30. * (3 + switches) as f32 + later + send + 40. + 8. * (items - 1) as f32
+    icons + side + 30. * (3 + switches) as f32 + later + send + 8. * (items - 1) as f32
+}
+
+/// A docked composer narrower than this has Reply and Cc Bcc under the recipients.
+const NARROW_DOCK: f32 = 420.;
+
+/// The least the row of buttons leaves for what it says, to show its shortcuts too.
+const FOOT_STATUS: f32 = 40.;
+
+/// The room a field's label has, in design points: as wide as the widest of them, in a longer
+/// language, so no word is broken and the fields still line up.
+fn label_column(cx: &App) -> f32 {
+    [
+        t!("compose-from"),
+        t!("compose-to"),
+        t!("compose-cc"),
+        t!("compose-bcc"),
+        t!("compose-subject"),
+    ]
+    .iter()
+    .map(|label| (text_width(label, 13., crate::theme::SANS, cx) + 1.).ceil())
+    .fold(56., f32::max)
 }
 
 /// Scrolls `scroll` as little as brings `bounds`, something in it, into view: all of it
@@ -1284,6 +1308,7 @@ impl Nimbra {
             if let Some(field) = field {
                 match event {
                     InputEvent::Changed => this.field_changed(field, cx),
+                    InputEvent::Blur => this.field_left(field, &input, cx),
                     event => this.field_event(field, event, cx),
                 }
             }
@@ -1512,6 +1537,7 @@ impl Nimbra {
             checked_at: 0,
             save_failed: false,
             going: false,
+            put_off: 0,
             said_waiting: false,
             // A new message is from the account shown; an answer from its message's
             // (preferring the copy's account directly addressed in To / delivered_to).
@@ -3473,10 +3499,10 @@ impl Nimbra {
             |a| spaces::in_shown_space(&self.settings, a),
         );
         let pending = std::mem::take(&mut self.pending);
-        let notice = self.notice.clone();
+        let said = self.said_now();
         self.install(fresh, cx);
         self.pending = pending;
-        self.notice = notice;
+        self.say_again(said);
         if refresh_after {
             self.pending.forget(View::Drafts, &account, &id);
             self.refresh(cx);
@@ -3893,8 +3919,13 @@ impl Nimbra {
         let from = self.composer_mut(serial).and_then(|c| c.account.clone());
         let client = self.client_for(from.as_deref());
         let Some(client) = client else {
+            let why = if self.is_demo() {
+                t!("compose-sample-mode-drafts")
+            } else {
+                self.not_connected(from.as_deref().unwrap_or(&self.account_id))
+            };
             if explicit && let Some(composer) = self.composer_mut(serial) {
-                composer.error = Some(t!("compose-sample-mode-drafts"));
+                composer.error = Some(why);
                 cx.notify();
             }
             return;
@@ -3984,6 +4015,7 @@ impl Nimbra {
         (saved_in, saved_with): (String, Arc<mail::Client>),
         cx: &mut Context<Self>,
     ) {
+        self.late_save_ended(serial, &result, &saved_in, &saved_with, cx);
         let result = match result {
             // The message being written goes with the account signed out, as its closed ones
             // do, and is kept for its Drafts (`fail`).
@@ -4238,6 +4270,7 @@ impl Nimbra {
         }
         if refresh {
             self.drafts_changed(&now_from, cx);
+            self.recount_drafts_soon(&now_from, cx);
         }
         // The row was open while it saved, so its content was not asked for: now it is.
         if let Some(id) = row
@@ -4346,7 +4379,7 @@ impl Nimbra {
         if self.compose.is_some() {
             let (_, composer) = self.parked.remove(pos);
             let subject = composer.subject.read(cx).text();
-            self.notice = Some(t!(
+            self.say_failure(t!(
                 "compose-needs-attention",
                 subject = short(&subject, 40),
                 error = composer.error.clone().unwrap_or_default()
@@ -4358,6 +4391,7 @@ impl Nimbra {
         let local = composer.local && !composer.saving;
         composer.sending = false;
         (composer.going, composer.said_waiting) = (false, false);
+        composer.put_off = 0;
         if composer.rich {
             composer.focus_body = true;
             self.pending_focus = Some(self.editor_focus.clone());
@@ -4532,10 +4566,11 @@ impl Nimbra {
                         self.closed_drafts.drain(..excess);
                     }
                 }
+                let account = account.unwrap_or_else(|| self.account_id.clone());
                 if !self.in_drafts() {
-                    let account = account.unwrap_or_else(|| self.account_id.clone());
                     self.drafts_changed(&account, cx);
                 }
+                self.recount_drafts_soon(&account, cx);
             }
             // A draft from Drafts, its edits saved as typing paused: its row there still
             // has what it had when it was opened. Brought up to date, and read again.
@@ -5010,6 +5045,7 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// Finishes a parked composer after `delay` (`finish_parked`).
     pub(super) fn finish_parked_later(
         &mut self,
         serial: u64,
@@ -5034,18 +5070,44 @@ impl Nimbra {
         .detach();
     }
 
+    /// Whether a message can go while its draft is still being saved: only the first save of
+    /// a new one. Over a draft it has, a late save could put older text in what is sent
+    /// (Gmail sends the draft as it is then), or take away the draft being sent; a scheduled
+    /// one moved to another account would be put on the schedule again; one called back is
+    /// to be saved over that draft; and one kept on this computer is taken out from there.
+    fn can_go_unsaved(&self, composer: &Composer) -> bool {
+        composer.draft_id.is_none()
+            && composer.moved_time.is_none()
+            && !composer.local
+            && self
+                .sends
+                .iter()
+                .any(|job| job.composer == Some(composer.serial) && job.stage() != Stage::Writing)
+    }
+
     /// The undo delay of a sent or discarded message is over: send it, or delete its draft.
     pub(super) fn finish_parked(&mut self, serial: u64, cx: &mut Context<Self>) {
         let Some(pos) = self.parked.iter().position(|(_, c)| c.serial == serial) else {
             return; // undone
         };
         if self.parked[pos].1.saving {
-            // Wait for the draft save that is running, so nothing is left behind.
-            if self.parked[pos].0 == Parked::Sending {
+            // Wait for the draft save that is running, so nothing is left behind. A message
+            // being sent waits only so long: a save on a connection gone quiet can take
+            // minutes. Its draft is taken out once that save ends (`late_save_ended`), so
+            // only where nothing else hangs on it (`can_go_unsaved`).
+            let sending = self.parked[pos].0 == Parked::Sending;
+            if sending {
                 self.going_out_soon(pos, cx);
+                self.parked[pos].1.put_off += 1;
             }
-            self.finish_parked_later(serial, Duration::from_millis(400), cx);
-            return;
+            let goes = sending
+                && !self.no_network
+                && self.parked[pos].1.put_off > PUT_OFF_MOST
+                && self.can_go_unsaved(&self.parked[pos].1);
+            if !goes {
+                self.finish_parked_later(serial, PUT_OFF, cx);
+                return;
+            }
         }
         match self.parked[pos].0 {
             Parked::Sending => {
@@ -5092,8 +5154,10 @@ impl Nimbra {
                             };
                             match result {
                                 Err(error) => {
-                                    this.notice =
-                                        Some(t!("compose-not-deleted", error = error.to_string()));
+                                    this.say_failure(t!(
+                                        "compose-not-deleted",
+                                        error = error.to_string()
+                                    ));
                                     // Back in Drafts.
                                     if let Some(id) = &listed {
                                         this.show_draft_row(account.clone(), id, true, cx);
@@ -5693,7 +5757,29 @@ impl Nimbra {
             return;
         };
         composer.show_cc = true;
+        // What was typed in To becomes a pill, as when Tab or Return leaves it.
+        composer.chipify(Field::To, true, cx);
         self.focus_field(Field::Cc, None, cx)
+    }
+
+    /// The keyboard left `input` by a click elsewhere: in a recipients' field, what was typed
+    /// becomes a pill, as Tab makes it. Not while a suggestion is offered for it (the click
+    /// may be on one), nor when it is Nimbra that was left, perhaps to look the rest up.
+    fn field_left(&mut self, field: Field, input: &Entity<TextInput>, cx: &mut Context<Self>) {
+        if cx.active_window().is_none() {
+            return;
+        }
+        let Some(composer) = &mut self.compose else {
+            return;
+        };
+        // Another window's composer may be the one at hand.
+        if composer.input(field).as_ref() != Some(input)
+            || composer.suggest.as_ref().is_some_and(|s| s.field == field)
+        {
+            return;
+        }
+        composer.chipify(field, true, cx);
+        cx.notify();
     }
 
     /// Enter, arrows, Tab and Backspace-at-start make the separate fields behave like one
@@ -5843,6 +5929,43 @@ impl Nimbra {
                 .clone()
                 .unwrap_or_else(|| self.account_id.clone()),
         )
+    }
+
+    /// The account the open composer sends from, when it is signed out: nothing goes from it
+    /// until the user signs in again.
+    pub(super) fn compose_signed_out(&self) -> Option<String> {
+        self.compose_from().filter(|from| self.is_signed_out(from))
+    }
+
+    /// Why nothing can be sent or saved from `account`, which has no connection.
+    pub(super) fn not_connected(&self, account: &str) -> SharedString {
+        if self.is_signed_out(account) {
+            t!("compose-status-signed-out")
+        } else {
+            t!("sending-not-connected")
+        }
+    }
+
+    /// Sign in again, under what the composer says of a signed-out account.
+    fn sign_in_button(&self, t: &Theme, account: String, cx: &mut Context<Self>) -> AnyElement {
+        let label = t!("settings-account-sign-in-again");
+        div()
+            .flex()
+            .pt(dp(8.))
+            .child(
+                crate::ui::button(t, crate::ui::ButtonKind::Secondary, &label, None)
+                    .id("compose-sign-in")
+                    .a11y_button(label.clone())
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if account == this.account_id {
+                            crate::show_main_window(cx);
+                            this.sign_in(cx);
+                        } else {
+                            this.sign_in_from_notice(account.clone(), cx);
+                        }
+                    })),
+            )
+            .into_any_element()
     }
 
     /// The composer's From can change: with more than one account, or an account with
@@ -6223,11 +6346,24 @@ impl Nimbra {
         // all of it fits with them (a narrow composer, a longer language).
         let switches = self.protection_switches(t, composer.protection, cx);
         let later_key = Some(crate::shortcuts::label("send-later")).filter(|k| !k.is_empty());
-        let foot_keys = {
-            let drawn = composer.foot_width.get();
-            drawn <= 0.
-                || drawn >= foot_needs(switches.len(), later_key.as_deref(), icons, side, cx)
+        // Without even its words fitting, Send later is its icon alone.
+        let (foot_keys, foot_words, foot_status) = match composer.foot_width.get() {
+            drawn if drawn <= 0. => (true, true, f32::INFINITY),
+            drawn => {
+                let left = |keys| drawn - foot_needs(switches.len(), keys, icons, side, cx);
+                let (keyed, plain) = (left(Some(later_key.as_deref())), left(None));
+                let keys = keyed >= FOOT_STATUS;
+                (keys, plain >= 0., if keys { keyed } else { plain })
+            }
         };
+        let label_w = label_column(cx);
+        // A recipients' field with nothing typed takes only what its pills leave on their
+        // line, not a line of its own.
+        let idle: Vec<gpui::EntityId> = [&composer.to, &composer.cc, &composer.bcc]
+            .into_iter()
+            .filter(|input| input.read(cx).text().is_empty())
+            .map(|input| input.entity_id())
+            .collect();
         // A recipients' row (`group`: its id) is a group named as its field, holding the
         // recipients' pills and the field, for a screen reader.
         let field = |label: &str,
@@ -6236,6 +6372,19 @@ impl Nimbra {
                      lead: Vec<AnyElement>,
                      trailing: Option<AnyElement>,
                      below: Option<AnyElement>| {
+            let least = if !lead.is_empty() && idle.contains(&input.entity_id()) {
+                24.
+            } else {
+                120.
+            };
+            // Beside the field, or in a narrow pane at the end of its last line: there they
+            // would leave a recipient no room for its address.
+            let narrow = dock.is_some_and(|(width, _)| width < NARROW_DOCK);
+            let (inside, beside) = if narrow && group == Some("compose-to") {
+                (trailing, None)
+            } else {
+                (None, trailing)
+            };
             let row = column(div()).id(group.unwrap_or("compose-field"));
             let row = match group {
                 Some(group) => row
@@ -6258,7 +6407,7 @@ impl Nimbra {
                         .py(dp(10.))
                         .child(
                             div()
-                                .w(dp(56.))
+                                .w(dp(label_w))
                                 .flex_none()
                                 .text_color(t.text3)
                                 .child(label.to_string()),
@@ -6273,9 +6422,10 @@ impl Nimbra {
                                 .gap(dp(6.))
                                 .text_size(dp(14.))
                                 .children(lead)
-                                .child(div().flex_1().min_w(dp(120.)).child(input.clone())),
+                                .child(div().flex_1().min_w(dp(least)).child(input.clone()))
+                                .children(inside),
                         )
-                        .children(trailing)
+                        .children(beside)
                         .children(below),
                 )
         };
@@ -6693,7 +6843,7 @@ impl Nimbra {
             let strip = div().h(dp(0.)).flex().justify_center().child(
                 column(div())
                     .relative()
-                    .pl(dp(side + 64.))
+                    .pl(dp(side + label_w + 8.))
                     .pr(dp(side))
                     .child(anchor)
                     .children(heard),
@@ -6840,6 +6990,12 @@ impl Nimbra {
             None
         };
         let kind = title.clone().unwrap_or_else(|| t!("compose-new-message"));
+        let signed_out = self.compose_signed_out();
+        // Not said any more once the account signed in again.
+        let error = composer
+            .error
+            .clone()
+            .filter(|error| signed_out.is_some() || *error != t!("compose-status-signed-out"));
         // What is happening, in the footer. What went wrong is in the callout above it.
         let status = if composer.sending {
             t!("compose-status-sending")
@@ -6850,14 +7006,21 @@ impl Nimbra {
             t!("compose-status-saved-locally")
         } else if composer.saved {
             t!("compose-status-saved")
-        } else if self.connection.is_none() {
+        } else if self.is_demo() {
             t!("compose-status-sample")
-        } else if attached {
-            // The row above says what is attached.
+        } else if attached || (signed_out.is_some() && composer.error.is_some()) {
+            // The row above says what is attached, or that it cannot be sent.
             SharedString::default()
+        } else if signed_out.is_some() {
+            // Short, for the little room here: Send says what to do, with a button for it.
+            t!("settings-diagnostics-state-signed-out")
         } else {
             t!("compose-status-drop")
         };
+        // The hint is only a hint: with no room for all of it, it is not drawn (a screen reader
+        // still has it).
+        let hint_cut = status == t!("compose-status-drop")
+            && text_width(&status, 13., crate::theme::SANS, cx) + 5. > foot_status;
         // What it is, and the buttons for the card. Floating, they end its header row; in
         // its own window they sit in the top right corner, level with the traffic lights.
         let controls = div()
@@ -7111,7 +7274,7 @@ impl Nimbra {
                                     // A new message: who it is from, and a menu to change it.
                                     .when(self.shows_from(), |d| {
                                         let label = div()
-                                            .w(dp(56.))
+                                            .w(dp(label_w))
                                             .flex_none()
                                             .text_color(t.text3)
                                             .child(t!("compose-from"));
@@ -7201,8 +7364,8 @@ impl Nimbra {
                                         let (ring, from_focus) =
                                             (t.violet, composer.from_focus.clone());
                                         let changes = self.can_change_from();
-                                        // The label is the fields' label column (56 wide, 12 to the
-                                        // value) and only the photo and address are the button. This
+                                        // The label is the fields' label column (`label_column`, 12 to
+                                        // the value) and only the photo and address are the button. This
                                         // row's gap is 8, and the button's padding takes the other 4
                                         // and 3 more: the photo and the address sit as a recipient's
                                         // do in their chip below.
@@ -8310,9 +8473,13 @@ impl Nimbra {
                 },
             )
             // What went wrong, across the composer above its buttons; with Find key when
-            // recipients have no OpenPGP key.
-            .when_some(composer.error.clone(), |d, error| {
-                let after = self.missing_keys_buttons(t, &composer.missing_keys, cx);
+            // recipients have no OpenPGP key, or Sign in again.
+            .when_some(error.clone(), |d, error| {
+                let sign_in = signed_out
+                    .filter(|_| error == t!("compose-status-signed-out"))
+                    .map(|account| self.sign_in_button(t, account, cx));
+                let after = sign_in
+                    .or_else(|| self.missing_keys_buttons(t, &composer.missing_keys, cx));
                 d.child(
                     div()
                         .flex()
@@ -8336,7 +8503,7 @@ impl Nimbra {
                     .flex()
                     .justify_center()
                     .items_center()
-                    .when(composer.error.is_none(), |d| {
+                    .when(error.is_none(), |d| {
                         d.border_t_1().border_color(t.border)
                     })
                     // Docked beside the open sidebar, as tall as its footer, so the two lines
@@ -8436,7 +8603,7 @@ impl Nimbra {
                                                 .aria_label(status)
                                         }
                                     })
-                                    .child(status),
+                                    .when(!hint_cut, |d| d.child(status)),
                             )
                             .child(
                                 self.bar_item(
@@ -8459,12 +8626,16 @@ impl Nimbra {
                                     ),
                             )
                             .child(
-                                button(
-                                    t,
-                                    ButtonKind::Secondary,
-                                    &t!("compose-send-later"),
-                                    later_key.as_deref().filter(|_| foot_keys),
-                                )
+                                if foot_words {
+                                    button(
+                                        t,
+                                        ButtonKind::Secondary,
+                                        &t!("compose-send-later"),
+                                        later_key.as_deref().filter(|_| foot_keys),
+                                    )
+                                } else {
+                                    icon_button(t, "clock-arrow-up")
+                                }
                                 .id("send-later")
                                 .map(|d| self.bar_item(d, Bar::Footer, 2, t, cx))
                                 .accessibility_id("compose-send-later")
@@ -8905,6 +9076,11 @@ impl std::fmt::Display for SentElsewhere {
 }
 
 impl std::error::Error for SentElsewhere {}
+
+/// How long sending a message is put off at a time while its draft is being saved, and how
+/// many times: about three seconds, more than a save takes on a connection that answers.
+const PUT_OFF: Duration = Duration::from_millis(400);
+const PUT_OFF_MOST: u32 = 8;
 
 /// Saves over `draft_id`. Should that draft be gone (sent or discarded elsewhere), it fails
 /// with [`SentElsewhere`] when a message in its thread was sent since `in_drafts_at`, and

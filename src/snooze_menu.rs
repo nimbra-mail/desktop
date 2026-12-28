@@ -10,7 +10,8 @@ use super::*;
 #[path = "snooze_parse.rs"]
 mod parse;
 
-const WIDTH: f32 = 288.;
+/// Room for a time and its hint side by side in the wordiest languages.
+const WIDTH: f32 = 312.;
 const ROW: f32 = 32.;
 const HEADER: f32 = 28.;
 /// The smart time input field at the top of the list, plus the gap below it.
@@ -365,7 +366,6 @@ pub(super) struct SnoozeMenu {
     chip: u32,
     /// The calendar's month, time and hours, when they scroll (a short window).
     scroll: gpui::ScrollHandle,
-    dark: bool,
     focus: gpui::FocusHandle,
     was_active: bool,
     opened: std::time::Instant,
@@ -967,8 +967,14 @@ impl SnoozeMenu {
                 .aria_label(c.label.clone())
                 .aria_description(c.hint.clone())
                 .child(icon(c.icon, 16., t.violet))
-                .child(div().flex_1().child(c.label.clone()))
-                .child(meta(c.hint.clone(), t.text3))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(dp(0.))
+                        .truncate()
+                        .child(c.label.clone()),
+                )
+                .child(meta(c.hint.clone(), t.text3).flex_none())
                 .on_click(
                     cx.listener(move |this, _, window, cx| this.pick(picked.clone(), window, cx)),
                 )
@@ -1015,7 +1021,13 @@ impl SnoozeMenu {
                 row(pick_date)
                     .aria_label(t!("snooze-menu-pick-date"))
                     .child(icon("calendar", 16., t.text2))
-                    .child(div().flex_1().child(t!("snooze-menu-pick-date")))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w(dp(0.))
+                            .truncate()
+                            .child(t!("snooze-menu-pick-date")),
+                    )
                     .child(icon("next", 14., t.text3))
                     .on_click(
                         cx.listener(move |this, _, window, cx| {
@@ -1034,7 +1046,13 @@ impl SnoozeMenu {
                             gpui::Toggled::False
                         })
                         .child(icon("bell", 16., t.amber))
-                        .child(div().flex_1().child(t!("snooze-menu-no-reply")))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(dp(0.))
+                                .truncate()
+                                .child(t!("snooze-menu-no-reply")),
+                        )
                         .child(switch)
                         .on_click(cx.listener(|this, _, _, cx| this.toggle_alert(cx))),
                 )
@@ -1443,7 +1461,7 @@ impl Render for SnoozeMenu {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
-        let t = Theme::of(self.dark);
+        let t = Theme::of(crate::theme::shown_dark());
         let body = match self.mode {
             Mode::List => self.list(&t, window, cx),
             Mode::Calendar(first, hours) => {
@@ -1778,12 +1796,7 @@ impl Nimbra {
                 to_screen(height + 2. * MENU_MARGIN),
             ),
         );
-        let (owner, dark, alert, time) = (
-            cx.weak_entity(),
-            self.dark,
-            self.snooze_alert,
-            self.snooze_time,
-        );
+        let (owner, alert, time) = (cx.weak_entity(), self.snooze_alert, self.snooze_time);
         // Where the keyboard was before the menu changed (its month, its hours, back to the
         // list), if a key had moved it.
         let keys = self.snooze_keys.take();
@@ -1807,7 +1820,7 @@ impl Nimbra {
                 // Closes on any click outside it (`popup::close_on_outside_click`).
                 crate::popup::close_on_outside_click(window, cx, MENU_MARGIN, SnoozeMenu::dismiss);
                 let focus = cx.focus_handle();
-                let t = Theme::of(dark);
+                let t = Theme::of(crate::theme::shown_dark());
                 let query = cx.new(|cx| {
                     let examples = parse::examples(true, super::composer::now_local());
                     let mut input = crate::input::TextInput::new(
@@ -1908,7 +1921,6 @@ impl Nimbra {
                     stop,
                     ring: keys.is_some(),
                     chip: if HOURS.contains(&time.0) { time.0 } else { 9 },
-                    dark,
                     focus,
                     was_active: false,
                     opened: std::time::Instant::now(),

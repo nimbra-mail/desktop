@@ -57,6 +57,8 @@ compose-status-saved = Αποθηκεύτηκε στα Πρόχειρα
 # The draft could not reach its server (offline, or no answer): kept on this computer for now.
 compose-status-saved-locally = Αποθηκεύτηκε τοπικά
 compose-status-sample = Λειτουργία δείγματος: δεν στέλνεται τίποτα.
+# The account it would be sent from is signed out.
+compose-status-signed-out = Συνδεθείτε ξανά για αποστολή.
 compose-status-drop = Αφήστε αρχεία εδώ για να τα επισυνάψετε.
 compose-discard-draft = Απόρριψη πρόχειρου
 compose-send-later = Αποστολή αργότερα

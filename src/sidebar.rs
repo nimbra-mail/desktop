@@ -836,6 +836,7 @@ impl Nimbra {
             || self.finder_open
             || self.new_label.is_some()
             || self.space_sheet_here()
+            || self.rule_sheet_here()
             || self.space_menu.is_some()
             || self.home_menu.is_some()
             || self.account_sheet_over_main()
@@ -1102,7 +1103,7 @@ impl Nimbra {
     /// Why (`why_waiting`), and how much is waiting to go out: the shown account's changes
     /// and messages, and the changes of every other account.
     pub(super) fn offline_label(&self) -> String {
-        let waiting = self.outbox.changes.len()
+        let waiting = super::queue::still_waiting(&self.outbox.changes).len()
             + self.mail_to_go()
             + self.drafts_to_go()
             + self.away_changes();
@@ -1345,6 +1346,10 @@ impl Nimbra {
                 .get(index)
                 .and_then(|l| self.shared_folder_name(l))
                 .map_or(label.name.clone(), |name| name.to_string()),
+            // One at the top, not a user's own inside another label or a shared mailbox.
+            None if label.above.len() == usize::from(label.inbox) => {
+                keyboard::label_said(&label.name).into_owned()
+            }
             None => label.name.clone(),
         };
         let selected = self.mailbox == view;
@@ -1370,9 +1375,18 @@ impl Nimbra {
         let under = if section == "shared" { 1. } else { 0. };
         let indent = LABEL_INDENT * (label.depth as f32 + under);
         let arrow = if label.parent { FOLD_ARROW + 4. } else { 0. };
+        // Its new mail never notifies: a bell struck through after its name.
+        let muted = match &id {
+            Some(id) => self.settings.is_label_muted(&self.account_id, id),
+            None => self
+                .every_labels
+                .get(index)
+                .is_some_and(|l| self.label_muted(&l.ids)),
+        };
+        let bell = if muted { MUTED_BELL + 4. } else { 0. };
         let shown = fit_by(
             &name,
-            label_room(self.side_w(), count.as_deref(), cx) - indent - arrow,
+            label_room(self.side_w(), count.as_deref(), cx) - indent - arrow - bell,
             |s| text_width_in(s, 13., crate::theme::SANS, weight, cx),
         );
         // A nested label is in the colour of the one at the top of its branch.
@@ -1421,7 +1435,7 @@ impl Nimbra {
                     selected,
                     tint,
                     indent,
-                    arrow,
+                    muted_after(&t, arrow, muted),
                 )
                 .when(unread, bold)
                 .into_any_element()
@@ -1434,8 +1448,13 @@ impl Nimbra {
             label.parent && !label.folded,
             std::rc::Rc::new(std::cell::Cell::new(gpui::Bounds::default())),
         );
-        let said = count_said(count.as_deref(), unread);
-        let row = nav_in(t, icon_name, &shown, count, selected, tint, indent, fold)
+        let mut said = count_said(count.as_deref(), unread);
+        if muted {
+            let quiet = t!("settings-notify-muted");
+            said = Some(crate::a11y::spoken_join(said.into_iter().chain([quiet])).into());
+        }
+        let after = muted_after(t, fold, muted);
+        let row = nav_in(t, icon_name, &shown, count, selected, tint, indent, after)
             .when(unread, bold)
             .id(("mailbox", view_key(view)))
             .debug_selector(move || format!("sidebar-label-{}", view_key(view)))
@@ -3526,6 +3545,26 @@ pub(super) fn nav_in(
         .children(count.map(|n| mono(n, if selected { t.accent_text } else { t.text3 })))
 }
 
+/// The bell-off icon's size after a muted label's name (`muted_after`).
+const MUTED_BELL: f32 = 13.;
+
+/// What follows a label's name: its fold arrow (`after`), then a bell struck through while
+/// its new mail never notifies (`Settings::muted_labels`).
+fn muted_after(t: &Theme, after: Option<AnyElement>, muted: bool) -> Option<AnyElement> {
+    if !muted {
+        return after;
+    }
+    Some(
+        div()
+            .flex()
+            .items_center()
+            .gap(dp(4.))
+            .children(after)
+            .child(icon("bell-off", MUTED_BELL, t.text3))
+            .into_any_element(),
+    )
+}
+
 /// A sidebar row as a screen reader has it: an item of the sidebar's tree, named `name`
 /// (whole, not cut to fit), `level` deep (1 for a section's title), selected while it is
 /// open, and its count after it (`count_said`).
@@ -3633,11 +3672,6 @@ pub(super) fn active_pill(t: &Theme) -> impl IntoElement {
 fn label_room(sidebar: f32, count: Option<&str>, cx: &App) -> f32 {
     let count = count.map_or(0., |n| text_width(n, 11., crate::theme::MONO, cx) + 10.);
     sidebar - 2. * 12. - 2. * 10. - 18. - 10. - count
-}
-
-/// The text, cut with "…" so that it fits `room` (13 pt, the sidebar's size).
-pub(super) fn fit(text: &str, room: f32, cx: &App) -> String {
-    fit_at(text, room, 13., cx)
 }
 
 /// `text` on one line in `room` points at `size`: whole when it fits, else cut at a

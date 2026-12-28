@@ -143,6 +143,35 @@ pub(super) fn texts(cx: &mut gpui::VisualTestContext) -> serde_json::Value {
     texts.into()
 }
 
+/// The tooltips of what was drawn since the last time, whose words go out of their
+/// background: each with how far.
+pub(super) fn tooltips_out(cx: &mut gpui::VisualTestContext) -> Vec<(String, Pixels)> {
+    let mut out: Vec<(String, Pixels)> = Vec::new();
+    for tooltip in crate::tooltip::fit::noted() {
+        let Some(by) = cx.update(|window, cx| tooltip.out(window, cx)) else {
+            continue;
+        };
+        let words = tooltip.words();
+        if !out.iter().any(|(said, _)| *said == words) {
+            out.push((words, by));
+        }
+    }
+    out
+}
+
+/// What is wrong with the tooltips of `texts`' window, as `texts` says it.
+pub(super) fn tooltips(cx: &mut gpui::VisualTestContext) -> Vec<serde_json::Value> {
+    let out = tooltips_out(cx).into_iter().map(|(words, by)| {
+        serde_json::json!({
+            "text": words,
+            "shown": null,
+            "at": null,
+            "wrong": [["tooltip", f32::from(by).round()]],
+        })
+    });
+    out.collect()
+}
+
 /// Whether something is wrong with one of these `texts`.
 pub(super) fn any_wrong(texts: &serde_json::Value) -> bool {
     let is_wrong =

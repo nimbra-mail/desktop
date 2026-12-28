@@ -179,6 +179,7 @@ reading-images-failed = Αυτό το email δεν πέρασε τον έλεγ�
 reading-image-alt = Εικόνα: { $alt }
 reading-no-content = Χωρίς περιεχόμενο
 reading-load-failed = Δεν ήταν δυνατή η φόρτωση αυτού του μηνύματος.
+reading-message-gone = Αυτό το μήνυμα δεν υπάρχει πλέον στον διακομιστή.
 reading-show-failed = Δεν ήταν δυνατή η εμφάνιση αυτού του μηνύματος.
 reading-try-again = Δοκιμάστε ξανά
 # The AI summary over a thread, and how many messages it sums up.
@@ -332,3 +333,20 @@ scam-link-title = Αυτός ο σύνδεσμος οδηγεί αλλού
 scam-link-detail = Το κείμενο λέει { $shown }, αλλά ο σύνδεσμος ανοίγει { $opens }.
 scam-link-stay = Να μην ανοίξει
 scam-link-open = Άνοιγμα ούτως ή άλλως
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = Ιστορικό με { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Εμφάνιση όλων
+reading-person-none = Καμία άλλη συζήτηση
+reading-person-about = Σχετικά με τον αποστολέα
+reading-person-count =
+    { $n ->
+        [one] { $n } άλλη συζήτηση
+       *[other] { $n } άλλες συζητήσεις
+    }
+reading-person-count-over = Πάνω από { $n } άλλες συζητήσεις
+reading-person-show-in = Εμφάνιση πάντα σε
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

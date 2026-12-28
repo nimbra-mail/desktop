@@ -88,12 +88,16 @@ const COMMANDS: &[(&str, &str, bool)] = &[
     ("ai-summarize", "sparkles", true),
     ("ai-translate", "languages", true),
     ("ai-translate-to", "languages", true),
+    ("subscriptions", "news", false),
+    ("ai-ask", "wand-sparkles", false),
     ("open-in-window", "detach", true),
     ("print", "printer", true),
+    ("person", "user", true),
     ("find-from", "search", true),
     ("find-with", "users", true),
     ("find-subject", "file-text", true),
     ("copy-sender", "copy", true),
+    ("color-mail", "palette", true),
     ("reader-images", "image", true),
     // The menu a right-click on the open conversation's row opens, at the row.
     ("context-menu", "list", true),
@@ -240,6 +244,14 @@ pub(super) fn view_icon(view: View) -> &'static str {
     }
 }
 
+/// The name a new folder or label starts with: what was typed to find where to move the
+/// mail, unless that was the row's own words (`label`, "New folder…").
+fn name_typed<'a>(label: &str, typed: &'a str) -> &'a str {
+    let typed = typed.trim();
+    let own = format!(" {}", label.to_lowercase()).contains(&format!(" {}", typed.to_lowercase()));
+    if own { "" } else { typed }
+}
+
 impl Nimbra {
     /// ⌘K: the bar with its commands, or (V) with the places to move to. Again, or Esc,
     /// closes it.
@@ -381,7 +393,15 @@ impl Nimbra {
                     "find-from" => super::finder::Related::From,
                     "find-with" => super::finder::Related::With,
                     "find-subject" => super::finder::Related::Subject,
-                    "copy-sender" => return self.sender_address_at(self.selected).is_some(),
+                    "copy-sender" | "person" => {
+                        return self.sender_address_at(self.selected).is_some();
+                    }
+                    // For one conversation, not several picked.
+                    "color-mail" => {
+                        return self
+                            .one_target()
+                            .is_some_and(|row| self.can_color_mail(row));
+                    }
                     _ => return true,
                 };
                 self.related_query_at(self.selected, related).is_some()
@@ -765,6 +785,7 @@ impl Nimbra {
             }
             return;
         }
+        let typed = self.palette_input.read(cx).text();
         self.close_palette(cx);
         // Whatever the bar was opened for may have moved or gone while it was open.
         let meant = self.palette_for.take();
@@ -809,7 +830,7 @@ impl Nimbra {
                 }
                 self.move_selected(target, cx)
             }
-            PaletteRun::NewLabel => self.open_new_label(true, cx),
+            PaletteRun::NewLabel => self.open_new_label(true, name_typed(&row.label, &typed), cx),
             PaletteRun::Search(words) => {
                 self.focus_search(cx);
                 self.search_for(&words, None, cx);
@@ -1105,7 +1126,7 @@ mod window_tests;
 
 #[cfg(test)]
 mod tests {
-    use super::{PaletteRow, PaletteRun, fuzzy, quick_key, split_path};
+    use super::{PaletteRow, PaletteRun, fuzzy, name_typed, quick_key, split_path};
 
     fn place(name: &str) -> PaletteRow {
         PaletteRow {
@@ -1117,6 +1138,15 @@ mod tests {
             hint: String::new(),
             key: Default::default(),
             run: PaletteRun::MoveMode,
+        }
+    }
+
+    #[test]
+    fn a_new_folder_starts_with_the_name_typed_but_not_with_its_rows_words() {
+        assert_eq!(name_typed("New folder…", " Bills "), "Bills");
+        assert_eq!(name_typed("New folder…", "old"), "old");
+        for own in ["", "new", "New folder", "folder", "New folder…"] {
+            assert_eq!(name_typed("New folder…", own), "", "{own}");
         }
     }
 

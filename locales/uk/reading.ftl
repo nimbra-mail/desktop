@@ -193,6 +193,7 @@ reading-images-failed = Цей лист не пройшов перевірку �
 reading-image-alt = Зображення: { $alt }
 reading-no-content = Немає вмісту
 reading-load-failed = Не вдалося завантажити цей лист.
+reading-message-gone = Цього листа більше немає на сервері.
 reading-show-failed = Не вдалося показати цей лист.
 reading-try-again = Спробувати ще раз
 # The AI summary over a thread, and how many messages it sums up.
@@ -352,3 +353,21 @@ scam-link-title = Це посилання веде в інше місце
 scam-link-detail = У тексті вказано { $shown }, але посилання відкриває { $opens }.
 scam-link-stay = Не відкривати
 scam-link-open = Усе одно відкрити
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = Історія листування: { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Показати всі
+reading-person-none = Інших розмов немає
+reading-person-about = Про відправника
+reading-person-count =
+    { $n ->
+        [one] { $n } інша розмова
+        [few] { $n } інші розмови
+       *[other] { $n } інших розмов
+    }
+reading-person-count-over = Понад { $n } інших розмов
+reading-person-show-in = Завжди показувати в
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

@@ -179,6 +179,7 @@ reading-images-failed = Ez az e-mail nem felelt meg a feladója ellenőrzéséne
 reading-image-alt = Kép: { $alt }
 reading-no-content = Nincs tartalom
 reading-load-failed = Ezt az üzenetet nem sikerült betölteni.
+reading-message-gone = Ez az üzenet már nincs a szerveren.
 reading-show-failed = Ezt az üzenetet nem sikerült megjeleníteni.
 reading-try-again = Újra
 # The AI summary over a thread, and how many messages it sums up.
@@ -263,13 +264,13 @@ reading-source-save-eml = Forrás mentése
 reading-source-loading = Forrás betöltése…
 reading-source-unavailable = Ehhez az üzenethez nem érhető el a forráskód.
 reading-source-failed = Nem sikerült betölteni a forrást: { $error }
-reading-source-truncated = Az első 256 KB látszik a gyors megjelenítéshez. A teljes üzenethez használd a Forrás másolása vagy Forrás mentése gombot.
-reading-source-too-large = Ez az üzenet nagyobb mint 10 MB, ezért nem került a vágólapra. Használd inkább a Forrás mentése gombot.
+reading-source-truncated = Az első 256 KB látszik a gyors megjelenítéshez. A teljes üzenethez használja a Forrás másolása vagy Forrás mentése gombot.
+reading-source-too-large = Ez az üzenet nagyobb mint 10 MB, ezért nem került a vágólapra. Használja inkább a Forrás mentése gombot.
 reading-source-copied = Forrás másolva
 reading-source-saved = Mentve: { $name }
 notes-add = Jegyzet hozzáadása
 notes-edit = Jegyzet szerkesztése
-notes-placeholder = Írj magadnak egy jegyzetet…
+notes-placeholder = Írjon magának egy jegyzetet…
 notes-save = Jegyzet mentése
 notes-delete = Jegyzet törlése
 notes-deleted = Jegyzet törölve
@@ -290,13 +291,13 @@ reading-labels-a11y = Címkék
 
 reading-also-in = Itt is: { $accounts }
 
-screener-ask = { $name } először ír neked. Elfogadod a leveleit?
+screener-ask = { $name } először ír Önnek. Elfogadja a leveleit?
 screener-yes = Elfogadás
 screener-no = Letiltás
 screener-yes-tip = Elfogadás: a levelei mostantól a Bejövőbe kerülnek
 screener-no-tip = Letiltás: a levelei mostantól a Letiltott címkéhez kerülnek
-screener-let-in = { $name } mostantól írhat neked
-screener-offline = Offline vagy. A feladó letiltásához kapcsolat kell.
+screener-let-in = { $name } mostantól írhat Önnek
+screener-offline = Ön offline. A feladó letiltásához kapcsolat kell.
 screener-not-saved = Ezt a beállítást nem sikerült módosítani.
 scam-careful = Legyen óvatos ezzel az e-maillel.
 scam-title = Ez az üzenet csalás lehet
@@ -332,3 +333,19 @@ scam-link-title = Ez a hivatkozás máshová vezet
 scam-link-detail = A szövegben ez áll: { $shown }, de a hivatkozás ezt nyitja meg: { $opens }.
 scam-link-stay = Ne nyissa meg
 scam-link-open = Megnyitás mégis
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = Előzmények: { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Összes megjelenítése
+reading-person-none = Nincs más beszélgetés
+reading-person-about = A feladóról
+reading-person-count =
+    { $n ->
+       *[other] { $n } további beszélgetés
+    }
+reading-person-count-over = Több mint { $n } további beszélgetés
+reading-person-show-in = Mindig itt jelenjen meg
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

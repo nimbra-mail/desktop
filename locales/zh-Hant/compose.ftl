@@ -57,6 +57,8 @@ compose-status-saved = 已儲存至草稿
 # The draft could not reach its server (offline, or no answer): kept on this computer for now.
 compose-status-saved-locally = 已儲存在本機
 compose-status-sample = 範例模式：不會寄出任何郵件。
+# The account it would be sent from is signed out.
+compose-status-signed-out = 請重新登入後再寄出。
 compose-status-drop = 將檔案拖放到此處以附加。
 compose-discard-draft = 捨棄草稿
 compose-send-later = 稍後寄出

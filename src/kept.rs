@@ -385,11 +385,20 @@ pub(super) fn paused_note(
     progress: &mailstore::Progress,
     cooling: Option<Duration>,
 ) -> Option<String> {
+    paused_note_at(progress, cooling, SystemTime::now())
+}
+
+/// `paused_note`, as it is `now`.
+fn paused_note_at(
+    progress: &mailstore::Progress,
+    cooling: Option<Duration>,
+    now: SystemTime,
+) -> Option<String> {
     if progress.done {
         return None;
     }
     let (why, at) = match cooling.filter(|_| progress.paused) {
-        Some(left) => (Stalled::SlowDown, Some(SystemTime::now() + left)),
+        Some(left) => (Stalled::SlowDown, Some(now + left)),
         None => (progress.stalled?, progress.retry_at),
     };
     let why = match why {
@@ -400,10 +409,10 @@ pub(super) fn paused_note(
         Stalled::DailyLimit => t!("app-kept-paused-daily-limit"),
     };
     // Once that time has come it is trying again: only why.
-    Some(match at.filter(|at| *at > SystemTime::now()) {
+    Some(match at.filter(|at| *at > now) {
         Some(at) => {
             let at: chrono::DateTime<chrono::Local> = at.into();
-            let now = chrono::Local::now();
+            let now: chrono::DateTime<chrono::Local> = now.into();
             // As long after the fixed day of the user flows' pictures as it is from now.
             #[cfg(test)]
             let (at, now) = match composer::now_local() {
@@ -1120,6 +1129,10 @@ impl Nimbra {
             eprintln!("nimbra: the server asked to slow down; checking again next time");
             self.reached.asked = false;
             self.sync_owed = true;
+            // But for a search, which is never run again by itself (`keep_up`).
+            if self.mailbox.base() == View::Search {
+                self.search_not_answered();
+            }
             cx.notify();
             return;
         }
@@ -1130,6 +1143,18 @@ impl Nimbra {
         }
         self.reached.asked = false;
         self.fail(error, cx);
+    }
+
+    /// The server was too busy to search: said, with Try again, where the results would be, or
+    /// over those this computer found.
+    fn search_not_answered(&mut self) {
+        let why = t!("errors-busy");
+        if self.mails.is_empty() && self.status != Status::Ready {
+            self.status = Status::Failed(why);
+        } else {
+            self.notice_action = Some((why.clone(), NoticeAction::CheckAgain));
+            self.say_load_failure(why);
+        }
     }
 
     /// Every fill takes its next step now (`Backfill::wake`): the network came back, or the
@@ -2259,7 +2284,7 @@ async fn kept_search_rows(
 /// `query` as the kept mail is asked it: without `in:`, Trash and Spam left out by the
 /// search itself (`hidden_from_search`), so a page is filled past newer mail in them rather
 /// than cut short when they are dropped after (and taken for the whole answer).
-fn searchable(query: &nimbra_core::query::Query) -> nimbra_core::query::Query {
+pub(super) fn searchable(query: &nimbra_core::query::Query) -> nimbra_core::query::Query {
     use nimbra_core::query::{Group, Place, Term, What};
     let mut query = query.clone();
     if !query.has_place() {
@@ -2468,12 +2493,20 @@ mod tests {
             oldest_ms: Some(1_742_000_000_000),
             ..Default::default()
         };
-        assert_eq!(fill_hint(&done).as_deref(), Some("Kept through March 2025"));
+        assert_eq!(fill_hint(&done).as_deref(), Some("Kept since March 2025"));
         assert_eq!(fill_hint(&mailstore::Progress::default()), None);
     }
 
     #[test]
     fn a_waiting_fill_says_why_and_when_it_goes_on() {
+        use chrono::TimeZone as _;
+        // At a time of its own: near midnight, a minute from now is tomorrow.
+        let clock = |hour, minute| -> SystemTime {
+            let at = chrono::Local.with_ymd_and_hms(2026, 6, 10, hour, minute, 30);
+            at.unwrap().into()
+        };
+        let noon = clock(12, 0);
+        let paused_note = |progress: &_, cooling| paused_note_at(progress, cooling, noon);
         let going = mailstore::Progress {
             running: true,
             ..Default::default()
@@ -2489,7 +2522,7 @@ mod tests {
         );
         // With when it tries again, while that is still ahead.
         let later = mailstore::Progress {
-            retry_at: Some(SystemTime::now() + Duration::from_secs(300)),
+            retry_at: Some(noon + Duration::from_secs(300)),
             ..offline.clone()
         };
         let note = paused_note(&later, None).unwrap_or_default();
@@ -2497,7 +2530,7 @@ mod tests {
         // A daily limit's wait runs past midnight: the day says so.
         let limit = mailstore::Progress {
             stalled: Some(Stalled::DailyLimit),
-            retry_at: Some(SystemTime::now() + Duration::from_secs(24 * 3600)),
+            retry_at: Some(noon + Duration::from_secs(24 * 3600)),
             ..going.clone()
         };
         let note = paused_note(&limit, None).unwrap_or_default();
@@ -2513,6 +2546,13 @@ mod tests {
         let note = paused_note(&held, Some(Duration::from_secs(60))).unwrap_or_default();
         assert!(
             note.starts_with("The server asked to slow down. Retrying at "),
+            "{note}"
+        );
+        // Held back just before midnight, it goes on the day after.
+        let note = paused_note_at(&held, Some(Duration::from_secs(60)), clock(23, 59));
+        let note = note.unwrap_or_default();
+        assert!(
+            note.starts_with("The server asked to slow down. Retrying tomorrow at "),
             "{note}"
         );
         // Not once done.

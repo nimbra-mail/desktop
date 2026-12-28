@@ -182,6 +182,7 @@ reading-images-failed = Ky email nuk e kaloi kontrollin e dërguesit të tij, nd
 reading-image-alt = Imazh: { $alt }
 reading-no-content = Pa përmbajtje
 reading-load-failed = Ky mesazh nuk u ngarkua dot.
+reading-message-gone = Ky mesazh nuk është më në server.
 reading-show-failed = Ky mesazh nuk u shfaq dot.
 reading-try-again = Provo përsëri
 # The AI summary over a thread, and how many messages it sums up.
@@ -335,3 +336,20 @@ scam-link-title = Kjo lidhje çon diku tjetër
 scam-link-detail = Teksti thotë { $shown }, por lidhja hap { $opens }.
 scam-link-stay = Mos e hap
 scam-link-open = Hape gjithsesi
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = Historiku me { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Shfaqi të gjitha
+reading-person-none = Asnjë bisedë tjetër
+reading-person-about = Rreth dërguesit
+reading-person-count =
+    { $n ->
+        [one] { $n } bisedë tjetër
+       *[other] { $n } biseda të tjera
+    }
+reading-person-count-over = Më shumë se { $n } biseda të tjera
+reading-person-show-in = Shfaq gjithmonë te
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

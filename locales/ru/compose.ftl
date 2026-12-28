@@ -15,7 +15,7 @@ compose-bcc = Скрытая
 compose-subject = Тема
 compose-body-placeholder = Напишите письмо…
 # The button that shows the Cc and Bcc fields.
-compose-cc-bcc = Копия
+compose-cc-bcc = Копия и скрытая
 compose-add-cc-bcc = Добавить копию и скрытую копию
 compose-hide-cc-bcc = Скрыть копию и скрытую копию
 compose-moving-attachments = Перенос вложений…
@@ -57,6 +57,8 @@ compose-status-saved = Сохранено в черновиках
 # The draft could not reach its server (offline, or no answer): kept on this computer for now.
 compose-status-saved-locally = Сохранено локально
 compose-status-sample = Деморежим: ничего не отправляется.
+# The account it would be sent from is signed out.
+compose-status-signed-out = Войдите снова, чтобы отправить.
 compose-status-drop = Перетащите файлы сюда, чтобы вложить их.
 compose-discard-draft = Удалить черновик
 compose-send-later = Отправить позже

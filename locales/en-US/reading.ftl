@@ -76,7 +76,7 @@ reading-add-to-calendar = Add to Calendar
 # call), and the phone number's tooltip (a click copies it).
 reading-event-all-day = All day
 reading-event-range = { $start } – { $end }
-reading-event-cancelled = Cancelled
+reading-event-cancelled = Canceled
 reading-event-join = Join
 reading-event-copy-phone = Copy number
 reading-saved = Saved
@@ -195,6 +195,7 @@ reading-images-failed = This email didn't pass its sender's check, so its images
 reading-image-alt = Image: { $alt }
 reading-no-content = No content
 reading-load-failed = This message could not be loaded.
+reading-message-gone = This message is no longer on the server.
 reading-show-failed = This message could not be shown.
 reading-try-again = Try again
 # The AI summary over a conversation, and how many messages it sums up.
@@ -365,3 +366,24 @@ scam-link-title = This link goes somewhere else
 scam-link-detail = The text says { $shown }, but the link opens { $opens }.
 scam-link-stay = Don't open
 scam-link-open = Open anyway
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = History with { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Show all
+reading-person-none = No other conversations
+# In the place of that count when there is none: opens the sender's card.
+reading-person-about = About the sender
+# Under a sender's name: how many conversations there are with them besides the open one.
+reading-person-count =
+    { $n ->
+        [one] { $n } other conversation
+       *[other] { $n } other conversations
+    }
+# As above, when there are more than were counted.
+reading-person-count-over = More than { $n } other conversations
+# Over Automatic and the inbox categories: where their mail goes, picked on the card.
+reading-person-show-in = Always show in
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

@@ -105,6 +105,8 @@ pub enum Event {
     },
     /// The conversations' notes were read, or one changed (`notes`).
     Notes,
+    /// The colour rules were read, or changed (`color_rules_kept`).
+    ColorRules,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

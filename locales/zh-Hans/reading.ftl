@@ -172,6 +172,7 @@ reading-images-failed = 此邮件未通过其发件人的验证，因此其图�
 reading-image-alt = 图片：{ $alt }
 reading-no-content = 无内容
 reading-load-failed = 无法载入此邮件。
+reading-message-gone = 此邮件已不在服务器上。
 reading-show-failed = 无法显示此邮件。
 reading-try-again = 重试
 # The AI summary over a thread, and how many messages it sums up.
@@ -322,3 +323,19 @@ scam-link-title = 此链接会前往别处
 scam-link-detail = 文字显示为 { $shown }，但链接打开的是 { $opens }。
 scam-link-stay = 不打开
 scam-link-open = 仍然打开
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = 与 { $name } 的往来记录
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = 全部显示
+reading-person-none = 没有其他对话
+reading-person-about = 关于发件人
+reading-person-count =
+    { $n ->
+       *[other] 另外 { $n } 个对话
+    }
+reading-person-count-over = 另外超过 { $n } 个对话
+reading-person-show-in = 始终显示在
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }：{ $text }

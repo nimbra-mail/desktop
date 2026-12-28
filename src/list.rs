@@ -309,6 +309,10 @@ impl Nimbra {
     /// of it loads page after page, each picked as it comes (`keep_selecting_all`), up to
     /// `SELECT_ALL_MOST`.
     pub(super) fn select_all(&mut self, cx: &mut Context<Self>) {
+        // The list is under the Subscriptions page.
+        if self.subscriptions.is_open() {
+            return;
+        }
         let visible = self.visible();
         if visible.len() >= 2 {
             self.picked = visible.into_iter().take(SELECT_ALL_MOST).collect();
@@ -794,6 +798,9 @@ impl Nimbra {
     pub(super) fn fit_panes(&mut self, window: &Window, cx: &mut Context<Self>) {
         let width = from_screen(window.bounds().size.width);
         let mut narrow = Narrow::at(width, 0.);
+        // With the panel beside the mail, the sidebar goes before the email is squeezed.
+        let (side, ask) = (self.side_w(), self.ask_room());
+        narrow.no_sidebar |= ask > 0. && width - side - ask < READER_MIN - 0.5;
         let was = self.narrow;
         self.narrow.no_sidebar = narrow.no_sidebar;
         if narrow.no_sidebar != was.no_sidebar {
@@ -817,10 +824,25 @@ impl Nimbra {
         // The split, with the sidebar as it now is: docked (or on its way in), it takes its
         // room from the panes.
         let docked = if self.sidebar_open { self.side_w() } else { 0. };
-        narrow = Narrow::at(width, docked);
+        narrow.no_split = Narrow::at(width, docked).no_split;
+        // The panel takes its room from the split too.
+        let for_ask = ask > 0. && !narrow.no_split && width - docked - ask < LIST_MIN + READER_MIN;
+        narrow.no_split |= for_ask;
+        let reading = !self.reader_waits();
         self.narrow = narrow;
         if narrow.no_split != was.no_split && !self.look.no_split {
+            let before = (self.list_open, self.focus_restore);
             self.reset_list();
+            if for_ask {
+                // The conversation stays in view: it is what the panel is asked about.
+                self.list_open = !reading;
+                self.ask.list_was = Some(before);
+            } else if let Some((open, restore)) = self.ask.list_was.take_if(|_| !narrow.no_split) {
+                // As it was before the panel, hidden or in full view.
+                self.list_open = open;
+                // Not full view any more with the sidebar shown since.
+                self.focus_restore = restore.filter(|_| !self.sidebar_open);
+            }
         }
     }
 
@@ -846,6 +868,10 @@ impl Nimbra {
             self.list_open = open;
             self.list_toggled = None;
             self.focus_restore = None;
+            if open {
+                // Wanted now, whatever it was before the Ask panel.
+                self.ask.list_was = None;
+            }
             cx.notify();
         }
     }
@@ -862,7 +888,7 @@ impl Nimbra {
         let window = self.frame.map_or(f32::MAX, |f| from_screen(f.size.width));
         let side = if self.sidebar_open { self.side_w() } else { 0. };
         self.list_width
-            .min(window - side - READER_MIN)
+            .min(window - side - self.ask_room() - READER_MIN)
             .max(LIST_MIN)
     }
 
@@ -872,6 +898,7 @@ impl Nimbra {
             self.frame
                 .map_or(self.list_width, |f| from_screen(f.size.width))
                 - self.sidebar_width(0.)
+                - self.ask_room()
         } else {
             self.list_shown()
         }
@@ -1057,6 +1084,12 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
         let m = &self.mails[i];
+        // The colour rules' tint: the whole row in a theme made for it, in place of a stripe.
+        let plain = t.surface;
+        let tinted = self.tinted_row(t, m);
+        let tint = tinted.as_ref().map(|(tint, _)| *tint);
+        let t = tinted.as_ref().map_or(t, |(_, tinted)| tinted);
+        let striped = striped && tint.is_none();
         // Its note under its lines, as its slot has it (`list_slots`).
         let noted = !self.look.hide_row_notes && self.note_of(m).is_some();
         // Snoozed here: a clock (a bell for a reminder) and the day it comes back.
@@ -1081,7 +1114,16 @@ impl Nimbra {
             && !kept_here
             && (!self.settings.row_buttons.is_empty() || self.in_screener());
         let scheduled_at = self.scheduled_draft_at(m);
-        let hover = if self.look.separation == Separation::Stripes {
+        // What lights a row takes its background's place: on a tint, with the tint under it.
+        let wash = |wash: Hsla| match tint {
+            Some(_) => crate::theme::over(wash, t.surface),
+            None => wash,
+        };
+        let lit_ground = wash(t.selected);
+        let tints_on = self.color_rules_on();
+        let hover = if tint.is_some() {
+            wash(t.hover)
+        } else if self.look.separation == Separation::Stripes {
             t.hover_striped()
         } else {
             t.hover
@@ -1244,6 +1286,13 @@ impl Nimbra {
         } else {
             (line.saturating_sub(extras).max(6), line)
         };
+        // Stacked, nothing after the pills to keep clear of: the row itself says what they
+        // leave the names (they are counted wide, so names were cut with room beside them).
+        let sender_max = if text.one_line || past.is_some() {
+            sender_max
+        } else {
+            line
+        };
         let files = files_beside_subject(attached, line, text.char_w()).filter(|_| !clip);
         let subject_max = line - files.unwrap_or(0);
         let subject = m.shown_subject();
@@ -1352,6 +1401,26 @@ impl Nimbra {
             (None, vec![words.child(snippet)])
         };
 
+        // A scheduled message says when it goes out, shorter where who it goes to needs the
+        // room: past the row's margins and padding, its avatar and the gaps.
+        let time = self.scheduled_time(
+            m,
+            width
+                - LIST_LEFT
+                - LIST_RIGHT
+                - 3. * ROW_PAD
+                - text.avatar
+                - 8.
+                - text_width_in(
+                    &sender,
+                    text.size,
+                    crate::theme::SANS,
+                    FontWeight::SEMIBOLD,
+                    cx,
+                ),
+            cx,
+        );
+
         // Its draft being saved: dimmed, and it does not open until the save is answered.
         let saving = self.draft_saving(m);
         let spoken = spoken.map(|(set, shown)| {
@@ -1363,13 +1432,14 @@ impl Nimbra {
                     saving,
                     draft: draft.is_some(),
                     attached,
+                    tint,
                 },
                 &shown,
             );
             (set, words)
         });
         // The row's own colour, solid: what parts two stacked faces (`row_faces`).
-        let ground = if self.in_screener() {
+        let ground = if self.in_screener() && tint.is_none() {
             t.surface.blend(senders_tint(t))
         } else {
             t.surface
@@ -1397,7 +1467,10 @@ impl Nimbra {
                     .when(set.active, |d| d.aria_active_descendant())
             })
             .group("row")
-            .press(t)
+            .press(&Theme {
+                selected: lit_ground,
+                ..*t
+            })
             .relative()
             .flex()
             .flex_none()
@@ -1420,18 +1493,24 @@ impl Nimbra {
                     .opacity(crate::theme::DISABLED)
                     .tooltip(crate::ui::tip(t.dark, t!("list-saving-to-drafts"), ""))
             })
+            .when(tint.is_some(), |d| d.bg(t.surface))
             .when(striped && !selected && !picked, |d| d.bg(t.stripe()))
-            .when(selected || picked, |d| d.bg(t.selected))
+            .when(selected || picked, |d| d.bg(lit_ground))
             // Drawn over the row rather than as its border, which would take up space and
-            // make the row (and those below it) jump.
-            .when(picked, |d| {
+            // make the row (and those below it) jump. The open row has it too where rows may be
+            // tinted, so its wash alone does not pass for a tint.
+            .when(picked || (selected && tints_on), |d| {
                 d.child(
                     div()
                         .absolute()
                         .inset_0()
                         .rounded(dp(ROW_RADIUS))
                         .border_1()
-                        .border_color(t.violet.opacity(0.5)),
+                        .border_color(if tints_on {
+                            t.row_edge()
+                        } else {
+                            t.violet.opacity(0.5)
+                        }),
                 )
             })
             .when(!selected && !picked, |d| d.hover(move |s| s.bg(hover)))
@@ -1695,7 +1774,7 @@ impl Nimbra {
                                             )
                                         })
                                         .child(mono(
-                                            m.time.clone(),
+                                            time,
                                             if stand_out && m.unread {
                                                 t.text2
                                             } else {
@@ -1837,7 +1916,13 @@ impl Nimbra {
                                 .flex()
                                 .min_w(dp(0.))
                                 .pl(dp(indent))
-                                .child(self.row_note(t, i, line.saturating_sub(3), cx)),
+                                .child(self.row_note(
+                                    t,
+                                    tint.map(|_| plain),
+                                    i,
+                                    line.saturating_sub(3),
+                                    cx,
+                                )),
                         )
                     }),
             )
@@ -2202,29 +2287,14 @@ impl Nimbra {
                     // the icon where the list is narrow). The word ends as far from the line
                     // as the rest of the bar's edges.
                     .when(!files, |d| {
-                        d.child({
-                            let worded = fit.compose != ComposeLook::Icon;
-                            super::reading::action_button(t, "draft", &t!("list-compose"), worded)
-                                .id("compose")
-                                .accessibility_id("compose")
-                                .mr(dp(if worded { -9. } else { -7. }))
-                                .press(t)
-                                .role(gpui::Role::Button)
-                                .labelled_tip(
-                                    t.dark,
-                                    t!("list-new-message"),
-                                    crate::shortcuts::label("compose"),
-                                )
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.open_compose(ComposeKind::New, cx)
-                                }))
-                        })
+                        d.child(self.compose_button(t, fit.compose != ComposeLook::Icon, cx))
                     })
             })
             // While mail is checked, a thin line glides along the top of the list, on the
             // header's line (`LoadingLine`).
             .child(self.checking_line.view(t, "checking-mail"))
             .children(self.search_heading(t, cx))
+            .children(self.manage_subscriptions(t, cx))
             .map(|d| {
                 if files {
                     d.children(self.files_find_row(t, cx))
@@ -2426,6 +2496,8 @@ impl Nimbra {
                                 let row = self
                                     .row(t, i, striped, start, picked.as_ref(), spoken, cx)
                                     .when(edged && i == target, |row| {
+                                        let tinted = self.tinted_row(t, &self.mails[i]);
+                                        let t = tinted.as_ref().map_or(t, |(_, tinted)| tinted);
                                         row.child(crate::ui::focus_edge(t, ROW_RADIUS))
                                     });
                                 self.swipe_row(t, i, row, window, cx)
@@ -2754,14 +2826,31 @@ impl Nimbra {
         self.pull_height().map_or(0., |h| h + pull_gap(h))
     }
 
-    /// The room over the list's first entry, so the new senders' ground (or Gatekeeper's)
-    /// does not touch the header. Kept while the section is folded: its heading stays put.
+    /// The room over the list's first entry, so the new senders' ground (or Gatekeeper's), or
+    /// Scheduled's first row, with no heading over it, does not touch the header. Kept while the section is folded: its heading stays put.
     fn ground_room(&self) -> f32 {
-        if self.in_screener() || self.shows_new_senders() {
+        if self.in_screener() || self.in_scheduled() || self.shows_new_senders() {
             GROUND_ROOM
         } else {
             0.
         }
+    }
+
+    /// The list's Compose, at the end of its bar: its icon and word, or (not `worded`) the icon
+    /// alone. It reaches as far past the bar's edge as its own padding.
+    fn compose_button(&self, t: &Theme, worded: bool, cx: &mut Context<Self>) -> Stateful<Div> {
+        super::reading::action_button(t, "draft", &t!("list-compose"), worded)
+            .id("compose")
+            .accessibility_id("compose")
+            .mr(dp(if worded { -9. } else { -7. }))
+            .press(t)
+            .role(gpui::Role::Button)
+            .labelled_tip(
+                t.dark,
+                t!("list-new-message"),
+                crate::shortcuts::label("compose"),
+            )
+            .on_click(cx.listener(|this, _, _, cx| this.open_compose(ComposeKind::New, cx)))
     }
 
     /// A search's own line above its results: what was searched for (the search field in
@@ -2775,10 +2864,53 @@ impl Nimbra {
         let query = self.typed_query();
         let account = self.account_id.clone();
         let hover = t.hover;
-        let create = (!self.is_demo() && !account.is_empty()).then(|| {
+        let creates = !self.is_demo() && !account.is_empty();
+        let count = self.search_total().map(|(n, exact)| {
+            let count = crate::i18n::number(n as u64);
+            if exact {
+                t!("list-search-count", n = n, count = count)
+            } else {
+                t!("list-search-about", n = n, count = count)
+            }
+        });
+        // The words searched for are what it is there to say: with no room for all of it, Create
+        // filter keeps its icon alone, then the count goes, then the words around the search.
+        let room = self.list_w() - LIST_LEFT - LIST_RIGHT;
+        let title = t!("list-search-for", query = query.as_str());
+        let title_w = text_width_in(&title, 13., crate::theme::SANS, FontWeight::MEDIUM, cx) + 2.;
+        let count_w = count.as_ref().map_or(0., |words| {
+            10. + text_width(words, 12., crate::theme::SANS, cx) + 2.
+        });
+        let create_w = |worded: bool| match (creates, worded) {
+            (false, _) => 0.,
+            (true, false) => 10. + 8. + 13. + 8.,
+            (true, true) => {
+                let word = text_width(&t!("list-create-filter"), 12., crate::theme::SANS, cx);
+                10. + 8. + 13. + 5. + word + 2. + 8.
+            }
+        };
+        let worded = title_w + count_w + create_w(true) <= room;
+        let counted = title_w + count_w + create_w(worded) <= room;
+        let title = if title_w + create_w(worded) <= room {
+            title
+        } else {
+            query.clone().into()
+        };
+        let count = count.filter(|_| counted);
+        let create = creates.then(|| {
             div()
                 .id("create-filter")
-                .a11y_button(t!("list-create-filter"))
+                .map(|d| {
+                    if worded {
+                        d.a11y_button(t!("list-create-filter"))
+                    } else {
+                        d.role(gpui::Role::Button).labelled_tip(
+                            t.dark,
+                            t!("list-create-filter"),
+                            "",
+                        )
+                    }
+                })
                 .flex()
                 .flex_none()
                 .items_center()
@@ -2791,18 +2923,10 @@ impl Nimbra {
                 .text_size(dp(12.))
                 .text_color(t.text2)
                 .child(icon("funnel", 13., t.text3))
-                .child(t!("list-create-filter"))
+                .when(worded, |d| d.child(t!("list-create-filter")))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.open_new_filter(account.clone(), query.clone(), cx)
                 }))
-        });
-        let count = self.search_total().map(|(n, exact)| {
-            let count = crate::i18n::number(n as u64);
-            if exact {
-                t!("list-search-count", n = n, count = count)
-            } else {
-                t!("list-search-about", n = n, count = count)
-            }
         });
         Some(
             div()
@@ -2821,7 +2945,7 @@ impl Nimbra {
                         .text_size(dp(13.))
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(t.text2)
-                        .child(t!("list-search-for", query = self.typed_query())),
+                        .child(title),
                 )
                 .children(count.map(|words| meta(words, t.text3).flex_none().whitespace_nowrap()))
                 .children(create),
@@ -2893,12 +3017,26 @@ impl Nimbra {
             .px(dp(EMPTY_SIDE))
             .text_center()
             .bg(t.surface)
+            // The list's bar is gone with the list: its Compose stays, where it was at the
+            // window's end.
+            .relative()
+            .child(
+                div()
+                    .absolute()
+                    .top_0()
+                    .right(dp(LIST_RIGHT + crate::csd::reserve()))
+                    .h(dp(crate::ui::top_bar()))
+                    .flex()
+                    .items_center()
+                    .child(self.compose_button(t, true, cx)),
+            )
             .child(empty_tile(t, tile))
             .child(div().h(dp(EMPTY_TILE_GAP)).flex_none())
             .child(empty_heading(
                 title_text(&title, 28., t.text),
                 empty_line(line, t.text2),
             ))
+            .children(self.manage_subscriptions(t, cx))
             .into_any_element()
     }
 
@@ -3080,6 +3218,7 @@ impl Nimbra {
         let size = {
             let room = self.frame.map_or(0., |f| from_screen(f.size.width))
                 - self.sidebar_width(0.)
+                - self.ask_room()
                 - 2. * EMPTY_SIDE;
             let wide = text_width(&headline, MOST, crate::theme::serif(), cx);
             if room > 0. && wide > room {
@@ -3372,7 +3511,11 @@ fn day_line(classic: bool) -> Div {
         .gap(dp(12.))
         .child(line)
         .children(
-            author.map(|author| overline(crate::i18n::upper(author), c(0xffffff, author_alpha))),
+            // The author's name keeps its own letters in every language.
+            author.map(|author| {
+                let name = crate::i18n::upper_in(crate::i18n::Language::English, author);
+                overline(name, c(0xffffff, author_alpha))
+            }),
         )
 }
 
@@ -3523,11 +3666,11 @@ impl HeaderFit {
 pub(super) fn row_tag(
     t: &Theme,
     m: &Mail,
-    label: Option<(&str, Hsla)>,
+    label: Option<(std::borrow::Cow<'_, str>, Hsla)>,
 ) -> Option<(SharedString, Hsla)> {
     match &m.tag {
         Some((name, accent)) => Some((name.clone(), t.accent(*accent))),
-        None => label.map(|(name, tint)| (short(name, 18), tint)),
+        None => label.map(|(name, tint)| (short(&name, 18), tint)),
     }
 }
 
@@ -4473,6 +4616,8 @@ struct RowState {
     /// One of its messages was never sent (`holds_draft`).
     draft: bool,
     attached: Attached,
+    /// The tint it is drawn in.
+    tint: Option<crate::color_rules::Tint>,
 }
 
 /// The id of a row button's element (each row's own with its index).
@@ -4515,7 +4660,7 @@ impl Nimbra {
 
     /// Row `m` in words, as a screen reader says it: how it stands (unread, starred,
     /// snoozed…), who, what, when, how many messages, what is attached, the labels it
-    /// `shows`, and how it starts. Mail content goes in as placeables, never as a key.
+    /// `shows`, how it starts, and its tint. Mail content goes in as placeables, never as a key.
     fn row_words(&self, m: &Mail, state: RowState, shows: &[SharedString]) -> SharedString {
         let mut parts: Vec<String> = Vec::new();
         if state.saving {
@@ -4604,6 +4749,10 @@ impl Nimbra {
         let preview = preview.trim();
         if !preview.is_empty() {
             parts.push(preview.to_string());
+        }
+        if let Some(tint) = state.tint {
+            let color = super::row_tints::tint_name(tint).to_string();
+            parts.push(t!("color-rules-row-a11y", color = color).to_string());
         }
         crate::a11y::spoken_join(&parts).into()
     }

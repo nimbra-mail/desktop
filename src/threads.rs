@@ -434,6 +434,10 @@ impl Nimbra {
     /// A key that acts on the thread under the cursor, while none is aimed at, lights the
     /// row it would act on (as J does) instead. Whether the key goes on.
     pub(super) fn aim(&mut self, cx: &mut Context<Self>) -> bool {
+        // Subscriptions is over the list: nothing under it is meant.
+        if self.subscriptions.is_open() {
+            return false;
+        }
         if !self.aimless() {
             return true;
         }
@@ -578,10 +582,17 @@ impl Nimbra {
         }
         self.put_snoozes(&targets, choice.until_ms, choice.no_reply);
         self.watch_schedule(cx);
+        // As a sentence says it ("today at 7:29 PM"), not as the menu does.
+        let when = chrono::TimeZone::timestamp_millis_opt(&chrono::Local, choice.until_ms)
+            .single()
+            .map_or_else(
+                || choice.hint.clone(),
+                |until| crate::when::soon(until, super::composer::now_local()),
+            );
         let said = if choice.no_reply {
-            t!("actions-snoozed-reminder", when = &choice.hint).to_string()
+            t!("actions-snoozed-reminder", when = when).to_string()
         } else {
-            t!("actions-snoozed-until", when = &choice.hint).to_string()
+            t!("actions-snoozed-until", when = when).to_string()
         };
         if inbox_like(self.mailbox) || self.in_screener() {
             // Non-destructive snooze: only archive the primary copy so secondary accounts
@@ -1893,7 +1904,7 @@ impl Nimbra {
 
     /// Shift with Up or Down: picks from the open thread to one further along.
     pub(super) fn pick_more(&mut self, delta: isize, cx: &mut Context<Self>) {
-        if self.palette || self.pane == Pane::Sidebar {
+        if self.palette || self.pane == Pane::Sidebar || self.subscriptions.is_open() {
             return;
         }
         if self.in_files() {
@@ -2556,11 +2567,20 @@ impl Nimbra {
         self.forget_snoozes(&rows);
         // Sent back together too, a batch at a time (`gather`).
         let after = quick.as_ref().map(|q| q.over.clone()).unwrap_or_default();
+        // Off the list as the open label came off: the action's steps put all of it back.
+        let steps_only = |row: &usize| {
+            let quick = quick.as_ref().zip(self.undo_key(*row));
+            quick.is_some_and(|(quick, key)| quick.unlabelled(&key))
+        };
+        let unlabelled: Vec<usize> = rows.iter().copied().filter(steps_only).collect();
         let back = |this: &mut Self, cx: &mut Context<Self>| {
             let (done, over) = super::mailbox::over();
             let done = std::rc::Rc::new(done);
             for &index in &rows {
-                this.undo_one(index, &after, &done, cx);
+                match unlabelled.contains(&index) {
+                    true => this.done[index] = false,
+                    false => this.undo_one(index, &after, &done, cx),
+                }
             }
             if let Some(&index) = rows.last() {
                 this.selected = index;
@@ -2963,6 +2983,7 @@ pub(super) fn snooze_time(until_ms: i64) -> SharedString {
 
 /// A snoozed thread's chip: a clock (a bell for a reminder) and when it comes back, in amber.
 pub(super) fn snooze_chip(t: &Theme, name: &'static str, when: SharedString) -> Div {
+    let (fill, words) = t.snooze();
     div()
         .flex()
         .flex_none()
@@ -2971,9 +2992,9 @@ pub(super) fn snooze_chip(t: &Theme, name: &'static str, when: SharedString) -> 
         .px(dp(6.))
         .h(dp(18.))
         .rounded(dp(5.))
-        .bg(t.amber.opacity(0.14))
-        .child(icon(name, 11., t.amber))
-        .child(mono(when, t.amber))
+        .bg(fill)
+        .child(icon(name, 11., words))
+        .child(mono(when, words))
 }
 
 /// The snooze of the thread with this id in `account`, if one is kept here: its chip's icon

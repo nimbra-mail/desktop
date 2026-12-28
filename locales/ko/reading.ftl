@@ -172,6 +172,7 @@ reading-images-failed = 이 이메일은 보낸 사람 확인을 통과하지 �
 reading-image-alt = 이미지: { $alt }
 reading-no-content = 내용 없음
 reading-load-failed = 이 메시지를 불러올 수 없습니다.
+reading-message-gone = 이 메시지는 더 이상 서버에 없습니다.
 reading-show-failed = 이 메시지를 표시할 수 없습니다.
 reading-try-again = 다시 시도
 # The AI summary over a thread, and how many messages it sums up.
@@ -274,7 +275,7 @@ reading-attachments-a11y = 첨부 파일
 reading-more-files = +{ $n }개 더
 reading-more-files-a11y =
     { $n ->
-       *[other] 첨부파일 { $n }개 더 보기
+       *[other] 첨부 파일 { $n }개 더 보기
     }
 reading-labels-a11y = 라벨
 
@@ -322,3 +323,19 @@ scam-link-title = 이 링크는 다른 곳으로 연결됩니다
 scam-link-detail = 텍스트에는 { $shown }(이)라고 되어 있지만 링크는 { $opens }을(를) 엽니다.
 scam-link-stay = 열지 않기
 scam-link-open = 그래도 열기
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = { $name }와(과) 주고받은 기록
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = 모두 표시
+reading-person-none = 다른 대화 없음
+reading-person-about = 보낸 사람 정보
+reading-person-count =
+    { $n ->
+       *[other] 다른 대화 { $n }개
+    }
+reading-person-count-over = 다른 대화 { $n }개 이상
+reading-person-show-in = 항상 표시할 위치
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

@@ -198,6 +198,7 @@ reading-images-failed = Tento e-mail neprošel kontrolou svého odesílatele, ta
 reading-image-alt = Obrázek: { $alt }
 reading-no-content = Žádný obsah
 reading-load-failed = Tuto zprávu nešlo načíst.
+reading-message-gone = Tato zpráva už na serveru není.
 reading-show-failed = Tuto zprávu nešlo zobrazit.
 reading-try-again = Zkusit znovu
 # The AI summary over a thread, and how many messages it sums up.
@@ -298,13 +299,13 @@ reading-source-save-eml = Uložit zdroj
 reading-source-loading = Načítání zdroje…
 reading-source-unavailable = Zdroj této zprávy není k dispozici.
 reading-source-failed = Nepodařilo se načíst zdroj: { $error }
-reading-source-truncated = Zobrazuje se prvních 256 KB pro plynulé prohlížení. Pro celou zprávu použijte Kopírovat zdroj nebo Uložit zdroj.
-reading-source-too-large = Tato zpráva je větší než 10 MB, proto nebyla zkopírována do schránky. Použijte raději Uložit zdroj.
+reading-source-truncated = Zobrazuje se prvních 256 KB pro plynulé prohlížení. Pro celou zprávu použij Kopírovat zdroj nebo Uložit zdroj.
+reading-source-too-large = Tato zpráva je větší než 10 MB, proto nebyla zkopírována do schránky. Použij raději Uložit zdroj.
 reading-source-copied = Zdroj zkopírován
 reading-source-saved = Uloženo: { $name }
 notes-add = Přidat poznámku
 notes-edit = Upravit poznámku
-notes-placeholder = Napište si poznámku…
+notes-placeholder = Napiš si poznámku…
 notes-save = Uložit poznámku
 notes-delete = Smazat poznámku
 notes-deleted = Poznámka smazána
@@ -327,13 +328,13 @@ reading-labels-a11y = Štítky
 
 reading-also-in = Také v { $accounts }
 
-screener-ask = { $name } vám píše poprvé. Přijímat poštu od tohoto odesílatele?
+screener-ask = { $name } ti píše poprvé. Přijímat poštu od tohoto odesílatele?
 screener-yes = Přijmout
 screener-no = Blokovat
 screener-yes-tip = Přijmout: pošta od tohoto odesílatele půjde do doručené pošty
 screener-no-tip = Blokovat: pošta od tohoto odesílatele půjde do Blokovaných
-screener-let-in = { $name } vám teď může psát
-screener-offline = Jste offline. Zablokování odesílatele vyžaduje připojení.
+screener-let-in = { $name } ti teď může psát
+screener-offline = Jsi offline. Zablokování odesílatele vyžaduje připojení.
 screener-not-saved = Toto nastavení se nepodařilo změnit.
 scam-careful = Dávej si na tento e-mail pozor.
 scam-title = Tato zpráva může být podvod
@@ -369,3 +370,21 @@ scam-link-title = Tento odkaz vede jinam
 scam-link-detail = Text uvádí { $shown }, ale odkaz otevře { $opens }.
 scam-link-stay = Neotevírat
 scam-link-open = Přesto otevřít
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = Historie: { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Zobrazit vše
+reading-person-none = Žádné další konverzace
+reading-person-about = O odesílateli
+reading-person-count =
+    { $n ->
+        [one] { $n } další konverzace
+        [few] { $n } další konverzace
+       *[other] { $n } dalších konverzací
+    }
+reading-person-count-over = Více než { $n } dalších konverzací
+reading-person-show-in = Vždy zobrazit v
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

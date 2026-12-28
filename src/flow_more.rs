@@ -71,14 +71,9 @@ pub(super) fn label_new(f: &mut Flow) {
 pub(super) fn move_to(f: &mut Flow) {
     f.click("ListBoxOption", "Studio Nord");
     f.keys("v");
-    let new = if f.on == On::Gmail {
-        t!("palette-new-label")
-    } else {
-        t!("palette-new-folder")
-    };
-    f.types(&new);
-    f.keys("enter");
+    // Found nowhere: "New folder…" is what is left, and starts with it.
     f.types("Bills");
+    f.keys("enter");
     f.keys("enter");
     f.waits(Duration::from_secs(5));
     f.listed("Invoice 2024-031", false);
@@ -161,6 +156,34 @@ pub(super) fn files_place(f: &mut Flow) {
     f.listed(LUNCH, true);
 }
 
+/// Opens the sender's card from their name, and an older conversation from it; from that
+/// one's, all of their files; and from the message one came in, puts it away.
+pub(super) fn person(f: &mut Flow) {
+    let (walk, map) = ("A walk by the canal", "Map of the walk.pdf");
+    let name = t!("reading-person-menu", name = "Mira Chen");
+    f.click("ListBoxOption", LUNCH);
+    f.click("Button", &name);
+    f.see(walk);
+    f.see(map);
+    // Show all, then the conversation.
+    f.keys("down down");
+    f.keys("enter");
+    f.see("Body of old");
+    f.click("Button", &name);
+    // The one it is opened from is left out: the other is there.
+    f.see(LUNCH);
+    f.click("Button", &t!("files-show-all"));
+    f.listed(map, true);
+    f.listed("Invoice 2024-031.pdf", false);
+    f.click("ListBoxOption", map);
+    f.see("Body of old");
+    f.click("Button", &name);
+    f.see(LUNCH);
+    f.keys("escape");
+    f.see_gone(LUNCH);
+    f.see("Body of old");
+}
+
 /// Signs in with a wrong password, then the right one.
 fn signs_in(f: &mut Flow, email: &str) {
     f.types(email);
@@ -168,6 +191,8 @@ fn signs_in(f: &mut Flow, email: &str) {
     f.types("wrong");
     f.keys("enter");
     f.waits(Duration::from_secs(2));
+    // Why is in view, however short the window.
+    f.whole("Alert");
     f.types("right");
     f.signs_in_with("enter");
 }
@@ -222,12 +247,22 @@ pub(super) fn filter(f: &mut Flow) {
     f.click("TextInput", &t!("settings-filter-from"));
     f.types("invoice@example.com");
     f.scrolls_down();
-    // FIXME: the form's switches have no name, which a screen reader needs too. In order:
-    // Has an attachment, Skip the inbox, Mark as read, Star it.
-    f.click_nth("Switch", 3, "Star it");
+    f.click("Switch", &t!("settings-filter-star"));
     f.click("Button", &t!("settings-filter-create"));
     f.see_drawn("from:invoice@example.com");
     f.see_drawn(&t!("settings-filter-star"));
+}
+
+/// Mutes a new label's notifications: it says so in the sidebar and under Notify about.
+pub(super) fn mute_label(f: &mut Flow) {
+    label_new(f);
+    f.right_clicks("TreeItem", "Bills");
+    f.click("MenuItem", &t!("actions-menu-mute-notifications"));
+    f.keys("secondary-,");
+    f.in_new_window();
+    f.click("Tab", &t!("settings-tab-notifications"));
+    f.see(&t!("settings-notify-unmute", name = "Bills"));
+    f.see_drawn(&t!("settings-notify-except-detail-inbox"));
 }
 
 /// Goes from a Space to the other and back: each has its own account's mail.

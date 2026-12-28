@@ -57,6 +57,8 @@ compose-status-saved = In Entwürfen gespeichert
 # The draft could not reach its server (offline, or no answer): kept on this computer for now.
 compose-status-saved-locally = Lokal gespeichert
 compose-status-sample = Beispielmodus: Es wird nichts gesendet.
+# The account it would be sent from is signed out.
+compose-status-signed-out = Melde dich erneut an, um zu senden.
 compose-status-drop = Dateien hier ablegen, um sie anzuhängen.
 compose-discard-draft = Entwurf verwerfen
 compose-send-later = Später senden

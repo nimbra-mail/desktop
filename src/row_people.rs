@@ -89,7 +89,7 @@ fn stacked(front: AnyElement, back: AnyElement, size: f32, ring: Hsla) -> AnyEle
 
 impl Nimbra {
     /// Whether the open mailbox's rows name their recipients: Sent and Drafts.
-    fn lists_recipients(&self) -> bool {
+    pub(super) fn lists_recipients(&self) -> bool {
         matches!(self.mailbox.base(), View::Sent | View::Drafts)
     }
 
@@ -171,10 +171,7 @@ impl Nimbra {
         ring: Hsla,
     ) -> AnyElement {
         // A strong scam warning shows in the list too, as a shield (`scam_card`).
-        if self
-            .scam_verdict(m)
-            .is_some_and(|v| v.level == nimbra_core::scam::Level::Strong)
-        {
+        if self.scam_warned(m) {
             return super::scam_card::shield_face(t, size);
         }
         let (mut named, _) = self.named(m);

@@ -179,6 +179,7 @@ reading-images-failed = Denne e-mail bestod ikke afsenderens kontrol, så dens b
 reading-image-alt = Billede: { $alt }
 reading-no-content = Intet indhold
 reading-load-failed = Denne besked kunne ikke indlæses.
+reading-message-gone = Denne besked er ikke længere på serveren.
 reading-show-failed = Denne besked kunne ikke vises.
 reading-try-again = Prøv igen
 # The AI summary over a thread, and how many messages it sums up.
@@ -332,3 +333,20 @@ scam-link-title = Dette link går et andet sted hen
 scam-link-detail = Teksten siger { $shown }, men linket åbner { $opens }.
 scam-link-stay = Åbn ikke
 scam-link-open = Åbn alligevel
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = Historik med { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Vis alle
+reading-person-none = Ingen andre samtaler
+reading-person-about = Om afsenderen
+reading-person-count =
+    { $n ->
+        [one] { $n } anden samtale
+       *[other] { $n } andre samtaler
+    }
+reading-person-count-over = Mere end { $n } andre samtaler
+reading-person-show-in = Vis altid i
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }
