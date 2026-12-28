@@ -28,7 +28,7 @@ settings-ai-provider = Unde merg cererile
 settings-ai-provider-label = Furnizor
 settings-ai-stays-local = Rămâne pe acest { -device }: e-mailurile dumneavoastră nu sunt trimise nicăieri.
 # { $provider }: a company ("Anthropic") or a service's address.
-settings-ai-sends-to = Trimite e-mailurile despre care întrebați către { $provider }, conform condițiilor sale.
+settings-ai-sends-to = Trimite e-mailurile despre care întrebați și e-mailurile pe care Nimbra le găsește pentru a vă răspunde la întrebări către { $provider }, conform condițiilor sale.
 settings-ai-voice = Scrie ca mine
 settings-ai-voice-detail-local = Arată modelului până la 10 e-mailuri pe care le-ați trimis, pentru ca textele lui să sune ca ale dumneavoastră. Rămân pe acest { -device }.
 # { $provider }: a company ("Anthropic") or a service's address.
@@ -205,11 +205,10 @@ ask-found = { $n ->
     [few] { $count } e-mailuri găsite. Sunt în listă.
    *[other] { $count } de e-mailuri găsite. Sunt în listă.
 }
-ask-found-about = Aproximativ { $count } e-mailuri găsite. Sunt în listă.
+ask-found-about = E-mailuri găsite: aproximativ { $count }. Sunt în listă.
 ask-found-none = Niciun e-mail găsit.
 ask-wider-dates = Caută la orice dată
 ask-wider-words = Caută fără cuvinte
-ask-read-none = Niciun e-mail citit de AI
 ask-read = { $count ->
     [0] Niciun e-mail citit de AI
     [one] { $count } e-mail citit de AI

@@ -30,7 +30,7 @@ settings-ai-provider = Πού πηγαίνουν τα αιτήματα
 settings-ai-provider-label = Πάροχος
 settings-ai-stays-local = Μένει σε αυτόν τον { -device }: τα μηνύματά σας δεν στέλνονται πουθενά.
 # { $provider }: a company ("Anthropic") or a service's address.
-settings-ai-sends-to = Στέλνει τα μηνύματα για τα οποία ρωτάτε στο { $provider }, με τους όρους του.
+settings-ai-sends-to = Στέλνει τα μηνύματα για τα οποία ρωτάτε, και όσα βρίσκει το Nimbra για να απαντηθούν οι ερωτήσεις σας, στο { $provider }, με τους όρους του.
 settings-ai-voice = Γράψιμο σαν εμένα
 settings-ai-voice-detail-local = Δείχνει στο μοντέλο έως 10 μηνύματα που έχετε στείλει, ώστε τα κείμενά του να μοιάζουν δικά σας. Μένουν σε αυτόν τον { -device }.
 # { $provider }: a company ("Anthropic") or a service's address.
@@ -221,7 +221,6 @@ ask-found-about = Βρέθηκαν περίπου { $count } μηνύματα. �
 ask-found-none = Δεν βρέθηκε μήνυμα.
 ask-wider-dates = Αναζήτηση σε κάθε ημερομηνία
 ask-wider-words = Αναζήτηση χωρίς τις λέξεις
-ask-read-none = Το AI δεν διάβασε κανένα μήνυμα
 ask-read = { $count ->
     [0] Το AI δεν διάβασε κανένα μήνυμα
     [one] Το AI διάβασε { $count } μήνυμα

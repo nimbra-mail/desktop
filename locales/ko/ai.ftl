@@ -28,7 +28,7 @@ settings-ai-provider = 요청을 보낼 곳
 settings-ai-provider-label = 제공자
 settings-ai-stays-local = 이 { -device }에만 머무르며, 메일은 어디에도 전송되지 않습니다.
 # { $provider }: a company ("Anthropic") or a service's address.
-settings-ai-sends-to = 질문한 메일을 { $provider }의 약관에 따라 해당 제공자에게 전송합니다.
+settings-ai-sends-to = 질문한 메일과, 질문에 답하기 위해 Nimbra가 찾은 메일을 { $provider }의 약관에 따라 해당 제공자에게 전송합니다.
 settings-ai-voice = 나처럼 쓰기
 settings-ai-voice-detail-local = 보낸 메일을 최대 10통까지 모델에 보여 주어 내가 쓴 것 같은 글을 쓰게 합니다. 메일은 이 { -device }에만 머무릅니다.
 # { $provider }: a company ("Anthropic") or a service's address.
@@ -205,7 +205,6 @@ ask-found-about = 메일 약 { $count }통을 찾았습니다. 목록에 있습�
 ask-found-none = 찾은 메일이 없습니다.
 ask-wider-dates = 날짜와 관계없이 검색
 ask-wider-words = 단어 없이 검색
-ask-read-none = AI가 읽은 메일 없음
 ask-read = { $count ->
     [0] AI가 읽은 메일 없음
    *[other] AI가 읽은 메일 { $count }통

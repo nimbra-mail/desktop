@@ -30,7 +30,7 @@ settings-ai-provider = Hová mennek a kérések
 settings-ai-provider-label = Szolgáltató
 settings-ai-stays-local = Ezen a { -device } marad: a levelei sehová nem kerülnek el.
 # { $provider }: a company ("Anthropic") or a service's address.
-settings-ai-sends-to = A levelet, amelyről kérdez, elküldi ide: { $provider }, annak feltételei szerint.
+settings-ai-sends-to = A levelet, amelyről kérdez, és azokat a leveleket, amelyeket a Nimbra a kérdései megválaszolásához talál, elküldi ide: { $provider }, annak feltételei szerint.
 settings-ai-voice = Írjon úgy, mint én
 settings-ai-voice-detail-local = Legfeljebb 10 elküldött levelét mutatja meg a modellnek, hogy a szövegei úgy szóljanak, mintha Ön írta volna őket. Ezen a { -device } maradnak.
 # { $provider }: a company ("Anthropic") or a service's address.
@@ -221,7 +221,6 @@ ask-found-about = Körülbelül { $count } levél található. A listában vanna
 ask-found-none = Nem található levél.
 ask-wider-dates = Keresés bármely dátummal
 ask-wider-words = Keresés a szavak nélkül
-ask-read-none = Az MI egyetlen levelet sem olvasott el
 ask-read = { $count ->
     [0] Az MI egyetlen levelet sem olvasott el
     [one] Az MI { $count } levelet olvasott el

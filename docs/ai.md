@@ -114,7 +114,7 @@ same answer; nothing is sent until you click one.
 It can't archive, delete, label or send anything. Nothing you ask is kept once Nimbra closes,
 not even among your recent searches, and **New conversation** forgets it at once. The words
 of a search go to your mail's servers, as when you type one yourself; once a model has read
-encrypted mail, it makes no more of them.
+encrypted mail, it can't search again from what it read.
 
 All of these are in the command bar (⌘K) too, and their keys can be changed in **Settings ›
 Shortcuts**.
@@ -156,8 +156,8 @@ Only what the action needs, and only when you ask for it:
   today's date and whether an email is open. No email.
 - To answer a question about your mail: that, the answers before it, and the conversations
   Nimbra found for it (or the one that is open), as for a reply: subject, sender names,
-  dates and text. Encrypted mail it finds is left out unless the model is on this computer,
-  and the panel says so; what another provider, or a model on this computer, answered
+  dates and text. Encrypted mail is left out unless the model is on this computer, the open
+  email too, and the panel says so; what another provider, or a model on this computer, answered
   before isn't sent. Each Space has its own conversation.
 - To make a signature: what you ask, the asks before it for that signature (while
   Settings is open), the signature you have, and your account's name.

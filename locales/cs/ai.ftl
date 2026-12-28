@@ -42,7 +42,7 @@ settings-ai-stays-local = Zůstává { $os ->
        *[linux] na tomto počítači
     }: tvoje pošta se nikam neposílá.
 # { $provider }: a company ("Anthropic") or a service's address.
-settings-ai-sends-to = Poštu, na kterou se ptáš, posílá do: { $provider }, podle jeho podmínek.
+settings-ai-sends-to = Poštu, na kterou se ptáš, a e-maily, které Nimbra najde k zodpovězení tvých otázek, posílá do: { $provider }, podle jeho podmínek.
 settings-ai-voice = Psát jako já
 settings-ai-voice-detail-local = Ukáže modelu až 10 tvých odeslaných e-mailů, aby jeho texty zněly jako od tebe. Zůstávají v tomto počítači.
 # { $provider }: a company ("Anthropic") or a service's address.
@@ -247,7 +247,6 @@ ask-found-about = Nalezeno asi { $count } e-mailů. Jsou v seznamu.
 ask-found-none = Žádný e-mail nenalezen.
 ask-wider-dates = Hledat bez ohledu na datum
 ask-wider-words = Hledat bez těch slov
-ask-read-none = AI nečetla žádný e-mail
 ask-read = { $count ->
     [0] AI nečetla žádný e-mail
     [one] AI přečetla { $count } e-mail

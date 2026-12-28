@@ -186,6 +186,15 @@ fn stopped_a_late_answer_changes_nothing() {
         assert!(matches!(panel.turns[0].state, TurnState::Stopped));
         assert!(!panel.answering());
     });
+    // Closed while it looks: nothing takes the window over later.
+    panel.update(cx, |panel, cx| panel.ask("again".into(), None, cx));
+    panel.read_with(cx, |panel, _| assert!(panel.answering()));
+    nimbra.update(cx, |nimbra, cx| nimbra.toggle_ask(cx));
+    cx.run_until_parked();
+    panel.read_with(cx, |panel, _| {
+        assert!(matches!(panel.turns[1].state, TurnState::Stopped));
+        assert!(!panel.answering());
+    });
 }
 
 #[test]
@@ -638,6 +647,10 @@ fn a_reply_to_someone_opens_their_newest_email_first() {
     until(&panel, cx, |turn| {
         matches!(turn.state, TurnState::Replying(true))
     });
+    panel.read_with(cx, |panel, _| {
+        let to = panel.turns[0].to.clone();
+        assert_eq!(to.as_deref(), Some("t2@example.com"));
+    });
     nimbra.read_with(cx, |nimbra, _| {
         assert!(nimbra.compose.is_some());
         let open = nimbra.ask_open().expect("an email");
@@ -650,7 +663,7 @@ fn a_reply_to_someone_opens_their_newest_email_first() {
             Turn::new("again".into(), Start::default(), TurnState::Stopped),
             cx,
         );
-        panel.reply_to(to, String::new(), cx);
+        panel.reply_to(to, String::new(), None, cx);
         assert!(matches!(panel.turns[1].state, TurnState::Replying(false)));
     });
 }
@@ -762,4 +775,300 @@ fn only_a_person_is_offered_a_reply() {
     assert!(answerable(&mail("ana@example.com", &["CATEGORY_PERSONAL"])));
     assert!(!answerable(&mail("no-reply@example.com", &["INBOX"])));
     assert!(!answerable(&mail("ana@example.com", &["CATEGORY_UPDATES"])));
+}
+
+/// Work on nothing asked yet, over the sample `mails`.
+fn work(
+    settings: ai_settings::Settings,
+    mails: Vec<Mail>,
+) -> (Work, mpsc::UnboundedReceiver<Said>) {
+    let (say, heard) = mpsc::unbounded();
+    let work = Work {
+        question: "how much?".into(),
+        past: Vec::new(),
+        start: Start::default(),
+        open: None,
+        place: Place::Sample(mails),
+        settings,
+        sealed: false,
+        cancel: Cancel::new(),
+        say,
+    };
+    (work, heard)
+}
+
+fn from_a_company() -> ai_settings::Settings {
+    ai_settings::Settings {
+        provider: ai_settings::Provider::OpenAi,
+        ..Default::default()
+    }
+}
+
+fn email(subject: &str, encrypted: bool) -> Mail {
+    use nimbra_core::smime::Encryption;
+    let mut mail = Mail::from(Row {
+        subject: subject.into(),
+        ..Row::default()
+    });
+    if encrypted {
+        mail.header.security.encryption = Encryption::Decrypted;
+    }
+    mail
+}
+
+/// Read by a model here, then "Try again" with a company picked since: it stays here.
+#[test]
+fn encrypted_mail_read_before_is_kept_from_a_company_picked_since() {
+    let mut mails = Mails {
+        read: vec![email("Lease", false), email("Salary", true)],
+        ..Mails::default()
+    };
+    mails.keep_sealed();
+    let subjects = |mails: &[Mail]| -> Vec<String> {
+        mails.iter().map(|mail| mail.subject.to_string()).collect()
+    };
+    assert_eq!(subjects(&mails.read), ["Lease"]);
+    assert_eq!(subjects(&mails.sealed), ["Salary"]);
+}
+
+/// The open email too: nothing is asked at all, and the panel says it was kept.
+#[test]
+fn an_encrypted_email_that_is_open_goes_to_no_company() {
+    let (work, mut heard) = work(from_a_company(), Vec::new());
+    let mails = Mails {
+        read: vec![email("Salary", true)],
+        ..Mails::default()
+    };
+    let over = work.answered(mails, Vec::new(), None);
+    assert!(matches!(over, Ok(Ending::Whole)));
+    let Ok(Said::Read(mails, may_offer)) = heard.try_recv() else {
+        panic!("what was read");
+    };
+    assert_eq!((mails.read.len(), mails.sealed.len()), (0, 1));
+    assert!(!may_offer);
+}
+
+#[test]
+fn questions_offered_after_encrypted_mail_are_left_out() {
+    let offers = |may_offer: bool| {
+        let state = TurnState::Working {
+            _stop: StopOnDrop(Cancel::new()),
+        };
+        let mut turn = Turn::new("rent?".into(), Start::default(), state);
+        turn.hear(Said::Read(Mails::default(), may_offer));
+        turn.hear(Said::Text("900.\nNEXT: Since when?".into()));
+        assert_eq!(turn.answer.trim(), "900.");
+        turn.offers.len()
+    };
+    assert_eq!((offers(true), offers(false)), (1, 0));
+}
+
+#[test]
+fn a_question_never_reads_more_than_its_most_and_counts_what_is_left() {
+    let mails = (0..60)
+        .map(|n| {
+            let mut mail = email(if n % 2 == 0 { "rent" } else { "lease" }, false);
+            mail.timestamp_ms = 1_000 * n;
+            mail
+        })
+        .collect();
+    let (work, _heard) = work(from_a_company(), mails);
+    let mut mails = Mails::default();
+    work.gather("rent", &mut mails).expect("mail");
+    assert_eq!((mails.read.len(), mails.count()), (8, 30));
+    // Another search adds to what the first one found.
+    work.gather("lease", &mut mails).expect("mail");
+    assert_eq!((mails.read.len(), mails.count()), (16, 60));
+    for _ in 0..4 {
+        work.gather("lease", &mut mails).expect("mail");
+    }
+    assert_eq!((mails.read.len(), mails.count()), (32, 60));
+}
+
+#[test]
+fn a_reply_goes_to_who_was_named_not_to_who_wrote_last() {
+    let mut mail = email("Lease", false);
+    mail.header.from.name = "Bo Lind".into();
+    mail.header.from.address = "bo@example.com".into();
+    let mut ana = nimbra_core::listing::Earlier {
+        sender: "Ana Roy".into(),
+        ..Default::default()
+    };
+    ana.header.from.name = "Ana Roy".into();
+    ana.header.from.address = "ana@example.com".into();
+    mail.earlier = vec![ana].into();
+    assert_eq!(written_by(&mail, "from:aná"), To::Earlier(0));
+    assert_eq!(written_by(&mail, "from:\"bo lind\""), To::Latest);
+    assert_eq!(written_by(&mail, "lease"), To::Latest);
+    assert_eq!(written_by(&mail, "from:mira"), To::Nobody);
+    mail.earlier = Default::default();
+    assert_eq!(written_by(&mail, "from:mira"), To::Latest, "only them");
+}
+
+#[test]
+fn messages_set_aside_in_trash_or_spam_are_not_read() {
+    let mut mail = email("Lease", false);
+    mail.header.message_id = "<lease@example.com>".into();
+    mail.aside = vec![nimbra_core::listing::Earlier::default()].into();
+    assert_eq!(Thread::from_row(&mail).messages.len(), 2);
+    assert_eq!(Thread::from_shown(&mail).messages.len(), 1);
+}
+
+#[test]
+fn mail_from_a_blocked_sender_is_not_read() {
+    let server = model(&[
+        r#"{"do":"answer","search":"Subject"}"#,
+        "Three months [e1].",
+    ]);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, two_threads());
+    let _ai = LocalAi::on(&server);
+    nimbra.read_with(cx, |nimbra, _| {
+        let store = nimbra.store.as_ref().expect("a store");
+        assert!(crate::blocking::set(store, "t1@example.com", true).expect("kept"));
+    });
+    let panel = open_panel(&nimbra, cx);
+    panel.update(cx, |panel, cx| panel.ask("what notice?".into(), None, cx));
+    until(&panel, cx, |turn| matches!(turn.state, TurnState::Done(_)));
+    let asked = &server.asked()[1].body;
+    assert!(asked.contains("Subject t2") && !asked.contains("Subject t1"));
+}
+
+#[test]
+fn a_question_one_company_wrote_goes_to_no_other() {
+    let server = model(&[]);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, two_threads());
+    let _ai = LocalAi::on(&server);
+    let panel = open_panel(&nimbra, cx);
+    panel.update(cx, |panel, cx| {
+        let start = Start {
+            offered: true,
+            ..Start::default()
+        };
+        let mut turn = Turn::new("Is it the 900 rent?".into(), start, TurnState::Stopped);
+        turn.company = Some("Anthropic".into());
+        panel.push(turn, cx);
+        assert!(!panel.can_ask_again());
+        panel.again(cx);
+        assert_eq!(panel.turns.len(), 1, "still there");
+        assert!(matches!(panel.turns[0].state, TurnState::Stopped));
+        panel.turns[0].start.offered = false;
+        assert!(panel.can_ask_again(), "the user's own can go to any");
+    });
+    assert!(server.asked().is_empty());
+}
+
+#[test]
+fn a_hidden_list_stays_hidden_once_the_panel_is_closed() {
+    let server = model(&[]);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, two_threads());
+    let _ai = LocalAi::on(&server);
+    let (width, height) = crate::ui::MIN_WINDOW;
+    cx.simulate_resize(gpui::size(gpui::px(width), gpui::px(height)));
+    cx.run_until_parked();
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.toggle_list(cx);
+        assert!(!nimbra.list_open);
+    });
+    open_panel(&nimbra, cx);
+    cx.run_until_parked();
+    nimbra.update(cx, |nimbra, cx| {
+        assert!(nimbra.narrow.no_split, "the panel takes the split's room");
+        nimbra.toggle_ask(cx);
+    });
+    cx.run_until_parked();
+    nimbra.read_with(cx, |nimbra, _| {
+        assert!(!nimbra.narrow.no_split && !nimbra.list_open);
+    });
+}
+
+/// The list opened while the panel is there is not taken away with it.
+#[test]
+fn what_the_panel_found_stays_listed_once_it_is_closed() {
+    let server = model(&[r#"{"do":"find","search":"Subject"}"#]);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, two_threads());
+    let _ai = LocalAi::on(&server);
+    let (width, height) = crate::ui::MIN_WINDOW;
+    cx.simulate_resize(gpui::size(gpui::px(width), gpui::px(height)));
+    cx.run_until_parked();
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.open(0);
+        nimbra.open_selected(cx);
+        nimbra.toggle_list(cx);
+    });
+    let panel = open_panel(&nimbra, cx);
+    cx.run_until_parked();
+    panel.update(cx, |panel, cx| panel.ask("mine".into(), None, cx));
+    until(&panel, cx, |turn| matches!(turn.state, TurnState::Found(_)));
+    nimbra.update(cx, |nimbra, cx| {
+        assert!(nimbra.list_fills());
+        nimbra.toggle_ask(cx);
+    });
+    cx.run_until_parked();
+    nimbra.read_with(cx, |nimbra, _| assert!(nimbra.list_open));
+}
+
+/// Replies go to its Reply-To, and that is who the panel says.
+#[test]
+fn a_reply_says_the_address_it_goes_to_and_gives_up_on_mail_that_does_not_load() {
+    let server = model(&[]);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, two_threads());
+    let _ai = LocalAi::on(&server);
+    let panel = open_panel(&nimbra, cx);
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.open(0);
+        nimbra.open_selected(cx);
+    });
+    cx.run_until_parked();
+    let mail = nimbra.read_with(cx, |nimbra, _| nimbra.mails[0].clone());
+    panel.update(cx, |panel, cx| {
+        let state = TurnState::Opening {
+            mail: Box::new(mail.clone()),
+            over: None,
+            intent: String::new(),
+            from: None,
+        };
+        panel.push(Turn::new("yes".into(), Start::default(), state), cx);
+    });
+    nimbra.update(cx, |nimbra, cx| {
+        let key = nimbra.thread_key(&nimbra.mails[0]);
+        nimbra.mails[0].loaded = false;
+        nimbra.body_failed.insert(key);
+        cx.notify();
+    });
+    cx.run_until_parked();
+    panel.read_with(cx, |panel, _| {
+        assert!(matches!(panel.turns[0].state, TurnState::Stopped));
+    });
+    nimbra.update(cx, |nimbra, cx| {
+        let mut other = nimbra.mails[0].header.from.clone();
+        other.address = "elsewhere@example.net".into();
+        nimbra.mails[0].header.reply_to = Some(other);
+        nimbra.mails[0].loaded = true;
+        nimbra.body_failed.clear();
+        let Answered::Open(to) = nimbra.ask_reply(String::new(), None, cx) else {
+            panic!("a reply");
+        };
+        assert!(to.contains("elsewhere@example.net"), "{to}");
+    });
+}
+
+#[test]
+fn the_panel_does_not_open_behind_a_dialog() {
+    let server = model(&[]);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, two_threads());
+    let _ai = LocalAi::on(&server);
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.confirm = Some(super::super::Ask::DeleteForever(Vec::new()));
+        nimbra.toggle_ask(cx);
+        assert!(!nimbra.ask.open);
+        nimbra.confirm = None;
+        nimbra.toggle_ask(cx);
+        assert!(nimbra.ask.open);
+    });
 }

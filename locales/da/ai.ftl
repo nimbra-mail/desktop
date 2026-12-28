@@ -28,7 +28,7 @@ settings-ai-provider = Hvor forespørgsler går hen
 settings-ai-provider-label = Udbyder
 settings-ai-stays-local = Bliver på denne { -device }: din mail sendes ingen steder hen.
 # { $provider }: a company ("Anthropic") or a service's address.
-settings-ai-sends-to = Sender den mail, du spørger om, til { $provider } på deres vilkår.
+settings-ai-sends-to = Sender den mail, du spørger om, og de mails, Nimbra finder for at besvare dine spørgsmål, til { $provider } på deres vilkår.
 settings-ai-voice = Skriv som mig
 settings-ai-voice-detail-local = Viser modellen op til 10 mails, du har sendt, så det, den skriver, lyder som dig. De bliver på denne { -device }.
 # { $provider }: a company ("Anthropic") or a service's address.
@@ -207,7 +207,6 @@ ask-found-about = Omkring { $count } mails fundet. De er på listen.
 ask-found-none = Ingen mail fundet.
 ask-wider-dates = Søg på alle datoer
 ask-wider-words = Søg uden ordene
-ask-read-none = Ingen mail læst af AI’en
 ask-read = { $count ->
     [0] Ingen mail læst af AI’en
     [one] { $count } mail læst af AI’en

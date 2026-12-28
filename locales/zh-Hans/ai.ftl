@@ -28,7 +28,7 @@ settings-ai-provider = 请求发往何处
 settings-ai-provider-label = 提供商
 settings-ai-stays-local = 留在这台{ -device }上：你的邮件不会发送到任何地方。
 # { $provider }: a company ("Anthropic") or a service's address.
-settings-ai-sends-to = 会将你询问的邮件发送给 { $provider }，并适用其条款。
+settings-ai-sends-to = 会将你询问的邮件，以及 Nimbra 为回答你的问题而找到的邮件，发送给 { $provider }，并适用其条款。
 settings-ai-voice = 像我一样写
 settings-ai-voice-detail-local = 向模型展示最多 10 封你发送过的邮件，让它写的内容更像你。这些邮件留在这台{ -device }上。
 # { $provider }: a company ("Anthropic") or a service's address.
@@ -205,7 +205,6 @@ ask-found-about = 找到约 { $count } 封邮件，已显示在列表中。
 ask-found-none = 没有找到邮件。
 ask-wider-dates = 搜索所有日期
 ask-wider-words = 不带这些词搜索
-ask-read-none = AI 没有阅读任何邮件
 ask-read = { $count ->
     [0] AI 没有阅读任何邮件
    *[other] AI 阅读了 { $count } 封邮件

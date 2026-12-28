@@ -28,7 +28,7 @@ settings-ai-provider = リクエストの送信先
 settings-ai-provider-label = プロバイダ
 settings-ai-stays-local = この{ -device }内で完結し、メールはどこにも送信されません。
 # { $provider }: a company ("Anthropic") or a service's address.
-settings-ai-sends-to = 質問したメールを{ $provider }に送信します。送信先の利用規約が適用されます。
+settings-ai-sends-to = 質問したメールと、質問に答えるためにNimbraが見つけたメールを{ $provider }に送信します。送信先の利用規約が適用されます。
 settings-ai-voice = 自分らしく書く
 settings-ai-voice-detail-local = 送信済みのメールを最大10通モデルに見せ、あなたらしい文章にします。メールはこの{ -device }内にとどまります。
 # { $provider }: a company ("Anthropic") or a service's address.
@@ -205,7 +205,6 @@ ask-found-about = 約{ $count }通のメールが見つかりました。リス�
 ask-found-none = メールは見つかりませんでした。
 ask-wider-dates = 日付を問わず検索
 ask-wider-words = 言葉なしで検索
-ask-read-none = AIが読んだメールはありません
 ask-read = { $count ->
     [0] AIが読んだメールはありません
    *[other] AIが読んだメール：{ $count }通

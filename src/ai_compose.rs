@@ -519,7 +519,7 @@ impl Nimbra {
             .iter()
             .find(|m| m.loaded && &self.thread_key(m) == key)
         {
-            return Some(Thread::from_row(mail));
+            return Some(Thread::from_shown(mail));
         }
         let quoted = composer.quoted.as_ref()?;
         Some(Thread {

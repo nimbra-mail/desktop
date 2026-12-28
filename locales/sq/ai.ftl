@@ -28,7 +28,7 @@ settings-ai-provider = Ku shkojnë kërkesat
 settings-ai-provider-label = Ofruesi
 settings-ai-stays-local = Mbetet në këtë { -device }: posta juaj nuk dërgohet askund.
 # { $provider }: a company ("Anthropic") or a service's address.
-settings-ai-sends-to = Postën për të cilën pyetni e dërgon te { $provider }, sipas kushteve të tij.
+settings-ai-sends-to = Postën për të cilën pyetni, dhe emailet që Nimbra gjen për t’iu përgjigjur pyetjeve tuaja, i dërgon te { $provider }, sipas kushteve të tij.
 settings-ai-voice = Shkruaj si unë
 settings-ai-voice-detail-local = I tregon modelit deri në 10 emaile që keni dërguar, që ato që shkruan të tingëllojnë si ju. Mbeten në këtë { -device }.
 # { $provider }: a company ("Anthropic") or a service's address.
@@ -207,7 +207,6 @@ ask-found-about = U gjetën rreth { $count } emaile. Janë te lista.
 ask-found-none = Nuk u gjet asnjë email.
 ask-wider-dates = Kërko në çdo datë
 ask-wider-words = Kërko pa fjalët
-ask-read-none = IA nuk lexoi asnjë email
 ask-read = { $count ->
     [0] IA nuk lexoi asnjë email
     [one] { $count } email i lexuar nga IA

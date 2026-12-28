@@ -28,7 +28,7 @@ settings-ai-provider = İsteklerin gideceği yer
 settings-ai-provider-label = Sağlayıcı
 settings-ai-stays-local = Bu { -device } üzerinde kalır: postalarınız hiçbir yere gönderilmez.
 # { $provider }: a company ("Anthropic") or a service's address.
-settings-ai-sends-to = Sorduğunuz postayı kendi koşulları altında şu sağlayıcıya gönderir: { $provider }.
+settings-ai-sends-to = Sorduğunuz postayı ve Nimbra’nın sorularınızı yanıtlamak için bulduğu e-postaları kendi koşulları altında şu sağlayıcıya gönderir: { $provider }.
 settings-ai-voice = Benim gibi yaz
 settings-ai-voice-detail-local = Yazdıkları size benzesin diye modele gönderdiğiniz en fazla 10 e-postayı gösterir. Bu { -device } üzerinde kalırlar.
 # { $provider }: a company ("Anthropic") or a service's address.
@@ -207,7 +207,6 @@ ask-found-about = Yaklaşık { $count } e-posta bulundu. Listedeler.
 ask-found-none = E-posta bulunamadı.
 ask-wider-dates = Tüm tarihlerde ara
 ask-wider-words = Sözcükler olmadan ara
-ask-read-none = Yapay zekâ hiçbir e-posta okumadı
 ask-read = { $count ->
     [0] Yapay zekâ hiçbir e-posta okumadı
     [one] Yapay zekâ { $count } e-posta okudu

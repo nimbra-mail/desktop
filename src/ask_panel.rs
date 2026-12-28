@@ -31,6 +31,8 @@ use crate::text_tail::TextTail;
 use settings_window::settings_ai;
 
 const WIDTH: f32 = 380.;
+/// In a window too narrow for that and the email.
+const WIDTH_MIN: f32 = 300.;
 /// The room on each side of what the panel holds.
 const SIDE: f32 = 16.;
 /// A line of the panel's text.
@@ -63,12 +65,18 @@ pub(super) struct Ask {
     open: bool,
     toggled: Option<Instant>,
     slides: usize,
+    /// The list's place (`list_open`, `focus_restore`) before it made room for the panel.
+    pub(super) list_was: Option<(bool, Option<(bool, bool)>)>,
 }
 
 impl Nimbra {
     /// ⌥⌘J, the reader's sparkles and the command bar: opens the panel with its field ready
     /// to type in, or closes it. What was said stays until New conversation.
     pub(super) fn toggle_ask(&mut self, cx: &mut Context<Self>) {
+        // Not behind a dialog, taking the keys from it.
+        if self.modal_open() {
+            return;
+        }
         if !self.ask.open && !ai_settings::load().ready() {
             return self.open_settings_on(Some(settings_window::Tab::Ai), None, cx);
         }
@@ -85,13 +93,35 @@ impl Nimbra {
             self.pending_focus = Some(panel.read(cx).prompt.read(cx).focus_handle(cx));
         } else {
             self.pending_focus = Some(self.focus.clone());
+            // What it was looking for would take the window over from a panel no one sees.
+            // Later: the panel's own × gets here while the panel is being changed.
+            if let Some(panel) = self.ask.panel.clone() {
+                cx.defer(move |cx| panel.update(cx, |panel, cx| panel.stop(cx)));
+            }
         }
         cx.notify();
     }
 
+    /// Whether `focus` is something of the panel's that can be pressed.
+    pub(super) fn ask_owns(&self, focus: &gpui::FocusHandle, cx: &App) -> bool {
+        let panel = self.ask.panel.as_ref();
+        panel.is_some_and(|panel| panel.read(cx).stops.owns(focus))
+    }
+
+    /// Whether the reader's toolbar has the way in to the panel (`ask_button`).
+    pub(super) fn asks(&self) -> bool {
+        ai_settings::load().ready()
+    }
+
     /// The width the panel takes from the panes.
     pub(super) fn ask_room(&self) -> f32 {
-        if self.ask.open { WIDTH } else { 0. }
+        if self.ask.open { self.ask_width() } else { 0. }
+    }
+
+    /// How wide the panel is: less where the window has no room for it and the email.
+    fn ask_width(&self) -> f32 {
+        let window = self.frame.map_or(f32::MAX, |f| from_screen(f.size.width));
+        (window - list::READER_MIN).clamp(WIDTH_MIN, WIDTH)
     }
 
     /// The panel's place in the window's row, sliding as the list's does.
@@ -103,22 +133,23 @@ impl Nimbra {
         if !self.ask.open && !moving {
             return None;
         }
+        let width = self.ask_width();
         let slot = div().flex_none().h_full().overflow_hidden().child(
-            div().w(dp(WIDTH)).h_full().child(
+            div().w(dp(width)).h_full().child(
                 panel
                     .clone()
                     .cached(gpui::StyleRefinement::default().size_full()),
             ),
         );
         if !moving {
-            return Some(slot.w(dp(WIDTH)).into_any_element());
+            return Some(slot.w(dp(width)).into_any_element());
         }
         let (from, to) = if self.ask.open { (0., 1.) } else { (1., 0.) };
         Some(
             slot.with_animation(
                 ("ask-width", self.ask.slides),
                 Animation::new(SLIDE).with_easing(sidebar::panel_ease),
-                move |slot, delta| slot.w(dp(WIDTH * (from + (to - from) * delta))),
+                move |slot, delta| slot.w(dp(width * (from + (to - from) * delta))),
             )
             .into_any_element(),
         )
@@ -126,7 +157,7 @@ impl Nimbra {
 
     /// The reader toolbar's way in, once writing help is set up.
     pub(super) fn ask_button(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
-        ai_settings::load().ready().then(|| {
+        self.asks().then(|| {
             icon_button(t, "sparkles")
                 .id("ask")
                 .accessibility_id("reader-ask")
@@ -175,8 +206,10 @@ impl Nimbra {
         Place::Accounts(
             self.settings
                 .space_accounts()
-                .filter_map(|account| {
-                    Some((account.id.clone(), self.client_for(Some(&account.id))?))
+                .map(|account| Asked {
+                    account: account.id.clone(),
+                    client: self.client_for(Some(&account.id)),
+                    store: self.store_of(&account.id),
                 })
                 .collect(),
         )
@@ -221,9 +254,18 @@ impl Nimbra {
             .or_else(|| (!self.next_pages.contains_key(&self.mailbox)).then_some((0, true)))
     }
 
+    /// Whether the list no longer shows `search`, or could not: how many it finds won't be
+    /// known.
+    fn ask_lost(&self, search: &str) -> bool {
+        self.mailbox.base() != View::Search
+            || self.typed_query() != search
+            || matches!(self.status, Status::Failed(_))
+    }
+
     /// Opens an email an answer came from: in the list if it has it, else among what
-    /// `search` finds, which is how it was found (an archived one is in no inbox).
-    fn ask_show(&mut self, mail: &Mail, search: Option<&str>, cx: &mut Context<Self>) {
+    /// `search` finds, which is how it was found (an archived one is in no inbox). False when
+    /// it is in a window of its own instead.
+    fn ask_show(&mut self, mail: &Mail, search: Option<&str>, cx: &mut Context<Self>) -> bool {
         if self.compose.is_none() {
             self.leave_subscriptions();
         }
@@ -232,24 +274,30 @@ impl Nimbra {
         if let Some(at) = self.visible().into_iter().find(listed) {
             self.open(at);
             self.open_selected(cx);
-            return self.show_list(false, cx);
+            self.show_list(false, cx);
+            return true;
         }
         // Beside a message being written, not in its place.
         if self.compose.is_some() {
-            return self.open_mail_window(mail.clone(), cx);
+            self.open_mail_window(mail.clone(), cx);
+            return false;
         }
         let account = self.account_of(mail).to_string();
         if let Some(id) = &mail.id
             && self.open_listed(&account, id, cx)
         {
-            return;
+            return true;
         }
         match search {
             Some(search) => {
                 self.ask_search(search, Some(mail.clone()), cx);
                 self.show_list(false, cx);
+                true
             }
-            None => self.open_mail_window(mail.clone(), cx),
+            None => {
+                self.open_mail_window(mail.clone(), cx);
+                false
+            }
         }
     }
 
@@ -272,22 +320,142 @@ impl Nimbra {
         self.ask_open().map(|open| self.ask_same(&open, mail))
     }
 
-    /// Opens a reply to the conversation shown, with writing help on it. Not over a message
-    /// being written.
-    fn ask_reply(&mut self, intent: String, cx: &mut Context<Self>) -> bool {
-        if self.compose.is_some() || self.ask_open().is_none() {
-            return false;
+    /// Opens a reply to the conversation shown, with writing help on it: to its newest
+    /// message that `search` looks for the sender of, when it names one. Not over a message
+    /// being written, nor with encrypted mail for a company.
+    fn ask_reply(
+        &mut self,
+        intent: String,
+        search: Option<&str>,
+        cx: &mut Context<Self>,
+    ) -> Answered {
+        let Some(mail) = self.ask_open().map(Cow::into_owned) else {
+            return Answered::Busy;
+        };
+        if self.compose.is_some() {
+            return Answered::Busy;
         }
-        self.open_compose(ComposeKind::Reply, cx);
+        if sealed(&mail) && !ai_settings::load().stays_local() {
+            return Answered::Sealed(Box::new(mail));
+        }
+        match search.map_or(To::Latest, |search| written_by(&mail, search)) {
+            To::Latest => self.open_compose(ComposeKind::Reply, cx),
+            To::Earlier(k) => {
+                self.leave_sidebar(cx);
+                self.open_compose_from(ComposeKind::Reply, Source::earlier(&mail, k), cx);
+            }
+            To::Nobody => return Answered::Nobody,
+        }
         self.start_review(crate::ai::actions::Action::Reply { intent }, cx);
-        self.compose.is_some()
+        // As the message has it: a Reply-To can send it elsewhere than its From says.
+        match &self.compose {
+            Some(composer) => Answered::Open(composer.recipients(Field::To, cx).into()),
+            None => Answered::Busy,
+        }
+    }
+
+    /// Whether `mail` won't come to the reader: it could not be loaded, or the user went to
+    /// something else.
+    fn ask_left(&self, mail: &Mail) -> bool {
+        let failed = |open: &Mail| self.body_failed.contains(&self.thread_key(open));
+        self.list_fills()
+            || self.subscriptions.is_open()
+            || (self.open_mail()).is_some_and(|open| self.ask_same(&open, mail) && failed(&open))
+    }
+}
+
+/// What came of a reply asked for.
+enum Answered {
+    /// It is open, to whoever its To names.
+    Open(SharedString),
+    /// A message is being written.
+    Busy,
+    /// Who it is to is not told apart: the email is open, to be answered by hand.
+    Nobody,
+    /// The email is encrypted, and writing the reply would give it to a company.
+    Sealed(Box<Mail>),
+}
+
+impl Answered {
+    fn tell(self, turn: &mut Turn) {
+        turn.state = match self {
+            Answered::Open(to) => {
+                turn.to = Some(to).filter(|to| !to.is_empty());
+                TurnState::Replying(true)
+            }
+            Answered::Busy => TurnState::Replying(false),
+            Answered::Nobody => TurnState::Stopped,
+            Answered::Sealed(mail) => {
+                turn.mails = Mails {
+                    sealed: vec![*mail],
+                    ..Mails::default()
+                };
+                TurnState::Done(Ending::Whole)
+            }
+        };
+    }
+}
+
+/// Which message of a conversation a reply is to.
+#[derive(Debug, PartialEq)]
+enum To {
+    Latest,
+    /// One before it, by its place.
+    Earlier(usize),
+    /// Someone was named, and it can't be told which of them that is.
+    Nobody,
+}
+
+/// The newest message of `mail` from someone `search` names in `from:`: a conversation found
+/// by who wrote in it may end with someone else.
+fn written_by(mail: &Mail, search: &str) -> To {
+    use nimbra_core::contacts::fold;
+    let Some(query) = finder::read_query(search) else {
+        return To::Latest;
+    };
+    let terms = query.groups.iter().flat_map(|group| &group.0);
+    let names: Vec<String> = terms
+        .filter(|term| !term.not)
+        .filter_map(|term| match &term.what {
+            What::From(who) => Some(fold(who)),
+            _ => None,
+        })
+        .collect();
+    let earlier = mail.earlier.iter().map(|message| &message.header);
+    let theirs: Vec<_> = std::iter::once(&mail.header)
+        .chain(earlier)
+        .enumerate()
+        .filter(|(_, header)| !header.own_copy)
+        .collect();
+    let named = |header: &nimbra_core::listing::Header| {
+        let from = fold(&format!("{} {}", header.from.name, header.from.address));
+        let is = |who: &String| who.split_whitespace().all(|word| from.contains(word));
+        names.iter().any(is)
+    };
+    let one = |header: &nimbra_core::listing::Header| header.from.address.to_lowercase();
+    match theirs.iter().find(|(_, header)| named(header)) {
+        Some((0, _)) => To::Latest,
+        Some((at, _)) => To::Earlier(at - 1),
+        // The mail's servers match more than this does: with one other person, it is them.
+        None if names.is_empty() || theirs.windows(2).all(|w| one(w[0].1) == one(w[1].1)) => {
+            To::Latest
+        }
+        None => To::Nobody,
     }
 }
 
 /// Where the emails that answer a question are looked for.
 enum Place {
-    Accounts(Vec<(String, Arc<mail::Client>)>),
+    Accounts(Vec<Asked>),
     Sample(Vec<Mail>),
+}
+
+/// An account whose mail is searched.
+struct Asked {
+    account: String,
+    /// Without one of these it is not asked: it may have some too, which is said.
+    client: Option<Arc<mail::Client>>,
+    store: Option<Arc<crate::store::Store>>,
 }
 
 /// What the work on a question reports, in order.
@@ -299,8 +467,9 @@ enum Said {
     /// The same, to this email: it is opened first.
     ReplyTo(Mail, String),
     Step(Step),
-    /// The emails handed over, with those that are not.
-    Read(Mails),
+    /// The emails handed over, with those that are not, and whether the model may offer
+    /// questions after them.
+    Read(Mails, bool),
     /// The answer so far, whole.
     Text(String),
     Over(Result<Ending, AiError>),
@@ -335,22 +504,27 @@ impl Mails {
         (self.more || !self.left.is_empty()).then(|| (self.count(), self.more))
     }
 
-    /// Whether `mail` was read or kept from the model already. The sample's have no id.
-    fn has(&self, mail: &Mail) -> bool {
-        let same = |known: &&Mail| {
-            known.account == mail.account
-                && match (&known.id, &mail.id) {
-                    (None, None) => {
-                        known.subject == mail.subject && known.timestamp_ms == mail.timestamp_ms
-                    }
-                    (one, other) => one == other,
-                }
-        };
-        self.read
-            .iter()
-            .chain(&self.sealed)
-            .any(|known| same(&known))
+    /// Keeps the encrypted ones from the model.
+    fn keep_sealed(&mut self) {
+        let (kept, read): (Vec<_>, _) = self.read.drain(..).partition(sealed);
+        self.read = read;
+        self.sealed.extend(kept);
     }
+
+    /// Whether `mail` was read or kept from the model already.
+    fn has(&self, mail: &Mail) -> bool {
+        let mut known = self.read.iter().chain(&self.sealed);
+        known.any(|known| same(known, mail))
+    }
+}
+
+/// Whether two rows are the same conversation. The sample's have no id.
+fn same(one: &Mail, other: &Mail) -> bool {
+    one.account == other.account
+        && match (&one.id, &other.id) {
+            (None, None) => one.subject == other.subject && one.timestamp_ms == other.timestamp_ms,
+            (one, other) => one == other,
+        }
 }
 
 /// What is known of a question before the model is asked, from what was pressed for it.
@@ -362,6 +536,8 @@ struct Start {
     question: Option<String>,
     /// What was found for it already, to read more of.
     mails: Option<Mails>,
+    /// A model wrote the question, from mail it had read: it goes to no other one.
+    offered: bool,
 }
 
 impl From<Option<Plan>> for Start {
@@ -434,7 +610,9 @@ impl Work {
             Plan::ReplyTo { search, say } => {
                 let search = readable(&search)?;
                 self.step(Step::Searched(search.clone().into()));
-                let (left, _) = self.list(&search, room(&self.settings).0)?;
+                let (mut left, _) = self.list(&search, room(&self.settings).0)?;
+                // Their newest, or none: an older one is another conversation.
+                left.truncate(1);
                 let mut mails = Mails {
                     left,
                     ..Mails::default()
@@ -442,7 +620,7 @@ impl Work {
                 self.read(&mut mails, 1)?;
                 mails.left.clear();
                 let to = mails.read.first().cloned();
-                self.say(Said::Read(mails));
+                self.say(Said::Read(mails, false));
                 self.say(match to {
                     Some(mail) => Said::ReplyTo(mail, say),
                     None => Said::Find(search),
@@ -517,12 +695,21 @@ impl Work {
                 self.gather(&search, &mut mails)?;
                 searches.push(search);
             }
+            // Whatever was read before, and by whom: the model may have been changed since.
+            if !self.settings.stays_local() {
+                mails.keep_sealed();
+                // The open email, alone: nothing is left to ask about.
+                if !looks && mails.read.is_empty() {
+                    self.say(Said::Read(mails, false));
+                    return Ok(Ending::Whole);
+                }
+            }
             let each = (self.settings.budget() / mails.read.len().max(1)).min(EXCERPT);
             let emails: Vec<Email> = mails
                 .read
                 .iter()
                 .map(|mail| {
-                    let thread = Thread::from_row(mail);
+                    let thread = Thread::from_shown(mail);
                     let (text, _) = thread.render(each);
                     Email {
                         subject: thread.subject,
@@ -530,9 +717,10 @@ impl Work {
                     }
                 })
                 .collect();
-            self.say(Said::Read(mails.clone()));
             let kept = self.kept_from_searches(&mails.read);
-            let again = looks && searches.len() < SEARCHES && !kept;
+            self.say(Said::Read(mails.clone(), !kept));
+            let most = room(&self.settings).1;
+            let again = looks && searches.len() < SEARCHES && mails.read.len() < most && !kept;
             let given = Given {
                 emails: &emails,
                 searches: &searches,
@@ -562,7 +750,7 @@ impl Work {
                     }
                     search = Some(other);
                 }
-                None if ask::is_answer(ask::offered(&answer).0) => return Ok(ending),
+                _ if ask::is_answer(ask::offered(&answer).0) => return Ok(ending),
                 _ => return Err(AiError::BadAnswer),
             }
         }
@@ -589,13 +777,18 @@ impl Work {
                 let listed: Vec<Option<(Vec<Mail>, bool)>> = std::thread::scope(|scope| {
                     let asked: Vec<_> = accounts
                         .iter()
-                        .map(|(account, client)| {
+                        .map(|asked| {
                             scope.spawn(move || {
-                                let (threads, next) = client
+                                let (client, store) =
+                                    (asked.client.as_ref()?, asked.store.as_ref()?);
+                                let (mut threads, next) = client
                                     .threads_page(mail::View::Search, Some(search), most, None)
                                     .ok()?;
+                                // What the inbox doesn't show: blocked, or held by the Screener.
+                                let screen = crate::blocking::Screen::load(store);
+                                threads.retain(|thread| !screen.hides(thread));
                                 let row = |thread| Row {
-                                    account: Some(account.clone()),
+                                    account: Some(asked.account.clone()),
                                     ..Row::listed(thread, mail::View::Search)
                                 };
                                 let rows = threads.into_iter().map(row).map(Mail::from);
@@ -628,8 +821,19 @@ impl Work {
     /// model at once. The others it found are what is left.
     fn gather(&self, search: &str, mails: &mut Mails) -> Result<(), AiError> {
         let (at_once, most) = room(&self.settings);
-        (mails.left, mails.more) = self.list(search, most)?;
-        self.read(mails, mails.read.len() + at_once)
+        let (found, more) = self.list(search, most)?;
+        let before = std::mem::replace(&mut mails.left, found);
+        mails.more |= more;
+        self.read(mails, (mails.read.len() + at_once).min(most))?;
+        // What another search found and was not read is still that.
+        for mail in before {
+            if !mails.has(&mail) && !mails.left.iter().any(|left| same(left, &mail)) {
+                mails.left.push(mail);
+            }
+        }
+        let newest = |mail: &Mail| std::cmp::Reverse(mail.timestamp_ms);
+        mails.left.sort_by_key(newest);
+        Ok(())
     }
 
     /// Reads what is left of `mails`, newest first, until `most` are read.
@@ -649,8 +853,8 @@ impl Work {
             if let Place::Accounts(accounts) = &self.place {
                 let client = accounts
                     .iter()
-                    .find(|(account, _)| Some(account) == mail.account.as_ref())
-                    .map(|(_, client)| client);
+                    .find(|asked| Some(&asked.account) == mail.account.as_ref())
+                    .and_then(|asked| asked.client.as_ref());
                 let read = client.zip(mail.id.as_ref()).map(|(c, id)| c.thread(id));
                 // One gone or refused since the search: the others can still answer.
                 let Some(Ok(messages)) = read else {
@@ -672,7 +876,7 @@ impl Work {
 }
 
 /// Whether a message of `mail` was encrypted: meant to be read by nobody else, so no
-/// company gets it unless it is the email asked about.
+/// company gets it.
 fn sealed(mail: &Mail) -> bool {
     let messages = mail.messages();
     let headers = messages.iter().map(|message| &message.header);
@@ -850,6 +1054,7 @@ enum TurnState {
         mail: Box<Mail>,
         over: Option<ThreadKey>,
         intent: String,
+        from: Option<String>,
     },
     /// The reply is open, or could not be over a message being written.
     Replying(bool),
@@ -909,8 +1114,13 @@ struct Turn {
     /// The answer as it is copied and followed up on, without its emails' ids.
     answer: String,
     statements: Vec<Statement>,
-    /// Questions the model offers to ask next.
+    /// Questions the model offers to ask next, and whether it may.
     offers: Vec<String>,
+    may_offer: bool,
+    /// Who the reply it opened is to.
+    to: Option<SharedString>,
+    /// The list went on to something else before it knew how many were found.
+    lost: bool,
     /// Who it was asked of (`company`).
     company: Option<String>,
     /// The conversation that was open.
@@ -931,6 +1141,9 @@ impl Turn {
             answer: String::new(),
             statements: Vec::new(),
             offers: Vec::new(),
+            may_offer: false,
+            to: None,
+            lost: false,
             company: None,
             open: None,
             state,
@@ -971,20 +1184,26 @@ impl Turn {
             Said::Step(step) => {
                 if let Step::Searched(search) = &step {
                     self.search = Some(search.to_string());
+                    // What it said before asking to look again was no answer.
+                    self.answer.clear();
+                    self.statements.clear();
+                    self.offers.clear();
                 }
                 self.steps.push(step);
                 self.handed = false;
             }
-            Said::Read(mails) => {
+            Said::Read(mails, may_offer) => {
                 self.handed = !mails.read.is_empty();
                 self.mails = mails;
+                self.may_offer = may_offer;
             }
             Said::Text(text) => {
                 let (text, offers) = ask::offered(&text);
                 let read = self.mails.read.len();
                 self.answer = ask::cited(text, read).0;
                 self.statements = statements(text, read);
-                self.offers = offers;
+                // Asked for or not: encrypted mail read here is not to end in a search.
+                self.offers = if self.may_offer { offers } else { Vec::new() };
             }
             Said::Over(Ok(ending)) => self.state = TurnState::Done(ending),
             Said::Over(Err(why)) => self.state = TurnState::Failed(why),
@@ -1062,11 +1281,14 @@ impl AskPanel {
         if let Some(Turn {
             search: Some(search),
             state: TurnState::Found(count),
+            lost,
             ..
         }) = self.turns.last_mut()
-            && let Some(found) = nimbra.ask_found(search)
         {
-            *count = Some(found);
+            if let Some(found) = nimbra.ask_found(search) {
+                *count = Some(found);
+            }
+            *lost = nimbra.ask_lost(search);
         }
     }
 
@@ -1151,8 +1373,15 @@ impl AskPanel {
         self.prompt_for_turns(cx);
     }
 
-    /// Opens `mail`, then a reply to it saying `intent`: the last question's answer.
-    fn reply_to(&mut self, mail: Mail, intent: String, cx: &mut Context<Self>) {
+    /// Opens `mail`, then a reply to it saying `intent`: the last question's answer. `from`:
+    /// the search for who it is to, when they were named.
+    fn reply_to(
+        &mut self,
+        mail: Mail,
+        intent: String,
+        from: Option<String>,
+        cx: &mut Context<Self>,
+    ) {
         let search = self.search_for(&mail);
         let state = self.nimbra.update(cx, |nimbra, cx| {
             // Never over a message being written.
@@ -1160,13 +1389,17 @@ impl AskPanel {
                 return TurnState::Replying(false);
             }
             let over = nimbra.ask_open_key();
-            if nimbra.ask_shows(&mail) != Some(true) {
-                nimbra.ask_show(&mail, search.as_deref(), cx);
+            // In a window of its own, it is answered from there.
+            if nimbra.ask_shows(&mail) != Some(true)
+                && !nimbra.ask_show(&mail, search.as_deref(), cx)
+            {
+                return TurnState::Stopped;
             }
             TurnState::Opening {
                 mail: Box::new(mail),
                 over,
                 intent,
+                from,
             }
         });
         if let (Some(turn), Ok(state)) = (self.turns.last_mut(), state) {
@@ -1182,18 +1415,34 @@ impl AskPanel {
         let Some(turn) = self.turns.last_mut() else {
             return;
         };
-        let TurnState::Opening { mail, over, intent } = &turn.state else {
+        let TurnState::Opening {
+            mail,
+            over,
+            intent,
+            from,
+        } = &turn.state
+        else {
             return;
         };
-        let state = self.nimbra.update(cx, |nimbra, cx| {
+        // For whoever was asked: its text goes to them.
+        if turn.company != company(&ai_settings::load()) {
+            turn.state = TurnState::Stopped;
+            return;
+        }
+        let answered = self.nimbra.update(cx, |nimbra, cx| {
+            if nimbra.ask_left(mail) {
+                return Some(None);
+            }
             Some(match nimbra.ask_shows(mail)? {
-                true => TurnState::Replying(nimbra.ask_reply(intent.clone(), cx)),
+                true => Some(nimbra.ask_reply(intent.clone(), from.as_deref(), cx)),
                 false if nimbra.ask_open_key() == *over => return None,
-                false => TurnState::Stopped,
+                false => None,
             })
         });
-        if let Ok(Some(state)) = state {
-            turn.state = state;
+        match answered {
+            Ok(Some(Some(answered))) => answered.tell(turn),
+            Ok(Some(None)) => turn.state = TurnState::Stopped,
+            _ => {}
         }
     }
 
@@ -1246,19 +1495,21 @@ impl AskPanel {
                 let (intent, open) = (intent.clone(), turn.open.clone());
                 let same = turn.company == company(&ai_settings::load());
                 let opened = self.nimbra.update(cx, |nimbra, cx| {
-                    (same && nimbra.ask_open_key() == open).then(|| nimbra.ask_reply(intent, cx))
+                    (same && nimbra.ask_open_key() == open)
+                        .then(|| nimbra.ask_reply(intent, None, cx))
                 });
-                turn.state = match opened.ok().flatten() {
-                    Some(opened) => TurnState::Replying(opened),
-                    None => TurnState::Stopped,
-                };
+                match opened.ok().flatten() {
+                    Some(opened) => opened.tell(turn),
+                    None => turn.state = TurnState::Stopped,
+                }
             }
             // Of whoever was asked, as above: its text goes to them.
             Said::ReplyTo(..) if turn.company != company(&ai_settings::load()) => {
                 turn.state = TurnState::Stopped;
             }
             Said::ReplyTo(mail, intent) => {
-                return self.reply_to(mail.clone(), intent.clone(), cx);
+                let from = turn.search.clone();
+                return self.reply_to(mail.clone(), intent.clone(), from, cx);
             }
             _ => {}
         }
@@ -1274,11 +1525,23 @@ impl AskPanel {
         }
     }
 
-    /// The last question once more.
+    /// The last question once more, once it can be asked: it is there until then.
     fn again(&mut self, cx: &mut Context<Self>) {
+        self.missing = missing(&ai_settings::load());
+        if self.missing.is_some() || !self.can_ask_again() {
+            return cx.notify();
+        }
         if let Some(turn) = self.turns.pop() {
             self.ask(turn.question, turn.start, cx);
         }
+    }
+
+    /// Whether the last question can go to the model there is now: not one another provider's
+    /// wrote, from mail given to it alone.
+    fn can_ask_again(&self) -> bool {
+        self.turns.last().is_some_and(|turn| {
+            !turn.start.offered || turn.company == company(&ai_settings::load())
+        })
     }
 
     fn start_over(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1370,6 +1633,9 @@ impl AskPanel {
             )
             .child(
                 meta(SharedString::from(ai_ui::source(&settings)), t.text3)
+                    .id("ask-source")
+                    .role(Role::Paragraph)
+                    .aria_label(SharedString::from(ai_ui::source(&settings)))
                     .flex_1()
                     .min_w(dp(0.))
                     .truncate(),
@@ -1574,17 +1840,20 @@ impl AskPanel {
                         .into_any_element(),
                 )
             }
-            TurnState::Stopped => Some(meta(t!("ask-stopped"), t.text3).into_any_element()),
+            TurnState::Stopped => Some(told(at, t!("ask-stopped"))),
             TurnState::Found(count) => Some(self.found(t, at, turn, *count)),
             TurnState::Opening { .. } => Some(working(t, at, t!("ask-looking"))),
-            TurnState::Replying(opened) => Some(told(
-                at,
-                if *opened {
-                    t!("ask-replying")
-                } else {
-                    t!("ask-reply-busy")
-                },
-            )),
+            TurnState::Replying(false) => Some(told(at, t!("ask-reply-busy"))),
+            // With who it is to, address and all: anyone can take a name.
+            TurnState::Replying(true) => Some(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(dp(6.))
+                    .child(told(at, t!("ask-replying")))
+                    .children((turn.to.clone()).map(|to| fact(t, ("ask-to", at), "reply", to)))
+                    .into_any_element(),
+            ),
             TurnState::Done(Ending::Cut) => Some(settings_ai::limit_callout(t, None)),
             // One line that says what is done now.
             _ if waiting => {
@@ -1622,7 +1891,11 @@ impl AskPanel {
             .relative()
             .reader_stop(Some(self.stops.stop("ask-again", cx)), 9., t.focus)
             .press_soft()
-            .on_click(cx.listener(|this, _, _, cx| this.again(cx)));
+            .on_click(cx.listener(|this, _, window, cx| {
+                // The button goes: the field has the keys.
+                this.type_in(window, cx);
+                this.again(cx)
+            }));
         let elsewhere = matches!(
             why,
             AiError::BadAnswer
@@ -1645,7 +1918,7 @@ impl AskPanel {
             .flex()
             .gap(dp(8.))
             .children(settings)
-            .child(again)
+            .children(self.can_ask_again().then_some(again))
             .into_any_element()
     }
 
@@ -1653,26 +1926,27 @@ impl AskPanel {
     fn found(&self, t: &Theme, at: usize, turn: &Turn, count: Option<(usize, bool)>) -> AnyElement {
         let search = turn.search.as_deref().unwrap_or_default();
         let head = match count {
-            None => working(t, at, t!("ask-looking")),
-            Some((0, _)) => told(at, t!("ask-found-none")),
+            None if turn.lost => None,
+            None => Some(working(t, at, t!("ask-looking"))),
+            Some((0, _)) => Some(told(at, t!("ask-found-none"))),
             Some((n, exact)) => {
                 let shown = crate::i18n::number(n as u64);
-                told(
+                Some(told(
                     at,
                     if exact {
                         t!("ask-found", n = n, count = shown)
                     } else {
                         t!("ask-found-about", n = n, count = shown)
                     },
-                )
+                ))
             }
         };
         div()
             .flex()
             .flex_col()
             .gap(dp(6.))
-            .child(head)
-            .child(fact(t, "search", describe(search)))
+            .children(head)
+            .child(fact(t, ("ask-search", at), "search", describe(search)))
             .into_any_element()
     }
 
@@ -1712,7 +1986,12 @@ impl AskPanel {
             .when(matches!(turn.state, TurnState::Done(_)), |d| {
                 d.role(Role::Status)
                     .aria_live(gpui::Live::Polite)
-                    .aria_label(SharedString::from(turn.answer.clone()))
+                    .aria_label(SharedString::from(
+                        (turn.statements.iter())
+                            .map(|statement| statement.said.text.as_str())
+                            .collect::<Vec<_>>()
+                            .join("\n"),
+                    ))
             })
             .flex()
             .flex_col()
@@ -1926,7 +2205,11 @@ impl AskPanel {
         let hover = t.hover;
         let read = div().flex().items_center().gap(dp(6.)).min_h(dp(26.));
         let read = if turn.steps.is_empty() {
-            read.child(words).into_any_element()
+            read.child(words)
+                .id(("ask-read", at))
+                .role(Role::Paragraph)
+                .aria_label(summary)
+                .into_any_element()
         } else {
             let fold = if turn.unfolded { "up" } else { "down" };
             read.child(words)
@@ -1982,12 +2265,19 @@ impl AskPanel {
                     plan: Some(plan(search)),
                     question: Some(turn.asked()),
                     mails: None,
+                    offered: turn.start.offered,
                 };
                 Offer::Ask(crate::i18n::lookup(key, None), start)
             })
         };
         let mails = &turn.mails;
-        let ask = |offer: &String| Offer::Ask(offer.clone().into(), Start::default());
+        let ask = |offer: &String| {
+            let start = Start {
+                offered: true,
+                ..Start::default()
+            };
+            Offer::Ask(offer.clone().into(), start)
+        };
         let asks = turn.offers.iter().map(ask);
         let mut next: Vec<Offer> = match turn.state {
             TurnState::Found(Some(_)) => wider(Plan::Find).collect(),
@@ -2002,6 +2292,7 @@ impl AskPanel {
                         plan: Some(Plan::Answer(search.to_string())),
                         question: Some(turn.asked()),
                         mails: Some(mails.clone()),
+                        offered: turn.start.offered,
                     };
                     Offer::Ask(t!("ask-read-more", count = more as i64), start)
                 });
@@ -2024,9 +2315,12 @@ impl AskPanel {
         match offer {
             Offer::Ask(words, start) => self.ask(words, start, cx),
             Offer::Reply(words, mail) => {
-                let turn = Turn::new(words, Start::default(), TurnState::Stopped);
+                let turn = Turn {
+                    company: company(&ai_settings::load()),
+                    ..Turn::new(words, Start::default(), TurnState::Stopped)
+                };
                 self.push(turn, cx);
-                self.reply_to(*mail, String::new(), cx);
+                self.reply_to(*mail, String::new(), None, cx);
             }
         }
     }
@@ -2116,7 +2410,10 @@ impl AskPanel {
             .flex()
             .flex_col()
             .gap(dp(4.))
-            .children(searches.map(|step| fact(t, "search", step.words())))
+            .children(
+                (searches.enumerate())
+                    .map(|(n, step)| fact(t, ("ask-ran", at * 100 + n), "search", step.words())),
+            )
             .child(div().flex().flex_col().mx(dp(-6.)).children(mails))
             .into_any_element()
     }
@@ -2289,8 +2586,17 @@ fn working(t: &Theme, at: usize, words: SharedString) -> AnyElement {
 }
 
 /// A small line on what was done, whole: a search is there to be checked.
-fn fact(t: &Theme, glyph: &'static str, words: impl Into<SharedString>) -> AnyElement {
+fn fact(
+    t: &Theme,
+    id: impl Into<gpui::ElementId>,
+    glyph: &'static str,
+    words: impl Into<SharedString>,
+) -> AnyElement {
+    let words = words.into();
     div()
+        .id(id.into())
+        .role(Role::Paragraph)
+        .aria_label(words.clone())
         .flex()
         .gap(dp(8.))
         .child(div().pt(dp(1.)).child(icon(glyph, 14., t.text3)))

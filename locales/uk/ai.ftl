@@ -30,7 +30,7 @@ settings-ai-provider = Куди йдуть запити
 settings-ai-provider-label = Постачальник
 settings-ai-stays-local = Залишається на цьому { -device }: ваша пошта нікуди не надсилається.
 # { $provider }: a company ("Anthropic") or a service's address.
-settings-ai-sends-to = Надсилає листи, про які ви питаєте, до { $provider } на його умовах.
+settings-ai-sends-to = Надсилає листи, про які ви питаєте, і листи, які Nimbra знаходить для відповіді на ваші запитання, до { $provider } на його умовах.
 settings-ai-voice = Писати як я
 settings-ai-voice-detail-local = Показує моделі до 10 надісланих вами листів, щоб її тексти звучали як ваші. Вони залишаються на цьому { -device }.
 # { $provider }: a company ("Anthropic") or a service's address.
@@ -225,7 +225,6 @@ ask-found-about = Знайдено приблизно { $count } листів. �
 ask-found-none = Листів не знайдено.
 ask-wider-dates = Шукати за весь час
 ask-wider-words = Шукати без цих слів
-ask-read-none = ШІ не читав жодного листа
 ask-read = { $count ->
     [0] ШІ не читав жодного листа
     [one] ШІ прочитав { $count } лист

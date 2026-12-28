@@ -3253,7 +3253,8 @@ impl Nimbra {
                 self.mailbox.base() == View::Drafts && !self.is_demo(),
                 &self.done_word(),
                 cx,
-            ) + if self.quick_button() { 32. } else { 0. };
+            ) + if self.quick_button() { 32. } else { 0. }
+                + if self.asks() { 32. } else { 0. };
         // Edit draft leaves no room for Ask in the narrowest pane; its keys still open it.
         let ask_fits = self.mailbox.base() != View::Drafts || pane_w >= list::READER_MIN + 32.;
         let visible = self.visible();
@@ -8499,7 +8500,7 @@ fn fit_text_in(text: &str, size: f32, weight: FontWeight, room: f32, cx: &App) -
 pub(super) fn worded_toolbar(draft: bool, done: &str, cx: &App) -> f32 {
     let word = |label: &str| worded_action(label, cx);
     // The list button, Done, Delete and Snooze as words, the five icons on the right, the
-    // arrows, the two lines and the space that pushes the right icons over (14 in all).
+    // arrows, the two lines and the space that pushes the right icons over (13 in all).
     let mut width = 2. * (LIST_RIGHT - 7.)
         + 30.
         + rule(7., 9.)
@@ -8508,8 +8509,8 @@ pub(super) fn worded_toolbar(draft: bool, done: &str, cx: &App) -> f32 {
         + word(&t!("reading-snooze"))
         + 5. * 30.
         + rule(7., 7.)
-        + 3. * 30.
-        + 14. * 2.;
+        + 2. * 30.
+        + 13. * 2.;
     if draft {
         // Edit draft between its two spaces (`reading`), in its semibold 13pt.
         let button = button_width(&t!("reading-edit-draft"), cx);

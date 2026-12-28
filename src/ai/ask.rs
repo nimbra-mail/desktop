@@ -190,7 +190,7 @@ pub fn answer_request(
         let text = format!("Subject: {}\n\n{}", email.subject, email.text);
         block(&mut user, &tag, &format!("EMAIL e{}", at + 1), &text);
     }
-    if emails.is_empty() {
+    if emails.is_empty() && given.found.is_none() {
         user.push_str("No email was found.\n");
     }
     if let Some((found, more)) = given.found {
@@ -201,7 +201,13 @@ pub fn answer_request(
         ));
     }
     if !searches.is_empty() {
-        user.push_str(&format!("Searches already run: {}\n", searches.join(" | ")));
+        // A model wrote them, maybe after reading mail: framed as the mail is.
+        block(
+            &mut user,
+            &tag,
+            "SEARCHES ALREADY RUN",
+            &searches.join(" | "),
+        );
     }
     user.push_str(&format!("Question: {}\n", one_line(question)));
     Request {
@@ -211,10 +217,17 @@ pub fn answer_request(
     }
 }
 
-/// The other search an answer asks for instead of answering.
+/// The other search an answer asks for, instead of answering or after saying why.
 pub fn another_search(answer: &str) -> Option<String> {
-    let search = answer.trim().strip_prefix(AGAIN)?;
-    Some(one_line(search.lines().next()?)).filter(|search| !search.is_empty())
+    let search = answer
+        .lines()
+        .find_map(|line| bare(line).strip_prefix(AGAIN))?;
+    Some(one_line(bare(search))).filter(|search| !search.is_empty())
+}
+
+/// A line without the bold a model may put on it.
+fn bare(line: &str) -> &str {
+    line.trim_matches(|c: char| c == '*' || c.is_whitespace())
 }
 
 /// Whether what came so far can be shown: it is not, and can't become, another search.
@@ -224,17 +237,21 @@ pub fn is_answer(so_far: &str) -> bool {
 }
 
 /// The answer without its last line of questions to offer, and those. That line is left out
-/// from its first letters on, while the answer comes in.
+/// from its first letters on, while the answer comes in; so is one that asks for a search.
 pub fn offered(answer: &str) -> (&str, Vec<String>) {
     let mut from = 0;
     for line in answer.split_inclusive('\n') {
-        let said = line.trim();
+        let said = bare(line);
+        if said.starts_with(AGAIN) {
+            return (&answer[..from], Vec::new());
+        }
         if let Some(offers) = said.strip_prefix(NEXT) {
-            let offers = offers.split('|').map(|offer| cited(offer, 0).0);
+            let offers = offers.split('|').map(|offer| cited(bare(offer), 0).0);
             let offers = offers.filter(|o| !o.is_empty() && o.chars().count() <= OFFER);
             return (&answer[..from], offers.take(2).collect());
         }
-        if from + line.len() == answer.len() && !said.is_empty() && NEXT.starts_with(said) {
+        let last = from + line.len() == answer.len() && !said.is_empty();
+        if last && (NEXT.starts_with(said) || AGAIN.starts_with(said)) {
             return (&answer[..from], Vec::new());
         }
         from += line.len();
@@ -417,6 +434,13 @@ mod tests {
         );
         assert_eq!(another_search("SEARCH: "), None);
         assert_eq!(another_search("Three months."), None);
+        // After a word of why, or in bold.
+        for said in ["Nothing here.\nSEARCH: rent", "**SEARCH:** rent"] {
+            assert_eq!(another_search(said), Some("rent".into()), "{said}");
+        }
+        for so_far in ["Nothing here.\nSEA", "Nothing here.\nSEARCH: rent"] {
+            assert_eq!(offered(so_far), ("Nothing here.\n", vec![]), "{so_far}");
+        }
         for held in ["", "S", "SEARCH", "SEARCH: from:paul"] {
             assert!(!is_answer(held), "{held}");
         }

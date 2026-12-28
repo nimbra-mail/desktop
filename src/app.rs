@@ -5843,7 +5843,7 @@ impl Nimbra {
     /// less the room the sidebar takes (there is no list on this screen).
     fn status_width(&self) -> f32 {
         self.frame.map_or(f32::MAX, |f| {
-            from_screen(f.size.width) - self.sidebar_width(0.)
+            from_screen(f.size.width) - self.sidebar_width(0.) - self.ask_room()
         })
     }
 
@@ -6247,6 +6247,7 @@ impl Nimbra {
                     this.reader_stops.owns(&f)
                         || this.subscriptions.stops.owns(&f)
                         || this.owns_note_field(&f, cx)
+                        || this.ask_owns(&f, cx)
                 }) {
                     window.focus(&this.focus, cx);
                 }
@@ -7173,7 +7174,8 @@ impl Nimbra {
             )
             .map(|d| match self.status {
                 _ if self.in_empty_space() => {
-                    d.child(self.empty_space(&t, viewport.0 - self.sidebar_width(0.), cx))
+                    let width = viewport.0 - self.sidebar_width(0.) - self.ask_room();
+                    d.child(self.empty_space(&t, width, cx))
                 }
                 _ if self.subscriptions.is_open() => {
                     d.child(self.subscriptions_view(&t, window.is_a11y_active(), cx))

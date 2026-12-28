@@ -5834,6 +5834,8 @@ impl Nimbra {
     /// windows are placed elsewhere (`popup_frame`).
     pub(super) fn inline_notices(&self, viewport: (f32, f32)) -> Vec<(Bounds4, gpui::AnyView)> {
         let left = if self.sidebar_open { self.side_w() } else { 0. };
+        // Not over the Ask panel, whose field is at the bottom.
+        let viewport = (viewport.0 - self.ask_room(), viewport.1);
         let place = |floating: &dyn Fn(&Self) -> Option<(Bounds4, gpui::AnyView)>| floating(self);
         let standing = self
             .standing
@@ -5915,6 +5917,13 @@ impl Nimbra {
         } else {
             frame
         };
+        let frame = gpui::Bounds::new(
+            frame.origin,
+            gpui::size(
+                frame.size.width - to_screen(self.ask_room()),
+                frame.size.height,
+            ),
+        );
         if !cfg!(target_os = "windows") {
             return frame;
         }

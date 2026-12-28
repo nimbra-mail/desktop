@@ -28,7 +28,7 @@ settings-ai-provider = Adónde van las solicitudes
 settings-ai-provider-label = Proveedor
 settings-ai-stays-local = Se queda en este { -device }: tu correo no se envía a ninguna parte.
 # { $provider }: a company ("Anthropic") or a service's address.
-settings-ai-sends-to = Envía el correo sobre el que preguntas a { $provider }, según sus condiciones.
+settings-ai-sends-to = Envía el correo sobre el que preguntas, y los correos que Nimbra encuentra para responder a tus preguntas, a { $provider }, según sus condiciones.
 settings-ai-voice = Escribir como yo
 settings-ai-voice-detail-local = Muestra al modelo hasta 10 correos que has enviado, para que lo que escribe suene como tú. Se quedan en este { -device }.
 # { $provider }: a company ("Anthropic") or a service's address.
@@ -207,7 +207,6 @@ ask-found-about = Unos { $count } correos encontrados. Están en la lista.
 ask-found-none = Ningún correo encontrado.
 ask-wider-dates = Buscar en cualquier fecha
 ask-wider-words = Buscar sin las palabras
-ask-read-none = La IA no ha leído ningún correo
 ask-read = { $count ->
     [0] La IA no ha leído ningún correo
     [one] { $count } correo leído por la IA

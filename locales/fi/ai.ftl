@@ -30,7 +30,7 @@ settings-ai-provider = Minne pyynnöt menevät
 settings-ai-provider-label = Palveluntarjoaja
 settings-ai-stays-local = Pysyy tässä { -device }: sähköpostiasi ei lähetetä minnekään.
 # { $provider }: a company ("Anthropic") or a service's address.
-settings-ai-sends-to = Lähettää viestit, joista kysyt, palveluun { $provider } sen ehdoin.
+settings-ai-sends-to = Lähettää viestit, joista kysyt, ja viestit, jotka Nimbra löytää kysymyksiisi vastaamiseksi, palveluun { $provider } sen ehdoin.
 settings-ai-voice = Kirjoita kuten minä
 settings-ai-voice-detail-local = Näyttää mallille enintään 10 lähettämääsi viestiä, jotta sen tekstit kuulostavat sinulta. Ne pysyvät tässä { -device }.
 # { $provider }: a company ("Anthropic") or a service's address.
@@ -221,7 +221,6 @@ ask-found-about = Noin { $count } viestiä löytyi. Ne ovat luettelossa.
 ask-found-none = Viestejä ei löytynyt.
 ask-wider-dates = Etsi kaikilta päiviltä
 ask-wider-words = Etsi ilman sanoja
-ask-read-none = Tekoäly ei lukenut yhtään viestiä
 ask-read = { $count ->
     [0] Tekoäly ei lukenut yhtään viestiä
     [one] Tekoäly luki { $count } viestin
