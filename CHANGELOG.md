@@ -50,6 +50,7 @@
 - Problems with a recipient's address, and the Blocked label, are in your language. Wording is corrected and more consistent in many languages.
 - Snooze and Send later understand times typed with a dot, such as 18.00, in Danish and Finnish.
 - Screen readers say the name of each switch when editing a filter.
+- **A signed email's details fit in their tooltip.** Pointing at the seal showed four lines on a background made for one, on Windows and the Mac. The verdict now comes first, then what it means and who signed it, and long tooltips wrap instead of being cut off. Thanks, [corentinclichy](https://github.com/corentinclichy).
 
 ## [0.1.88] - 2026-12-27
 
