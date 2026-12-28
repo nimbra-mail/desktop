@@ -1,7 +1,7 @@
 //! A person's card, under their name in the reader: the last conversations with them, whoever
 //! wrote, and the last files that went either way. A click on the name of a message's sender
-//! opens it, on an open message and on a folded one, as do the message's ⋯ menu and the
-//! command palette.
+//! opens it, on an open message and on a folded one, as do their picture, the line under
+//! their name (`person_line.rs`), the message's ⋯ menu and the command palette.
 //!
 //! It reads only the mail kept on this device (`MailStore`), in the background. Show all goes
 //! to what lists the rest: the `with:` search, which asks the server too, or Files.
@@ -22,7 +22,7 @@ pub(super) const CARD_WIDTH: f32 = 372.;
 /// How many conversations and how many files it shows.
 const SHOWN: usize = 3;
 /// The newest conversations with someone looked through for the files sent to them.
-const LOOKED_THROUGH: usize = 40;
+pub(super) const LOOKED_THROUGH: usize = 40;
 /// How long the card waits for what it shows, so it opens at its size. Past it, it opens and
 /// is filled as the mail is read.
 const WAITS: Duration = Duration::from_millis(200);
@@ -77,7 +77,7 @@ struct Place {
 #[derive(Clone)]
 pub(super) struct PersonCard {
     /// The conversation it was opened from, which it leaves out.
-    open: ThreadKey,
+    pub(super) open: ThreadKey,
     /// What was shown then: past it, the card is another place's, and is no longer told nor
     /// followed.
     place: Place,
@@ -92,6 +92,8 @@ pub(super) struct PersonCard {
     files: Option<Vec<Sent>>,
     /// Whether they sent any file, listed here or older.
     sent_files: bool,
+    /// The message it was opened from, whose sender's initials it can colour.
+    colors: Option<usize>,
     /// One per opening, and how many times it was told something since.
     serial: u64,
     pub(super) told: u64,
@@ -100,6 +102,8 @@ pub(super) struct PersonCard {
 /// What a press on it does.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Press {
+    /// Their initials: picks their colour (`Menu::AvatarColor`).
+    Color,
     AllMail,
     Talk(usize),
     AllFiles,
@@ -107,7 +111,8 @@ pub(super) enum Press {
 }
 
 impl PersonCard {
-    /// What can be pressed, top to bottom: the order the keys go through.
+    /// What can be pressed, in the order the keys go through: top to bottom, then their
+    /// initials, which are seldom what the card is opened for.
     pub(super) fn presses(&self) -> Vec<Press> {
         let talks = self.talks.as_ref().map_or(0, Vec::len);
         let files = self.files.as_ref().map_or(0, Vec::len);
@@ -120,6 +125,7 @@ impl PersonCard {
             presses.push(Press::AllFiles);
             presses.extend((0..files).map(Press::File));
         }
+        presses.extend(self.colors.map(|_| Press::Color));
         presses
     }
 
@@ -276,39 +282,50 @@ fn newest(mut files: Vec<Sent>) -> Vec<Sent> {
 }
 
 /// An account whose kept mail is read.
-struct Source {
+pub(super) struct Source {
     /// The mark its rows carry: none for the account shown.
     mark: Option<String>,
     db: Arc<MailStore>,
-    own: Vec<String>,
+    pub(super) own: Vec<String>,
 }
 
+/// A conversation found, with its account's own addresses.
+pub(super) type Found = (Mail, Vec<String>);
+
 /// The newest conversations with `address` in every one of `sources`, `with` more words of a
-/// search. Blocking (disk).
-fn read_talks(sources: &[Source], address: &str, with: &str) -> Vec<(usize, Mail)> {
+/// search, and whether an account may have more than were looked through. Blocking (disk).
+pub(super) fn read_talks(
+    sources: &[Source],
+    address: &str,
+    with: &str,
+) -> (Vec<(usize, Mail)>, bool) {
     let Some(query) = super::finder::read_query(&format!("with:{address} {with}")) else {
-        return Vec::new();
+        return Default::default();
     };
     let query = kept::searchable(&query);
     let mut found: Vec<(usize, Mail)> = Vec::new();
+    let mut over = false;
     for (at, source) in sources.iter().enumerate() {
         match source.db.search(&query, LOOKED_THROUGH, |_| None) {
-            Ok(rows) => found.extend(
-                rows.into_iter()
-                    .filter(|row| {
-                        kept::found_by_search(&row.labels, false)
+            Ok(rows) => {
+                over |= rows.len() >= LOOKED_THROUGH;
+                found.extend(
+                    rows.into_iter()
+                        .filter(|row| {
+                            kept::found_by_search(&row.labels, false)
                             && !only_a_draft(row)
                             && is_with(row, address)
                             // The line it shows would be a forger's words as theirs.
                             && (!is_from(&row.header, address) || wrote(&row.header, address))
-                    })
-                    .map(|row| (at, kept::kept_mail(row, source.mark.as_deref()))),
-            ),
+                        })
+                        .map(|row| (at, kept::kept_mail(row, source.mark.as_deref()))),
+                )
+            }
             Err(error) => eprintln!("nimbra: could not read the mail with someone: {error:#}"),
         }
     }
     found.sort_by_key(|(_, mail)| std::cmp::Reverse(mail.timestamp_ms));
-    found
+    (found, over)
 }
 
 /// Whether a file is still one of a message of `address`'s that `row` shows, and not of a
@@ -364,6 +381,7 @@ fn files_from(source: &Source, address: &str) -> anyhow::Result<Vec<Sent>> {
 /// indexed).
 fn read_files(sources: &[Source], address: &str) -> (Vec<Sent>, bool) {
     let mut files: Vec<Sent> = read_talks(sources, address, "has:attachment")
+        .0
         .iter()
         .flat_map(|(at, mail)| sent_to(mail, address, &sources[*at].own))
         .collect();
@@ -460,7 +478,7 @@ impl Nimbra {
         let address = person.address.trim().to_string();
         let label = person.label().to_string();
         // As beside the name: a message warned about shows no logo or picture.
-        let warned = at == 0 && self.scam_verdict(&mail).is_some();
+        let warned = self.scam_place(&mail) == Some(at) && self.scam_verdict(&mail).is_some();
         let held = super::pictures::held(
             false,
             match (warned, sender) {
@@ -489,6 +507,12 @@ impl Nimbra {
             open: open.clone(),
             place: self.person_place(),
             scope: scope.clone(),
+            // Not where a warning alone hides their picture, which the colour is not for.
+            colors: (sender
+                && self
+                    .picture_held(&address, super::pictures::held(false, header.authenticity))
+                    .is_none())
+            .then_some(at),
             picture: self.picture_held(&address, held),
             tone: crate::data::picked_tone(&address).unwrap_or(tone),
             initials,
@@ -529,6 +553,35 @@ impl Nimbra {
         .detach();
     }
 
+    /// Whether an email several accounts have is listed once in `scope`.
+    pub(super) fn lists_once(&self, scope: &Scope) -> bool {
+        matches!(scope, Scope::All) && self.look.deduplicate_mail
+    }
+
+    /// The accounts of `scope` whose kept mail is read: those a search from here looks in,
+    /// as Show all does.
+    pub(super) fn person_sources(&self, scope: &Scope) -> Vec<Source> {
+        let accounts: Vec<String> = match scope {
+            Scope::All => self
+                .settings
+                .space_accounts()
+                .filter(|a| !self.settings.is_off(&a.id))
+                .map(|a| a.id.clone())
+                .collect(),
+            Scope::Account(account) => vec![account.clone()],
+        };
+        accounts
+            .into_iter()
+            .filter_map(|account| {
+                Some(Source {
+                    db: self.db_of(&account)?,
+                    own: self.own_addresses(&account),
+                    mark: (account != self.account_id).then_some(account),
+                })
+            })
+            .collect()
+    }
+
     /// Reads what the card `serial` shows, in the background: the conversations, then the
     /// files, which can take longer the first time. `read` is told once all is there.
     fn read_person(
@@ -539,36 +592,20 @@ impl Nimbra {
         read: futures::channel::oneshot::Sender<()>,
         cx: &mut Context<Self>,
     ) {
-        let once = matches!(scope, Scope::All) && self.look.deduplicate_mail;
-        // Those a search from here looks in, as Show all does.
-        let accounts: Vec<String> = match &scope {
-            Scope::All => self
-                .settings
-                .space_accounts()
-                .filter(|a| !self.settings.is_off(&a.id))
-                .map(|a| a.id.clone())
-                .collect(),
-            Scope::Account(account) => vec![account.clone()],
-        };
-        let sources: Arc<Vec<Source>> = Arc::new(
-            accounts
-                .into_iter()
-                .filter_map(|account| {
-                    Some(Source {
-                        db: self.db_of(&account)?,
-                        own: self.own_addresses(&account),
-                        mark: (account != self.account_id).then_some(account),
-                    })
-                })
-                .collect(),
-        );
+        let once = self.lists_once(&scope);
+        let sources = Arc::new(self.person_sources(&scope));
         cx.spawn(async move |this, cx| {
-            let talks = {
+            let (talks, over) = {
                 let (sources, address) = (sources.clone(), address.clone());
                 cx.background_spawn(async move { read_talks(&sources, &address, "") })
                     .await
             };
             let told = this.update(cx, |this, cx| {
+                if let Some(card) = this.person_card.as_ref().filter(|c| c.serial == serial) {
+                    let open = card.open.clone();
+                    let address = card.person.address.trim().to_string();
+                    this.count_talks(&open, &address, (&talks, over), &sources, once, cx);
+                }
                 let listed = talks
                     .iter()
                     .map(|(at, mail)| (mail.clone(), sources[*at].own.clone()))
@@ -619,7 +656,7 @@ impl Nimbra {
     /// The accounts the card opened from `mail` covers: every one of the Space's in their
     /// common mailboxes, else the conversation's own. Not one picked in the search panel and
     /// left there.
-    fn person_scope(&self, mail: &Mail) -> Scope {
+    pub(super) fn person_scope(&self, mail: &Mail) -> Scope {
         let account = self.account_of(mail);
         match self.search_scope_here() {
             Scope::All if super::spaces::in_shown_space(&self.settings, account) => Scope::All,
@@ -635,19 +672,18 @@ impl Nimbra {
         }
     }
 
-    /// The conversations the card lists of those found, each with its account's own
-    /// addresses: not the one it was opened from, nor its copies in other accounts. `once`:
+    /// The conversations found besides the open one and its copies in other accounts. `once`:
     /// an email several accounts have is listed once.
-    fn person_talks(
+    pub(super) fn other_talks(
         &self,
-        card: &PersonCard,
-        found: Vec<(Mail, Vec<String>)>,
+        open: &ThreadKey,
+        found: Vec<Found>,
         once: bool,
-    ) -> Vec<Talk> {
+    ) -> impl Iterator<Item = Found> + use<> {
         // A message listed on its own is of its conversation.
         let is_open = |mail: &Mail| {
             let (id, account) = self.thread_key(mail);
-            account == card.open.1 && mail::thread_of_row(&id) == mail::thread_of_row(&card.open.0)
+            account == open.1 && mail::thread_of_row(&id) == mail::thread_of_row(&open.0)
         };
         let copy = |mail: &Mail| mail.latest_message_id.clone().filter(|id| !id.is_empty());
         let mut seen: HashSet<String> = found
@@ -655,10 +691,17 @@ impl Nimbra {
             .filter(|(mail, _)| is_open(mail))
             .filter_map(|(mail, _)| copy(mail))
             .collect();
-        found
+        let others: Vec<Found> = found
             .into_iter()
             .filter(|(mail, _)| !is_open(mail))
             .filter(|(mail, _)| !once || copy(mail).is_none_or(|id| seen.insert(id)))
+            .collect();
+        others.into_iter()
+    }
+
+    /// The conversations the card lists of those found.
+    fn person_talks(&self, card: &PersonCard, found: Vec<Found>, once: bool) -> Vec<Talk> {
+        self.other_talks(&card.open, found, once)
             .take(SHOWN)
             .map(|(mail, own)| Talk {
                 writer: writer(&mail, card.person.address.trim(), &own),
@@ -669,6 +712,15 @@ impl Nimbra {
                 mail,
             })
             .collect()
+    }
+
+    /// How many conversations of the sample mail are with `address`, besides `open`.
+    pub(super) fn sample_talks(&self, open: &ThreadKey, address: &str) -> usize {
+        self.mails
+            .iter()
+            .filter(|mail| is_with(mail, address) && !mail.is_sample_draft())
+            .filter(|mail| self.thread_key(mail) != *open)
+            .count()
     }
 
     /// The sample mail's, which is in no store.
@@ -717,6 +769,13 @@ impl Nimbra {
         let query = format!("with:{address}");
         self.person_file = None;
         match press {
+            Press::Color => {
+                if let Some(at) = card.colors {
+                    self.in_menu_host(cx, move |this, window, cx| {
+                        this.menu_from_reader(Menu::AvatarColor(at), window, cx)
+                    });
+                }
+            }
             Press::AllMail => self.in_menu_host(cx, move |this, window, cx| {
                 if window.root::<MessageWindow>().flatten().is_some() {
                     crate::show_main_window(cx);
@@ -818,6 +877,23 @@ impl MenuPopup {
         };
         let name = card.person.label().to_string();
         let address = card.person.address.trim().to_string();
+        let face = super::pictures::face_of(card.picture.clone(), card.tone, &card.initials, 40.);
+        let face = if card.colors.is_some() {
+            let at = place(Press::Color);
+            let words = t!("actions-menu-avatar-color");
+            let face = div()
+                .id(("menu-item", at))
+                .flex_none()
+                .rounded_full()
+                .hover(|s| s.opacity(0.85))
+                .tooltip(tip(t.dark, words.clone(), ""))
+                .child(face);
+            self.pressable(face, at, 20., t, cx)
+                .aria_label(words)
+                .into_any_element()
+        } else {
+            face.into_any_element()
+        };
         let head = div()
             .flex()
             .items_center()
@@ -825,12 +901,7 @@ impl MenuPopup {
             .h(dp(HEAD_H))
             .pl(dp(SIDE))
             .pr(dp(SIDE))
-            .child(super::pictures::face_of(
-                card.picture.clone(),
-                card.tone,
-                &card.initials,
-                40.,
-            ))
+            .child(face)
             .child(
                 div()
                     .id("person-who")

@@ -658,3 +658,103 @@ fn its_parts_are_headings_and_what_it_says_in_their_place_is_a_status() {
     let none = A11yTree::of(cx).expect("Status", &t!("reading-person-none"));
     assert_eq!(none.live(), Some("Polite"));
 }
+
+/// Clicks the middle of what `selector` marks.
+fn click_on(cx: &mut VisualTestContext, selector: &'static str) {
+    redraw(cx);
+    let bounds = cx
+        .debug_bounds(selector)
+        .unwrap_or_else(|| panic!("no {selector}"));
+    cx.simulate_click(bounds.center(), gpui::Modifiers::none());
+}
+
+#[test]
+fn the_picture_and_the_line_under_the_name_open_the_card_as_the_name_does() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched(&mut app);
+    // Besides the open one: `plan`, `mine`, `trio`, `old` and `forged`, which she was sent.
+    let count = t!("reading-person-count", n = 5);
+    // Counted while the mail was still coming: told by the next reading.
+    nimbra.update(cx, |n, cx| {
+        *n.person_counts.borrow_mut() = Default::default();
+        cx.notify();
+    });
+    until(&nimbra, cx, "they are counted", |n| {
+        n.person_counts
+            .borrow()
+            .known(ANA)
+            .is_some_and(|known| known == person_line::Count::Exactly(5))
+    });
+    redraw(cx);
+    let name = A11yTree::of(cx).expect("Button", &on_name("Ana Silva"));
+    assert_eq!(name.description(), Some(count.as_ref()));
+    for selector in ["message-face-0", "person-about-0"] {
+        nimbra.update(cx, |n, _| n.menu_dismissed = None);
+        click_on(cx, selector);
+        filled(&nimbra, cx);
+        redraw(cx);
+        assert!(
+            cx.debug_bounds("person-card-open").is_some(),
+            "its arrow up"
+        );
+        let (talks, _) = listed(&nimbra, cx);
+        assert_eq!(talks, ["Subject plan", "Subject mine", "Subject trio"]);
+        cx.simulate_keystrokes("escape");
+        cx.run_until_parked();
+        assert!(cx.debug_bounds("person-card-open").is_none(), "and down");
+    }
+}
+
+#[test]
+fn the_cards_initials_pick_their_colour() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched(&mut app);
+    opened(&nimbra, cx, "Ana Silva");
+    let initials = A11yTree::of(cx).expect("Button", &t!("actions-menu-avatar-color"));
+    press(cx, &initials);
+    let open = nimbra.read_with(cx, |n, cx| {
+        let (view, ..) = n.menu_inline.as_ref().expect("the colours are open");
+        view.read(cx).menu
+    });
+    assert!(open == menus::Menu::AvatarColor(0));
+}
+
+#[test]
+fn the_address_is_beside_the_name_only_when_it_has_to_be_checked() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched(&mut app);
+    until(&nimbra, cx, "they are counted", |n| {
+        n.person_counts.borrow().known(ANA).is_some()
+    });
+    redraw(cx);
+    assert!(cx.debug_bounds("header-address").is_none());
+    nimbra.read_with(cx, |n, _| {
+        let known = Some(person_line::Count::Exactly(5));
+        let mail = n.mails[n.selected].clone();
+        let checks = |mail: &Mail, count| n.address_to_check(mail, 0, &mail.header, count);
+        assert!(!checks(&mail, known) && !checks(&mail, None));
+        assert!(checks(&mail, Some(person_line::Count::Exactly(0))), "new");
+        let mut failed = mail.clone();
+        failed.header.authenticity = mail::Authenticity::Fail;
+        assert!(checks(&failed, known), "failed its checks");
+        let mut named = mail.clone();
+        named.header.from.name = "security@bank.example".into();
+        assert!(checks(&named, known), "named as another address");
+        named.header.from.name = ANA.into();
+        assert!(!checks(&named, known), "its own is the name already");
+        let mut spam = mail.clone();
+        spam.labels.push("SPAM".into());
+        assert!(checks(&spam, known), "in Spam");
+        // The user's own answer is not what has to be checked.
+        let mut own = failed.clone();
+        own.header.own_copy = true;
+        assert!(!checks(&own, known));
+    });
+    // Someone new, held by Gatekeeper.
+    nimbra.update(cx, |n, cx| {
+        n.mailbox = View::Screener;
+        cx.notify();
+    });
+    redraw(cx);
+    assert!(cx.debug_bounds("header-address").is_some());
+}

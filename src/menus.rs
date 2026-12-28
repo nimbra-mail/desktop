@@ -268,8 +268,8 @@ pub(super) enum Menu {
     /// A message's own ⋯ in the reader, by its place there (0 the latest, k + 1 is
     /// `earlier[k]`).
     Message(usize),
-    /// The colours for the initials of a message's sender, from a click on their avatar
-    /// in the reader (`set_avatar_color`), by the message's place as `Message`'s.
+    /// The colours for the initials of a message's sender, from a click on them on
+    /// the sender's card (`set_avatar_color`), by the message's place as `Message`'s.
     AvatarColor(usize),
     /// The card of a message's sender, under their name in the reader (`person_card.rs`), by
     /// the message's place as `Message`'s.
@@ -884,6 +884,7 @@ pub(super) struct MenuPopup {
     pub(super) from: Vec<FromRow>,
     /// False for a menu that only carries a message (no labels yet).
     pub(super) enabled: bool,
+    /// The theme `items` have their colours from (`follow_theme`).
     pub(super) dark: bool,
     pub(super) was_active: bool,
     pub(super) opened: std::time::Instant,
@@ -1447,7 +1448,6 @@ impl UpdatePill {
 pub(super) struct NoticeToast {
     pub(super) owner: gpui::WeakEntity<Nimbra>,
     pub(super) toast: Toast,
-    pub(super) dark: bool,
     /// Over a message window (`Nimbra::window_notice`), not the main one.
     pub(super) over: bool,
     /// The notice it shows, by its text (`toast.text` is broken into lines).
@@ -1470,7 +1470,7 @@ impl Render for NoticeToast {
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
         use crate::a11y::Accessible as _;
-        let t = Theme::of(self.dark);
+        let t = Theme::of(crate::theme::shown_dark());
         let owner = self.owner.clone();
         let hover_owner = self.owner.clone();
         let slot = if self.over {
@@ -1603,7 +1603,6 @@ pub(super) fn undo_width(
 pub(super) struct UndoToast {
     pub(super) owner: gpui::WeakEntity<Nimbra>,
     pub(super) label: SharedString,
-    pub(super) dark: bool,
     /// How long it can still be undone, shown as a bar filling up (`offer_undo_for`).
     pub(super) countdown: Option<Duration>,
     /// Undo still stops it (a message is on its way once its delay is over).
@@ -1630,7 +1629,7 @@ impl Render for UndoToast {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
-        let t = Theme::of(self.dark);
+        let t = Theme::of(crate::theme::shown_dark());
         let owner = self.owner.clone();
         // A click on the pill away from Undo puts it away early (⌘Z still undoes, as once
         // it has gone by itself). Not a message's, whose bar counts down to its sending.
@@ -1872,6 +1871,8 @@ impl MenuPopup {
                 } else {
                     owner.menu_window = None;
                     owner.menu_dismissed = Some((menu, std::time::Instant::now()));
+                    // What opened it shows it closed.
+                    cx.notify();
                     owner.close_sub(cx);
                 }
             })
@@ -1910,10 +1911,25 @@ impl MenuPopup {
             .collect()
     }
 
-    /// Its rows' words and colours, for the user flows to draw it in another look.
+    /// Its rows, for the user flows to say them in another language.
     #[cfg(test)]
-    pub(super) fn rows(&mut self) -> (&mut Vec<(&'static str, SharedString, Hsla)>, &mut bool) {
-        (&mut self.items, &mut self.dark)
+    pub(super) fn rows(&mut self) -> &mut Vec<(&'static str, SharedString, Hsla)> {
+        &mut self.items
+    }
+
+    /// The theme shown now. Switched while the menu is open, its rows' icons take the new
+    /// theme's colours too.
+    fn follow_theme(&mut self) -> Theme {
+        let dark = crate::theme::shown_dark();
+        let now = Theme::of(dark);
+        if self.dark != dark {
+            let was = Theme::of(self.dark);
+            for (_, _, tint) in &mut self.items {
+                *tint = was.same_in(&now, *tint);
+            }
+            self.dark = dark;
+        }
+        now
     }
 
     /// The owner has a submenu open beside this menu (`keys`: one that has the keyboard).
@@ -2549,7 +2565,7 @@ impl Render for MenuPopup {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
-        let t = Theme::of(self.dark);
+        let t = self.follow_theme();
         if !self.from.is_empty() {
             return self
                 .draw_from(&t, cx)
@@ -4161,12 +4177,17 @@ impl Nimbra {
 
     /// Actions is the menu open.
     pub(super) fn queue_open(&self, cx: &App) -> bool {
+        self.is_open(Menu::Queue, cx)
+    }
+
+    /// `menu` is the one open, in a window of its own or drawn in the main one.
+    pub(super) fn is_open(&self, menu: Menu, cx: &App) -> bool {
         let shown = match (&self.menu_window, &self.menu_inline) {
             (Some(handle), _) => handle.read(cx).ok().map(|popup| popup.menu),
             (None, Some((view, ..))) => Some(view.read(cx).menu),
             (None, None) => None,
         };
-        shown == Some(Menu::Queue)
+        shown == Some(menu)
     }
 
     /// The menu drawn in the main window goes, and the keyboard back to where it was.
@@ -4510,14 +4531,15 @@ impl Nimbra {
                 ));
             }
         }
-        if self.opens_person(mail, &header) {
+        // Pushed just above Block, the other item about the sender.
+        let person = self.opens_person(mail, &header).then(|| {
             let name = short(header.from.label(), 32);
-            items.push((
+            (
                 MessageAction::Person,
-                "user",
+                "user-clock",
                 t!("reading-person-menu", name = name),
-            ));
-        }
+            )
+        });
         if self.category_sender(at).is_some() {
             items.push((
                 MessageAction::Category,
@@ -4547,7 +4569,10 @@ impl Nimbra {
                 "funnel",
                 t!("actions-menu-filter-like-this"),
             ));
-            items.push((MessageAction::Block, "user-round-x", label));
+            items.extend(person);
+            items.push((MessageAction::Block, "user-x", label));
+        } else {
+            items.extend(person);
         }
         // Last. With others beside it, this one alone, out of a bin (there the conversation
         // goes, as the toolbar's Delete); a lone message is its conversation.
@@ -5317,7 +5342,6 @@ impl Nimbra {
                 - to_screen(MENU_MARGIN),
         );
         let owner = cx.weak_entity();
-        let dark = self.dark;
         let toast = job
             .and_then(|job| self.jobs.get(job))
             .map(super::queue::Toast::of);
@@ -5373,7 +5397,6 @@ impl Nimbra {
                     UndoToast {
                         owner,
                         label,
-                        dark,
                         countdown,
                         can_undo,
                         sent: None,
@@ -5530,7 +5553,6 @@ impl Nimbra {
                 - to_screen(MENU_MARGIN),
         );
         let owner = cx.weak_entity();
-        let dark = self.dark;
         open_notice(
             cx,
             Some(((width, height), 24. + lift)),
@@ -5548,7 +5570,6 @@ impl Nimbra {
                 cx.new(|_| NoticeToast {
                     owner,
                     toast,
-                    dark,
                     over: false,
                     about,
                     said,
@@ -5638,7 +5659,6 @@ impl Nimbra {
             frame.origin.y + frame.size.height - to_screen(height + 24.) - to_screen(MENU_MARGIN),
         );
         let owner = cx.weak_entity();
-        let dark = self.dark;
         let opened = open_notice(
             cx,
             None,
@@ -5655,7 +5675,6 @@ impl Nimbra {
                 cx.new(|_| NoticeToast {
                     owner,
                     toast,
-                    dark,
                     over: true,
                     about: said.clone(),
                     said,

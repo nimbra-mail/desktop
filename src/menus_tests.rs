@@ -1770,6 +1770,10 @@ fn view_source_sits_with_the_seldom_used_and_hides_when_unavailable() {
             | MessageAction::Block
             | MessageAction::Delete
     )));
+    // History with the sender sits just above Block.
+    let person = actions.iter().position(|a| *a == MessageAction::Person);
+    let block = actions.iter().position(|a| *a == MessageAction::Block);
+    assert_eq!(person.map(|p| p + 1), block);
 
     // Without a key, View source is hidden.
     nimbra.update(cx, |n, _| {

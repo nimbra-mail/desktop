@@ -1051,20 +1051,6 @@ impl Nimbra {
         }
     }
 
-    /// An account's avatar, as its row in the sidebar draws it: its photo, else its
-    /// initials on its tone (`menus::account_face`).
-    pub(super) fn account_avatar(&self, account: &str, size: f32) -> AnyElement {
-        match self.settings.accounts.iter().find(|a| a.id == account) {
-            Some(account) => super::menus::account_face(
-                &crate::data::account_initials(account),
-                &account.email,
-                self.photos.get(&account.id),
-                size,
-            ),
-            None => avatar(Tone::Graphite, &self.me_initials, size).into_any_element(),
-        }
-    }
-
     /// The avatar of whoever a row is from, by the latest message's sender. `drafts`: the
     /// row is listed in Drafts, where everything is the user's own (with what waits in the
     /// outbox or to be sent later).

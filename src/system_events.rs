@@ -1546,6 +1546,8 @@ impl Nimbra {
             &[t!("menu-view").as_ref(), t!("menu-appearance").as_ref()],
             &theme_label(self.settings.theme),
         );
+        // Menus, cards and notices open now, in windows of their own, follow too.
+        cx.refresh_windows();
         cx.notify();
     }
 }

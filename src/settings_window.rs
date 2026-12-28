@@ -10482,7 +10482,6 @@ impl SettingsWindow {
             super::menus::remove_popup(handle, cx);
             return;
         }
-        let dark = self.owner.read(cx).dark;
         let chips = std::mem::take(&mut self.list_chips);
         let (left, bottom, width, field) = anchor;
         // The keys start on the item picked, and the folders it is in are open.
@@ -10586,7 +10585,6 @@ impl SettingsWindow {
                     chips,
                     tree,
                     open,
-                    dark,
                     focus: cx.focus_handle(),
                     focused: false,
                     at,
@@ -13536,7 +13534,6 @@ pub(super) struct AccountPicker {
     tree: Option<Vec<OptionTree>>,
     /// The folders whose folders inside show, by option.
     open: std::collections::HashSet<usize>,
-    dark: bool,
     /// The list's keyboard focus (taken as it opens), and the item ↑ and ↓ moved to.
     focus: FocusHandle,
     focused: bool,
@@ -13648,7 +13645,7 @@ impl Render for AccountPicker {
             self.focused = true;
             window.focus(&self.focus, cx);
         }
-        let t = Theme::of(self.dark);
+        let t = Theme::of(crate::theme::shown_dark());
         let hover = t.hover;
         // The item ↑ and ↓ moved to, once the keyboard is in use.
         let marked = crate::ui::keyboard_focus().then_some(self.at);

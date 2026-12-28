@@ -1154,7 +1154,7 @@ fn card_source(source: &str, voice: usize) -> SharedString {
     format!("{source} · {}", t!("ai-card-voice", count = voice)).into()
 }
 
-/// The reader card's frame (`reading::brief_frame`), sized for the composer.
+/// The composer's writing help frame.
 fn review_frame(t: &Theme, inner: Div) -> Div {
     div()
         .p(dp(1.))

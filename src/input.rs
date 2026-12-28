@@ -123,7 +123,22 @@ pub fn bindings() -> Vec<KeyBinding> {
         KeyBinding::new("shift-tab", BackTab, context),
     ];
     bindings.extend(line_or_word_keys(context));
+    bindings.extend(insert_keys(context));
     crate::shortcuts::unique(bindings)
+}
+
+/// The older keys for the clipboard, which the fields of Windows and Linux take beside
+/// Ctrl+C, V and X: Ctrl+Insert copies, Shift+Insert pastes, Shift+Delete cuts. A Mac's
+/// keyboard has no Insert, and its fields know none of them.
+fn insert_keys(context: Option<&str>) -> Vec<KeyBinding> {
+    if cfg!(target_os = "macos") {
+        return Vec::new();
+    }
+    vec![
+        KeyBinding::new("ctrl-insert", Copy, context),
+        KeyBinding::new("shift-insert", Paste, context),
+        KeyBinding::new("shift-delete", Cut, context),
+    ]
 }
 
 /// The arrows, Backspace and Delete with the system's main modifier: ⌘ goes by line in a
@@ -2418,6 +2433,12 @@ mod tests {
     #[gpui::test]
     fn ctrl_goes_by_word(cx: &mut gpui::TestAppContext) {
         cx.update(bind_keys);
+        // Ctrl+Delete takes the space after the word too on Windows (`next_word`).
+        let (cut, rest) = if cfg!(windows) {
+            ("mira ", "")
+        } else {
+            (" mira ", " ")
+        };
         for several in [false, true] {
             let (input, cx) = cx.add_window_view(|window, cx| {
                 let mut input = TextInput::new(cx, "", gpui::black(), gpui::black());
@@ -2431,8 +2452,8 @@ mod tests {
             for (keys, left) in [
                 ("ctrl-backspace", "tell mira about "),
                 ("ctrl-backspace", "tell mira "),
-                ("ctrl-left ctrl-left ctrl-delete", " mira "),
-                ("end ctrl-shift-left delete", " "),
+                ("ctrl-left ctrl-left ctrl-delete", cut),
+                ("end ctrl-shift-left delete", rest),
             ] {
                 cx.simulate_keystrokes(keys);
                 let text = input.read_with(cx, |input, _| input.content.to_string());
@@ -2459,6 +2480,28 @@ mod tests {
 
     fn content(input: &Entity<TextInput>, cx: &gpui::VisualTestContext) -> String {
         input.read_with(cx, |input, _| input.content.to_string())
+    }
+
+    /// Off a Mac, Ctrl+Insert copies, Shift+Insert pastes and Shift+Delete cuts, as Ctrl+C,
+    /// V and X do.
+    #[cfg(not(target_os = "macos"))]
+    #[gpui::test]
+    fn the_insert_keys_copy_paste_and_cut(cx: &mut gpui::TestAppContext) {
+        let clipboard = |cx: &mut gpui::VisualTestContext| {
+            cx.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()))
+        };
+        let (input, cx) = focused(cx, false);
+        cx.simulate_input("lunch");
+        cx.simulate_keystrokes("secondary-a ctrl-insert");
+        assert_eq!(clipboard(cx).as_deref(), Some("lunch"));
+        assert_eq!(content(&input, cx), "lunch");
+        cx.simulate_keystrokes("end shift-insert");
+        assert_eq!(content(&input, cx), "lunchlunch");
+        cx.simulate_keystrokes("secondary-a shift-delete");
+        assert_eq!(content(&input, cx), "");
+        assert_eq!(clipboard(cx).as_deref(), Some("lunchlunch"));
+        cx.simulate_keystrokes("shift-insert");
+        assert_eq!(content(&input, cx), "lunchlunch");
     }
 
     #[gpui::test]
@@ -2783,6 +2826,12 @@ mod tests {
         assert_eq!(word_end("", 0), 0);
     }
 
+    /// Where a key that goes right by word stops: at the next word's start on Windows
+    /// (`next_word`), at the word's end elsewhere.
+    fn stop(windows: usize, elsewhere: usize) -> usize {
+        if cfg!(windows) { windows } else { elsewhere }
+    }
+
     fn caret(text: &str, selected: Range<usize>, cursor: usize) -> Caret<'_> {
         Caret {
             text,
@@ -2800,11 +2849,14 @@ mod tests {
         assert_eq!(at(7).edit(Motion::WordLeft), Edit::MoveTo(6));
         assert_eq!(at(6).edit(Motion::WordLeft), Edit::MoveTo(0));
         assert_eq!(at(0).edit(Motion::WordLeft), Edit::MoveTo(0));
-        assert_eq!(at(7).edit(Motion::WordRight), Edit::MoveTo(8));
-        assert_eq!(at(8).edit(Motion::WordRight), Edit::MoveTo(15));
+        assert_eq!(at(7).edit(Motion::WordRight), Edit::MoveTo(stop(9, 8)));
+        assert_eq!(at(8).edit(Motion::WordRight), Edit::MoveTo(stop(9, 15)));
         assert_eq!(at(15).edit(Motion::WordRight), Edit::MoveTo(15));
         assert_eq!(at(7).edit(Motion::SelectWordLeft), Edit::SelectTo(6));
-        assert_eq!(at(7).edit(Motion::SelectWordRight), Edit::SelectTo(8));
+        assert_eq!(
+            at(7).edit(Motion::SelectWordRight),
+            Edit::SelectTo(stop(9, 8))
+        );
         assert_eq!(at(7).edit(Motion::SelectToStart), Edit::SelectTo(0));
         assert_eq!(at(7).edit(Motion::SelectToEnd), Edit::SelectTo(15));
     }
@@ -2816,7 +2868,7 @@ mod tests {
         for cursor in [6, 8] {
             let c = caret(text, 6..8, cursor);
             assert_eq!(c.edit(Motion::WordLeft), Edit::MoveTo(0));
-            assert_eq!(c.edit(Motion::WordRight), Edit::MoveTo(15));
+            assert_eq!(c.edit(Motion::WordRight), Edit::MoveTo(stop(9, 15)));
             // Deleting takes the selection, nothing more.
             for motion in [
                 Motion::DeleteWordLeft,
@@ -2827,10 +2879,10 @@ mod tests {
                 assert_eq!(c.edit(motion), Edit::Remove(6..8));
             }
         }
-        // Inside a word, ⌥← and ⌥→ go to its own ends.
+        // Inside a word, ⌥← and ⌥→ go to its own ends (on Windows, right to the next word).
         let c = caret(text, 1..3, 3);
         assert_eq!(c.edit(Motion::WordLeft), Edit::MoveTo(0));
-        assert_eq!(c.edit(Motion::WordRight), Edit::MoveTo(5));
+        assert_eq!(c.edit(Motion::WordRight), Edit::MoveTo(stop(6, 5)));
     }
 
     #[test]
@@ -2839,8 +2891,14 @@ mod tests {
         let at = |cursor| caret(text, cursor..cursor, cursor);
         assert_eq!(at(16).edit(Motion::DeleteWordLeft), Edit::Remove(11..16));
         assert_eq!(at(11).edit(Motion::DeleteWordLeft), Edit::Remove(5..11));
-        assert_eq!(at(0).edit(Motion::DeleteWordRight), Edit::Remove(0..4));
-        assert_eq!(at(4).edit(Motion::DeleteWordRight), Edit::Remove(4..10));
+        assert_eq!(
+            at(0).edit(Motion::DeleteWordRight),
+            Edit::Remove(0..stop(5, 4))
+        );
+        assert_eq!(
+            at(4).edit(Motion::DeleteWordRight),
+            Edit::Remove(4..stop(5, 10))
+        );
         assert_eq!(at(10).edit(Motion::DeleteToStart), Edit::Remove(0..10));
         assert_eq!(at(10).edit(Motion::DeleteToEnd), Edit::Remove(10..16));
         // At the end, nothing to delete forward.
