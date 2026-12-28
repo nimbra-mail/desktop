@@ -21,12 +21,37 @@ pub(super) const DRAFT: &str = "ui://nimbra/draft.html";
 static MAIL_PAGE: LazyLock<String> = LazyLock::new(|| whole(include_str!("mail.html")));
 static DRAFT_PAGE: LazyLock<String> = LazyLock::new(|| whole(include_str!("draft.html")));
 
+fn base64(bytes: &[u8]) -> String {
+    use base64::Engine as _;
+    base64::engine::general_purpose::STANDARD.encode(bytes)
+}
+
 /// Nimbra's icon, in the page itself: a view loads nothing.
 fn logo() -> String {
-    use base64::Engine as _;
-    let icon = include_bytes!("../../assets/app-icon-96.png");
-    let icon = base64::engine::general_purpose::STANDARD.encode(icon);
+    let icon = base64(include_bytes!("../../assets/app-icon-96.png"));
     format!("data:image/png;base64,{icon}")
+}
+
+/// Nimbra's font, the same way: its Latin, Greek and Cyrillic letters, as entries of
+/// `view.js`'s list. (`pyftsubset` made them from the files in assets/fonts.)
+fn fonts() -> String {
+    macro_rules! font {
+        ($family:literal, $weight:literal, $file:literal) => {
+            (
+                $family,
+                $weight,
+                &include_bytes!(concat!("../../assets/fonts/view/", $file, ".woff2"))[..],
+            )
+        };
+    }
+    [
+        font!("Geist", 400, "Geist-Regular"),
+        font!("Geist", 500, "Geist-Medium"),
+        font!("Geist", 600, "Geist-SemiBold"),
+        font!("Geist Mono", 500, "GeistMono-Medium"),
+    ]
+    .map(|(family, weight, file)| format!("['{family}', '{weight}', '{}']", base64(file)))
+    .join(", ")
 }
 
 /// A view's page with what the views share put in.
@@ -34,6 +59,7 @@ fn whole(page: &str) -> String {
     page.replace("/*VIEW.CSS*/", include_str!("view.css"))
         .replace("/*VIEW.JS*/", include_str!("view.js"))
         .replace("/*LOGO*/", &logo())
+        .replace("/*FONTS*/", &fonts())
 }
 
 fn page(uri: &str) -> Option<&'static str> {
@@ -103,7 +129,9 @@ mod tests {
     fn views_take_nothing_from_the_network() {
         for uri in [MAIL, DRAFT] {
             let page = page(uri).unwrap();
-            assert!(!page.contains("/*VIEW."), "{uri} is whole");
+            for part in ["/*VIEW.", "/*FONTS*/", "/*LOGO*/"] {
+                assert!(!page.contains(part), "{uri} is whole");
+            }
             for outside in ["http://", "https://", "src=\"", "@import", "url("] {
                 assert!(!page.contains(outside), "{outside} in {uri}");
             }

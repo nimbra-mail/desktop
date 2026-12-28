@@ -86,6 +86,8 @@ pub enum Event {
     McpSend(Box<crate::mcp::SendAsked>),
     /// The user opens an assistant's draft, shown in the conversation, in Nimbra.
     McpOpenDraft(Box<crate::mcp::OpenAsked>),
+    /// The user opens Nimbra from the conversation, on this account's inbox if there is one.
+    McpOpen(Option<String>),
     /// An assistant asks to make or delete a filter: Nimbra shows it and asks the user.
     #[cfg_attr(test, allow(dead_code))]
     McpFilter(Box<crate::mcp::FilterAsked>),

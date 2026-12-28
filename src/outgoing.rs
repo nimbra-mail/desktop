@@ -3010,6 +3010,22 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// The user opens Nimbra from the emails shown in the conversation: on the inbox of the
+    /// account shown there, or as it was.
+    pub(super) fn open_for_assistant(&mut self, account: Option<String>, cx: &mut Context<Self>) {
+        let known = account.filter(|id| self.settings.on_accounts().any(|a| a.id == *id));
+        // A message being written is left alone.
+        if let Some(id) = known
+            && self.compose.is_none()
+        {
+            self.open_inbox_of(&id, cx);
+        }
+        // Nimbra may be behind the assistant's window, and its own closed.
+        cx.activate(true);
+        cx.defer(crate::show_main_window);
+        cx.notify();
+    }
+
     /// The user opens an assistant's draft from the conversation: in the composer, from its
     /// account, or forward where it is open already.
     pub(super) fn open_draft_for_assistant(

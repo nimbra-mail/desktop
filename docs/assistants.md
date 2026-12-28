@@ -106,6 +106,7 @@ Accounts are named by their email address.
 | `read_draft`       | Drafts | A draft it wrote, as it is now: you may have changed it since. Says when it is scheduled or gone. |
 | `update_draft`     | Drafts | Changes a draft it wrote, and adds or takes off its files.      |
 | `delete_draft`     | Drafts | Deletes a draft it wrote.                                       |
+| `open_nimbra`      | Read   | Brings Nimbra in front when you press **Open Nimbra** in those views; assistants can't use it. |
 | `open_draft`       | Drafts | Opens a draft it wrote in Nimbra's composer, when you ask ([The draft](#the-draft)). |
 | `send_draft`       | Send   | Asks you to send a draft it wrote.                              |
 | `ask_to_send`, `send_answer` | Send | Send in the draft's view: opens Nimbra's question, then says what you answered. Assistants can't use them. |

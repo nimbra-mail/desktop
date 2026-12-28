@@ -402,6 +402,16 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// An account's inbox, in the Space it is in.
+    pub(super) fn open_inbox_of(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.show_space_of(id, cx);
+        if self.account_id != id {
+            self.switch_account(id.to_string(), cx);
+        }
+        // An account comes back on the mailbox it was left on: this is about its inbox.
+        self.select_mailbox_now(View::Inbox, cx);
+    }
+
     /// Shows another of the accounts signed in on this Mac. One connected in the background
     /// (`connect_others`) with its store open is handed over as it is, and comes back as it
     /// was left (`LeftView`), at once; another connects first.

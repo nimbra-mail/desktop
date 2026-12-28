@@ -683,6 +683,7 @@ impl Nimbra {
             }
             Event::McpSend(asked) => self.ask_to_send_for_assistant(*asked, cx),
             Event::McpOpenDraft(asked) => self.open_draft_for_assistant(*asked, cx),
+            Event::McpOpen(account) => self.open_for_assistant(account, cx),
             Event::McpPreview(asked) => {
                 self.preview_file_of(asked.account, asked.name, asked.bytes, cx);
                 // Nimbra may be behind the assistant's window, and the file with it.
@@ -2176,6 +2177,25 @@ mod window_tests {
         let kept = ask(SnoozeChange::Put(vec![row], until + 1));
         assert_eq!(kept, [("t9".to_string(), until + 1)]);
         assert!(ask(SnoozeChange::Forget(vec!["t9".into()])).is_empty());
+    }
+
+    #[test]
+    fn opened_from_the_conversation_nimbra_is_on_the_inbox_shown_there() {
+        let mut app = gpui::TestAppContext::single();
+        let servers = [Fake::new("me@work.example"), Fake::new("me@home.example")];
+        let (_one, ids, nimbra, cx) = crate::app::app_tests::launched_with(&mut app, &servers);
+        let open = |cx: &mut gpui::VisualTestContext, account: Option<&String>| {
+            event(&nimbra, cx, Event::McpOpen(account.cloned()));
+            cx.run_until_parked();
+            nimbra.read_with(cx, |n, _| (n.account_id.clone(), n.mailbox))
+        };
+        assert_eq!(open(cx, Some(&ids[1])), (ids[1].clone(), View::Inbox));
+        // Without one, or with one that is gone, it is left as it was.
+        nimbra.update(cx, |n, cx| n.select_mailbox(View::Sent, cx));
+        cx.run_until_parked();
+        assert_eq!(open(cx, None), (ids[1].clone(), View::Sent));
+        assert_eq!(open(cx, Some(&"gone".into())), (ids[1].clone(), View::Sent));
+        assert_eq!(open(cx, Some(&ids[1])), (ids[1].clone(), View::Inbox));
     }
 
     #[test]

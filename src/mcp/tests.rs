@@ -1448,6 +1448,8 @@ async fn emails_shown_name_their_senders_themselves_and_a_snooze_leaves_the_inbo
     let open = json!({"account": "work@example.com", "thread_id": "t4", "message_id": "t4-1", "attachment_id": "a1"});
     let refused = call(&client, "open_file", open).await;
     assert_eq!(refused.is_error, Some(true));
+    let refused = call(&client, "open_nimbra", json!({})).await;
+    assert_eq!(refused.is_error, Some(true));
     let until = shown["snooze_times"][0]["until"]
         .as_str()
         .unwrap()

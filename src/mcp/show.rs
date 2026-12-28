@@ -233,6 +233,18 @@ pub struct OpenedFileOut {
     pub opened: String,
 }
 
+#[derive(Deserialize, JsonSchema)]
+pub struct OpenNimbraIn {
+    /// The email address of the account whose inbox to open. Left out: Nimbra as it is.
+    #[serde(default)]
+    pub account: Option<String>,
+}
+
+#[derive(Serialize, JsonSchema)]
+pub struct OpenedNimbraOut {
+    pub opened: bool,
+}
+
 #[derive(Serialize, JsonSchema)]
 pub struct SnoozeTime {
     /// later_today, in_three_hours, tomorrow_morning, this_weekend or next_week.
@@ -764,6 +776,34 @@ impl Tools {
         }
         .await;
         self.logged("open_file", &input.account, detail, result)
+    }
+
+    #[tool(
+        description = "Brings Nimbra in front, on an account's inbox if one is given. Only for Nimbra's own views: a click of the user's.",
+        annotations(read_only_hint = true, open_world_hint = false),
+        meta = views::for_views()
+    )]
+    async fn open_nimbra(
+        &self,
+        Parameters(input): Parameters<OpenNimbraIn>,
+        context: RequestContext<RoleServer>,
+    ) -> Result<Json<OpenedNimbraOut>, String> {
+        let email = input.account.clone().unwrap_or_default();
+        let result = async {
+            // The user's click: an app without views has none.
+            if !views::shown_by(&context) {
+                return Err("only the user opens Nimbra".into());
+            }
+            let account = match &input.account {
+                Some(email) => Some(self.account(email, Level::Read).await?.id.clone()),
+                None => None,
+            };
+            within_limit("", "open", 20)?;
+            integration::post(Event::McpOpen(account));
+            Ok(Json(OpenedNimbraOut { opened: true }))
+        }
+        .await;
+        self.logged("open_nimbra", &email, String::new(), result)
     }
 
     #[tool(

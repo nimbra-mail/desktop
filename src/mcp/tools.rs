@@ -154,7 +154,9 @@ fn named_level(tool: &str) -> Option<Level> {
     Some(match tool {
         "list_accounts" | "list_mailboxes" | "list_threads" | "search_threads" | "read_thread"
         | "read_link" | "get_open" | "list_attachments" | "get_attachment" | "search_notes"
-        | "list_filters" | "search_files" | "show_mail" | "open_file" => Level::Read,
+        | "list_filters" | "search_files" | "show_mail" | "open_file" | "open_nimbra" => {
+            Level::Read
+        }
         "change_threads"
         | "change_messages"
         | "label_threads"

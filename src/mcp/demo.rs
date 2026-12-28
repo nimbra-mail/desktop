@@ -498,17 +498,17 @@ fn answer_of(message: &serde_json::Value) -> Option<String> {
     said
 }
 
-/// Opens the draft in the composer of a Nimbra on its sample mail, as the user's own Nimbra
-/// would. One at a time.
+/// Opens a Nimbra on its sample mail, with the draft in its composer if there is one, as the
+/// user's own Nimbra would. One at a time.
 #[cfg(unix)]
-fn open_in_sample(message: &serde_json::Value) {
+fn open_in_sample(message: Option<&serde_json::Value>) {
     static OPEN: std::sync::Mutex<Option<std::process::Child>> = std::sync::Mutex::new(None);
     let path = std::env::temp_dir().join("nimbra-assistant-demo-draft.json");
     let Some(app) = std::env::var_os("NIMBRA_DEMO_APP") else {
         return;
     };
     if std::env::var_os("NIMBRA_ASSISTANT_DEMO_ANSWER").is_some()
-        || std::fs::write(&path, message.to_string()).is_err()
+        || message.is_some_and(|m| std::fs::write(&path, m.to_string()).is_err())
     {
         return;
     }
@@ -517,10 +517,13 @@ fn open_in_sample(message: &serde_json::Value) {
         let _ = before.kill();
         let _ = before.wait();
     }
-    *open = std::process::Command::new(app)
-        .env("NIMBRA_DEMO", "1")
-        .env("NIMBRA_SCREEN", "compose")
-        .env("NIMBRA_DEMO_DRAFT", &path)
+    let mut run = std::process::Command::new(app);
+    run.env("NIMBRA_DEMO", "1");
+    if message.is_some() {
+        run.env("NIMBRA_SCREEN", "compose")
+            .env("NIMBRA_DEMO_DRAFT", &path);
+    }
+    *open = run
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .spawn()
@@ -590,8 +593,12 @@ async fn answer_sends() {
         let asked = match event {
             crate::integration::Event::McpSend(asked) => asked,
             crate::integration::Event::McpOpenDraft(asked) => {
-                open_in_sample(&message(&asked.draft));
+                open_in_sample(Some(&message(&asked.draft)));
                 let _ = asked.answer.send(Ok(()));
+                continue;
+            }
+            crate::integration::Event::McpOpen(_) => {
+                open_in_sample(None);
                 continue;
             }
             crate::integration::Event::McpChoice(asked) => {
@@ -635,7 +642,7 @@ async fn answer_sends() {
                     };
                     let said = said.ok().flatten();
                     if said.as_deref() == Some("edit") {
-                        open_in_sample(&shown);
+                        open_in_sample(Some(&shown));
                     }
                     said.as_deref() == Some("send")
                 }

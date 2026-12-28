@@ -5,48 +5,59 @@
 <title>Nimbra</title>
 <style>
 /*VIEW.CSS*/
-:root { --plain: light-dark(#ecebf0, #2b2a33); --unread: light-dark(#2f7cf6, #4d94ff) }
-.head { padding: 16px 18px 10px }
+.top { border-bottom: 1px solid var(--line) }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 14px 12px 24px }
+.head > div { min-width: 0 }
+.head h2 { font-size: 18px; line-height: 24px }
 .head p { color: var(--text2); overflow-wrap: anywhere }
-.group { padding: 14px 18px 2px; font-size: 13px; color: var(--text3); overflow-wrap: anywhere }
-/* Whose mailbox: a ring in the color the account has in Nimbra. It is the only color of the
-   list, so faces have none; the tabs are its key, and each row says the name too. */
-.ring { width: 11px; height: 11px; border-radius: 50%; border: 2.5px solid var(--box, var(--text3)); flex: none }
-.boxes { display: flex; gap: 20px; padding: 0 18px; border-bottom: 1px solid var(--line); overflow-x: auto; scrollbar-width: none }
-.boxes button { display: flex; align-items: center; gap: 7px; height: 38px; flex: none; max-width: 240px; color: var(--text2); font-weight: 500; font-size: 13px; border-block: 2px solid transparent }
-.boxes button span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.boxes button:hover { color: var(--text) }
-.boxes [aria-pressed=true] { color: var(--text); border-bottom-color: var(--box, var(--text)) }
-.boxes button:focus-visible { border-radius: 6px }
-.face { background: var(--plain); color: var(--text2); --gap: var(--surface) }
-.boxed { box-shadow: 0 0 0 2px var(--gap), 0 0 0 4px var(--box) }
-.row:hover .boxed { --gap: var(--surface) }
-.unread { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--unread); margin-inline-end: 7px; vertical-align: 1px }
-.at { color: var(--text2); font-weight: 500; margin-inline-end: 7px }
-.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; align-items: center; padding: 0 12px 0 18px; overflow: hidden }
+.nimbra { display: inline-flex; align-items: center; gap: 8px; flex: none; height: 34px; padding: 0 12px 0 6px; border-radius: 9px; font-size: 13px; font-weight: 500; white-space: nowrap; box-shadow: inset 0 0 0 1px var(--line2) }
+.nimbra img { width: 24px; height: 24px; border-radius: 6px }
+.nimbra:hover:enabled { background: var(--hover) }
+/* The mailboxes, as the filters over Nimbra's list. */
+.boxes { display: flex; gap: 4px; padding: 0 14px 12px; margin-top: -2px; overflow-x: auto; scrollbar-width: none }
+.boxes button { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 11px; border-radius: 9px; flex: none; max-width: 240px; color: var(--text2); font-weight: 500 }
+.boxes button span:not(.ring) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.boxes button:hover { background: var(--hover) }
+.boxes [aria-pressed=true] { background: color-mix(in srgb, var(--violet) 14%, transparent); color: var(--text) }
+.boxes i { font: 500 12px/1 var(--mono); color: var(--text3) }
+/* Whose mailbox: a ring in the color the account has in Nimbra. The tabs are its key, and
+   each row says the name too. */
+.ring { width: 12px; height: 12px; border-radius: 50%; border: 2.5px solid var(--box, var(--text3)); flex: none }
+.boxed { outline: 2px solid var(--box, var(--line2)); outline-offset: 2px }
+.group { font: 500 11.5px/16px var(--mono); letter-spacing: .02em; text-transform: uppercase; color: var(--text3); padding: 18px 24px 6px 40px; overflow-wrap: anywhere }
+.row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 14px; margin: 0 14px; padding: 0 10px 0 26px; border-radius: 11px; position: relative }
 .row:hover { background: var(--hover) }
-.open { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 0 14px; padding: 11px 0; border-radius: 8px }
-.open .face { width: 32px; height: 32px; margin-top: 2px }
-.file { width: 32px; height: 32px; margin-top: 2px; border-radius: 8px; background: var(--hover); color: var(--text2); display: grid; place-items: center; font-size: 10px; font-weight: 600 }
-.what b { display: block; font-weight: 600; overflow-wrap: anywhere }
-.what .read { font-weight: 500 }
-.what > span { display: block; color: var(--text2); text-wrap: pretty; overflow-wrap: anywhere }
+.top + .row, .foot:first-child { margin-top: 10px }
+.unread { position: absolute; left: 9px; top: 23px; width: 7px; height: 7px; border-radius: 50%; background: var(--violet) }
+.open { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 0 14px; padding: 10px 0 11px; border-radius: 8px; align-content: start }
+.open .face, .file { width: 32px; height: 32px; margin-top: 1px }
+.file { border-radius: 8px; background: var(--hover); color: var(--text2); display: grid; place-items: center; font-size: 10px; font-weight: 600 }
+.file.boxed { border-radius: 8px }
+.who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px }
+.who b { font-weight: 600; min-width: 0; overflow-wrap: anywhere }
+.who .read { font-weight: 500 }
+.who em { font-style: normal; font-size: 12.5px; color: var(--text3) }
+.what > span:not(.who) { display: block; color: var(--text2); text-wrap: pretty; overflow-wrap: anywhere }
 .what small { display: block; font-size: 12px; line-height: 18px; color: var(--text3); overflow-wrap: anywhere }
-.value { align-self: center; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap }
+.side { display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 4px; padding: 10px 0 11px }
+time { font: 500 12px/20px var(--mono); color: var(--text3); white-space: nowrap }
+.value { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; margin-inline-end: 8px }
 .acts { display: flex; align-items: center; gap: 2px }
-.times { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 12px 12px 64px }
-.mail { padding: 2px 24px 14px 64px; color: var(--text2) }
+.times { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 24px 12px 86px }
+.mail { padding: 2px 24px 14px 86px; color: var(--text2) }
 .mail small { display: block; font-size: 12px; color: var(--text3); margin-top: 8px }
 .mail p { white-space: pre-line; max-width: 68ch; overflow-wrap: anywhere }
-.rest { display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 18px; border-top: 1px solid var(--line); margin-top: 8px; color: var(--text2) }
+.rest { display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 24px; border-top: 1px solid var(--line); margin-top: 10px; color: var(--text2) }
 .others { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 36px; border-radius: 6px }
-.others span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.others span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .others b { font-weight: 500; color: var(--text) }
 .others svg { transition: transform .16s }
 .others[aria-expanded=true] svg { transform: rotate(180deg) }
 .others:hover { color: var(--text) }
 .left { padding: 0 11px; font-size: 13px; color: var(--text3) }
-.foot { height: 8px }
+.foot { height: 10px }
+.said { padding: 8px 14px 8px 24px }
+.note { padding-inline: 24px }
 .leave { animation: leave .26s ease-in forwards }
 @keyframes leave { 60% { opacity: 0; transform: translateX(28px) } to { opacity: 0; transform: translateX(28px); height: 0 } }
 .done { display: grid; justify-items: center; text-align: center; padding: 40px 24px 34px; gap: 4px }
@@ -55,15 +66,16 @@
 .eclipse::after { content: ""; position: absolute; inset: 4px; border-radius: 50%; background: light-dark(#17161c, #050508) }
 @keyframes rise { from { transform: scale(.33); opacity: 0 } }
 .done p { color: var(--text2) }
-@container view (max-width: 480px) {
-  .row { grid-template-columns: minmax(0, 1fr); padding-inline-end: 18px }
-  .open { padding-bottom: 4px }
-  .acts { padding: 0 0 10px 46px }
-  .acts .act:not(.word):first-child { margin-inline-start: -8px }
-  .boxes { gap: 16px }
-  .mail { padding-inline: 18px }
+@container view (max-width: 520px) {
+  .row { grid-template-columns: minmax(0, 1fr) }
+  .open { padding-bottom: 0 }
+  .side { align-items: flex-start; padding: 6px 0 11px 46px }
+  .side time { display: none }
+  .side:not(:has(.act, .value, .left)) { padding-top: 0 }
+  .head h2 { font-size: 16px; line-height: 21px }
+  .mail, .times { padding-inline: 24px }
   .others { flex-basis: 100% }
-  .rest { flex-wrap: wrap; justify-content: flex-end }
+  .rest { flex-wrap: wrap; gap: 0 12px }
 }
 </style>
 <main id="view" aria-live="polite"></main>
@@ -75,7 +87,7 @@ const WORDS = {
     loading: 'Looking through your mail…', reply: 'Reply', later: 'Later', archive: 'Archive', undo: 'Undo', all: 'Archive all', open: 'Open', openFile: f => `Open ${f}`,
     rest: n => n === 1 ? '1 other: ' : `${n} others: `, every: 'All', boxes: 'Mailbox', isNew: 'Unread',
     fresh: 'New senders', accept: 'Accept', block: 'Block', accepted: s => `${s} can reach your inbox`, blocked: s => `Blocked: ${s}`, more: n => n === 1 ? 'and 1 more email' : `and ${n} more emails`,
-    leave: 'Unsubscribe', left: 'Unsubscribed', leftList: s => `Unsubscribed from ${s}`, asking: 'Answer in Nimbra’s window.', refused: 'Nothing was changed.', empty: 'Nothing left in this mailbox.',
+    nimbra: 'Open Nimbra', leave: 'Unsubscribe', left: 'Unsubscribed', leftList: s => `Unsubscribed from ${s}`, asking: 'Answer in Nimbra’s window.', refused: 'Nothing was changed.', empty: 'Nothing left in this mailbox.',
     done: 'All done', nothing: 'Nothing is left here.', returns: n => n === 1 ? '1 email comes back later.' : `${n} emails come back later.`,
     archived: s => `Archived: ${s}`, snoozed: (s, t) => `${s} comes back ${t}`, archivedAll: n => `${n} emails archived`, opened: f => `${f} is open on your computer.`,
     ask: a => `Reply to ${a}, from the Nimbra list`, reading: 'Opening…', failed: w => `It didn’t work: ${w}`, cut: 'The end of this email is in Nimbra.',
@@ -85,7 +97,7 @@ const WORDS = {
     loading: 'Recherche dans les mails…', reply: 'Répondre', later: 'Plus tard', archive: 'Archiver', undo: 'Annuler', all: 'Tout archiver', open: 'Ouvrir', openFile: f => `Ouvrir ${f}`,
     rest: n => n === 1 ? '1 autre : ' : `${n} autres : `, every: 'Tout', boxes: 'Boîte', isNew: 'Non lu',
     fresh: 'Nouveaux expéditeurs', accept: 'Accepter', block: 'Bloquer', accepted: s => `${s} peut t’écrire`, blocked: s => `Bloqué : ${s}`, more: n => n === 1 ? 'et 1 autre mail' : `et ${n} autres mails`,
-    leave: 'Se désabonner', left: 'Désabonné', leftList: s => `Désabonné : ${s}`, asking: 'La réponse se donne dans la fenêtre de Nimbra.', refused: 'Rien n’a été changé.', empty: 'Il ne reste rien dans cette boîte.',
+    nimbra: 'Ouvrir Nimbra', leave: 'Se désabonner', left: 'Désabonné', leftList: s => `Désabonné : ${s}`, asking: 'La réponse se donne dans la fenêtre de Nimbra.', refused: 'Rien n’a été changé.', empty: 'Il ne reste rien dans cette boîte.',
     done: 'Tout est traité', nothing: 'Il ne reste rien ici.', returns: n => n === 1 ? '1 mail reviendra plus tard.' : `${n} mails reviendront plus tard.`,
     archived: s => `Archivé : ${s}`, snoozed: (s, t) => `${s} reviendra ${t}`, archivedAll: n => `${n} mails archivés`, opened: f => `${f} est ouvert sur l’ordinateur.`,
     ask: a => `Réponds à ${a}, dans la liste Nimbra`, reading: 'Ouverture…', failed: w => `Ça n’a pas marché : ${w}`, cut: 'La fin de ce mail est dans Nimbra.',
@@ -94,6 +106,7 @@ const WORDS = {
 };
 const ICONS = {
   later: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
   archive: '<rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>',
 };
@@ -135,7 +148,7 @@ function received(result) {
   refresh();
 }
 // The title first, while the assistant still writes the rest.
-writing = args => { if (!shown && args?.title) { speaks(args.language); show(node('div', 'head', node('h2', '', args.title), node('p', '', W.loading))); } };
+writing = args => { if (!shown && args?.title) { speaks(args.language); show(node('div', 'head', node('div', '', node('h2', '', args.title), node('p', '', W.loading)))); } };
 // The conversation may be opened again much later, with the emails as they were: asked anew,
 // Nimbra says what has left the inbox since.
 async function refresh() {
@@ -151,7 +164,8 @@ function moment(date) { return new Date(date).toLocaleString(locale, { weekday: 
 const times = item => node('div', 'times', ...mail.snooze_times.map(t => button(W[t.name], () => snooze(item, t), { edge: true })));
 function mark(item) {
   const made = item.file ? kind(item) : face(item.from, item.from_address);
-  made.style.background = '';
+  // Someone new has no color yet.
+  if (item.more !== undefined) made.style.background = `linear-gradient(135deg, ${TONES.at(-1)})`;
   if (mixed()) paint(made, item.account).classList.add('boxed');
   return made;
 }
@@ -162,12 +176,20 @@ function kind(item) {
 }
 function dot() { const made = node('span', 'unread'); made.role = 'img'; made.ariaLabel = W.isNew; made.title = W.isNew; return made; }
 function what(item, name, note, under) {
-  return node('span', 'what', node('b', item.unread === false ? 'read' : '', item.unread && dot(), name), note && node('span', '', note),
-    node('small', '', mixed() && node('span', 'at', boxName(item.account)), under));
+  return node('span', 'what', node('span', 'who', node('b', item.unread === false ? 'read' : '', name), mixed() && node('em', '', boxName(item.account))),
+    note && node('span', '', note), under && node('small', '', under));
+}
+// On the right, as in Nimbra's list: when, and under it the figure and what to do.
+function side(item, ...acts) {
+  const day = date => new Date(date).toLocaleDateString('en', { timeZone: zone });
+  const last = day(item.date) === day(Date.now() - 864e5) && new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(-1, 'day');
+  const at = node('time', '', last ? last[0].toLocaleUpperCase(locale) + last.slice(1) : when(item.date));
+  at.dateTime = item.date;
+  return node('div', 'side', at, node('div', 'acts', item.value && node('span', 'value', item.value), ...acts));
 }
 function row(item) {
-  const under = [item.title && item.from, when(item.date), item.file?.name].filter(Boolean).join(', ');
-  const open = node('button', 'open', mark(item), what(item, item.title || item.from, item.note, under), item.value && node('span', 'value', item.value));
+  const under = [item.title && item.from, item.file?.name].filter(Boolean).join(', ');
+  const open = node('button', 'open', mark(item), what(item, item.title || item.from, item.note, under));
   open.onclick = () => read(item);
   open.ariaExpanded = String(reading?.item === item);
   // The sender's address, for who looks closer.
@@ -175,7 +197,7 @@ function row(item) {
   const file = item.file && button(W.open, () => openFile(item), { edge: true });
   if (file) file.ariaLabel = W.openFile(item.file.name);
   const triage = item.can_triage && item.in_inbox;
-  const made = node('div', 'row', open, node('div', 'acts',
+  const made = node('div', 'row', item.unread && dot(), open, side(item,
     item.needs_reply && button(W.reply, () => reply(item), { edge: true }), file,
     item.needs_reply && triage && button(W.later, () => choose(item), { sign: 'later', word: false }),
     triage && button(W.archive, () => archive(item), { sign: 'archive', word: false })));
@@ -185,11 +207,11 @@ function row(item) {
 // Someone who writes for the first time, or an email of the last line: its subject, and
 // what the user may do about it.
 function short(item, ...acts) {
-  const open = node('button', 'open', mark(item), what(item, item.from, item.subject, [item.more !== undefined && item.from !== item.from_address && item.from_address, when(item.date), item.more && W.more(item.more)].filter(Boolean).join(', ')));
+  const open = node('button', 'open', mark(item), what(item, item.from, item.subject, [item.more !== undefined && item.from !== item.from_address && item.from_address, item.more && W.more(item.more)].filter(Boolean).join(', ')));
   open.onclick = () => read(item);
   open.ariaExpanded = String(reading?.item === item);
   open.title = item.from_address;
-  const made = node('div', 'row', open, node('div', 'acts', ...acts));
+  const made = node('div', 'row', item.unread && dot(), open, side(item, ...acts));
   made.dataset.key = whole(item);
   return [made, reading?.item === item && text()].filter(Boolean);
 }
@@ -197,6 +219,23 @@ const newcomer = item => short(item, item.can_triage && button(W.accept, () => a
 const other = item => short(item,
   left.has(key(item)) ? node('span', 'left', W.left) : lists?.has(key(item)) && button(W.leave, () => leave(item), { edge: true }),
   button(W.archive, () => archive(item), { sign: 'archive', word: false }));
+// How many a mailbox has, but for those of the last line.
+const waits = account => items().filter(i => i.account === account && stays(i)).length + (mail.new_senders || []).filter(i => i.account === account && !away.has(key(i))).length;
+function nimbra() {
+  if (!host.serverTools) return null;
+  const img = document.createElement('img');
+  img.src = '/*LOGO*/';
+  img.alt = '';
+  const made = node('button', 'nimbra', img, W.nimbra);
+  // No redraw: the click takes the user to Nimbra.
+  made.onclick = async () => {
+    if (busy) return;
+    made.disabled = true;
+    try { await call('open_nimbra', box ? { account: box } : {}); } catch (error) { said = { text: W.failed(error.message) }; draw(); }
+    made.disabled = false;
+  };
+  return made;
+}
 function boxes() {
   if (mail.mailboxes.length < 2) return null;
   const tab = (account, ...inside) => {
@@ -207,7 +246,7 @@ function boxes() {
     if (account) { paint(made, account); made.title = account; }
     return made;
   };
-  const made = node('div', 'boxes', tab(null, W.every), ...mail.mailboxes.map(m => tab(m.account, node('span', 'ring'), node('span', '', boxName(m.account)))));
+  const made = node('div', 'boxes', tab(null, icon('inbox'), W.every), ...mail.mailboxes.map(m => tab(m.account, node('span', 'ring'), node('span', '', boxName(m.account)), waits(m.account) && node('i', '', String(waits(m.account))))));
   made.role = 'group';
   made.ariaLabel = W.boxes;
   return made;
@@ -240,7 +279,7 @@ function draw() {
   const done = none && had && !box;
   show(
     done ? node('div', 'done', node('div', 'eclipse'), node('h2', '', W.done), node('p', '', later ? W.returns(later) : W.nothing))
-      : [node('div', 'head', node('h2', '', mail.title), mail.summary && node('p', '', mail.summary)), boxes()].filter(Boolean),
+      : node('div', 'top', node('div', 'head', node('div', '', node('h2', '', mail.title), mail.summary && node('p', '', mail.summary)), nimbra()), boxes()),
     groups.flatMap(([name, list]) => [name && node('p', 'group', name), ...list.flatMap(row)].filter(Boolean)),
     people.length ? [node('p', 'group', W.fresh), ...people.flatMap(newcomer)] : [],
     none && box ? node('p', 'note', W.empty) : [],

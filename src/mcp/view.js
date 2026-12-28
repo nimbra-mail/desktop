@@ -53,6 +53,14 @@ addEventListener('message', event => {
   else if (message.id !== undefined) post(message.method === 'ui/resource-teardown' || message.method === 'ping' ? { id: message.id, result: {} } : { id: message.id, error: { code: -32601, message: 'Method not found' } });
 });
 
+// Nimbra's font, carried by the page (`views::fonts`): read from memory, as a view may load
+// nothing, not even from itself.
+for (const [family, weight, data] of [/*FONTS*/]) {
+  const font = new FontFace(family, Uint8Array.from(atob(data), c => c.charCodeAt(0)), { weight });
+  document.fonts.add(font);
+  font.load().catch(() => {});
+}
+
 // Text only: everything here was written by a sender or an assistant.
 function node(tag, name, ...inside) {
   const made = document.createElement(tag);
@@ -72,13 +80,13 @@ function button(label, run, { sign, word = true, edge } = {}) {
   made.onclick = run;
   return made;
 }
-const COLORS = [['#7a69f0', '#4c39cf'], ['#1c9d70', '#0b6a4a'], ['#c8701f', '#97430f'], ['#3b86d6', '#17539c'], ['#cf4c86', '#96204f'], ['#6d6c78', '#2a2a33']];
+// The initials and color someone has in Nimbra's list (`data::initials`, `data::tone_for`).
+const TONES = [['#9b8cff', '#5b47e0'], ['#ff9cc8', '#e0457f'], ['#ffd08a', '#f07d2e'], ['#8bf0c7', '#16a979'], ['#9dd8ff', '#2f7fe0'], ['#6d6c78', '#2a2a33']];
 function face(name, address) {
-  const words = name.replace(/[^\p{L}\p{N}\s]/gu, '').trim().split(/\s+/).filter(Boolean);
-  const letters = words.length > 1 ? [...words[0]][0] + [...words.at(-1)][0] : [...(words[0] || address || '?')][0];
-  const sum = [...(address || name)].reduce((s, c) => (s * 31 + c.codePointAt(0)) >>> 0, 7);
-  const made = node('span', 'face', letters.toLocaleUpperCase(locale));
-  made.style.background = `linear-gradient(135deg, ${COLORS[sum % COLORS.length]})`;
+  const letters = name.split(/\s+/).map(w => w.match(/[\p{L}\p{N}]/u)?.[0]).filter(Boolean).slice(0, 2).join('') || [...(address || '?')][0];
+  const sum = new TextEncoder().encode(name).reduce((s, b) => (Math.imul(s, 31) + b) >>> 0, 0);
+  const made = node('span', 'face', letters.toUpperCase());
+  made.style.background = `linear-gradient(135deg, ${TONES[sum % TONES.length]})`;
   made.ariaHidden = 'true';
   return made;
 }
