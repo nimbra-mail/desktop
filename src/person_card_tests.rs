@@ -723,8 +723,33 @@ fn the_cards_initials_pick_their_colour() {
 fn the_address_is_beside_the_name_only_when_it_has_to_be_checked() {
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = launched(&mut app);
+    until(&nimbra, cx, "they are counted", |n| {
+        n.person_counts.borrow().known(ANA).is_some()
+    });
     redraw(cx);
     assert!(cx.debug_bounds("header-address").is_none());
+    nimbra.read_with(cx, |n, _| {
+        let known = Some(person_line::Count::Exactly(5));
+        let mail = n.mails[n.selected].clone();
+        let checks = |mail: &Mail, count| n.address_to_check(mail, 0, &mail.header, count);
+        assert!(!checks(&mail, known) && !checks(&mail, None));
+        assert!(checks(&mail, Some(person_line::Count::Exactly(0))), "new");
+        let mut failed = mail.clone();
+        failed.header.authenticity = mail::Authenticity::Fail;
+        assert!(checks(&failed, known), "failed its checks");
+        let mut named = mail.clone();
+        named.header.from.name = "security@bank.example".into();
+        assert!(checks(&named, known), "named as another address");
+        named.header.from.name = ANA.into();
+        assert!(!checks(&named, known), "its own is the name already");
+        let mut spam = mail.clone();
+        spam.labels.push("SPAM".into());
+        assert!(checks(&spam, known), "in Spam");
+        // The user's own answer is not what has to be checked.
+        let mut own = failed.clone();
+        own.header.own_copy = true;
+        assert!(!checks(&own, known));
+    });
     // Someone new, held by Gatekeeper.
     nimbra.update(cx, |n, cx| {
         n.mailbox = View::Screener;

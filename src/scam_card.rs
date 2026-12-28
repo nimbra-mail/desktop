@@ -89,7 +89,7 @@ struct Found {
 }
 
 /// The reason a sign gives, in the reader's words.
-fn reason(sign: &Sign) -> SharedString {
+pub(super) fn reason(sign: &Sign) -> SharedString {
     match sign {
         Sign::LookAlike { domain, like } => t!("scam-look-alike", domain = domain, like = like),
         Sign::NameInDomain { domain, like } => {
@@ -145,6 +145,14 @@ fn reason(sign: &Sign) -> SharedString {
         Sign::MailboxNotice => t!("scam-mailbox-notice"),
         Sign::GreetsByAddress => t!("scam-greets-by-address"),
         Sign::OnlyPicture => t!("scam-only-picture"),
+    }
+}
+
+/// A strong warning's heading: about the company it names, when it names one.
+pub(super) fn title(verdict: &Verdict) -> SharedString {
+    match company(verdict) {
+        Some(site) => t!("scam-title-company", company = site),
+        None => t!("scam-title"),
     }
 }
 
@@ -313,6 +321,15 @@ impl Nimbra {
                     .map(|e| (&e.header, &e.blocks[..], e.html.as_deref())),
             )
             .find(|(header, ..)| !self.scam_own(account, header))
+    }
+
+    /// The place in a conversation (0 the latest, k + 1 is `earlier[k]`) of the message a
+    /// warning is about: the one `scam_message` reads.
+    pub(super) fn scam_place(&self, m: &Mail) -> Option<usize> {
+        let account = self.account_of(m);
+        std::iter::once(&m.header)
+            .chain(m.earlier.iter().map(|e| &e.header))
+            .position(|header| !self.scam_own(account, header))
     }
 
     /// What the checks find in a conversation (`scam_message`), worked out once for it. For
@@ -513,10 +530,7 @@ impl Nimbra {
                 ),
             );
         }
-        let title = match company(&verdict) {
-            Some(site) => t!("scam-title-company", company = site),
-            None => t!("scam-title"),
-        };
+        let title = title(&verdict);
         let account = self.account_of(m).to_string();
         let sender = self
             .scam_message(&account, m)

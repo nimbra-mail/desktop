@@ -1453,6 +1453,8 @@ pub struct Nimbra {
     parked_due: std::collections::HashMap<u64, u64>,
     /// The last timer's number, counting up.
     parked_timer: u64,
+    /// Draft saves still running for messages sent without waiting for them, by serial.
+    late_saves: std::collections::HashMap<u64, outgoing::LateSave>,
     composer_serial: u64,
     /// Messages to send later, from this Mac.
     scheduled: Vec<Scheduled>,
@@ -2126,6 +2128,10 @@ pub struct Nimbra {
     menu_anchors: menus::Anchors,
     /// What the scam checks found in the conversations read (`scam_card`).
     scam: std::cell::RefCell<scam_card::Cache>,
+    /// The kept messages of the conversations New senders shows, for the scam checks
+    /// (`new_senders`), with when and how many times they were asked for: None while read,
+    /// or when none are kept.
+    sender_mail: std::cell::RefCell<new_senders::Held>,
     /// "Show original": the message's own HTML in a web view instead of the native reader.
     original: bool,
     /// The conversation `original` was turned on for, to show a search's words only its
@@ -2911,6 +2917,7 @@ impl Nimbra {
             chip_sizes: Default::default(),
             parked: Vec::new(),
             parked_due: Default::default(),
+            late_saves: Default::default(),
             parked_timer: 0,
             composer_serial: 0,
             scheduled: Vec::new(),
@@ -3048,6 +3055,7 @@ impl Nimbra {
             from_anchor: Default::default(),
             menu_anchors: Default::default(),
             scam: Default::default(),
+            sender_mail: Default::default(),
             original: false,
             original_for_found: None,
             original_images: true,

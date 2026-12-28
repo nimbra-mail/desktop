@@ -1,5 +1,5 @@
 //! Writing help in the reader: a summary of the open conversation, or its newest message in
-//! the app's language, on a card under the subject where the Brief sits (`reading.rs`), in
+//! the app's language, on a card over the latest message's text (`reading.rs`), in
 //! the main window or in a message window of its own (`message_window.rs`), whichever asked.
 //! The request runs on the AI's own thread (`crate::ai`); its text comes back here as it
 //! streams. A card is the thread's while its newest message stays the same: another

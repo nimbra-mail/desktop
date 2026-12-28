@@ -5663,7 +5663,10 @@ enum Opened {
 
 /// A listed row with its messages, from the mail kept on this Mac (`db`): only when they are
 /// there and still the ones it lists (`data::merge`). Blocking (disk).
-fn read_kept(db: Option<&nimbra_core::mailstore::MailStore>, listed: &Row) -> Option<Box<Row>> {
+pub(super) fn read_kept(
+    db: Option<&nimbra_core::mailstore::MailStore>,
+    listed: &Row,
+) -> Option<Box<Row>> {
     let mut kept = db?.thread_listed(listed).ok()??;
     kept.account = listed.account.clone();
     listing::merge(&[kept], vec![listed.clone()])

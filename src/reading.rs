@@ -4364,9 +4364,12 @@ impl Nimbra {
         let brief_time = mail.brief_time(index);
         // The address beside the name when who it is has to be checked: on mail warned about,
         // and from someone new. Else it is in their card, and whom it went to is there.
-        let warned = (index == 0).then(|| self.scam_verdict(mail)).flatten();
-        let shows_address =
-            !header.from.address.is_empty() && (warned.is_some() || self.in_screener());
+        let warned = (self.scam_place(mail) == Some(index))
+            .then(|| self.scam_verdict(mail))
+            .flatten();
+        let opens = self.opens_person(mail, header);
+        let count = opens.then(|| self.person_count(mail, header, cx)).flatten();
+        let shows_address = self.address_to_check(mail, index, header, count);
         let arrow_w = if has_details { 4. + 12. } else { 0. };
         let beside_w = if shows_address {
             text_width(&header.from.address, 12., crate::theme::SANS, cx)
@@ -4518,8 +4521,6 @@ impl Nimbra {
         let to_under = to_beside
             .is_none()
             .then(|| recipients(recipients_w, true, cx));
-        let opens = self.opens_person(mail, header);
-        let count = opens.then(|| self.person_count(mail, header, cx)).flatten();
         let count_said = count.map(super::person_line::Count::said);
         let line = self.person_line(t, mail, index, header, count, cx);
         let summary = (summarizes && !fit.folded).then(|| self.summary_button(t, mail, place, cx));
@@ -4624,6 +4625,18 @@ impl Nimbra {
                                         // Not a click on the header row (which folds it).
                                         cx.stop_propagation();
                                         this.person_from_reader(index, window, cx)
+                                    }))
+                            })
+                            // The user's own have no card: a click picks their colour.
+                            .when(!opens && self.avatar_address_at(index).is_some(), |d| {
+                                let words = t!("actions-menu-avatar-color");
+                                d.cursor_pointer()
+                                    .role(gpui::Role::Button)
+                                    .aria_label(words.clone())
+                                    .tooltip(tip(t.dark, words, ""))
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        cx.stop_propagation();
+                                        this.menu_from_reader(Menu::AvatarColor(index), window, cx)
                                     }))
                             })
                     })
@@ -5700,7 +5713,7 @@ impl Nimbra {
 
     /// What the conversation carries, under its subject: its labels, each with its remove
     /// button, when it comes back if it is snoozed, and the other accounts holding a copy.
-    /// The width of the first with it, for a lone label, which sits beside the subject.
+    /// With them, for a lone label, its width: it sits beside the subject.
     fn thread_tags(
         &self,
         t: &Theme,
@@ -5841,7 +5854,8 @@ impl Nimbra {
         Some((tags.into_any_element(), width))
     }
 
-    /// The thread's Trash or Spam notice, under the subject; nothing when it has none, so the column's gap is not taken twice under the subject.
+    /// The thread's Trash or Spam notice, under the subject; nothing when it has none, so the
+    /// column's gap is not taken twice.
     pub(super) fn thread_banners(
         &self,
         t: &Theme,
@@ -7926,8 +7940,8 @@ struct HeaderFit {
 /// read: what is beside the name (whom it went to, or an address to check), then the time
 /// gets shorter, the answers fold into the ⋯, the time goes to the end of the line under the
 /// name, the paperclip goes (its files show with the message) and a draft's chip keeps its
-/// icon alone. Only then is the name cut. An address to check has the time shorter first. All of it before the row was ever drawn (`row` is
-/// none).
+/// icon alone. Only then is the name cut. An address to check has the time shorter first.
+/// All of it before the row was ever drawn (`row` is none).
 fn header_fit(row: Option<f32>, parts: &HeaderParts) -> HeaderFit {
     let Some(row) = row else {
         return HeaderFit {
@@ -7984,12 +7998,12 @@ fn header_fit(row: Option<f32>, parts: &HeaderParts) -> HeaderFit {
         }
     };
     let enough = parts.name.min(NAME_ENOUGH);
-    let first = after(0, false);
+    let brief = after(0, true);
     if parts.checked
-        && first.name >= enough
-        && first.address.is_none_or(|room| room < parts.address)
+        && brief.name >= enough
+        && (after(0, false).address).is_none_or(|room| room < parts.address)
     {
-        return after(0, true);
+        return brief;
     }
     (0..5)
         .map(|steps| after(steps, false))
@@ -9294,6 +9308,20 @@ mod tests {
             - 1.;
         assert_eq!(whole(false, tight), (false, false));
         assert_eq!(whole(true, tight), (true, true));
+        // Also where the whole date would cut the name.
+        for row in 250..1000 {
+            let brief = HeaderParts {
+                checked: true,
+                time: (parts.time.1, parts.time.1),
+                ..parts
+            };
+            let checked = HeaderParts {
+                checked: true,
+                ..parts
+            };
+            let shows = |parts: &HeaderParts| header_fit(Some(row as f32), parts).address.is_some();
+            assert!(shows(&checked) || !shows(&brief), "at {row}");
+        }
         // How many of the steps each width takes.
         let taken = |row: f32| {
             let fit = header_fit(Some(row), &parts);

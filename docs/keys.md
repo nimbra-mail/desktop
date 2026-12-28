@@ -61,7 +61,7 @@ On a keyboard without `⌘`, most `⌘` keys also work with `⌃` (`⌃Z`, `⌃F
 
 ### Quick actions
 
-A [quick action](guide.md#quick-actions) runs several steps with one key of your own, or with two in a row such as `Q` then `G`. None is set out of the box: type one on the action's page in **Settings › Shortcuts**. It works in the mail view and never while you type. A key that something else has is named there, and moves only when you save; when a shortcut gets the key back (another app's keys, **Reset all shortcuts**, a backup), the shortcut wins and the quick action has no key. Those with a key have a tab of their own on the `?` sheet.
+A [quick action](guide.md#quick-actions) runs several steps with one key of your own, or with two in a row such as `Q` then `G`. None is set out of the box: type one on the action's page in **Settings › Shortcuts**. It works in the mail view and in a message's own window, and never while you type. A key that something else has is named there, and moves only when you save; when a shortcut gets the key back (another app's keys, **Reset all shortcuts**, a backup), the shortcut wins and the quick action has no key. Those with a key have a tab of their own on the `?` sheet.
 
 ## Write
 

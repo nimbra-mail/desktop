@@ -3982,6 +3982,46 @@ fn a_reply_on_its_way_does_not_make_its_row_say_draft() {
 }
 
 #[test]
+fn a_reply_on_its_way_shows_its_signatures_picture() {
+    let fake = Fake::new("me@example.com");
+    fake.add_message("t1", "m1", &["INBOX"], 1_000);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake);
+    let logo = image::RgbaImage::from_pixel(120, 60, image::Rgba([120, 80, 230, 255]));
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgba8(logo)
+        .write_to(&mut png, image::ImageFormat::Png)
+        .unwrap();
+    let kept = nimbra_core::signature_pictures::add(png.get_ref()).unwrap();
+    let src = nimbra_core::signature_pictures::src(&kept.id);
+    nimbra.update(cx, |n, cx| {
+        let account = n.account_id.clone();
+        assert!(n.open_listed(&account, "t1", cx), "t1 is listed");
+    });
+    wait(cx, Duration::from_secs(1));
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    cx.simulate_input("Yes");
+    // As the web editor, which tests have none of, leaves it.
+    nimbra.update(cx, |n, _| {
+        let composer = n.compose.as_mut().expect("the reply");
+        composer.rich = true;
+        composer.html = "<div>Yes</div>".into();
+        let signature = format!("<div>Ana</div><div><img src=\"{src}\"></div>");
+        composer.signature = Some(("s".into(), signature));
+    });
+    cx.simulate_keystrokes("secondary-enter");
+    let html = nimbra.read_with(cx, |n, _| {
+        let row = n.row_of("t1", &n.account_id).expect("t1 is listed");
+        let last = n.mails[row].messages().pop().expect("the reply");
+        assert!(last.header.message_id.starts_with("on-its-way:"));
+        last.html.expect("its HTML").to_string()
+    });
+    assert!(html.contains("src=\"data:image/png;base64,"), "{html}");
+    assert!(!html.contains("nimbra-sig:"), "{html}");
+}
+
+#[test]
 fn a_reply_sent_before_it_was_saved_leaves_another_draft_said_on_its_row() {
     let fake = Fake::new("me@example.com");
     let now = super::composer::now_ms();

@@ -6,15 +6,16 @@
 //! drawn. Its place is kept meanwhile, so nothing under it moves when it comes.
 
 use super::menus::{self, Menu};
-use super::person_card::{LOOKED_THROUGH, Source, read_talks};
+use super::person_card::{Source, read_talks};
 use super::reader_keys::AsStop as _;
 use super::*;
 use std::time::Instant;
 
 /// How long a count holds before it is read again, as mail comes and goes.
 const HOLDS: Duration = Duration::from_secs(10);
-/// The most counts kept.
-const MOST: usize = 64;
+/// The most counts kept: more than the people of one conversation, or it would count them
+/// again at every drawing.
+const MOST: usize = 1024;
 /// The line's height.
 const LINE: f32 = 20.;
 /// What can be pressed in it is a little taller, over what is around it.
@@ -110,14 +111,14 @@ impl Nimbra {
         let once = self.lists_once(&scope);
         let sources = self.person_sources(&scope);
         cx.spawn(async move |this, cx| {
-            let (sources, found) = cx
+            let (sources, (found, over)) = cx
                 .background_spawn(async move {
-                    let found = read_talks(&sources, &address, "");
-                    (sources, found)
+                    let talks = read_talks(&sources, &address, "");
+                    (sources, talks)
                 })
                 .await;
             this.update(cx, |this, cx| {
-                this.count_talks(&key.0, &key.1, &found, &sources, once, cx)
+                this.count_talks(&key.0, &key.1, (&found, over), &sources, once, cx)
             })
             .ok();
         })
@@ -125,26 +126,55 @@ impl Nimbra {
         count
     }
 
+    /// Whether who wrote message `index` of `mail` has to be checked, so the address is shown
+    /// beside the name, which anyone can choose: warned about, failing its checks, named as
+    /// another address, in Spam, held by Gatekeeper, or with no other conversation (`count`).
+    pub(super) fn address_to_check(
+        &self,
+        mail: &Mail,
+        index: usize,
+        header: &crate::data::Header,
+        count: Option<Count>,
+    ) -> bool {
+        let address = header.from.address.trim();
+        let name = header.from.name.trim();
+        let account = self.account_of(mail);
+        // With no name of its own, the address is what shows as the name.
+        if address.is_empty() || name.is_empty() || name.eq_ignore_ascii_case(address) {
+            return false;
+        }
+        if self.scam_own(account, header) {
+            return false;
+        }
+        header.authenticity == mail::Authenticity::Fail
+            || name.contains(['@', '＠'])
+            || count == Some(Count::Exactly(0))
+            || super::reading::in_bin(mail)
+            || self.mailbox.base() == View::Spam
+            || self.in_screener()
+            || mail.id.as_deref().is_some_and(|id| self.waits(account, id))
+            || (self.scam_place(mail) == Some(index) && self.scam_verdict(mail).is_some())
+    }
+
     /// Keeps how many of `found`, the conversations with `address` in `sources`, are not
-    /// `open`: as the count is read, and as their card is, so the two say the same.
+    /// `open`: as the count is read, and as their card is, so the two say the same. `over`:
+    /// not every one was looked through.
     pub(super) fn count_talks(
         &self,
         open: &ThreadKey,
         address: &str,
-        found: &[(usize, Mail)],
+        (found, over): (&[(usize, Mail)], bool),
         sources: &[Source],
         once: bool,
         cx: &mut Context<Self>,
     ) {
-        // Not every one of an account's was looked through.
-        let over = (0..sources.len())
-            .any(|at| found.iter().filter(|(of, _)| *of == at).count() >= LOOKED_THROUGH);
         let found = found
             .iter()
             .map(|(at, mail)| (mail.clone(), sources[*at].own.clone()))
             .collect();
         let n = self.other_talks(open, found, once).count();
-        let count = if over {
+        // Few of many rows can be left: the open one's, or the same conversation's.
+        let count = if over && n >= 10 {
             Count::Over(n / 10 * 10)
         } else {
             Count::Exactly(n)

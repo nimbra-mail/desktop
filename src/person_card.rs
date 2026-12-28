@@ -1,7 +1,7 @@
 //! A person's card, under their name in the reader: the last conversations with them, whoever
 //! wrote, and the last files that went either way. A click on the name of a message's sender
-//! opens it, on an open message and on a folded one, as do the message's ⋯ menu and the
-//! command palette.
+//! opens it, on an open message and on a folded one, as do their picture, the line under
+//! their name (`person_line.rs`), the message's ⋯ menu and the command palette.
 //!
 //! It reads only the mail kept on this device (`MailStore`), in the background. Show all goes
 //! to what lists the rest: the `with:` search, which asks the server too, or Files.
@@ -293,31 +293,39 @@ pub(super) struct Source {
 pub(super) type Found = (Mail, Vec<String>);
 
 /// The newest conversations with `address` in every one of `sources`, `with` more words of a
-/// search. Blocking (disk).
-pub(super) fn read_talks(sources: &[Source], address: &str, with: &str) -> Vec<(usize, Mail)> {
+/// search, and whether an account may have more than were looked through. Blocking (disk).
+pub(super) fn read_talks(
+    sources: &[Source],
+    address: &str,
+    with: &str,
+) -> (Vec<(usize, Mail)>, bool) {
     let Some(query) = super::finder::read_query(&format!("with:{address} {with}")) else {
-        return Vec::new();
+        return Default::default();
     };
     let query = kept::searchable(&query);
     let mut found: Vec<(usize, Mail)> = Vec::new();
+    let mut over = false;
     for (at, source) in sources.iter().enumerate() {
         match source.db.search(&query, LOOKED_THROUGH, |_| None) {
-            Ok(rows) => found.extend(
-                rows.into_iter()
-                    .filter(|row| {
-                        kept::found_by_search(&row.labels, false)
+            Ok(rows) => {
+                over |= rows.len() >= LOOKED_THROUGH;
+                found.extend(
+                    rows.into_iter()
+                        .filter(|row| {
+                            kept::found_by_search(&row.labels, false)
                             && !only_a_draft(row)
                             && is_with(row, address)
                             // The line it shows would be a forger's words as theirs.
                             && (!is_from(&row.header, address) || wrote(&row.header, address))
-                    })
-                    .map(|row| (at, kept::kept_mail(row, source.mark.as_deref()))),
-            ),
+                        })
+                        .map(|row| (at, kept::kept_mail(row, source.mark.as_deref()))),
+                )
+            }
             Err(error) => eprintln!("nimbra: could not read the mail with someone: {error:#}"),
         }
     }
     found.sort_by_key(|(_, mail)| std::cmp::Reverse(mail.timestamp_ms));
-    found
+    (found, over)
 }
 
 /// Whether a file is still one of a message of `address`'s that `row` shows, and not of a
@@ -373,6 +381,7 @@ fn files_from(source: &Source, address: &str) -> anyhow::Result<Vec<Sent>> {
 /// indexed).
 fn read_files(sources: &[Source], address: &str) -> (Vec<Sent>, bool) {
     let mut files: Vec<Sent> = read_talks(sources, address, "has:attachment")
+        .0
         .iter()
         .flat_map(|(at, mail)| sent_to(mail, address, &sources[*at].own))
         .collect();
@@ -469,7 +478,7 @@ impl Nimbra {
         let address = person.address.trim().to_string();
         let label = person.label().to_string();
         // As beside the name: a message warned about shows no logo or picture.
-        let warned = at == 0 && self.scam_verdict(&mail).is_some();
+        let warned = self.scam_place(&mail) == Some(at) && self.scam_verdict(&mail).is_some();
         let held = super::pictures::held(
             false,
             match (warned, sender) {
@@ -498,7 +507,12 @@ impl Nimbra {
             open: open.clone(),
             place: self.person_place(),
             scope: scope.clone(),
-            colors: (sender && self.picture_held(&address, held).is_none()).then_some(at),
+            // Not where a warning alone hides their picture, which the colour is not for.
+            colors: (sender
+                && self
+                    .picture_held(&address, super::pictures::held(false, header.authenticity))
+                    .is_none())
+            .then_some(at),
             picture: self.picture_held(&address, held),
             tone: crate::data::picked_tone(&address).unwrap_or(tone),
             initials,
@@ -581,7 +595,7 @@ impl Nimbra {
         let once = self.lists_once(&scope);
         let sources = Arc::new(self.person_sources(&scope));
         cx.spawn(async move |this, cx| {
-            let talks = {
+            let (talks, over) = {
                 let (sources, address) = (sources.clone(), address.clone());
                 cx.background_spawn(async move { read_talks(&sources, &address, "") })
                     .await
@@ -590,7 +604,7 @@ impl Nimbra {
                 if let Some(card) = this.person_card.as_ref().filter(|c| c.serial == serial) {
                     let open = card.open.clone();
                     let address = card.person.address.trim().to_string();
-                    this.count_talks(&open, &address, &talks, &sources, once, cx);
+                    this.count_talks(&open, &address, (&talks, over), &sources, once, cx);
                 }
                 let listed = talks
                     .iter()

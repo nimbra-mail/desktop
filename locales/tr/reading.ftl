@@ -345,6 +345,6 @@ reading-person-count =
     { $n ->
        *[other] { $n } görüşme daha
     }
-reading-person-count-over = { $n } görüşmeden fazlası daha
+reading-person-count-over = { $n } taneden fazla görüşme daha
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name }: { $text }
