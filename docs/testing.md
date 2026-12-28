@@ -57,7 +57,12 @@ half of them are new. A run that short spares what it knows already:
 An approved picture says that nothing moved, not that it was right the day it was approved. `scripts/flows.sh fit`
 looks at the room of each text instead (`src/flow_fit.rs`), in the usual windows and in the smallest: cut off, out of
 its button, over another text, or shortened with "…" where it is the app's own words. It does not see a text left with
-no room at all, menus and tooltips the system draws, nor web views.
+no room at all, menus the system draws, nor web views.
+
+Tooltips are looked at too, with no need to point at them: those of all that is drawn at each step are drawn in the
+room worked out for them (`tooltip::fit`), and one whose words go out of its background is an error, in every
+language with `fit` and in English in `cargo test`. What shows only under the pointer (a row's buttons) has its
+tooltips looked at only in the flows that go there.
 
 ## Live tests
 

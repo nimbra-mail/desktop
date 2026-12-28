@@ -1142,8 +1142,7 @@ pub fn tip(
     label: impl Into<SharedString>,
     key: impl Into<SharedString>,
 ) -> impl Fn(&mut gpui::Window, &mut gpui::App) -> gpui::AnyView + 'static {
-    let (label, key) = (label.into(), key.into());
-    move |window, cx| crate::tooltip::build(dark, label.clone(), key.clone(), window, cx)
+    crate::tooltip::label(dark, label.into(), key.into())
 }
 
 // ------------------------------------------------------------------ loading line

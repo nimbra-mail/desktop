@@ -279,7 +279,7 @@ def fit(binary, out, only):
     means = {
         "cut": "is cut off", "wide": "is wider than its room", "out": "is out of what it is in",
         "tall": "is higher than its room", "over": "is over another text",
-        "short": "is shortened",
+        "short": "is shortened", "tooltip": "is a tooltip whose words go out of it",
     }
     failed = 0
     for size in ["usual", "small"]:
@@ -312,10 +312,12 @@ def fit(binary, out, only):
                         found[key].append((by, f"{flow}/{n + 1:02}", text["at"]))
         print(f"flows: {looked_at} texts looked at in {size} windows (pictures in {here / 'run'})")
         for (what, look, text, *other), places in sorted(found.items()):
-            by, where, (x, y) = max(places)
+            by, where, at = max(places)
+            # A tooltip is looked at wherever it would show.
+            at = f" at {at[0]:.0f},{at[1]:.0f}" if at else ""
             by = f" by {by:.0f} px" if by else ""
             other = f" ({other[0]!r})" if other else ""
-            print(f"  {look}: {text!r} {means[what]}{by}{other}, in {where} at {x:.0f},{y:.0f}")
+            print(f"  {look}: {text!r} {means[what]}{by}{other}, in {where}{at}")
         print("\n".join(said + [f"flows: {name} stopped before its end" for name in stopped]))
         failed += len(found) + len(stopped)
     sys.exit(1 if failed else 0)

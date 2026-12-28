@@ -44,7 +44,7 @@ const RULE_GAP: f32 = 8.;
 
 /// A tooltip that explains rather than names: what it is, what that means, and who or what
 /// it is about under a line.
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub struct Card {
     pub title: SharedString,
     pub detail: SharedString,
@@ -90,8 +90,8 @@ impl Card {
 }
 
 /// What a tooltip shows.
-#[derive(Clone)]
-enum Content {
+#[derive(Clone, Debug)]
+pub enum Content {
     /// A few words, and the key that does the same (empty for none).
     Label(SharedString, SharedString),
     Card(Card),
@@ -105,20 +105,24 @@ pub struct Tip {
     drawn: Rc<Cell<bool>>,
 }
 
-/// The tooltip for what is under the pointer now.
-pub fn build(
+/// Builds a tooltip that is a few words, for `ui::tip`.
+pub fn label(
     dark: bool,
     label: SharedString,
     key: SharedString,
-    window: &mut Window,
-    cx: &mut App,
-) -> AnyView {
-    let key = crate::shortcuts::shown(&key).into();
-    show(dark, Content::Label(label, key), window, cx)
+) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    #[cfg(test)]
+    fit::note(|| Content::Label(label.clone(), crate::shortcuts::shown(&key).into()));
+    move |window, cx| {
+        let key = crate::shortcuts::shown(&key).into();
+        show(dark, Content::Label(label.clone(), key), window, cx)
+    }
 }
 
 /// Builds a tooltip that is a `Card`, as `ui::tip` does one that is a few words.
 pub fn card(dark: bool, card: Card) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    #[cfg(test)]
+    fit::note(|| Content::Card(card.clone()));
     move |window, cx| show(dark, Content::Card(card.clone()), window, cx)
 }
 
@@ -437,6 +441,109 @@ fn bubble(dark: bool, content: &Content) -> Div {
     }
 }
 
+/// Whether tooltips have the room their words need, for the user flows (`flow_tests`): all
+/// those of what is drawn, with no need to point at each.
+#[cfg(test)]
+pub mod fit {
+    use super::*;
+    use gpui::{Painted, Size};
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+    use std::sync::{LazyLock, Mutex, PoisonError};
+
+    thread_local! {
+        static NOTED: RefCell<Option<Vec<Content>>> = const { RefCell::new(None) };
+    }
+
+    /// Adds the tooltip of something being drawn, if they are being noted.
+    pub(super) fn note(content: impl FnOnce() -> Content) {
+        NOTED.with_borrow_mut(|noted| {
+            if let Some(noted) = noted {
+                noted.push(content());
+            }
+        });
+    }
+
+    /// Notes this thread's tooltips from now on, and gives those since the last time.
+    pub fn noted() -> Vec<Content> {
+        NOTED.replace(Some(Vec::new())).unwrap_or_default()
+    }
+
+    impl Content {
+        /// Its words, as a report names it.
+        pub fn words(&self) -> String {
+            match self {
+                Content::Label(label, _) => label.to_string(),
+                Content::Card(card) => format!("{}\n{}", card.title, card.detail),
+            }
+        }
+
+        /// How far its words go out of its background over `owner`, if they do. Each is
+        /// drawn once in a process, however many flows have it.
+        pub fn out(&self, owner: &mut Window, cx: &mut App) -> Option<Pixels> {
+            type Known = HashMap<String, Option<Pixels>>;
+            static KNOWN: LazyLock<Mutex<Known>> = LazyLock::new(Mutex::default);
+            let known = || KNOWN.lock().unwrap_or_else(PoisonError::into_inner);
+            let most = from_screen(owner.viewport_size().width);
+            let this = format!("{self:?} in {most} at {}", crate::ui::zoom());
+            if let Some(out) = known().get(&this) {
+                return *out;
+            }
+            let (width, height, wraps) = room(self, most, owner);
+            let out = self.out_of(size(width, height), wraps, cx);
+            known().insert(this, out);
+            out
+        }
+
+        /// The same, in a window with this room for it.
+        pub(super) fn out_of(&self, room: Size<f32>, wraps: bool, cx: &mut App) -> Option<Pixels> {
+            let room = room.map(|side| to_screen(side + 2. * MARGIN));
+            let options = gpui::WindowOptions {
+                window_bounds: Some(gpui::WindowBounds::Windowed(Bounds::new(
+                    Point::default(),
+                    room,
+                ))),
+                focus: false,
+                show: false,
+                ..Default::default()
+            };
+            let content = self.clone();
+            gpui::note_painted();
+            // It is drawn as it opens.
+            let popup = cx
+                .open_window_sync(options, |_, cx| {
+                    cx.new(|_| Popup {
+                        dark: true,
+                        content,
+                        wraps,
+                    })
+                })
+                .expect("a tooltip's window");
+            let painted = gpui::note_painted();
+            popup
+                .update(cx, |_, window, _| window.remove_window())
+                .expect("the tooltip's window");
+            let bubble = painted.iter().find_map(|painted| match painted {
+                Painted::Quad { bounds, .. } => Some(*bounds),
+                Painted::Text { .. } => None,
+            });
+            let bubble = bubble.expect("a tooltip's background");
+            let rows = painted.iter().filter_map(|painted| match painted {
+                Painted::Text { rows, .. } => Some(rows),
+                Painted::Quad { .. } => None,
+            });
+            let out = rows.flatten().fold(px(0.), |out, row| {
+                out.max(bubble.left() - row.left())
+                    .max(bubble.top() - row.top())
+                    .max(row.right() - bubble.right())
+                    .max(row.bottom() - bubble.bottom())
+            });
+            // What is less is a letter's own edge.
+            (out > px(1.5)).then_some(out)
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -512,5 +619,16 @@ mod tests {
                 assert_eq!(f32::from(card.size.height), height, "{detail} in {most}");
             }
         }
+    }
+
+    #[gpui::test]
+    fn a_tooltip_out_of_its_background_is_seen(cx: &mut gpui::TestAppContext) {
+        let lines = Content::Label("Not verified\nwhy\nwhose\nuntil when".into(), "".into());
+        cx.add_empty_window().update(|window, cx| {
+            // The room of one line, as every tooltip had.
+            assert!(lines.out_of(size(200., 28.), false, cx).is_some());
+            assert!(lines.out_of(size(20., 76.), false, cx).is_some());
+            assert_eq!(lines.out(window, cx), None);
+        });
     }
 }

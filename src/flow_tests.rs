@@ -58,7 +58,8 @@ enum On {
     Long,
     /// One account whose server does not answer as the app opens (`back_online`).
     Down,
-    /// One account where a message has several recipients and a file (`Rich`).
+    /// One account where a message has several recipients and a file, and another is signed
+    /// (`Rich`).
     Rich,
     /// One account that keeps all of its mail on this computer.
     Kept,
@@ -211,7 +212,12 @@ impl Page {
     /// Draws the window as it is now, or says that it is the approved picture.
     fn draw(&mut self, cx: &mut gpui::VisualTestContext) {
         if flow_fit::asked().is_some() {
-            let texts = flow_fit::texts(cx);
+            // Those of the look before.
+            crate::tooltip::fit::noted();
+            let mut texts = flow_fit::texts(cx);
+            // All was drawn again, so all of its tooltips are noted.
+            let tooltips = flow_fit::tooltips(cx);
+            texts.as_array_mut().expect("texts").extend(tooltips);
             if flow_fit::any_wrong(&texts) {
                 let name = format!("{:02}.png", self.texts.len() + 1);
                 let image = render(cx);
@@ -324,8 +330,8 @@ fn mail(fake: &Fake) {
     }
 }
 
-/// `Fake` where the message `trip` went to several people and has a file: everything else is
-/// the fake's.
+/// `Fake` where the message `trip` went to several people and has a file, and `lease` is
+/// signed with a certificate not trusted here: everything else is the fake's.
 struct Rich(Arc<Fake>);
 
 impl mail::Provider for Rich {
@@ -349,6 +355,20 @@ impl mail::Provider for Rich {
                     size: 48_000,
                     rfc_message_id: None,
                 }];
+            }
+        }
+        if id == "lease" {
+            for message in &mut messages {
+                message.security.signature = Some(crate::smime::Signature {
+                    verdict: crate::smime::Verdict::Untrusted,
+                    signer: Some(crate::smime::Certificate {
+                        name: "Ana Silva".into(),
+                        addresses: vec!["ana@example.com".into()],
+                        issuer: "Example Certificate Authority".into(),
+                        expires_ms: 1_830_297_600_000,
+                        fingerprint: "3A:7F:0C:91:5E:D2:44:B8".into(),
+                    }),
+                });
             }
         }
         Ok(messages)
@@ -979,6 +999,7 @@ impl Flow {
                 has_twin.extend(twins.iter().map(|twin| !twin.is_null()));
             }
         }
+        crate::tooltip::fit::noted();
         let mut app = gpui::TestAppContext::single();
         let headless = dir().is_some().then(|| drawn_app(&mut app));
         // Nothing slides: a picture is of where things are, not of their way there.
@@ -1086,6 +1107,18 @@ impl Flow {
         // As on screen: only what the app itself had drawn again is.
         settle(&mut self.cx);
         let acted = from.elapsed();
+        // Those of the pictures are looked at in every language, by `flow_fit`.
+        if self.pages.is_empty() {
+            let out = flow_fit::tooltips_out(&mut self.cx);
+            assert!(
+                out.is_empty(),
+                "{} on {}, {what}: tooltips out of their background: {out:?}",
+                self.name,
+                self.on.name()
+            );
+        } else {
+            crate::tooltip::fit::noted();
+        }
         self.drawn += 1;
         let mut drawn = Duration::ZERO;
         if !self.pages.is_empty() {
@@ -1721,6 +1754,7 @@ flows! {
     spam on [Imap, Gmail];
     reply_all on [Rich];
     forward on [Rich];
+    signed on [Rich];
     copies on [Imap];
     files on [Imap, Gmail];
     files_too_large on [Imap];

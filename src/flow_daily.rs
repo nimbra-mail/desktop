@@ -234,3 +234,11 @@ pub(super) fn draft_resumed(f: &mut Flow) {
     f.presses(&["secondary-s", "escape"]);
     sent_from_drafts(f);
 }
+
+/// Opens a signed message: its seal says that the signature is not verified, and whose it is.
+pub(super) fn signed(f: &mut Flow) {
+    f.click("ListBoxOption", "Ana Silva");
+    f.see("Body of lease");
+    f.see(&t!("reading-smime-unverified"));
+    f.see("Example Certificate Authority");
+}
