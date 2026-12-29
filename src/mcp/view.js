@@ -1,10 +1,17 @@
-// Each view defines WORDS and ICONS before this, and after it: `received(result)`, what its
+// Each view defines WORDS, CAN and ICONS before this, and after it: `received(result)`, what its
 // tool answered; `draw()`, the view again; and, if it has one, `writing(arguments)`, what
 // the assistant is still writing.
 let input, shown = false, busy = false, writing;
 const view = document.getElementById('view');
-let locale = navigator.language || 'en', spoken, zone, W = WORDS.en;
-const speak = () => { W = WORDS[locale.slice(0, 2).toLowerCase()] || WORDS.en; document.documentElement.lang = W === WORDS.en ? 'en' : locale; };
+// The dates in the language of the words, as the window around writes them if it speaks it too.
+let locale = WORDS.locale, zone;
+document.documentElement.lang = locale;
+// What is filled in is marked in the words by its place (`views::mark`); one with a count
+// comes as it reads for each of 0 to 199 (`views::counted`).
+const fill = (text, given) => text.replace(/\u0001(\d)\u0001/g, (_, at) => given[at]);
+const W = Object.fromEntries(Object.entries(WORDS).map(([name, said]) => [name,
+  Array.isArray(said) ? n => fill(said[n < said.length ? n : 100 + n % 100], [n])
+    : typeof said === 'string' && said.includes('\u0001') ? (...given) => fill(said, given) : said]));
 
 // ----- The assistant's app (MCP Apps: JSON-RPC with the window around this one) -----
 let asked = 0, host = {}, hostName = '';
@@ -16,9 +23,12 @@ const post = message => parent.postMessage({ jsonrpc: '2.0', ...message }, '*');
 const request = (method, params) => new Promise((yes, no) => { const id = ++asked; waiting.set(id, { yes, no }); post({ id, method, params }); });
 const notify = (method, params = {}) => post({ method, params });
 
+// The tools the assistant has too say why they couldn't in English, for it: here, only that.
+const SHARED = ['show_mail', 'read_thread', 'change_threads', 'snooze_threads', 'read_draft'];
 async function call(name, args) {
-  const result = await request('tools/call', { name, arguments: args });
-  if (result.isError) throw new Error(result.content?.find(c => c.type === 'text')?.text || name);
+  let result;
+  try { result = await request('tools/call', { name, arguments: args }); } catch { throw new Error(W.failed); }
+  if (result.isError) throw new Error(!SHARED.includes(name) && result.content?.find(c => c.type === 'text')?.text || W.failed);
   return result.structuredContent ?? JSON.parse(result.content.find(c => c.type === 'text').text);
 }
 
@@ -27,17 +37,12 @@ function wear(context) {
   if (context.theme) document.documentElement.dataset.theme = context.theme;
   for (const [name, value] of Object.entries(context.styles?.variables || {})) if (value && name.startsWith('--')) document.documentElement.style.setProperty(name, value);
   if (context.platform) document.documentElement.toggleAttribute('data-phone', phone = context.platform === 'mobile');
-  if (context.locale && !spoken) locale = context.locale;
+  const language = tag => tag.split(/[-_]/)[0].toLowerCase();
+  if (context.locale && language(context.locale) === language(WORDS.locale)) try { locale = Intl.getCanonicalLocales(context.locale)[0]; } catch { /* Not a language. */ }
   if (context.timeZone) zone = context.timeZone;
   const inset = context.safeAreaInsets;
   if (inset) document.body.style.padding = `${inset.top}px ${inset.right}px ${inset.bottom}px ${inset.left}px`;
-  speak();
   if (shown) draw();
-}
-
-// The language the assistant says the user speaks comes before the window's own.
-function speaks(language) {
-  try { if (language) { locale = spoken = Intl.getCanonicalLocales(language)[0]; speak(); } } catch { /* Not a language. */ }
 }
 
 addEventListener('message', event => {
@@ -104,7 +109,6 @@ function show(...inside) { view.replaceChildren(...inside.flat()); }
 
 // Told of its height, the window around fits it. Answers come after the whole script has run.
 let tall = 0;
-speak();
 new ResizeObserver(() => { const height = Math.ceil(document.documentElement.getBoundingClientRect().height); if (height !== tall) { tall = height; notify('ui/notifications/size-changed', { height }); } }).observe(document.body);
 request('ui/initialize', { protocolVersion: '2026-01-26', appInfo: { name: 'nimbra', version: '1' }, appCapabilities: { availableDisplayModes: ['inline'] } })
   .then(hello => { host = hello.hostCapabilities || {}; hostName = hello.hostInfo?.name || ''; wear(hello.hostContext); notify('ui/notifications/initialized'); });

@@ -94,6 +94,9 @@ mod scheduled_view;
 mod screener;
 #[path = "send_window.rs"]
 pub(crate) mod send_window;
+#[cfg(test)]
+#[path = "send_window_tests.rs"]
+mod send_window_tests;
 use outgoing::Unreached;
 use scheduled_view::{SCHEDULED_LABEL, scheduled_row};
 
@@ -628,6 +631,8 @@ pub(crate) struct AssistantFilter {
     pub(crate) filter: nimbra_core::filters::Filter,
     pub(crate) delete: bool,
     pub(crate) labels: Vec<mail::Label>,
+    /// When the assistant stops waiting: a yes after it does nothing.
+    pub(crate) until: std::time::Instant,
     pub(crate) answer: Answer<bool>,
 }
 
@@ -637,13 +642,44 @@ pub(crate) struct AssistantSend {
     pub(crate) account: String,
     pub(crate) email: String,
     pub(crate) draft: mail::Draft,
+    /// What the draft in Drafts said when it was asked about (`mcp::says`).
+    pub(crate) was: crate::mcp::Said,
     /// It says more than what is in Drafts (`mcp::SendAsked`).
     pub(crate) edited: bool,
     /// The question is whether to delete it.
     pub(crate) delete: bool,
     /// Recipients the account has never written with: worth a second look.
     pub(crate) unknown: Vec<String>,
+    /// When the assistant stops waiting: a yes after it does nothing.
+    pub(crate) until: std::time::Instant,
     pub(crate) answer: Answer<Result<String, String>>,
+    /// Hears what became of it once its Undo delay is over.
+    pub(crate) ended: Answer<crate::mcp::SendEnded>,
+}
+
+/// An assistant's message the user said yes to, while Undo can still stop it.
+struct AssistantHeld {
+    serial: u64,
+    /// Its draft, and whether it says more than that has (`AssistantSend::edited`).
+    draft_id: String,
+    edited: bool,
+    /// Where its question was, when that had a window of its own: its Undo is there.
+    place: Option<send_window::Place>,
+    /// What there was to undo here as it began to wait (`Nimbra::undo_mark`): anything since
+    /// is newer, and Undo here is for that.
+    mark: threads::UndoMark,
+    ended: Answer<crate::mcp::SendEnded>,
+}
+
+impl AssistantSend {
+    fn wanted(&self) -> bool {
+        self.answer.wanted(self.until)
+    }
+
+    /// Whether the user has never written to `address`.
+    fn is_unknown(&self, address: &str) -> bool {
+        self.unknown.iter().any(|u| u.eq_ignore_ascii_case(address))
+    }
 }
 
 /// What the user pressed in the emails shown in an assistant's conversation, as the small
@@ -653,6 +689,10 @@ pub(crate) struct AssistantChoice {
     pub(crate) account: String,
     pub(crate) emails: Vec<String>,
     pub(crate) people: Vec<(String, String)>,
+    /// To accept someone whose mail looks like a scam: why it does.
+    pub(crate) warning: Option<crate::mcp::choices::ChoiceWarning>,
+    /// When the card stops waiting: a yes after it does nothing.
+    pub(crate) until: std::time::Instant,
     pub(crate) answer: Answer<Result<(), String>>,
 }
 
@@ -668,6 +708,29 @@ impl<T> Clone for Answer<T> {
 impl<T> Answer<T> {
     pub(crate) fn new(sender: futures::channel::oneshot::Sender<T>) -> Self {
         Answer(Arc::new(std::sync::Mutex::new(Some(sender))))
+    }
+
+    /// Whether someone still waits for it: not answered, not given up on, and before `until`.
+    fn wanted(&self, until: std::time::Instant) -> bool {
+        let sender = self.0.lock();
+        let sender = sender.unwrap_or_else(std::sync::PoisonError::into_inner);
+        std::time::Instant::now() < until && sender.as_ref().is_some_and(|s| !s.is_canceled())
+    }
+
+    /// Ready once who asked waits no more. It doesn't keep the answer: dropped, it is a no.
+    fn given_up(&self) -> impl std::future::Future<Output = ()> + use<T> {
+        let answer = Arc::downgrade(&self.0);
+        futures::future::poll_fn(move |cx| {
+            let Some(answer) = answer.upgrade() else {
+                return std::task::Poll::Ready(());
+            };
+            let mut sender = answer
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            sender
+                .as_mut()
+                .map_or(std::task::Poll::Ready(()), |s| s.poll_canceled(cx))
+        })
     }
 
     pub(crate) fn give(&self, yes: T) {
@@ -1009,6 +1072,16 @@ fn assistant_filter_details(t: &Theme, asked: &AssistantFilter) -> impl IntoElem
         ))
 }
 
+/// The subject, text and file names of an assistant's message as its question shows them,
+/// without the characters no one sees: those could make them read as something else.
+fn shown_of(send: &AssistantSend) -> (String, String, Vec<String>) {
+    use crate::mcp::text::{clean, clean_to_edit};
+    let draft = &send.draft;
+    let files = draft.attachments.iter().map(|a| clean(&a.name)).collect();
+    let text = clean_to_edit(&assistant_send_text(draft));
+    (clean_to_edit(&draft.subject), text, files)
+}
+
 /// The message an assistant wants to send, as the sheet shows it: who it goes to (anyone
 /// the account has never written with marked), the subject, all of its text and its files.
 fn assistant_send_details(t: &Theme, send: &AssistantSend) -> impl IntoElement {
@@ -1030,18 +1103,18 @@ fn assistant_send_details(t: &Theme, send: &AssistantSend) -> impl IntoElement {
             .child(div().flex_1().min_w_0().text_color(t.text).child(value))
     };
     let people = |list: &str| -> Vec<AnyElement> {
-        list.split(',')
-            .map(str::trim)
-            .filter(|p| !p.is_empty())
-            .map(|person| {
-                let unknown = send
-                    .unknown
-                    .iter()
-                    .any(|u| person.to_lowercase().contains(&u.to_lowercase()));
+        send_window::people(list)
+            .into_iter()
+            .map(|(name, address)| {
+                let unknown = send.is_unknown(&address);
                 div()
                     .flex()
-                    .gap(dp(6.))
-                    .child(person.to_string())
+                    .flex_wrap()
+                    .gap_x(dp(6.))
+                    .when(!name.is_empty(), |d| {
+                        d.child(div().max_w_full().child(name))
+                    })
+                    .child(div().max_w_full().child(address))
                     .when(unknown, |d| {
                         d.child(div().text_color(t.rose).child(t!("app-assistant-send-new")))
                     })
@@ -1077,8 +1150,7 @@ fn assistant_send_details(t: &Theme, send: &AssistantSend) -> impl IntoElement {
         .as_ref()
         .map(|p| p.address.clone())
         .unwrap_or_else(|| send.email.clone());
-    let text = assistant_send_text(draft);
-    let files: Vec<String> = draft.attachments.iter().map(|a| a.name.clone()).collect();
+    let (subject, text, files) = shown_of(send);
     div()
         .flex()
         .flex_col()
@@ -1098,7 +1170,7 @@ fn assistant_send_details(t: &Theme, send: &AssistantSend) -> impl IntoElement {
         .when(!draft.bcc.trim().is_empty(), |d| {
             d.child(field(t!("app-assistant-send-bcc"), &draft.bcc))
         })
-        .child(row(t!("app-assistant-send-subject"), draft.subject.clone()))
+        .child(row(t!("app-assistant-send-subject"), subject))
         .when(!files.is_empty(), |d| {
             d.child(row(t!("app-assistant-send-files"), files.join(", ")))
         })
@@ -1547,16 +1619,16 @@ pub struct Nimbra {
     no_network: bool,
     /// Messages between Send and Gmail having them, of every account.
     sends: Vec<Arc<Job>>,
-    /// The serial of a message an assistant sent (`mcp`) while Undo can still stop it, and
-    /// the last serial given to one (from `ASSISTANT_SERIALS`, never a composer's).
-    assistant_held: Option<u64>,
-    /// That message says more than its draft: Undo saves it there.
-    assistant_held_edited: bool,
+    /// An assistant's message (`mcp`) while Undo can still stop it.
+    assistant_held: Option<AssistantHeld>,
     assistant_serial: u64,
+    /// A yes to an assistant's message, while its draft is read to see it hasn't changed.
+    assistant_checking: bool,
+    /// When the sheet last opened for an assistant's question (`ask_in_sheet`).
+    assistant_asked: std::time::Instant,
     /// The window asking about an assistant's message, or the pill counting down to its
-    /// sending, and where it is (`send_window`).
+    /// going (`send_window`).
     assistant_window: Option<gpui::WindowHandle<send_window::SendWindow>>,
-    assistant_place: Option<send_window::Place>,
     /// The assistants connected now (`mcp`), by name, once per connection.
     pub(super) assistants_connected: Vec<String>,
     /// Not sent, and neither Drafts nor this Mac has them: quitting would lose them.
@@ -2747,9 +2819,9 @@ impl Nimbra {
             no_network: false,
             sends: Vec::new(),
             assistant_held: None,
-            assistant_held_edited: false,
+            assistant_checking: false,
+            assistant_asked: std::time::Instant::now(),
             assistant_window: None,
-            assistant_place: None,
             assistant_serial: 0,
             assistants_connected: Vec::new(),
             stranded: Vec::new(),
@@ -4236,7 +4308,7 @@ impl Nimbra {
                                         if none_picked {
                                             return;
                                         }
-                                        this.confirm_yes(cx);
+                                        this.confirm_pressed(cx);
                                     }))
                                     .into_any_element(),
                                 ),
@@ -4247,6 +4319,24 @@ impl Nimbra {
                         .pt(dp(6.)),
                     ),
             )
+    }
+
+    /// Asks an assistant's question in the sheet.
+    fn ask_in_sheet(&mut self, ask: Ask) {
+        self.confirm = Some(ask);
+        self.assistant_asked = std::time::Instant::now();
+    }
+
+    /// The sheet's yes is pressed. Not to an assistant's question that has just opened: that
+    /// is the second click of a double click in the conversation (`send_window::SETTLE`).
+    fn confirm_pressed(&mut self, cx: &mut Context<Self>) {
+        let assistants = matches!(
+            self.confirm,
+            Some(Ask::AllowAssistant(..) | Ask::SendForAssistant(_) | Ask::FilterForAssistant(_))
+        );
+        if !assistants || self.assistant_asked.elapsed() >= send_window::SETTLE {
+            self.confirm_yes(cx);
+        }
     }
 
     /// Yes, to what the sheet asks.
@@ -4266,8 +4356,10 @@ impl Nimbra {
             }
             Some(Ask::AllowAssistant(_, answer)) => answer.give(true),
             Some(Ask::SendForAssistant(send)) => self.send_for_assistant(send, None, cx),
-            Some(Ask::FilterForAssistant(asked)) => asked.answer.give(true),
-            None => {}
+            Some(Ask::FilterForAssistant(asked)) if asked.answer.wanted(asked.until) => {
+                asked.answer.give(true)
+            }
+            Some(Ask::FilterForAssistant(_)) | None => {}
         }
         cx.notify();
     }
@@ -6310,6 +6402,7 @@ impl Nimbra {
                     // Back from another device or Gmail on the web: a draft open here may
                     // have been sent or deleted there.
                     this.recheck_drafts(cx);
+                    this.question_takes_keys(cx);
                 }
             }));
             // After the first frame: nothing of it waits on the Keychain or Contacts.
@@ -6849,7 +6942,13 @@ impl Nimbra {
                     this.open_compose(ComposeKind::Reply, cx)
                 }
             }))
-            .on_action(cx.listener(|this, _: &SendMail, _, cx| this.send_mail(cx)))
+            .on_action(cx.listener(|this, _: &SendMail, window, cx| {
+                // Opened from an assistant's conversation, it is not yet what is typed in.
+                let asked_in = this.compose.as_ref().is_some_and(|c| c.for_assistant);
+                if !(asked_in && this.focus.is_focused(window)) {
+                    this.send_mail(cx)
+                }
+            }))
             .on_action(cx.listener(|this, _: &SaveDraft, _, cx| this.save_draft(cx)))
             .on_action(cx.listener(|this, _: &AttachFiles, _, cx| {
                 if this.compose.is_some() {

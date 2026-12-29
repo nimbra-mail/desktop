@@ -161,6 +161,9 @@ pub(super) struct Composer {
     /// a draft is deleted with its Delete or Discard buttons. A new message that was only
     /// saved in the background (typing paused) has not been decided on, and still asks.
     pub(super) keep_draft: bool,
+    /// Opened from an assistant's conversation: the user may be typing there still, so it
+    /// takes no key before they click or Tab into it.
+    pub(super) for_assistant: bool,
     /// The thread its row has in Drafts, to show its edits there at once when it is saved;
     /// `listed_new`: a row made up for it until Drafts is listed again (a new draft).
     pub(super) listed_as: Option<String>,
@@ -1545,6 +1548,7 @@ impl Nimbra {
             grab: None,
             draft_id: None,
             keep_draft: false,
+            for_assistant: false,
             listed_as: None,
             listed_new: false,
             saved_thread: None,
@@ -3085,6 +3089,46 @@ impl Nimbra {
         if in_window {
             self.detach_compose(cx);
         }
+    }
+
+    /// Opens an assistant's draft from its conversation, in the main window: where it is
+    /// listed as its row there opens it, else as a new message. The keyboard stays out of it
+    /// (`Composer::for_assistant`). Whether it opened; never in place of a message being
+    /// written (`draft_room`).
+    pub(super) fn open_assistants_draft(
+        &mut self,
+        draft: mail::Draft,
+        account: String,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let id = draft.id.clone();
+        let thread = draft.thread_id.clone();
+        let listed = !thread.is_empty() && self.row_of(&thread, &account).is_some();
+        self.on_desk(None, cx, |this, cx| {
+            if listed {
+                this.open_fetched_draft(draft, account, thread, false, cx);
+            } else {
+                this.edit_draft(draft, Some(account), cx);
+            }
+        });
+        let opened = |c: &Composer| c.draft_id.as_deref() == Some(id.as_str());
+        let Some(serial) = self.composers().find(|c| opened(c)).map(|c| c.serial) else {
+            return false;
+        };
+        self.on_serial(serial, cx, |this, _| {
+            if let Some(composer) = &mut this.compose {
+                composer.for_assistant = true;
+                composer.focus_body = false;
+            }
+            this.pending_focus = Some(this.focus.clone());
+        });
+        true
+    }
+
+    /// Whether the main window has room to open a draft: nothing being written there, and no
+    /// question or sheet over it.
+    pub(super) fn draft_room(&self) -> bool {
+        !self.desk_busy(None) && !self.palette && !self.modal_open() && !self.compose_ask
     }
 
     /// A draft was saved: those fetched ahead may be older, the ones on their way too.

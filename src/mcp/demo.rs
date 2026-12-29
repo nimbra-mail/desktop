@@ -452,6 +452,14 @@ fn mailbox(email: &str, letters: &[Letter], kept: &[Kept]) -> Arc<mail::Client> 
     Arc::new(Told { inner, bodies })
 }
 
+/// The first mailbox's letters, for the tests that need lists to leave.
+pub(super) fn letters(email: &str) -> Arc<mail::Client> {
+    let waiting = super::TEST_WAITING.lock().unwrap().len();
+    let client = mailbox(email, HOME, &[]);
+    super::TEST_WAITING.lock().unwrap().truncate(waiting);
+    client
+}
+
 /// What the window alone shows (`send_window::try_out`).
 #[cfg(unix)]
 fn message(draft: &mail::Draft) -> serde_json::Value {
@@ -473,6 +481,38 @@ fn message(draft: &mail::Draft) -> serde_json::Value {
     })
 }
 
+/// The app on its sample mail, with a home of its own under `target/assistant-demo-home`: it
+/// never reads the user's settings, mail or keys, nor reaches the Nimbra they run.
+#[cfg(unix)]
+fn sample_app() -> Option<std::process::Command> {
+    let app = std::env::var_os("NIMBRA_DEMO_APP")?;
+    let home = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/assistant-demo-home");
+    let mut run = std::process::Command::new(app);
+    run.env("NIMBRA_DEMO", "1").env("HOME", &home);
+    for (name, folder) in [
+        ("XDG_CONFIG_HOME", "config"),
+        ("XDG_DATA_HOME", "data"),
+        ("XDG_STATE_HOME", "state"),
+        ("XDG_CACHE_HOME", "cache"),
+    ] {
+        let folder = home.join(folder);
+        std::fs::create_dir_all(&folder).ok()?;
+        run.env(name, folder);
+    }
+    // On Linux, where the Nimbra the user runs would answer in its place, it has a runtime
+    // folder of its own too (a short path, for its socket), and still finds their screen.
+    if cfg!(target_os = "linux") {
+        let folder = std::env::temp_dir().join("nimbra-assistant-demo-run");
+        std::fs::create_dir_all(&folder).ok()?;
+        let theirs = std::env::var_os("XDG_RUNTIME_DIR").map(std::path::PathBuf::from);
+        if let (Some(theirs), Some(display)) = (theirs, std::env::var_os("WAYLAND_DISPLAY")) {
+            run.env("WAYLAND_DISPLAY", theirs.join(display));
+        }
+        run.env("XDG_RUNTIME_DIR", folder);
+    }
+    Some(run)
+}
+
 /// Shows it and waits for the first word it prints; the window goes on with its Undo.
 #[cfg(unix)]
 fn answer_of(message: &serde_json::Value) -> Option<String> {
@@ -481,14 +521,13 @@ fn answer_of(message: &serde_json::Value) -> Option<String> {
     if !cfg!(target_os = "macos") {
         return None;
     }
-    let app = std::env::var_os("NIMBRA_DEMO_APP")?;
+    let mut app = sample_app()?;
     let path = std::env::temp_dir().join("nimbra-assistant-demo-message.json");
     if std::fs::write(&path, message.to_string()).is_err() {
         return None;
     }
-    let shown = std::process::Command::new(app)
+    let shown = app
         .env("NIMBRA_SEND_WINDOW", &path)
-        .env("NIMBRA_DEMO", "1")
         .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
         .spawn();
@@ -509,7 +548,7 @@ fn answer_of(message: &serde_json::Value) -> Option<String> {
 fn open_in_sample(message: Option<&serde_json::Value>) {
     static OPEN: std::sync::Mutex<Option<std::process::Child>> = std::sync::Mutex::new(None);
     let path = std::env::temp_dir().join("nimbra-assistant-demo-draft.json");
-    let Some(app) = std::env::var_os("NIMBRA_DEMO_APP") else {
+    let Some(mut run) = sample_app() else {
         return;
     };
     if std::env::var_os("NIMBRA_ASSISTANT_DEMO_ANSWER").is_some()
@@ -522,8 +561,6 @@ fn open_in_sample(message: Option<&serde_json::Value>) {
         let _ = before.kill();
         let _ = before.wait();
     }
-    let mut run = std::process::Command::new(app);
-    run.env("NIMBRA_DEMO", "1");
     if message.is_some() {
         run.env("NIMBRA_SCREEN", "compose")
             .env("NIMBRA_DEMO_DRAFT", &path);
@@ -668,6 +705,7 @@ async fn answer_sends() {
             let _ = asked
                 .answer
                 .send(Ok("Sent: the user said yes in Nimbra.".into()));
+            let _ = asked.ended.send(super::SendEnded::Left);
         });
     }
 }

@@ -4,6 +4,10 @@
 //!
 //! On a Mac, where a panel can take the keyboard while another app stays in front. Elsewhere
 //! the question is the main window's sheet (`Ask::SendForAssistant`).
+//!
+//! It never takes the keyboard by itself: the user may be typing. A click in it gives it the
+//! keyboard, and so does bringing Nimbra forward while it asks
+//! (`Nimbra::question_takes_keys`); before either, Return and Space are no answer.
 
 use std::rc::Rc;
 use std::sync::Arc;
@@ -11,7 +15,7 @@ use std::time::{Duration, Instant};
 
 use gpui::{
     App, Bounds, Context, DisplayId, FocusHandle, FontWeight, KeyDownEvent, Pixels, Point, Render,
-    ScrollHandle, SharedString, Window, WindowHandle, div, prelude::*, px, size,
+    ScrollHandle, SharedString, Subscription, Window, WindowHandle, div, prelude::*, px, size,
 };
 
 use super::menus::{MENU_MARGIN, popup_shadows, remove_popup};
@@ -20,14 +24,29 @@ use super::{
     AssistantChoice, AssistantSend, assistant_name, assistant_send_text, short, text_width,
     title_text,
 };
-use crate::a11y::Accessible as _;
+use crate::a11y::{Accessible as _, spoken_join};
 use crate::mcp::choices::Choice;
 use crate::mcp::text;
 use crate::theme::Theme;
 use crate::ui::{ButtonKind, OwnPress as _, Press as _, button, dp, icon, to_screen};
 
 /// Whether the question has its own window here.
-pub(super) const ON: bool = cfg!(target_os = "macos");
+pub(crate) const ON: bool = cfg!(target_os = "macos");
+
+/// The same, or as a test has it.
+pub(super) fn on() -> bool {
+    #[cfg(test)]
+    if let Some(on) = TEST_ON.get() {
+        return on;
+    }
+    ON
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Tests ask in the window, or in the sheet, whatever they run on.
+    pub(super) static TEST_ON: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
 
 /// The question's card, in design points.
 const WIDTH: f32 = 440.;
@@ -35,10 +54,15 @@ const MOST_HEIGHT: f32 = 600.;
 const PILL_HEIGHT: f32 = 48.;
 /// The most people a question about mail names; a number says how many more.
 const MOST_NAMED: usize = 6;
+/// The most files a message names; a number says how many more.
+const MOST_FILES: usize = 3;
+/// A message to more people than this says how many: their list may scroll.
+const MOST_UNCOUNTED: usize = 3;
 
 /// Send does nothing this soon after the window opens: the second click of a double click
-/// on the conversation's own Send.
-const SETTLE: Duration = Duration::from_millis(600);
+/// on the conversation's own Send. Nor by a key this soon after the last Tab, or after the
+/// window took the keyboard.
+pub(super) const SETTLE: Duration = Duration::from_millis(600);
 
 /// How long "Not sent" stays.
 const SAID: Duration = Duration::from_secs(5);
@@ -53,7 +77,8 @@ pub(super) enum Did {
     Undo,
 }
 
-type Tell = Rc<dyn Fn(Did, &mut App)>;
+/// Hears it, and in which window.
+pub(super) type Tell = Rc<dyn Fn(Did, WindowHandle<SendWindow>, &mut App)>;
 
 /// Where the window goes: in the middle of the display the pointer is on. The pill comes
 /// back to the same place.
@@ -94,33 +119,39 @@ enum Stage {
     },
     /// About mail in the conversation: leave a list, let someone in…
     Choosing(Arc<AssistantChoice>),
-    /// The user said yes: it goes at this moment.
-    Leaving(Instant),
+    /// The user said yes: it goes at this moment, after this long.
+    Leaving(Instant, Duration),
     /// They pressed Undo.
     Unsent,
 }
 
 pub(super) struct SendWindow {
     stage: Stage,
-    dark: bool,
+    handle: WindowHandle<SendWindow>,
     opened: Instant,
+    /// It has been answered: a second click says nothing more.
+    answered: bool,
     focus: FocusHandle,
-    /// The button Tab went to, which Return presses. None at first: the window may take the
-    /// keyboard while the user types somewhere else, and that Return is no answer.
+    /// The user brought the keyboard here (a click, or Nimbra brought forward), and no other
+    /// window has had it since: Return and Space are meant for this one.
+    armed: bool,
+    /// The user has had the keyboard here: bringing Nimbra forward doesn't give it again.
+    had_keys: bool,
+    /// Since when a key may answer (`SETTLE`): the last Tab, or the keyboard coming here.
+    keys_since: Instant,
+    /// The button Tab went to, which Return presses. None at first.
     picked: Option<Did>,
     people: ScrollHandle,
     text: ScrollHandle,
     tell: Tell,
+    _activation: Subscription,
 }
 
-/// Asks about `send`. With `keyboard`, the window takes it (the user has just pressed Send in
-/// the conversation); without, it only shows: they may be typing.
+/// Asks about `send`. It only shows: the user may be typing.
 pub(super) fn ask(
     send: Arc<AssistantSend>,
     place: Place,
-    dark: bool,
     can_edit: bool,
-    keyboard: bool,
     tell: Tell,
     cx: &mut App,
 ) -> anyhow::Result<WindowHandle<SendWindow>> {
@@ -128,8 +159,6 @@ pub(super) fn ask(
         Stage::Asking { send, can_edit },
         place.bounds(WIDTH, MOST_HEIGHT),
         place,
-        dark,
-        keyboard,
         tell,
         cx,
     )
@@ -139,7 +168,6 @@ pub(super) fn ask(
 pub(super) fn ask_choice(
     choice: Arc<AssistantChoice>,
     place: Place,
-    dark: bool,
     tell: Tell,
     cx: &mut App,
 ) -> anyhow::Result<WindowHandle<SendWindow>> {
@@ -147,8 +175,6 @@ pub(super) fn ask_choice(
         Stage::Choosing(choice),
         place.bounds(WIDTH, MOST_HEIGHT),
         place,
-        dark,
-        true,
         tell,
         cx,
     )
@@ -158,7 +184,6 @@ pub(super) fn ask_choice(
 pub(super) fn leaving(
     delay: Duration,
     place: Place,
-    dark: bool,
     tell: Tell,
     cx: &mut App,
 ) -> anyhow::Result<WindowHandle<SendWindow>> {
@@ -166,11 +191,9 @@ pub(super) fn leaving(
     let undo = button_width(&t!("keyboard-undo-send"), cx);
     let width = pill_words(&says, cx) + 12. + undo;
     let handle = open(
-        Stage::Leaving(Instant::now() + delay),
+        Stage::Leaving(Instant::now() + delay, delay),
         place.bounds(width, PILL_HEIGHT),
         place,
-        dark,
-        false,
         tell,
         cx,
     )?;
@@ -189,15 +212,13 @@ pub(super) fn leaving(
 }
 
 /// "Not sent", a few seconds, in the place of the pill Undo was pressed in.
-pub(super) fn unsent(place: Place, dark: bool, cx: &mut App) {
+pub(super) fn unsent(place: Place, cx: &mut App) {
     let width = pill_words(&t!("app-assistant-unsent"), cx) + 10.;
     let opened = open(
         Stage::Unsent,
         place.bounds(width, PILL_HEIGHT),
         place,
-        dark,
-        false,
-        Rc::new(|_, _| {}),
+        Rc::new(|_, _, _| {}),
         cx,
     );
     if let Ok(handle) = opened {
@@ -213,22 +234,39 @@ fn open(
     stage: Stage,
     bounds: Bounds<Pixels>,
     place: Place,
-    dark: bool,
-    keyboard: bool,
     tell: Tell,
     cx: &mut App,
 ) -> anyhow::Result<WindowHandle<SendWindow>> {
-    crate::popup::open_over_apps(cx, bounds, place.display, keyboard, |window, cx| {
+    crate::popup::open_over_apps(cx, bounds, place.display, false, |window, cx| {
         crate::popup::enter(window, false);
+        let handle = window.window_handle();
+        let handle = handle.downcast().expect("this window's own view");
         let view = cx.new(|cx| SendWindow {
             stage,
-            dark,
+            handle,
             opened: Instant::now(),
+            answered: false,
             focus: cx.focus_handle(),
+            armed: false,
+            had_keys: false,
+            keys_since: Instant::now(),
             picked: None,
             people: ScrollHandle::new(),
             text: ScrollHandle::new(),
             tell,
+            _activation: cx.observe_window_activation(
+                window,
+                |this: &mut SendWindow, window, cx| {
+                    if window.is_window_active() {
+                        this.keys_since = Instant::now();
+                    } else {
+                        // Coming back by itself, it is no more the user's doing than at first.
+                        this.armed = false;
+                        this.picked = None;
+                    }
+                    cx.notify();
+                },
+            ),
         });
         let focus = view.read(cx).focus.clone();
         window.focus(&focus, cx);
@@ -248,7 +286,7 @@ fn in_seconds(n: u64) -> SharedString {
 
 /// Each person of a To, Cc or Bcc, split as sending splits them, without the characters no
 /// one sees: their name (if any) and their address.
-fn people(list: &str) -> Vec<(String, String)> {
+pub(super) fn people(list: &str) -> Vec<(String, String)> {
     list.split([',', ';'])
         .map(|person| text::clean(person).trim().to_string())
         .filter(|person| !person.is_empty())
@@ -265,33 +303,92 @@ fn people(list: &str) -> Vec<(String, String)> {
         .collect()
 }
 
+/// A row's label, before what it says.
+fn labelled(t: &Theme, label: SharedString) -> gpui::Div {
+    div().flex().gap(dp(10.)).child(
+        div()
+            .w(dp(56.))
+            .flex_none()
+            .text_color(t.text3)
+            .child(label),
+    )
+}
+
+/// A warning, `most` lines of it, beside its sign in `tone`.
+fn warned(
+    t: &Theme,
+    says: SharedString,
+    tone: gpui::Hsla,
+    most: usize,
+) -> gpui::Stateful<gpui::Div> {
+    div()
+        .id("send-warning")
+        .role(gpui::Role::Note)
+        .aria_label(says.clone())
+        .flex()
+        .gap(dp(8.))
+        .text_color(t.text)
+        .child(icon("alert", 15., tone).mt(dp(1.5)))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .line_clamp(most)
+                .text_ellipsis()
+                .child(says),
+        )
+}
+
 impl SendWindow {
-    fn did(&self, did: Did, cx: &mut App) {
-        if did == Did::Send && self.opened.elapsed() < SETTLE {
+    fn did(&mut self, did: Did, cx: &mut Context<Self>) {
+        if self.answered || did == Did::Send && self.opened.elapsed() < SETTLE {
             return;
         }
+        self.answered = true;
         // Once the window is done with this press: the answer closes it.
-        let tell = self.tell.clone();
-        cx.defer(move |cx| tell(did, cx));
+        let (tell, handle) = (self.tell.clone(), self.handle);
+        cx.defer(move |cx| tell(did, handle, cx));
+    }
+
+    /// The user brought Nimbra forward: the question takes the keyboard, once, so it can be
+    /// answered without the mouse.
+    pub(super) fn take_keys(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.had_keys {
+            self.give_keys(window, cx);
+        }
+    }
+
+    /// The user asked for the question itself (the command palette).
+    pub(super) fn give_keys(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.answered {
+            return;
+        }
+        self.had_keys = true;
+        self.armed = true;
+        self.picked = None; // nothing pressed before counts
+        self.keys_since = Instant::now();
+        window.activate_window();
+        cx.notify();
     }
 
     /// The user's answer, long enough after the window opened.
     #[cfg(test)]
-    pub(super) fn answer(&mut self, did: Did, cx: &mut App) {
+    pub(super) fn answer(&mut self, did: Did, cx: &mut Context<Self>) {
         self.did(Did::Send, cx); // too soon: nothing
-        self.opened -= SETTLE;
+        self.settle();
         self.did(did, cx);
     }
 
-    /// A key pressed there, and the button Tab is on after it.
+    /// As if it had been open, and the last key pressed, a while ago.
     #[cfg(test)]
-    pub(super) fn press_key(
-        &mut self,
-        event: &KeyDownEvent,
-        cx: &mut Context<Self>,
-    ) -> Option<Did> {
+    pub(super) fn settle(&mut self) {
         self.opened -= SETTLE;
-        self.key(event, cx);
+        self.keys_since -= SETTLE;
+    }
+
+    /// The button Tab is on.
+    #[cfg(test)]
+    pub(super) fn picked(&self) -> Option<Did> {
         self.picked
     }
 
@@ -313,9 +410,11 @@ impl SendWindow {
             "tab" => {
                 let at = stops.iter().position(|s| Some(*s) == self.picked);
                 let last = stops.len() - 1;
+                self.keys_since = Instant::now();
                 self.picked = Some(
                     stops[match at {
-                        None if back => last,
+                        // Never the yes, by a single key.
+                        None if back => last - 1,
                         None => 0,
                         Some(at) if back => at.checked_sub(1).unwrap_or(last),
                         Some(at) => (at + 1) % stops.len(),
@@ -324,7 +423,8 @@ impl SendWindow {
                 cx.notify();
             }
             "enter" | "space" => {
-                if let Some(did) = self.picked {
+                let meant = self.armed && self.keys_since.elapsed() >= SETTLE;
+                if let Some(did) = self.picked.filter(|_| meant) {
                     self.did(did, cx);
                 }
             }
@@ -353,7 +453,8 @@ impl SendWindow {
             .press_soft()
             .relative()
             .when(self.picked == Some(did), |d| {
-                d.child(crate::ui::focus_edge(t, 9.))
+                d.aria_active_descendant()
+                    .child(crate::ui::focus_edge(t, 9.))
             })
             .on_click(cx.listener(move |this, _, _, cx| this.did(did, cx)))
     }
@@ -378,39 +479,63 @@ impl SendWindow {
             "" => t!("reading-print-no-subject"),
             subject => SharedString::from(subject.to_string()),
         };
-        let row = |label: SharedString| {
-            div().flex().gap(dp(10.)).child(
-                div()
-                    .w(dp(56.))
-                    .flex_none()
-                    .text_color(t.text3)
-                    .child(label),
-            )
+        // A row, read as one line: what it is, then who or what.
+        let row = |id: &'static str, label: SharedString, says: &[String]| {
+            let words = std::iter::once(label.as_ref()).chain(says.iter().map(String::as_str));
+            labelled(t, label.clone())
+                .id(id)
+                .role(gpui::Role::Paragraph)
+                .aria_label(spoken_join(words))
         };
         let value = || div().flex_1().min_w_0().flex().flex_col();
-        let list = |label: SharedString, list: &str| {
+        let new = t!("app-assistant-send-new");
+        let list = |id: &'static str, label: SharedString, list: &str| {
             let people = people(list);
+            let says: Vec<String> = people
+                .iter()
+                .map(|(name, address)| {
+                    let new = if send.is_unknown(address) {
+                        new.as_ref()
+                    } else {
+                        ""
+                    };
+                    let parts = [name.as_str(), address, new];
+                    parts
+                        .into_iter()
+                        .filter(|p| !p.is_empty())
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                })
+                .collect();
             (!people.is_empty()).then(|| {
-                row(label).child(value().children(people.into_iter().map(|(name, address)| {
-                    let new = send
-                        .unknown
-                        .iter()
-                        .any(|u| u.eq_ignore_ascii_case(&address));
-                    let color = if new { t.amber } else { t.text3 };
-                    let named = !name.is_empty();
-                    // The address on a line of its own where both don't fit.
-                    div()
-                        .flex()
-                        .flex_wrap()
-                        .gap_x(dp(6.))
-                        .when(named, |d| d.child(div().max_w_full().child(name)))
-                        .child(
-                            div()
-                                .max_w_full()
-                                .when(named || new, |d| d.text_color(color))
-                                .child(address),
-                        )
-                })))
+                row(id, label, &says).child(value().children(people.into_iter().map(
+                    |(name, address)| {
+                        let named = !name.is_empty();
+                        let unknown = send.is_unknown(&address);
+                        // The address on a line of its own where both don't fit.
+                        div()
+                            .flex()
+                            .flex_wrap()
+                            .gap_x(dp(6.))
+                            .when(named, |d| d.child(div().max_w_full().child(name)))
+                            .child(
+                                div()
+                                    .max_w_full()
+                                    .when(named, |d| d.text_color(t.text3))
+                                    .child(address),
+                            )
+                            .when(unknown, |d| {
+                                d.child(
+                                    div()
+                                        .flex()
+                                        .items_center()
+                                        .gap(dp(4.))
+                                        .child(icon("alert", 12., t.amber))
+                                        .child(new.clone()),
+                                )
+                            })
+                    },
+                )))
             })
         };
         let from = draft
@@ -422,12 +547,18 @@ impl SendWindow {
             .iter()
             .map(|a| text::clean(&a.name))
             .collect();
+        let more_files = files.len().saturating_sub(MOST_FILES);
+        let count: usize = [&draft.to, &draft.cc, &draft.bcc]
+            .iter()
+            .map(|list| people(list).len())
+            .sum();
         let unknown = send
             .unknown
             .iter()
             .map(|u| text::clean(u))
             .collect::<Vec<_>>()
             .join(", ");
+        let words = SharedString::from(text::clean_to_edit(&assistant_send_text(draft)));
         let scrolled = |id: &'static str, most: f32, handle: &ScrollHandle| {
             div()
                 .id(id)
@@ -457,8 +588,29 @@ impl SendWindow {
                     .flex_col()
                     .gap(dp(4.))
                     .child(div().text_color(t.text3).child(title))
-                    .child(title_text(&subject, 17., t.text).line_clamp(3)),
+                    .child(
+                        title_text(&subject, 17., t.text)
+                            .line_clamp(3)
+                            .text_ellipsis()
+                            .id("send-subject")
+                            .role(gpui::Role::Heading)
+                            .aria_label(subject.clone()),
+                    ),
             )
+            .when(count > MOST_UNCOUNTED, |d| {
+                let says = t!("app-assistant-send-people", n = count);
+                d.child(
+                    div()
+                        .id("send-count")
+                        .role(gpui::Role::Paragraph)
+                        .aria_label(says.clone())
+                        .flex_none()
+                        .px(dp(20.))
+                        .pt(dp(8.))
+                        .text_color(t.text2)
+                        .child(says),
+                )
+            })
             .child(
                 div()
                     .relative()
@@ -467,42 +619,57 @@ impl SendWindow {
                         scrolled("send-people", 150., &self.people)
                             .px(dp(20.))
                             .pt(dp(8.))
-                            .pb(dp(12.))
                             .flex()
                             .flex_col()
                             .gap(dp(2.))
                             .line_height(dp(20.))
-                            .children(list(t!("app-assistant-send-to"), &draft.to))
-                            .children(list(t!("app-assistant-send-cc"), &draft.cc))
-                            .children(list(t!("app-assistant-send-bcc"), &draft.bcc))
-                            .child(row(t!("app-assistant-send-from")).child(value().child(from)))
-                            .when(!files.is_empty(), |d| {
-                                d.child(
-                                    row(t!("app-assistant-send-files"))
-                                        .child(value().children(files)),
-                                )
-                            }),
+                            .children(list("send-to", t!("app-assistant-send-to"), &draft.to))
+                            .children(list("send-cc", t!("app-assistant-send-cc"), &draft.cc))
+                            .children(list("send-bcc", t!("app-assistant-send-bcc"), &draft.bcc)),
                     )
                     .child(crate::scrollbars::bar(t, &self.people)),
             )
+            // Always in sight, however many people there are.
+            .child(
+                div()
+                    .flex_none()
+                    .px(dp(20.))
+                    .pt(dp(2.))
+                    .pb(dp(12.))
+                    .flex()
+                    .flex_col()
+                    .gap(dp(2.))
+                    .line_height(dp(20.))
+                    .child(
+                        row(
+                            "send-from",
+                            t!("app-assistant-send-from"),
+                            std::slice::from_ref(&from),
+                        )
+                        .child(value().child(from.clone())),
+                    )
+                    .when(!files.is_empty(), |d| {
+                        let named = files.iter().take(MOST_FILES).cloned();
+                        d.child(
+                            row("send-files", t!("app-assistant-send-files"), &files).child(
+                                value()
+                                    // Cut in the middle: how a name ends says what it is.
+                                    .children(named.map(|name| {
+                                        div().truncate().text_ellipsis_middle().child(name)
+                                    }))
+                                    .when(more_files > 0, |d| d.child(format!("+{more_files}"))),
+                            ),
+                        )
+                    }),
+            )
             .when(!unknown.is_empty() && !send.delete, |d| {
+                // Each of them is marked in the list too.
+                let says = t!("app-assistant-send-unknown", people = unknown);
                 d.child(
-                    div()
+                    warned(t, says, t.amber, 4)
                         .flex_none()
                         .px(dp(20.))
-                        .pb(dp(12.))
-                        .flex()
-                        .gap(dp(8.))
-                        .text_color(t.amber)
-                        .child(icon("alert", 15., t.amber).mt(dp(1.5)))
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w_0()
-                                // Each of them is marked in the list too.
-                                .line_clamp(4)
-                                .child(t!("app-assistant-send-unknown", people = unknown)),
-                        ),
+                        .pb(dp(12.)),
                 )
             })
             .child(
@@ -520,7 +687,9 @@ impl SendWindow {
                             .text_size(dp(14.))
                             .line_height(dp(21.))
                             .text_color(t.text2)
-                            .child(text::clean_to_edit(&assistant_send_text(draft))),
+                            .role(gpui::Role::Paragraph)
+                            .aria_label(words.clone())
+                            .child(words),
                     )
                     .child(crate::scrollbars::bar(t, &self.text)),
             )
@@ -582,21 +751,31 @@ impl SendWindow {
             }
             Choice::Unsubscribe(site) => same(
                 t!("reading-unsubscribe"),
-                Some(t!("reading-unsubscribe-asks", host = short(site, 48))),
+                // Whole: how it ends says whose it is.
+                Some(t!("reading-unsubscribe-asks", host = text::clean(site))),
             ),
             Choice::LetIn => (t!("screener-yes"), t!("screener-yes-tip"), None),
             Choice::Block => (t!("screener-no"), t!("screener-no-tip"), None),
         };
-        let row = |label: SharedString| {
-            div().flex().gap(dp(10.)).child(
-                div()
-                    .w(dp(56.))
-                    .flex_none()
-                    .text_color(t.text3)
-                    .child(label),
-            )
+        let row = |id: &'static str, label: SharedString, says: Vec<String>| {
+            let words = std::iter::once(label.to_string()).chain(says);
+            labelled(t, label.clone())
+                .id(id)
+                .role(gpui::Role::Paragraph)
+                .aria_label(spoken_join(words))
         };
         let value = || div().flex_1().min_w_0().flex().flex_col();
+        let warning = asked
+            .warning
+            .as_ref()
+            .filter(|_| asked.choice == Choice::LetIn);
+        let strong = warning.is_some_and(|w| w.strong);
+        let named = |(name, address): &(String, String)| {
+            format!("{} {}", text::clean(name), text::clean(address))
+                .trim()
+                .to_string()
+        };
+        let emails: Vec<String> = asked.emails.iter().map(|e| text::clean(e)).collect();
         let more = asked.people.len().saturating_sub(MOST_NAMED);
         let people = asked.people.iter().take(MOST_NAMED).map(|(name, address)| {
             let named = !name.is_empty();
@@ -634,9 +813,27 @@ impl SendWindow {
                     .flex()
                     .flex_col()
                     .gap(dp(4.))
-                    .child(title_text(&title, 17., t.text))
-                    .children(says.map(|says: SharedString| div().text_color(t.text2).child(says))),
+                    .child(
+                        title_text(&title, 17., t.text)
+                            .id("choice-title")
+                            .role(gpui::Role::Heading)
+                            .aria_label(title.clone()),
+                    )
+                    .children(says.map(|says: SharedString| {
+                        div()
+                            .id("choice-says")
+                            .role(gpui::Role::Paragraph)
+                            .aria_label(says.clone())
+                            .text_color(t.text2)
+                            .child(says)
+                    })),
             )
+            .children(warning.map(|warning| {
+                let tone = if warning.strong { t.rose } else { t.amber };
+                warned(t, warning.why.clone().into(), tone, 10)
+                    .px(dp(20.))
+                    .pb(dp(14.))
+            }))
             .child(
                 div()
                     .px(dp(20.))
@@ -646,15 +843,20 @@ impl SendWindow {
                     .gap(dp(4.))
                     .line_height(dp(20.))
                     .child(
-                        row(t!("app-assistant-send-from")).child(
+                        row(
+                            "choice-from",
+                            t!("app-assistant-send-from"),
+                            asked.people.iter().map(named).collect(),
+                        )
+                        .child(
                             value()
                                 .children(people)
                                 .when(more > 0, |d| d.child(format!("+{more}"))),
                         ),
                     )
                     .child(
-                        row(t!("app-assistant-send-to"))
-                            .child(value().children(asked.emails.iter().map(|e| text::clean(e)))),
+                        row("choice-to", t!("app-assistant-send-to"), emails.clone())
+                            .child(value().children(emails)),
                     ),
             )
             .child(
@@ -673,8 +875,13 @@ impl SendWindow {
                                     .text_color(t.rose)
                                     .into_any_element()
                             } else {
-                                self.press(t, ButtonKind::Primary, label, Did::Send, cx)
-                                    .into_any_element()
+                                // Not what the window invites, over a strong warning.
+                                let kind = if strong {
+                                    ButtonKind::Secondary
+                                } else {
+                                    ButtonKind::Primary
+                                };
+                                self.press(t, kind, label, Did::Send, cx).into_any_element()
                             },
                         ],
                     )),
@@ -683,7 +890,15 @@ impl SendWindow {
             .into_any_element()
     }
 
-    fn pill(&self, t: &Theme, says: SharedString, undo: bool, cx: &mut Context<Self>) -> gpui::Div {
+    /// `spoken`: the same without the seconds, which would be said at each one.
+    fn pill(
+        &self,
+        t: &Theme,
+        says: SharedString,
+        spoken: SharedString,
+        undo: bool,
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
         div()
             .h(dp(PILL_HEIGHT))
             .flex()
@@ -698,6 +913,9 @@ impl SendWindow {
             .border_color(t.border_strong)
             .child(
                 div()
+                    .id("send-status")
+                    .role(gpui::Role::Status)
+                    .aria_label(spoken)
                     .whitespace_nowrap()
                     .font_weight(FontWeight::MEDIUM)
                     .child(says),
@@ -712,7 +930,8 @@ impl SendWindow {
 impl Render for SendWindow {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         crate::ui::apply_zoom(window);
-        let t = Theme::of(self.dark);
+        // The app's now, also when it changed while this was open.
+        let t = Theme::of(crate::theme::shown_dark());
         let card = match &self.stage {
             Stage::Asking { send, can_edit } => {
                 let (send, can_edit) = (send.clone(), *can_edit);
@@ -722,20 +941,30 @@ impl Render for SendWindow {
                 let asked = asked.clone();
                 self.choosing(&t, &asked, cx)
             }
-            Stage::Leaving(at) => {
+            Stage::Leaving(at, whole) => {
                 let left = at.saturating_duration_since(Instant::now());
                 // Never 0: it closes then.
                 let says = in_seconds((left.as_secs_f32().ceil() as u64).max(1));
-                self.pill(&t, says, true, cx).into_any_element()
+                let spoken = in_seconds(whole.as_secs());
+                self.pill(&t, says, spoken, true, cx).into_any_element()
             }
-            Stage::Unsent => self
-                .pill(&t, t!("app-assistant-unsent"), false, cx)
-                .into_any_element(),
+            Stage::Unsent => {
+                let says = t!("app-assistant-unsent");
+                self.pill(&t, says.clone(), says, false, cx)
+                    .into_any_element()
+            }
         };
         div()
             .size_full()
             .p(dp(MENU_MARGIN))
+            .id("send-window")
+            // What has the keyboard needs a role to be in a screen reader's tree.
+            .role(gpui::Role::Group)
             .track_focus(&self.focus)
+            .capture_any_mouse_down(cx.listener(|this, _, _, _| {
+                this.armed = true;
+                this.had_keys = true;
+            }))
             .on_key_down(cx.listener(|this, event, _, cx| this.key(event, cx)))
             .flex()
             .flex_col()
@@ -807,10 +1036,12 @@ pub(crate) fn try_out(path: &std::ffi::OsStr, cx: &mut App) {
     // Without an Undo delay to count down: a draft to delete, a question about mail.
     let delete = said["delete"] == true || said["stage"] == "choice";
     let (answer, _) = futures::channel::oneshot::channel();
+    let (ended, _) = futures::channel::oneshot::channel();
     let send = Arc::new(AssistantSend {
         client: word("client"),
         account: String::new(),
         email: word("email"),
+        was: crate::mcp::says(&draft),
         draft,
         edited: false,
         delete,
@@ -818,9 +1049,11 @@ pub(crate) fn try_out(path: &std::ffi::OsStr, cx: &mut App) {
             .iter()
             .filter_map(|address| address.as_str().map(String::from))
             .collect(),
+        until: Instant::now() + crate::mcp::SEND_WAIT,
         answer: super::Answer::new(answer),
+        ended: super::Answer::new(ended),
     });
-    let dark = super::system_events::system_is_dark(cx);
+    crate::theme::set_dark(super::system_events::system_is_dark(cx));
     let place = Place::at_pointer(cx);
     let shown: Rc<std::cell::Cell<Option<WindowHandle<SendWindow>>>> = Rc::default();
     let showing = shown.clone();
@@ -831,7 +1064,7 @@ pub(crate) fn try_out(path: &std::ffi::OsStr, cx: &mut App) {
         })
         .detach();
     };
-    let tell: Tell = Rc::new(move |did, cx| {
+    let tell: Tell = Rc::new(move |did, _, cx| {
         if let Some(handle) = showing.take() {
             remove_popup(handle, cx);
         }
@@ -844,16 +1077,16 @@ pub(crate) fn try_out(path: &std::ffi::OsStr, cx: &mut App) {
                 println!("send");
                 let undone: Tell = {
                     let showing = showing.clone();
-                    Rc::new(move |_, cx| {
+                    Rc::new(move |_, _, cx| {
                         if let Some(handle) = showing.take() {
                             remove_popup(handle, cx);
                         }
-                        unsent(place, dark, cx);
+                        unsent(place, cx);
                     })
                 };
                 // As long as the user's own setting has it.
                 let delay = crate::outbox::undo_delay(crate::settings::load().undo_send);
-                showing.set(leaving(delay, place, dark, undone, cx).ok());
+                showing.set(leaving(delay, place, undone, cx).ok());
                 // Gone as the message goes.
                 let showing = showing.clone();
                 cx.spawn(async move |cx| {
@@ -897,15 +1130,22 @@ pub(crate) fn try_out(path: &std::ffi::OsStr, cx: &mut App) {
                 account: String::new(),
                 emails: words("emails"),
                 people: words("names").into_iter().zip(words("people")).collect(),
+                warning: said["warning"]["why"].as_str().map(|why| {
+                    crate::mcp::choices::ChoiceWarning {
+                        strong: said["warning"]["strong"] == true,
+                        why: why.into(),
+                    }
+                }),
+                until: Instant::now() + crate::mcp::SEND_WAIT,
                 answer: super::Answer::new(answer),
             });
-            shown.set(ask_choice(choice, place, dark, tell, cx).ok());
+            shown.set(ask_choice(choice, place, tell, cx).ok());
         }
         Some("leaving") => {
-            leaving(Duration::from_secs(10), place, dark, tell, cx).ok();
+            leaving(Duration::from_secs(10), place, tell, cx).ok();
         }
-        Some("unsent") => unsent(place, dark, cx),
-        _ => shown.set(ask(send, place, dark, true, true, tell, cx).ok()),
+        Some("unsent") => unsent(place, cx),
+        _ => shown.set(ask(send, place, true, tell, cx).ok()),
     }
 }
 

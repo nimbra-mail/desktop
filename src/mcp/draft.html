@@ -23,7 +23,7 @@
 .act.go:hover:enabled { background: linear-gradient(100deg, #6250ea, #c41c62); color: #fff }
 .act.go:focus-visible { outline-offset: 2px }
 input, textarea { margin: 0; border: 0; border-radius: 0; padding: 0; background: none; color: inherit; font: inherit; outline: 0; caret-color: var(--focus) }
-input:focus-visible, textarea:focus-visible { outline: 0 }
+input:focus-visible { outline: 0 }
 .field { display: flex; align-items: flex-start; gap: 10px; margin: 0 18px; padding: 7px 0; border-bottom: 1px solid var(--line) }
 .field:first-of-type { border-top: 1px solid var(--line) }
 .field:focus-within { border-bottom-color: var(--focus) }
@@ -39,6 +39,7 @@ input:focus-visible, textarea:focus-visible { outline: 0 }
 .field input { flex: 1 1 24px; min-width: 0; height: 26px }
 .field input[aria-invalid="true"] { color: light-dark(#b3261e, #ff8a80) }
 .subject input { font-weight: 500 }
+textarea:focus-visible { outline: 2px solid var(--focus); outline-offset: -4px; border-radius: 9px }
 textarea { display: block; width: 100%; resize: none; padding: 14px 18px; font-size: 15px; line-height: 24px; overflow: hidden }
 .over { color: var(--text2) }
 .with { padding: 0 18px 12px; font-size: 13px; color: var(--text3); overflow-wrap: anywhere }
@@ -48,27 +49,9 @@ textarea { display: block; width: 100%; resize: none; padding: 14px 18px; font-s
 <main id="view"></main>
 <script>
 'use strict';
-// ----- Words -----
-const WORDS = {
-  en: {
-    noSubject: 'No subject', text: 'Text of the draft', subject: 'Subject', to: 'To', cc: 'Cc', bcc: 'Bcc', from: a => `From ${a}`, remove: a => `Remove ${a}`, nobody: 'It needs a recipient.', wrong: a => `${a} is not an email address.`,
-    openIn: 'Open in Nimbra', opening: 'Opening…', opened: 'Open in Nimbra’s composer.', back: 'Edit here',
-    signedQuoted: 'The signature and the quoted message go below.', signed: 'The signature goes below.', quoted: 'The quoted message goes below.',
-    made: 'Draft created, available in Nimbra.', kept: 'Draft created, to send from Nimbra.', onPhone: 'Draft created, to send from Nimbra on your computer.', failed: w => `It didn’t work: ${w}`,
-    edits: 'Your changes go with the message. Opening it keeps them in Nimbra.', edited: 'Changed here', send: 'Send', drop: 'Delete draft', asking: 'Waiting for your confirmation in Nimbra…', sent: 'Confirmed: Nimbra is sending it.', declined: 'Not sent.',
-    deleted: 'Draft deleted.', gone: 'This draft has been sent, deleted or taken up in Nimbra.', scheduled: 'Scheduled in Nimbra: cancel it there to change it.',
-    changed: 'This draft has changed elsewhere in the meantime.', theirs: 'See the new one', mine: 'Keep mine', writing: 'Writing the draft…',
-  },
-  fr: {
-    noSubject: 'Sans objet', text: 'Texte du brouillon', subject: 'Objet', to: 'À', cc: 'Cc', bcc: 'Cci', from: a => `Depuis ${a}`, remove: a => `Retirer ${a}`, nobody: 'Il manque un destinataire.', wrong: a => `${a} n’est pas une adresse mail.`,
-    openIn: 'Ouvrir dans Nimbra', opening: 'Ouverture…', opened: 'Ouvert dans Nimbra.', back: 'Modifier ici',
-    signedQuoted: 'La signature et le message cité suivent.', signed: 'La signature suit.', quoted: 'Le message cité suit.',
-    made: 'Brouillon créé, disponible dans Nimbra.', kept: 'Brouillon créé, à envoyer depuis Nimbra.', onPhone: 'Brouillon créé, à envoyer depuis Nimbra sur ton ordinateur.', failed: w => `Ça n’a pas marché : ${w}`,
-    edits: 'Tes modifications partent avec le mail. L’ouvrir les garde dans Nimbra.', edited: 'Modifié ici', send: 'Envoyer', drop: 'Supprimer le brouillon', asking: 'Nimbra attend la confirmation…', sent: 'Confirmé : Nimbra l’envoie.', declined: 'Pas envoyé.',
-    deleted: 'Brouillon supprimé.', gone: 'Ce brouillon a été envoyé, supprimé ou repris dans Nimbra.', scheduled: 'Programmé dans Nimbra : il faut l’annuler là-bas pour le modifier.',
-    changed: 'Ce brouillon a changé ailleurs entre-temps.', theirs: 'Voir la nouvelle version', mine: 'Garder la mienne', writing: 'Le brouillon s’écrit…',
-  },
-};
+// Nimbra's own words, in the language picked there, and what this computer can do
+// (`views::page`).
+const WORDS = { .../*SHARED_WORDS*/, .../*WORDS*/ }, CAN = /*CAN*/;
 const ICONS = {
   check: '<path d="M20 6 9 17l-5-5"/>',
   pen: '<path d="M12 20h9"/><path d="M16.4 3.6a2 2 0 0 1 3 3L7.4 18.6 3 20l1.4-4.4z"/>',
@@ -80,8 +63,9 @@ const ICONS = {
 
 // ----- What is shown -----
 // draft: as Nimbra last gave it. saved: what it says there, field by field. state: writing
-// (by the assistant), draft, sending, deleting, sent, opened (in Nimbra), deleted, gone or scheduled.
-let draft, saved = {}, state = 'writing', note = null, other = null, timer, looked = 0;
+// (by the assistant), draft, sending, deleting, queued (the user can still undo it), sent,
+// opened (in Nimbra), deleted, gone or scheduled. following: what became of it is being asked.
+let following = false, draft, saved = {}, state = 'writing', note = null, other = null, timer, looked = 0;
 const FIELDS = ['to', 'cc', 'bcc', 'subject', 'written'], PEOPLE = FIELDS.slice(0, 3);
 const people = { to: [], cc: [], bcc: [] }, shownRows = new Set(['to']), typed = {}, chips = {}, rows = {};
 
@@ -114,6 +98,11 @@ area.oninput = subject.oninput = edited;
 for (const field of [area, subject]) { field.onblur = tell; field.onfocus = look; }
 function look() { if (Date.now() - looked > 5000) refresh(); }
 addEventListener('resize', fit);
+// Nothing to focus while it is scheduled or on its way: the user may have cancelled that in
+// Nimbra, and comes back to the card.
+const comes = () => { if (['scheduled', 'queued'].includes(state)) look(); };
+view.addEventListener('pointerenter', comes);
+addEventListener('focus', comes);
 function fit() { area.style.height = 'auto'; area.style.height = `${area.scrollHeight}px`; }
 
 for (const k of PEOPLE) {
@@ -157,8 +146,7 @@ function chip(k, person) {
 }
 
 function received(result) {
-  if (result.isError || !result.structuredContent) { show(node('p', 'note', result.content?.find(c => c.type === 'text')?.text || '')); return; }
-  speaks(result.structuredContent.language);
+  if (result.isError || !result.structuredContent) { show(node('p', 'note', W.failed)); return; }
   take(result.structuredContent);
   state = 'draft';
   shown = true;
@@ -168,7 +156,6 @@ function received(result) {
 // What the assistant is still writing, as it comes.
 writing = args => {
   if (shown || !args || typeof args.body !== 'string') return;
-  speaks(args.language);
   draft = {};
   put('to', [].concat(args.to || []).join(', '));
   put('subject', args.subject || '');
@@ -218,7 +205,7 @@ function bottom() {
   const open_ = can && button(W.openIn, openThere, { word: false });
   if (open_) { open_.prepend(logo()); open_.disabled ||= !!other; }
   keep(top_, [], [open_, send_]);
-  const edits = can && touched().length > 0, over = ['deleted', 'gone', 'scheduled', 'sent'].includes(state);
+  const edits = can && touched().length > 0, over = ['deleted', 'gone', 'scheduled', 'queued', 'sent'].includes(state);
   // Unchanged, the line below says it is there.
   badge.hidden = !over && !edits;
   badge.className = `state${edits ? ' edited' : state === 'deleted' || state === 'gone' ? ' off' : ''}`;
@@ -240,13 +227,25 @@ function bottom() {
 const which = () => ({ account: draft.account, draft_id: draft.draft_id });
 // The draft as it is now: the assistant, Nimbra or another card may have changed it.
 async function refresh() {
-  if (!live()) return;
+  if (following || !host.serverTools || !['draft', 'scheduled', 'queued'].includes(state)) return;
   looked = Date.now();
   try {
-    const before = saved, now = await call('read_draft', which());
+    const before = saved, was = state, asked = which(), now = await call('read_draft', asked);
     // Meanwhile being sent, or read again: what came is older.
-    if (state !== 'draft' || saved !== before) return;
-    if (now.state !== 'draft') { clearTimeout(timer); if (now.draft && !touched().length) take(now.draft); state = now.state; draw(); return; }
+    if (following || state !== was || saved !== before) return;
+    if (now.state !== 'draft') {
+      clearTimeout(timer);
+      if (now.draft && !touched().length) take(now.draft);
+      if (state !== now.state) { state = now.state; draw(); }
+      if (state !== 'queued') return;
+      // Not told what became of it, it is asked again when the user comes back.
+      try { state = await follow(asked, now); } catch { return; }
+      draw();
+      if (state === 'draft') refresh();
+      return;
+    }
+    // Cancelled in Nimbra: to change here again.
+    if (state !== 'draft') { state = 'draft'; draw(); }
     const there = theirs_(now.draft), here = touched(), changed = FIELDS.filter(k => loose(there[k]) !== loose(saved[k]));
     if (changed.some(k => here.includes(k) && loose(there[k]) !== loose(mine_()[k]))) { other = now.draft; bottom(); return; }
     const whole = d => JSON.stringify([d.can_send, d.attachments, d.from, d.quotes]), same = whole(now.draft) === whole(draft);
@@ -286,28 +285,31 @@ async function hand(during, run) {
   note = null;
   state = during;
   draw();
-  try { state = await run(); } catch (error) { note = W.failed(error.message); state = 'draft'; }
+  await settle(run);
+}
+async function settle(run) {
+  try { state = await run(); } catch (error) { note = error.message; state = 'draft'; }
   draw();
   if (state === 'draft') refresh();
 }
-const send = () => hand('sending', async () => {
-  const asked = which();
-  let answer = await call('ask_to_send', { ...asked, ...changes() });
-  while (answer.state === 'asked') answer = await call('send_answer', asked);
-  if (answer.state === 'sent') return 'sent';
-  note = answer.why ? W.failed(answer.why) : W.declined;
+// What became of what Nimbra asked the user, or of a message on its way: sent once its Undo
+// delay is over, a draft again after an Undo.
+async function follow(asked, answer) {
+  following = true;
+  try {
+    while (['asked', 'queued'].includes(answer.state)) {
+      if (answer.state === 'queued' && state !== 'queued') { state = 'queued'; draw(); }
+      answer = await call('send_answer', { ...asked, seen: answer.state });
+    }
+  } finally { following = false; }
+  if (answer.state !== 'not_sent') return answer.state;
+  note = answer.why || (state === 'deleting' ? null : W.declined);
   return 'draft';
-});
+}
+const send = () => hand('sending', async () => { const asked = which(); return follow(asked, await call('ask_to_send', { ...asked, ...changes() })); });
 const openThere = () => hand('opening', async () => { await call('open_draft', { ...which(), ...changes() }); return 'opened'; });
 // Nimbra asks, as for a send: one question, in its own window.
-const drop = () => hand('deleting', async () => {
-  const asked = which();
-  let answer = await call('ask_to_delete', asked);
-  while (answer.state === 'asked') answer = await call('send_answer', asked);
-  if (answer.state === 'deleted') return 'deleted';
-  note = answer.why ? W.failed(answer.why) : null;
-  return 'draft';
-});
+const drop = () => hand('deleting', async () => { const asked = which(); return follow(asked, await call('ask_to_delete', asked)); });
 
 // ----- Hello -----
 show(node('p', 'note', W.writing));

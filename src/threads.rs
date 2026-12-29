@@ -35,6 +35,9 @@ impl Discarded {
     }
 }
 
+/// `Nimbra::undo_mark`.
+pub(super) type UndoMark = (usize, usize, usize);
+
 impl Nimbra {
     /// The thread left the undo history by itself (back with a newer message, or Gmail
     /// refused the change).
@@ -704,27 +707,47 @@ impl Nimbra {
             ));
             return;
         }
-        match asked.change {
+        let mut before = Vec::new();
+        let put = match asked.change {
             SnoozeChange::Put(rows, until_ms) => {
-                let new: Vec<Snooze> = rows
+                before = rows
                     .iter()
-                    .map(|row| Snooze::new(row, until_ms, false))
+                    .filter_map(|row| self.kept_snooze(&asked.account, row.id.as_deref()?))
                     .collect();
-                let keeper = self.keeper_of(&asked.account);
-                let kept_by = keeper.clone();
-                self.change_snoozed_in(&keeper, move |list| put_owned(list, &kept_by, &new));
+                rows.iter()
+                    .map(|row| Snooze::new(row, until_ms, false))
+                    .collect()
             }
+            SnoozeChange::Back(snoozes) => snoozes,
             SnoozeChange::Forget(ids) => {
                 let threads: Vec<(String, String)> = ids
                     .into_iter()
                     .map(|id| (asked.account.clone(), id))
                     .collect();
                 self.forget_snoozes_of(&threads);
+                Vec::new()
             }
+        };
+        if !put.is_empty() {
+            let keeper = self.keeper_of(&asked.account);
+            let kept_by = keeper.clone();
+            self.change_snoozed_in(&keeper, move |list| put_owned(list, &kept_by, &put));
         }
         self.watch_schedule(cx);
         cx.notify();
-        let _ = asked.answer.send(Ok(()));
+        let _ = asked.answer.send(Ok(before));
+    }
+
+    /// The snooze of this account's thread, in whichever list has it.
+    pub(super) fn kept_snooze(&self, account: &str, thread_id: &str) -> Option<Snooze> {
+        let away = self.snoozed_away.iter().map(|(k, (_, list))| (k, list));
+        std::iter::once((&self.account_id, &self.snoozed))
+            .chain(away)
+            .find_map(|(keeper, list)| {
+                let mut list = list.iter();
+                list.find(|s| is_snooze_of(s, keeper, account, thread_id))
+            })
+            .cloned()
     }
 
     /// Undo for threads snoozed where they stay listed (`undo_in_place`): the snooze is
@@ -2470,25 +2493,50 @@ impl Nimbra {
     pub(super) fn can_undo(&self) -> bool {
         // With the composer in this window, Z is a letter.
         let typing = self.compose.is_some() && self.compose_host.is_none();
-        !typing
-            && (self.held_back().is_some()
-                || self.replaced.is_some()
-                || self.assistant_send_held()
-                || self.undo_unscheduled.is_some()
-                || self.undo_answered.is_some()
-                || self.undo_in_place.is_some()
-                || self.undo_quick.is_some()
-                || self.undo_nested.is_some()
-                || self.undo_message.is_some()
-                || self.undo_discard.is_some()
-                || !self.undo_away.is_empty()
-                || !self.history.is_empty())
+        !typing && (self.own_to_undo() || self.assistant_held.is_some())
+    }
+
+    /// Something the user did in Nimbra can be undone (not what an assistant sends).
+    fn own_to_undo(&self) -> bool {
+        self.held_back().is_some()
+            || self.replaced.is_some()
+            || self.undo_unscheduled.is_some()
+            || self.undo_answered.is_some()
+            || self.undo_in_place.is_some()
+            || self.undo_quick.is_some()
+            || self.undo_nested.is_some()
+            || self.undo_message.is_some()
+            || self.undo_discard.is_some()
+            || !self.undo_away.is_empty()
+            || !self.history.is_empty()
+    }
+
+    /// Tells whether the user did something to undo since: each offers a pill, or is in one
+    /// of these lists.
+    pub(super) fn undo_mark(&self) -> UndoMark {
+        (self.undo_gen, self.history.len(), self.undo_away.len())
+    }
+
+    /// Whether Undo here is for the assistant's message that waits to go: nothing the user
+    /// did here is newer. The pill on screen decides: anything of theirs offered since is in
+    /// its place, while their older changes may be put away under it (another mailbox opened).
+    fn undo_is_assistants(&self) -> bool {
+        let Some(held) = &self.assistant_held else {
+            return false;
+        };
+        let pill = self.undo_window.is_some();
+        if pill && self.undo_sending == Some(held.serial) {
+            return true;
+        }
+        let own = self.own_to_undo();
+        let others_pill = pill && (own || self.undo_sending.is_some());
+        !others_pill && (!own || held.mark == self.undo_mark())
     }
 
     /// `Z`: brings back the last thread that was archived, moved or trashed.
     pub(super) fn undo(&mut self, cx: &mut Context<Self>) {
         // An assistant's message still waiting to go: it stays in Drafts.
-        if self.undo_assistant_send(cx) {
+        if self.undo_is_assistants() && self.undo_assistant_send(cx) {
             return;
         }
         // A schedule just cancelled is scheduled again.

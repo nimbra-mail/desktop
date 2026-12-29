@@ -35,6 +35,8 @@ pub(crate) mod text;
 mod tools;
 mod write;
 
+pub use write::{Said, says};
+
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -67,8 +69,19 @@ pub struct Linked {
     pub color: Option<String>,
     /// The mail that waits in its Screener.
     pub waiting: Vec<nimbra_core::listing::Row>,
+    /// What the scam check says of those who wait, by their address (bare, lowercase).
+    pub warnings: Vec<(String, choices::ChoiceWarning)>,
     /// Its kept mail, whose files `search_files` lists; none before it is open.
     pub kept: Option<Arc<nimbra_core::mailstore::MailStore>>,
+}
+
+impl Linked {
+    /// What the scam check says of the mail waiting from this address, if anything.
+    fn warning(&self, address: &str) -> Option<&choices::ChoiceWarning> {
+        let address = mail::address_of(address).trim().to_lowercase();
+        let found = self.warnings.iter().find(|(from, _)| *from == address);
+        found.map(|(_, warning)| warning)
+    }
 }
 
 /// An assistant's draft it wants sent, for the user to look at in Nimbra. The answer is
@@ -79,14 +92,30 @@ pub struct SendAsked {
     pub account: String,
     pub email: String,
     pub draft: mail::Draft,
+    /// What the draft in Drafts said when it was asked about (`says`), without what the user
+    /// changed in the conversation: saying something else now, it has changed since.
+    pub was: Said,
     /// It says more than what is in Drafts: changes made in the conversation.
     pub edited: bool,
     /// The question is whether to delete it, not to send it.
     pub delete: bool,
-    /// The user has just pressed Send in the conversation: the question may take the
-    /// keyboard. Not when the assistant asks by itself: they may be typing.
-    pub by_user: bool,
+    /// When the assistant stops waiting (`SEND_WAIT` after it asked, not after the question
+    /// opened): a yes after it does nothing.
+    pub until: std::time::Instant,
+    /// The user's yes (in words) or why not. Once it is dropped, nobody waits any more.
     pub answer: oneshot::Sender<Result<String, String>>,
+    /// After a yes to send: what became of it once its Undo delay ended. Dropped untold when
+    /// the answer was not a yes, or the question was to delete.
+    pub ended: oneshot::Sender<SendEnded>,
+}
+
+/// What became of a message the user said yes to (`SendAsked::ended`).
+#[derive(Clone, Debug, PartialEq)]
+pub enum SendEnded {
+    /// Its Undo delay is over: it is on its way, as anything sent here.
+    Left,
+    /// The user pressed Undo: it is still a draft, under this id now.
+    Back(String),
 }
 
 /// An assistant's draft the user opens in Nimbra from the conversation.
@@ -116,6 +145,9 @@ pub struct FilterAsked {
     pub delete: bool,
     /// The account's labels and folders, to name those of the filter.
     pub labels: Vec<mail::Label>,
+    /// When the assistant stops waiting (`SEND_WAIT` after it asked): a yes after it does
+    /// nothing.
+    pub until: std::time::Instant,
     pub answer: oneshot::Sender<bool>,
 }
 
@@ -250,6 +282,10 @@ pub static TEST_SCHEDULED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 #[cfg(test)]
 pub static TEST_WAITING: Mutex<Vec<(String, nimbra_core::listing::Row)>> = Mutex::new(Vec::new());
 
+/// Tests' scam check, by the address of who waits.
+#[cfg(test)]
+pub static TEST_WARNINGS: Mutex<Vec<(String, choices::ChoiceWarning)>> = Mutex::new(Vec::new());
+
 /// Tests' accounts the user named and gave a colour: (id, name, colour).
 #[cfg(test)]
 pub static TEST_LOOKS: Mutex<Vec<(&str, &str, &str)>> = Mutex::new(Vec::new());
@@ -301,6 +337,10 @@ pub async fn accounts() -> Result<Vec<Linked>, String> {
                 .filter(|(account, _)| account == id)
                 .map(|(_, row)| row.clone())
                 .collect(),
+            warnings: TEST_WARNINGS
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone(),
             kept: TEST_KEPT
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
@@ -565,7 +605,12 @@ pub fn linked(
     scheduled: impl Fn(&str) -> Vec<String>,
     kept: impl Fn(&str) -> Option<Arc<nimbra_core::mailstore::MailStore>>,
     color: impl Fn(&str) -> Option<String>,
-    waiting: impl Fn(&str) -> Vec<nimbra_core::listing::Row>,
+    waiting: impl Fn(
+        &str,
+    ) -> (
+        Vec<nimbra_core::listing::Row>,
+        Vec<(String, choices::ChoiceWarning)>,
+    ),
 ) -> Vec<Linked> {
     use nimbra_core::accounts::Kind;
     let shared = Arc::new(settings.clone());
@@ -578,6 +623,7 @@ pub fn linked(
                 Kind::Imap => "imap",
                 Kind::Jmap => "jmap",
             };
+            let (waiting, warnings) = waiting(&account.id);
             Some(Linked {
                 id: account.id.clone(),
                 email: account.email.clone(),
@@ -588,7 +634,8 @@ pub fn linked(
                 protection: protection(&account.id),
                 scheduled: scheduled(&account.id),
                 color: color(&account.id),
-                waiting: waiting(&account.id),
+                waiting,
+                warnings,
                 kept: kept(&account.id),
             })
         })

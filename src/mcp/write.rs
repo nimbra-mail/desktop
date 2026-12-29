@@ -4,6 +4,8 @@
 //! draft is shown in Nimbra, and only the user's yes there sends it, after the usual undo
 //! delay.
 
+use std::sync::Arc;
+
 use base64::Engine as _;
 use futures::channel::oneshot;
 use nimbra_core::composing;
@@ -19,7 +21,7 @@ use tokio::sync::watch;
 use super::access::{self, Level, Outcome};
 use super::drafts::{self, Asked, Kind};
 use super::tools::{Tools, attachment_out, blocking, within_limit};
-use super::{OpenAsked, SendAsked, text, views};
+use super::{OpenAsked, SendAsked, SendEnded, text, views};
 use crate::integration::{self, Event};
 
 /// Changes which drafts each assistant wrote, off the async threads. The mail has changed by
@@ -130,6 +132,9 @@ pub struct ChangeOut {
     /// Threads that couldn't be changed, and why.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub errors: Vec<String>,
+    /// When snoozed ones come back (RFC 3339).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub until: Option<String>,
 }
 
 /// Changes the threads together (`change_many`): IMAP sends it in a few requests, where a
@@ -150,6 +155,7 @@ pub(super) fn change_each(
     let mut out = ChangeOut {
         changed: Vec::new(),
         errors: Vec::new(),
+        until: None,
     };
     for (id, done) in ids.into_iter().zip(results) {
         match done {
@@ -191,9 +197,6 @@ pub struct CreateIn {
     /// carries the forwarded message's files.
     #[serde(default)]
     pub attachments: Option<Vec<FileIn>>,
-    /// The language you and the user speak (fr, en, pt-BR…), for the buttons shown to them.
-    #[serde(default)]
-    pub language: Option<String>,
 }
 
 /// A file to attach: one already in the account's mail (`thread_id`, `message_id` and
@@ -251,9 +254,6 @@ pub struct UpdateIn {
     /// Files to take off the draft, by their names as the draft lists them.
     #[serde(default)]
     pub remove_attachments: Option<Vec<String>>,
-    /// The language you and the user speak (fr, en, pt-BR…), for the buttons shown to them.
-    #[serde(default)]
-    pub language: Option<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -286,10 +286,22 @@ pub struct EditedIn {
     pub if_written: Option<String>,
 }
 
+#[derive(Deserialize, JsonSchema)]
+pub struct AnswerIn {
+    /// The account's email address.
+    pub account: String,
+    /// The draft asked about.
+    pub draft_id: String,
+    /// The state known already: the answer waits for another (asked when left out).
+    #[serde(default)]
+    pub seen: Option<String>,
+}
+
 #[derive(Clone, Serialize, JsonSchema)]
 pub struct AskedOut {
-    /// asked: the user is looking at it in Nimbra. sent or deleted: they said yes.
-    /// not_sent: they didn't, or it couldn't be done (why).
+    /// asked: the user is looking at it in Nimbra. queued: they said yes, and can still undo
+    /// it. sent or deleted: it is done. not_sent: they didn't, they undid it, or it couldn't
+    /// be done (why).
     pub state: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
@@ -320,14 +332,13 @@ pub struct DraftOut {
     pub attachments: Vec<String>,
     /// The account lets assistants ask the user to send (send_draft).
     pub can_send: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub language: Option<String>,
     pub note: &'static str,
 }
 
 #[derive(Serialize, JsonSchema)]
 pub struct DraftNow {
-    /// draft: still to finish or send. scheduled: the user set it to go out later, so it
+    /// draft: still to finish or send. queued: the user said yes to sending it, and can still
+    /// undo that for a moment. scheduled: the user set it to go out later, so it
     /// can't be changed. gone: sent, deleted or taken up by the user in Nimbra, or not a
     /// draft this assistant wrote.
     pub state: &'static str,
@@ -377,45 +388,97 @@ static ASKING: std::sync::LazyLock<std::sync::Mutex<Asking>> =
 /// call after a minute.
 pub(super) const ANSWER_WAIT: std::time::Duration = std::time::Duration::from_secs(40);
 
-/// One change of a draft at a time: each reads the draft, then saves it, maybe under a new
-/// id (the assistant and its view may both be at it).
-static CHANGING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+/// One change of a draft at a time in each account (as it is named): each reads the draft,
+/// then saves it, maybe under a new id (the assistant and its view may both be at it).
+async fn changing(account: &str) -> tokio::sync::OwnedMutexGuard<()> {
+    type Locks = std::collections::HashMap<String, Arc<tokio::sync::Mutex<()>>>;
+    static CHANGING: std::sync::LazyLock<std::sync::Mutex<Locks>> =
+        std::sync::LazyLock::new(Default::default);
+    let lock = {
+        let mut locks = CHANGING.lock().unwrap_or_else(|e| e.into_inner());
+        // Those nobody holds or waits for are of no use.
+        locks.retain(|_, lock| Arc::strong_count(lock) > 1);
+        let account = account.trim().to_ascii_lowercase();
+        locks.entry(account).or_default().clone()
+    };
+    lock.lock_owned().await
+}
 
-/// The drafts Nimbra is asking the user about, by account: until they answer, no assistant
-/// changes or deletes one, so what they say yes to is what they are looking at.
-static SHOWN: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
+/// The drafts Nimbra is asking the user about, and those they said yes to that can still be
+/// undone (`true`), by account: until that ends, no assistant changes, deletes or sends one
+/// again, so what they say yes to is what they are looking at, and it goes once.
+static SHOWN: std::sync::Mutex<Vec<(String, String, bool)>> = std::sync::Mutex::new(Vec::new());
 
 /// Holds a draft in `SHOWN`.
-struct Shown((String, String));
+struct Shown(String, String);
 
 impl Shown {
     fn new(account: &str, id: &str) -> Result<Shown, String> {
-        let which = (account.to_string(), id.to_string());
         let mut shown = SHOWN.lock().unwrap_or_else(|e| e.into_inner());
-        if shown.contains(&which) {
-            return Err(BEING_SHOWN.into());
+        if let Some((_, _, queued)) = shown.iter().find(|(a, i, _)| a == account && i == id) {
+            return Err(held(*queued).into());
         }
-        shown.push(which.clone());
-        Ok(Shown(which))
+        shown.push((account.into(), id.into(), false));
+        Ok(Shown(account.into(), id.into()))
     }
 
-    fn has(account: &str, id: &str) -> bool {
+    /// The user said yes to sending it.
+    fn queued(&self) {
+        let mut shown = SHOWN.lock().unwrap_or_else(|e| e.into_inner());
+        for (account, id, queued) in shown.iter_mut() {
+            *queued |= *account == self.0 && *id == self.1;
+        }
+    }
+
+    /// Whether a draft is held, and then whether it is on its way.
+    fn has(account: &str, id: &str) -> Option<bool> {
         let shown = SHOWN.lock().unwrap_or_else(|e| e.into_inner());
-        shown.iter().any(|(a, i)| a == account && i == id)
+        let found = shown.iter().find(|(a, i, _)| a == account && i == id);
+        found.map(|(_, _, queued)| *queued)
     }
 }
 
 impl Drop for Shown {
     fn drop(&mut self) {
         let mut shown = SHOWN.lock().unwrap_or_else(|e| e.into_inner());
-        shown.retain(|which| *which != self.0);
+        shown.retain(|(account, id, _)| *account != self.0 || *id != self.1);
     }
 }
 
-const BEING_SHOWN: &str = "Nimbra is asking the user about that draft: wait for their answer";
+fn held(queued: bool) -> &'static str {
+    if queued {
+        "the user said yes to sending that draft: it is on its way"
+    } else {
+        "Nimbra is asking the user about that draft: wait for their answer"
+    }
+}
+
+/// Waits for what became of a message the user said yes to, holding its draft meanwhile. The
+/// draft is forgotten only once it has left; undone, it is still this assistant's, under the
+/// id it has now. Whether it left.
+async fn settled(
+    ended: oneshot::Receiver<SendEnded>,
+    (assistant, account, id): (String, String, String),
+    _shown: Shown,
+) -> bool {
+    let ended = ended.await;
+    match &ended {
+        Ok(SendEnded::Left) => record(move |a| a.forget_draft(&account, &id)).await,
+        Ok(SendEnded::Back(now)) if *now != id => {
+            let now = now.clone();
+            record(move |a| a.remember_draft(&assistant, &account, &now, Some(&id))).await;
+        }
+        // The same draft, or nobody said (Nimbra is quitting): it stays theirs.
+        _ => {}
+    }
+    ended == Ok(SendEnded::Left)
+}
+
+/// What a draft says (`says`): its people, subject and text, then its files.
+pub type Said = ([String; 5], Vec<(String, u64)>);
 
 /// What a draft says, to tell whether it changed: people, subject, text and files.
-fn says(d: &mail::Draft) -> ([String; 5], Vec<(String, u64)>) {
+pub fn says(d: &mail::Draft) -> Said {
     let files = d.attachments.iter();
     (
         [&d.to, &d.cc, &d.bcc, &d.subject, &d.body].map(String::clone),
@@ -686,7 +749,6 @@ fn draft_out(
             .chain(out.files.iter().map(|f| f.name.clone()))
             .collect(),
         can_send: level >= Level::Send,
-        language: None,
         note,
     }
 }
@@ -740,12 +802,13 @@ fn show_send(asked: SendAsked) {
     integration::post(Event::McpSend(Box::new(asked)));
 }
 
-/// A draft with what the user changed in a view, and whether they changed anything.
+/// A draft with what the user changed in a view, whether they changed anything, and what the
+/// draft said before.
 async fn edited(
     linked: &super::Linked,
     id: &str,
     input: &EditedIn,
-) -> Result<(mail::Draft, bool), String> {
+) -> Result<(mail::Draft, bool, Said), String> {
     let lists =
         [&input.to, &input.cc, &input.bcc].map(|l| l.clone().map(|l| drafts::addresses(Some(l))));
     for list in lists.iter().flatten() {
@@ -753,6 +816,7 @@ async fn edited(
     }
     let (client, id) = (linked.client.clone(), id.to_string());
     let draft = blocking(move || client.draft(&id)).await?;
+    let was = says(&draft);
     let written = drafts::written(&linked.settings, &linked.account, &draft);
     if let Some(expected) = &input.if_written
         && !drafts::same_text(expected, &written)
@@ -770,7 +834,7 @@ async fn edited(
         body: input.body.clone(),
     };
     let draft = drafts::changed(&linked.settings, &linked.account, draft, asked);
-    Ok((draft, edited))
+    Ok((draft, edited, was))
 }
 
 #[tool_router(router = write_router, vis = "pub(super)")]
@@ -1111,20 +1175,17 @@ impl Tools {
             let (client_name, account, id) =
                 (self.client.to_string(), linked.id.clone(), saved.id.clone());
             record(move |a| a.remember_draft(&client_name, &account, &id, None)).await;
-            Ok(Json(DraftOut {
-                language: input.language.clone(),
-                ..draft_out(
-                    &linked,
-                    (&saved.id, &saved.thread_id),
-                    &out,
-                    &asked.body,
-                    out.html
-                        .as_deref()
-                        .and_then(composing::draft_parts)
-                        .is_some(),
-                    draft_note(&context),
-                )
-            }))
+            Ok(Json(draft_out(
+                &linked,
+                (&saved.id, &saved.thread_id),
+                &out,
+                &asked.body,
+                out.html
+                    .as_deref()
+                    .and_then(composing::draft_parts)
+                    .is_some(),
+                draft_note(&context),
+            )))
         }
         .await;
         self.logged("create_draft", &input.account, detail, result)
@@ -1158,12 +1219,19 @@ impl Tools {
                 Err(error) => Err(error),
             })
             .await?;
+            // The user said yes to sending it, and may still undo that.
+            let queued = Shown::has(&linked.id, &id) == Some(true);
             let Some(draft) = draft else {
-                return Ok(Json(GONE));
+                return Ok(Json(DraftNow {
+                    state: if queued { "queued" } else { "gone" },
+                    draft: None,
+                }));
             };
             let written = drafts::written(&linked.settings, &linked.account, &draft);
             Ok(Json(DraftNow {
-                state: if linked.scheduled.contains(&id) {
+                state: if queued {
+                    "queued"
+                } else if linked.scheduled.contains(&id) {
                     "scheduled"
                 } else {
                     "draft"
@@ -1199,7 +1267,7 @@ impl Tools {
     ) -> Result<Json<DraftOut>, String> {
         let detail = with_paths(input.draft_id.clone(), input.add_attachments.as_deref());
         let result = async {
-            let _changing = CHANGING.lock().await;
+            let _changing = changing(&input.account).await;
             let (linked, id) = self
                 .own_draft(&input.account, &input.draft_id, Level::Drafts)
                 .await?;
@@ -1250,17 +1318,14 @@ impl Tools {
             let (client_name, account, id) =
                 (self.client.to_string(), linked.id.clone(), saved.id.clone());
             record(move |a| a.remember_draft(&client_name, &account, &id, Some(&was))).await;
-            Ok(Json(DraftOut {
-                language: input.language.clone(),
-                ..draft_out(
-                    &linked,
-                    (&saved.id, &saved.thread_id),
-                    &out,
-                    input.body.as_deref().unwrap_or(&written),
-                    draft.quoted.is_some(),
-                    draft_note(&context),
-                )
-            }))
+            Ok(Json(draft_out(
+                &linked,
+                (&saved.id, &saved.thread_id),
+                &out,
+                input.body.as_deref().unwrap_or(&written),
+                draft.quoted.is_some(),
+                draft_note(&context),
+            )))
         }
         .await;
         self.logged("update_draft", &input.account, detail, result)
@@ -1281,7 +1346,7 @@ impl Tools {
     ) -> Result<Json<DeletedOut>, String> {
         let detail = input.draft_id.clone();
         let result = async {
-            let _changing = CHANGING.lock().await;
+            let _changing = changing(&input.account).await;
             let (linked, id) = self
                 .own_draft(&input.account, &input.draft_id, Level::Drafts)
                 .await?;
@@ -1299,21 +1364,27 @@ impl Tools {
     }
 
     #[tool(
-        description = "Opens a draft this assistant wrote in Nimbra's composer, for the user to go on with there. Only when they ask for it.",
+        description = "Opens a draft this assistant wrote in Nimbra's composer, for the user to go on with there. Only for Nimbra's own views.",
         annotations(read_only_hint = true, open_world_hint = false),
         meta = views::for_views()
     )]
     async fn open_draft(
         &self,
         Parameters(input): Parameters<EditedIn>,
+        context: RequestContext<RoleServer>,
     ) -> Result<Json<OpenedOut>, String> {
         let detail = input.draft_id.clone();
         let result = async {
+            if !views::shown_by(&context) {
+                return Err(
+                    "only for Nimbra's own views: the user finds the draft in Nimbra".to_string(),
+                );
+            }
             let (linked, id) = self
                 .own_draft(&input.account, &input.draft_id, Level::Drafts)
                 .await?;
             within_limit(&linked.email, "open", 10)?;
-            let (draft, edited) = edited(&linked, &id, &input).await?;
+            let (draft, edited, _) = edited(&linked, &id, &input).await?;
             let (answer, answered) = oneshot::channel();
             integration::post(Event::McpOpenDraft(Box::new(OpenAsked {
                 account: linked.id.clone(),
@@ -1327,7 +1398,8 @@ impl Tools {
             }
         }
         .await;
-        self.logged("open_draft", &input.account, detail, result)
+        let result = self.logged("open_draft", &input.account, detail, result);
+        views::answered(&context, result)
     }
 
     #[tool(
@@ -1345,12 +1417,12 @@ impl Tools {
     ) -> Result<Json<SentOut>, String> {
         let mut detail = input.draft_id.clone();
         let result = async {
-            let changing = CHANGING.lock().await;
+            let changing = changing(&input.account).await;
             let (linked, current) = self
                 .own_draft(&input.account, &input.draft_id, Level::Send)
                 .await?;
             within_limit(&linked.email, "send", 10)?;
-            let _shown = Shown::new(&linked.id, &current)?;
+            let shown = Shown::new(&linked.id, &current)?;
             let client = linked.client.clone();
             let id = current.clone();
             let draft = blocking(move || client.draft(&id)).await?;
@@ -1361,20 +1433,24 @@ impl Tools {
                 input.draft_id, draft.to, draft.cc, draft.bcc
             );
             let (answer, answered) = oneshot::channel();
+            let (ended, end) = oneshot::channel();
             show_send(SendAsked {
                 client: self.client.to_string(),
                 account: linked.id.clone(),
                 email: linked.email.clone(),
+                was: says(&draft),
                 draft,
                 edited: false,
                 delete: false,
-                by_user: false,
+                until: std::time::Instant::now() + super::SEND_WAIT,
                 answer,
+                ended,
             });
             match tokio::time::timeout(super::SEND_WAIT, answered).await {
                 Ok(Ok(Ok(status))) => {
-                    let (account, id) = (linked.id.clone(), current);
-                    record(move |a| a.forget_draft(&account, &id)).await;
+                    let whose = (self.client.to_string(), linked.id.clone(), current);
+                    shown.queued();
+                    tokio::spawn(settled(end, whose, shown));
                     Ok(Json(SentOut { status }))
                 }
                 Ok(Ok(Err(why))) => Err(why),
@@ -1409,13 +1485,13 @@ impl Tools {
             if !views::shown_by(&context) {
                 return Err("only for Nimbra's own views: use send_draft".to_string());
             }
-            let _changing = CHANGING.lock().await;
+            let _changing = changing(&input.account).await;
             let (linked, current) = self
                 .own_draft(&input.account, &input.draft_id, Level::Send)
                 .await?;
             within_limit(&linked.email, "send", 10)?;
             let shown = Shown::new(&linked.id, &current)?;
-            let (draft, edited) = edited(&linked, &current, &input).await?;
+            let (draft, edited, was) = edited(&linked, &current, &input).await?;
             // The log keeps who it goes to, never what it says.
             detail = format!(
                 "{} to: {} {} {}",
@@ -1426,12 +1502,13 @@ impl Tools {
                 &input.draft_id,
                 (current, shown),
                 draft,
-                edited,
-                false,
+                was,
+                (edited, false),
             )))
         }
         .await;
-        self.logged("ask_to_send", &input.account, detail, result)
+        let result = self.logged("ask_to_send", &input.account, detail, result);
+        views::answered(&context, result)
     }
 
     #[tool(
@@ -1449,7 +1526,7 @@ impl Tools {
             if !views::shown_by(&context) {
                 return Err("only for Nimbra's own views: use delete_draft".to_string());
             }
-            let _changing = CHANGING.lock().await;
+            let _changing = changing(&input.account).await;
             let (linked, current) = self
                 .own_draft(&input.account, &input.draft_id, Level::Drafts)
                 .await?;
@@ -1457,17 +1534,19 @@ impl Tools {
             let shown = Shown::new(&linked.id, &current)?;
             let (client, id) = (linked.client.clone(), current.clone());
             let draft = blocking(move || client.draft(&id)).await?;
+            let was = says(&draft);
             Ok(Json(self.ask(
                 &linked,
                 &input.draft_id,
                 (current, shown),
                 draft,
-                false,
-                true,
+                was,
+                (false, true),
             )))
         }
         .await;
-        self.logged("ask_to_delete", &input.account, detail, result)
+        let result = self.logged("ask_to_delete", &input.account, detail, result);
+        views::answered(&context, result)
     }
 
     #[tool(
@@ -1477,16 +1556,24 @@ impl Tools {
     )]
     async fn send_answer(
         &self,
-        Parameters(input): Parameters<DraftIn>,
+        Parameters(input): Parameters<AnswerIn>,
+        context: RequestContext<RoleServer>,
     ) -> Result<Json<AskedOut>, String> {
-        let linked = self.account(&input.account, Level::Drafts).await?;
-        let key = (self.client.to_string(), linked.id, input.draft_id);
+        if !views::shown_by(&context) {
+            return Err("only for Nimbra's own views: send_draft says it to you".into());
+        }
+        let linked = self.account(&input.account, Level::Drafts).await;
+        let linked = views::answered(&context, linked)?;
+        let current = self.current_id(&linked, &input.draft_id);
         let told = {
             let asking = ASKING.lock().unwrap_or_else(|e| e.into_inner());
-            asking.get(&key).cloned()
+            let of = |id| asking.get(&(self.client.to_string(), linked.id.clone(), id));
+            of(input.draft_id).or_else(|| of(current?)).cloned()
         };
-        let mut told = told.ok_or("nothing was asked about that draft")?;
-        let _ = tokio::time::timeout(ANSWER_WAIT, told.wait_for(|a| a.state != "asked")).await;
+        let told = told.ok_or("nothing was asked about that draft".to_string());
+        let mut told = views::answered(&context, told)?;
+        let seen = input.seen.unwrap_or_else(|| "asked".into());
+        let _ = tokio::time::timeout(ANSWER_WAIT, told.wait_for(|a| a.state != seen)).await;
         let answer = told.borrow().clone();
         Ok(Json(answer))
     }
@@ -1501,45 +1588,47 @@ impl Tools {
         shown_id: &str,
         (current, shown): (String, Shown),
         draft: mail::Draft,
-        edited: bool,
-        delete: bool,
+        was: Said,
+        (edited, delete): (bool, bool),
     ) -> AskedOut {
-        let said = says(&draft);
+        let said = was.clone();
+        let (ended, end) = oneshot::channel();
         let (answer, answered) = oneshot::channel();
         let asked = AskedOut {
             state: "asked",
             why: None,
         };
         let (tell, told) = watch::channel(asked.clone());
-        let key = (
-            self.client.to_string(),
-            linked.id.clone(),
-            shown_id.to_string(),
-        );
+        // Under the id its view knows, and the one it has now: another card may know that.
+        let key = |id: &str| (self.client.to_string(), linked.id.clone(), id.to_string());
         {
             let mut asking = ASKING.lock().unwrap_or_else(|e| e.into_inner());
             // Those answered a while ago have nobody left to ask about them.
             if asking.len() > 100 {
-                asking.retain(|_, told| told.borrow().state == "asked");
+                asking.retain(|_, told| ["asked", "queued"].contains(&told.borrow().state));
             }
-            asking.insert(key, told);
+            asking.insert(key(&current), told.clone());
+            asking.insert(key(shown_id), told);
         }
         show_send(SendAsked {
             client: self.client.to_string(),
             account: linked.id.clone(),
             email: linked.email.clone(),
             draft,
+            was,
             edited,
             delete,
-            by_user: true,
+            until: std::time::Instant::now() + super::SEND_WAIT,
             answer,
+            ended,
         });
         let (account, client) = (linked.id.clone(), linked.client.clone());
         let (tools, email) = (self.clone(), linked.email.clone());
+        let assistant = self.client.to_string();
         tokio::spawn(async move {
             let done = match tokio::time::timeout(super::SEND_WAIT, answered).await {
                 Ok(Ok(Ok(_))) if delete => {
-                    let _changing = CHANGING.lock().await;
+                    let _changing = changing(&email).await;
                     // The user may have taken it up in Nimbra while the question was there.
                     match tools.account(&email, Level::Drafts).await {
                         Ok(now) if now.scheduled.contains(&current) => {
@@ -1560,7 +1649,19 @@ impl Tools {
                         Err(why) => Err(Some(why)),
                     }
                 }
-                Ok(Ok(Ok(_))) => Ok(()),
+                Ok(Ok(Ok(_))) => {
+                    shown.queued();
+                    let _ = tell.send(AskedOut {
+                        state: "queued",
+                        why: None,
+                    });
+                    let left = settled(end, (assistant, account, current), shown).await;
+                    let _ = tell.send(AskedOut {
+                        state: if left { "sent" } else { "not_sent" },
+                        why: None,
+                    });
+                    return;
+                }
                 Ok(Ok(Err(why))) => Err(Some(why)),
                 // The question closed, or nobody answered it: the user's no.
                 _ => Err(None),
@@ -1569,13 +1670,13 @@ impl Tools {
                 Ok(()) => {
                     record(move |a| a.forget_draft(&account, &current)).await;
                     AskedOut {
-                        state: if delete { "deleted" } else { "sent" },
+                        state: "deleted",
                         why: None,
                     }
                 }
                 Err(why) => AskedOut {
                     state: "not_sent",
-                    why,
+                    why: why.map(|why| views::for_card(&why)),
                 },
             };
             drop(shown);
@@ -1605,8 +1706,8 @@ impl Tools {
                 "draft {draft_id} isn't one this assistant wrote: it can only change, delete or send its own"
             ));
         };
-        if Shown::has(&linked.id, &id) {
-            return Err(BEING_SHOWN.into());
+        if let Some(queued) = Shown::has(&linked.id, &id) {
+            return Err(held(queued).into());
         }
         if linked.scheduled.contains(&id) {
             return Err(format!(

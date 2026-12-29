@@ -20,7 +20,7 @@ use super::Linked;
 use super::access::{self, Level};
 use super::show::{self, ThreadRef};
 use super::text;
-use super::tools::{Tools, blocking, within_limit};
+use super::tools::{Tools, blocking, date, within_limit};
 use super::views;
 use super::write::{ANSWER_WAIT, change_each};
 use crate::integration::{self, Event};
@@ -54,7 +54,20 @@ pub struct ChoiceAsked {
     pub emails: Vec<String>,
     /// Who the mail is from: name and address, each once.
     pub people: Vec<(String, String)>,
+    /// To accept someone whose mail looks like a scam: why it does.
+    pub warning: Option<ChoiceWarning>,
+    /// When the card stops waiting (`SEND_WAIT` after it asked): a yes after it does nothing.
+    pub until: std::time::Instant,
     pub answer: oneshot::Sender<Result<(), String>>,
+}
+
+/// What Nimbra's scam check says of someone who writes for the first time.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ChoiceWarning {
+    /// Dangerous, rather than only suspicious.
+    pub strong: bool,
+    /// What to think of it, then on the next line why, in the user's language.
+    pub why: String,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -63,7 +76,7 @@ pub struct ChoiceIn {
     pub change: String,
     /// The threads; one alone to unsubscribe, accept or block.
     pub threads: Vec<ThreadRef>,
-    /// For snooze: when they come back (RFC 3339).
+    /// For snooze: when they come back, as snooze_threads takes it.
     #[serde(default)]
     pub until: Option<String>,
 }
@@ -85,6 +98,9 @@ pub struct ChoiceOut {
     pub changed: Vec<ThreadRef>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub why: Option<String>,
+    /// When snoozed threads come back (RFC 3339).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub until: Option<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -252,7 +268,7 @@ impl Tools {
                 accounts.push((linked, ids));
             }
             let (first, first_ids) = &accounts[0];
-            let mut link = None;
+            let (mut link, mut warning) = (None, None);
             let choice = match input.change.as_str() {
                 "archive" => Choice::Archive,
                 "inbox" => Choice::Inbox,
@@ -268,13 +284,17 @@ impl Tools {
                     Choice::Unsubscribe(site.ok_or("Nimbra can't ask that list by itself")?)
                 }
                 "accept" | "block" => {
-                    let waits = |row: &nimbra_core::listing::Row| {
+                    // Whoever waits, as the Screener has them: the thread's latest message may
+                    // be someone else's.
+                    let waits = |row: &&nimbra_core::listing::Row| {
                         row.id.as_deref().map(mail::thread_of_row) == Some(&first_ids[0])
                     };
-                    if !first.waiting.iter().any(waits) {
-                        return Err("nobody waits for an answer there any more".into());
-                    }
+                    let row = first.waiting.iter().find(waits);
+                    let row = row.ok_or("nobody waits for an answer there any more")?;
+                    let name = text::clean(row.sender.trim());
+                    people = vec![(name, row.sender_address.clone())];
                     if input.change == "accept" {
+                        warning = first.warning(&row.sender_address).cloned();
                         Choice::LetIn
                     } else {
                         Choice::Block
@@ -282,15 +302,17 @@ impl Tools {
                 }
                 other => return Err(format!("{other} is not a change")),
             };
-            Ok(Json(self.ask_choice(choice, accounts, people, link)))
+            Ok(Json(self.ask_choice(
+                choice,
+                accounts,
+                (people, warning),
+                link,
+            )))
         }
         .await;
-        self.logged(
-            "ask_to_change",
-            &account.unwrap_or_default(),
-            detail,
-            result,
-        )
+        let account = account.unwrap_or_default();
+        let result = self.logged("ask_to_change", &account, detail, result);
+        views::answered(&context, result)
     }
 
     #[tool(
@@ -301,12 +323,17 @@ impl Tools {
     async fn change_answer(
         &self,
         Parameters(input): Parameters<ChoiceId>,
+        context: RequestContext<RoleServer>,
     ) -> Result<Json<ChoiceOut>, String> {
+        if !views::shown_by(&context) {
+            return Err("only for Nimbra's own views: use change_threads".into());
+        }
         let told = {
             let asked = ASKED.lock().unwrap_or_else(PoisonError::into_inner);
             asked.get(&(self.client.to_string(), input.id)).cloned()
         };
-        let mut told = told.ok_or("nothing was asked under that id")?;
+        let told = told.ok_or("nothing was asked under that id".to_string());
+        let mut told = views::answered(&context, told)?;
         let _ = tokio::time::timeout(ANSWER_WAIT, told.wait_for(|a| a.state != "asked")).await;
         let answer = told.borrow().clone();
         Ok(Json(answer))
@@ -320,9 +347,13 @@ impl Tools {
     async fn find_lists(
         &self,
         Parameters(input): Parameters<ListsIn>,
+        context: RequestContext<RoleServer>,
     ) -> Result<Json<ListsOut>, String> {
         let detail = format!("{} threads", input.threads.len());
         let result = async {
+            if !views::shown_by(&context) {
+                return Err("only for Nimbra's own views: they show it to the user".to_string());
+            }
             if input.threads.len() > MOST_LOOKED_AT {
                 return Err(format!("give at most {MOST_LOOKED_AT} threads"));
             }
@@ -350,7 +381,8 @@ impl Tools {
             Ok(Json(ListsOut { threads }))
         }
         .await;
-        self.logged("find_lists", "", detail, result)
+        let result = self.logged("find_lists", "", detail, result);
+        views::answered(&context, result)
     }
 }
 
@@ -361,16 +393,21 @@ impl Tools {
         &self,
         choice: Choice,
         accounts: Vec<(Linked, Vec<String>)>,
-        people: Vec<(String, String)>,
+        (people, warning): (Vec<(String, String)>, Option<ChoiceWarning>),
         link: Option<String>,
     ) -> ChoiceOut {
         static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         let id = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let out = move |state, changed, why| ChoiceOut {
+        let until = match &choice {
+            Choice::Snooze(until) => Some(date(*until)),
+            _ => None,
+        };
+        let out = move |state, changed, why: Option<String>| ChoiceOut {
             id,
             state,
             changed,
-            why,
+            why: why.map(|why| views::for_card(&why)),
+            until: until.clone(),
         };
         let asked = out("asked", Vec::new(), None);
         let (tell, told) = watch::channel(asked.clone());
@@ -388,6 +425,8 @@ impl Tools {
             account: accounts[0].0.id.clone(),
             emails: accounts.iter().map(|(l, _)| l.email.clone()).collect(),
             people,
+            warning,
+            until: std::time::Instant::now() + super::SEND_WAIT,
             answer,
         });
         tokio::spawn(async move {

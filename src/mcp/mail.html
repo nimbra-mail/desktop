@@ -39,6 +39,9 @@
 .who em { font-style: normal; font-size: 12.5px; color: var(--text3) }
 .what > span:not(.who) { display: block; color: var(--text2); text-wrap: pretty; overflow-wrap: anywhere }
 .what small { display: block; font-size: 12px; line-height: 18px; color: var(--text3); overflow-wrap: anywhere }
+.what .warn { font-size: 13px; line-height: 19px; color: light-dark(#8a4b00, #f0b45c) }
+.what .warn.strong { color: light-dark(#b3261e, #ff8a80) }
+.warn b { font-weight: 600 }
 .side { display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 4px; padding: 10px 0 11px }
 time { font: 500 12px/20px var(--mono); color: var(--text3); white-space: nowrap }
 .value { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; margin-inline-end: 8px }
@@ -83,32 +86,12 @@ time { font: 500 12px/20px var(--mono); color: var(--text3); white-space: nowrap
   [data-phone] .side time { display: block }
 }
 </style>
-<main id="view" aria-live="polite"></main>
+<main id="view"></main>
 <script>
 'use strict';
-// ----- Words -----
-const WORDS = {
-  en: {
-    loading: 'Looking through your mail…', reply: 'Reply', later: 'Later', archive: 'Archive', undo: 'Undo', all: 'Archive all', open: 'Open', openFile: f => `Open ${f}`,
-    rest: n => n === 1 ? '1 other: ' : `${n} others: `, every: 'All', boxes: 'Mailbox', isNew: 'Unread',
-    fresh: 'New senders', accept: 'Accept', block: 'Block', accepted: s => `${s} can reach your inbox`, blocked: s => `Blocked: ${s}`, more: n => n === 1 ? 'and 1 more email' : `and ${n} more emails`,
-    nimbra: 'Open Nimbra', leave: 'Unsubscribe', left: 'Unsubscribed', leftList: s => `Unsubscribed from ${s}`, asking: 'Answer in Nimbra’s window.', refused: 'Nothing was changed.', empty: 'Nothing left in this mailbox.',
-    done: 'All done', nothing: 'Nothing is left here.', returns: n => n === 1 ? '1 email comes back later.' : `${n} emails come back later.`,
-    archived: s => `Archived: ${s}`, snoozed: (s, t) => `${s} comes back ${t}`, archivedAll: n => `${n} emails archived`, opened: f => `${f} is open on your computer.`,
-    ask: a => `Reply to ${a}, from the Nimbra list`, reading: 'Opening…', failed: w => `It didn’t work: ${w}`, cut: 'The end of this email is in Nimbra.',
-    later_today: 'Later today', in_three_hours: 'In three hours', tomorrow_morning: 'Tomorrow morning', this_weekend: 'This weekend', next_week: 'Next week', noMessage: 'Ask in the conversation to reply to this email.',
-  },
-  fr: {
-    loading: 'Recherche dans les mails…', reply: 'Répondre', later: 'Plus tard', archive: 'Archiver', undo: 'Annuler', all: 'Tout archiver', open: 'Ouvrir', openFile: f => `Ouvrir ${f}`,
-    rest: n => n === 1 ? '1 autre : ' : `${n} autres : `, every: 'Tout', boxes: 'Boîte', isNew: 'Non lu',
-    fresh: 'Nouveaux expéditeurs', accept: 'Accepter', block: 'Bloquer', accepted: s => `${s} peut t’écrire`, blocked: s => `Bloqué : ${s}`, more: n => n === 1 ? 'et 1 autre mail' : `et ${n} autres mails`,
-    nimbra: 'Ouvrir Nimbra', leave: 'Se désabonner', left: 'Désabonné', leftList: s => `Désabonné : ${s}`, asking: 'La réponse se donne dans la fenêtre de Nimbra.', refused: 'Rien n’a été changé.', empty: 'Il ne reste rien dans cette boîte.',
-    done: 'Tout est traité', nothing: 'Il ne reste rien ici.', returns: n => n === 1 ? '1 mail reviendra plus tard.' : `${n} mails reviendront plus tard.`,
-    archived: s => `Archivé : ${s}`, snoozed: (s, t) => `${s} reviendra ${t}`, archivedAll: n => `${n} mails archivés`, opened: f => `${f} est ouvert sur l’ordinateur.`,
-    ask: a => `Réponds à ${a}, dans la liste Nimbra`, reading: 'Ouverture…', failed: w => `Ça n’a pas marché : ${w}`, cut: 'La fin de ce mail est dans Nimbra.',
-    later_today: 'Plus tard aujourd’hui', in_three_hours: 'Dans trois heures', tomorrow_morning: 'Demain matin', this_weekend: 'Ce week-end', next_week: 'La semaine prochaine', noMessage: 'Pour répondre à ce mail, il suffit de le demander dans la conversation.',
-  },
-};
+// Nimbra's own words, in the language picked there, and what this computer can do
+// (`views::page`).
+const WORDS = { .../*SHARED_WORDS*/, .../*WORDS*/ }, CAN = /*CAN*/;
 const ICONS = {
   later: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
@@ -144,29 +127,32 @@ function paint(made, account) { const { color } = boxOf(account); if (color) mad
 const stays = i => !away.has(key(i)) && (i.in_inbox || !arrived.has(key(i)));
 
 function received(result) {
-  if (result.isError || !result.structuredContent) { show(node('p', 'note', result.content?.find(c => c.type === 'text')?.text || '')); return; }
+  if (result.isError || !result.structuredContent) { show(node('p', 'note', W.failed)); return; }
   mail = result.structuredContent;
-  speaks(mail.language);
   items().filter(i => i.in_inbox).forEach(i => arrived.add(key(i)));
   shown = true;
   draw();
   refresh();
 }
 // The title first, while the assistant still writes the rest.
-writing = args => { if (!shown && args?.title) { speaks(args.language); show(node('div', 'head', node('div', '', node('h2', '', args.title), node('p', '', W.loading)))); } };
+writing = args => { if (!shown && args?.title) { show(node('div', 'head', node('div', '', node('h2', '', args.title), node('p', '', W.loading)))); } };
 // The conversation may be opened again much later, with the emails as they were: asked anew,
 // Nimbra says what has left the inbox since.
 async function refresh() {
   if (!input || !host.serverTools || !(items().length + mail.rest.length + (mail.new_senders || []).length)) return;
   try {
     const now = await call('show_mail', input), what = m => JSON.stringify([m.groups, m.rest, m.new_senders]);
+    timely(now);
     // Drawn again only for something new: never under a click for nothing.
     if (!busy && !away.size && what(now) !== what(mail)) { mail = now; reading = choosing = null; draw(); }
   } catch { /* As it was. */ }
 }
 
 function moment(date) { return new Date(date).toLocaleString(locale, { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZone: zone }); }
-const times = item => node('div', 'times', ...mail.snooze_times.map(t => button(W[t.name], () => snooze(item, t), { edge: true })));
+// The times offered change with the hour: asked again once these are a while old.
+let timed = Date.now();
+function timely(now) { mail.snooze_times = now.snooze_times; timed = Date.now(); }
+const times = item => node('div', 'times', ...mail.snooze_times.map(t => button(W.times[t.name], () => snooze(item, t), { edge: true })));
 function mark(item) {
   const made = item.file ? kind(item) : face(item.from, item.from_address);
   // Someone new has no color yet.
@@ -180,9 +166,15 @@ function kind(item) {
   return made;
 }
 function dot() { const made = node('span', 'unread'); made.role = 'img'; made.ariaLabel = W.isNew; made.title = W.isNew; return made; }
-function what(item, name, note, under) {
+// What Nimbra's scam check says: the verdict, and under it why.
+function caution({ strong, why }) {
+  const [verdict, ...reasons] = why.split('\n');
+  return node('span', strong ? 'warn strong' : 'warn', node('b', '', verdict), ' ', reasons.join(' '));
+}
+function what(item, name, note, under, warning) {
   return node('span', 'what', node('span', 'who', node('b', item.unread === false ? 'read' : '', name), mixed() && node('em', '', boxName(item.account))),
-    note && node('span', '', note), under && node('small', '', under));
+    note && node('span', '', note), under && node('small', '', under),
+    warning && caution(warning));
 }
 // On the right, as in Nimbra's list: when, and under it the figure and what to do.
 function side(item, ...acts) {
@@ -200,7 +192,7 @@ function row(item) {
   open.ariaExpanded = String(reading?.item === item);
   // The sender's address, for who looks closer.
   open.title = item.from_address;
-  const file = item.file && button(W.open, () => openFile(item), { edge: true });
+  const file = item.file && CAN.openFile && button(W.open, () => openFile(item), { edge: true });
   if (file) file.ariaLabel = W.openFile(item.file.name);
   const triage = item.can_triage && item.in_inbox;
   const made = node('div', 'row', item.unread && dot(), open, side(item,
@@ -213,7 +205,7 @@ function row(item) {
 // Someone who writes for the first time, or an email of the last line: its subject, and
 // what the user may do about it.
 function short(item, ...acts) {
-  const open = node('button', 'open', mark(item), what(item, item.from, item.subject, [item.more !== undefined && item.from !== item.from_address && item.from_address, item.more && W.more(item.more)].filter(Boolean).join(', ')));
+  const open = node('button', 'open', mark(item), what(item, item.from, item.subject, [item.more !== undefined && item.from !== item.from_address && item.from_address, item.more && W.more(item.more)].filter(Boolean).join(', '), item.warning));
   open.onclick = () => read(item);
   open.ariaExpanded = String(reading?.item === item);
   open.title = item.from_address;
@@ -221,7 +213,11 @@ function short(item, ...acts) {
   made.dataset.key = whole(item);
   return [made, reading?.item === item && text()].filter(Boolean);
 }
-const newcomer = item => short(item, item.can_triage && button(W.accept, () => answer(item, 'accept'), { edge: true }), item.can_triage && button(W.block, () => answer(item, 'block')));
+// Only Nimbra's window lets someone in or blocks them. Where it warns of a scam, Block comes forward.
+function newcomer(item) {
+  const can = item.can_triage && CAN.ask, scam = !!item.warning?.strong;
+  return short(item, can && button(W.accept, () => answer(item, 'accept'), { edge: !scam }), can && button(W.block, () => answer(item, 'block'), { edge: scam }));
+}
 const other = item => short(item,
   left.has(key(item)) ? node('span', 'left', W.left) : lists?.has(key(item)) && button(W.leave, () => leave(item), { edge: true }),
   button(W.archive, () => archive(item), { sign: 'archive', word: false }));
@@ -237,7 +233,7 @@ function nimbra() {
   made.onclick = async () => {
     if (busy) return;
     made.disabled = true;
-    try { await call('open_nimbra', box ? { account: box } : {}); } catch (error) { said = { text: W.failed(error.message) }; draw(); }
+    try { await call('open_nimbra', box ? { account: box } : {}); } catch (error) { said = { text: error.message }; draw(); }
     made.disabled = false;
   };
   return made;
@@ -260,7 +256,7 @@ function boxes() {
 // Who the rest is from, each once; a click shows them.
 function rest(list) {
   const names = [...new Set(list.map(i => i.from))].join(', ');
-  const made = node('button', 'others', node('span', '', node('b', '', W.rest(list.length)), names), icon('down'));
+  const made = node('button', 'others', node('span', '', node('b', '', W.rest(list.length)), ' ', names), icon('down'));
   made.ariaExpanded = String(unfolded);
   made.onclick = unfold;
   return node('div', 'rest', made, !phone && button(W.all, () => archiveRest(others()), { edge: true }));
@@ -268,7 +264,7 @@ function rest(list) {
 // The email open under its row: the one its file came in, or the thread's.
 function text() {
   const { messages, truncated } = reading;
-  if (!messages) return node('div', 'mail', node('p', '', W.reading));
+  if (!messages) return node('div', 'mail', node('p', '', W.opening));
   return node('div', 'mail', ...messages.flatMap(m => [
     messages.length > 1 && node('small', '', `${m.from.replace(/ <[^<>]*>$/, '')} · ${when(m.date)}`),
     node('p', '', m.body.replace(/^<untrusted_email_body[^>]*>\n?/, '').replace(/\n?<\/untrusted_email_body>$/, '')),
@@ -304,12 +300,12 @@ async function doing(run) {
   if (busy) return;
   busy = true;
   view.querySelectorAll('.act').forEach(b => b.disabled = true);
-  try { await run(); } catch (error) { said = { text: W.failed(error.message) }; }
+  try { await run(); } catch (error) { said = { text: error.message }; }
   busy = false;
   draw();
 }
-// One thread asked for: changed, or why not.
-function changed(result) { if (!result.changed.length) throw new Error(result.errors?.[0] || ''); }
+// One thread asked for: changed, or not.
+function changed(result) { if (!result.changed.length) throw new Error(W.failed); }
 async function read(item) {
   if (busy) return;
   if (reading?.item === item) { reading = null; draw(); focus(item); return; }
@@ -321,7 +317,7 @@ async function read(item) {
     const { messages, truncated } = await call('read_thread', { account: item.account, thread_id: item.thread_id });
     const sent = messages.filter(m => !m.draft), one = sent.filter(m => m.message_id === item.file?.message_id);
     Object.assign(mine, { messages: one.length ? one : sent, truncated });
-  } catch (error) { if (reading === mine) { reading = null; said = { text: W.failed(error.message) }; } }
+  } catch (error) { if (reading === mine) { reading = null; said = { text: error.message }; } }
   if (!reading || reading === mine) { draw(); focus(item); }
 }
 const openFile = item => doing(async () => {
@@ -329,21 +325,24 @@ const openFile = item => doing(async () => {
   await call('open_file', { account: item.account, thread_id: item.thread_id, message_id, attachment_id });
   said = { text: W.opened(name) };
 });
-function choose(item) {
+async function choose(item) {
+  const offer = () => { draw(); view.querySelector('.times button')?.focus({ preventScroll: true }); };
   choosing = choosing === item ? null : item;
-  draw();
-  view.querySelector('.times button')?.focus({ preventScroll: true });
+  offer();
+  if (!choosing || Date.now() - timed < 6e5) return;
+  try { timely(await call('show_mail', { title: mail.title, groups: [] })); } catch { return; }
+  if (choosing === item && !busy) offer();
 }
 async function gone(item, how, text, undone) {
   const at = [...view.querySelectorAll('.row')].find(r => r.dataset.key === whole(item));
   if (at) { at.style.height = `${at.offsetHeight}px`; at.classList.add('leave'); await new Promise(r => setTimeout(r, 250)); }
   away.set(key(item), how);
   reading = choosing = null;
-  said = { text, undo: undone && (async () => { if (await undone() !== false) away.delete(key(item)); }) };
+  said = { text, undo: undone && (async () => { if (!await undone()) return false; away.delete(key(item)); }) };
 }
 // Some apps ask about each change with the raw call: there Nimbra asks instead, in its own
-// small window, as it does everywhere for what an Undo can't take back.
-const asks = () => hostName === 't3-code';
+// small window (a Mac's), as it does everywhere for what an Undo can't take back.
+const asks = () => CAN.ask && hostName === 't3-code';
 const ref = ({ account, thread_id }) => ({ account, thread_id });
 // What the user says to it in Nimbra: the threads it was done to, none after a no.
 async function decide(change, list, until) {
@@ -355,49 +354,55 @@ async function decide(change, list, until) {
     out = await call('ask_to_change', { change, threads: list.map(ref), ...(until && { until }) });
     while (out.state === 'asked') out = await call('change_answer', { id: out.id });
   } finally { said = null; view.querySelector('.said')?.remove(); }
-  if (out.state === 'failed') throw new Error(out.why || '');
+  if (out.state === 'failed') throw new Error(out.why || W.failed);
   if (out.state === 'no') said = { text: W.refused };
-  return { done: out.changed || [], why: out.why };
+  return { done: out.changed || [], some: !!out.why, until: out.until };
 }
-// Archives threads, or puts them back: at most 50 a call.
+// Archives threads, or puts them back: at most 50 a call. Which it did, and whether some stay.
 async function move(list, how) {
   if (asks()) return decide(how === 'archive' ? 'archive' : 'inbox', list);
   const done = [];
-  let why;
+  let some = false;
   for (const account of new Set(list.map(i => i.account))) {
     const all = list.filter(i => i.account === account).map(i => i.thread_id);
     for (let at = 0; at < all.length; at += 50) try {
       const out = await call('change_threads', { account, thread_ids: all.slice(at, at + 50), change: how });
       done.push(...out.changed.map(thread_id => ({ account, thread_id })));
-      why ||= out.errors?.[0];
-    } catch (error) { why ||= error.message; }
+      some ||= !!out.errors?.length;
+    } catch { some = true; }
   }
-  if (!done.length) throw new Error(why || '');
-  return { done, why };
+  if (!done.length) throw new Error(W.failed);
+  return { done, some };
 }
-const back = item => async () => { const { done } = await move([item], 'unarchive'); if (!done.length) return false; };
+const back = item => async () => (await move([item], 'unarchive')).done.length > 0;
 const archive = item => doing(async () => {
   const { done } = await move([item], 'archive');
   if (done.length) await gone(item, 'archive', W.archived(item.title || item.subject), back(item));
 }).then(() => focus(item));
+// The time by its name: Nimbra knows what it means now.
 const snooze = (item, time) => doing(async () => {
   const one = { account: item.account, thread_ids: [item.thread_id] };
-  const until = async time => {
-    if (asks()) return (await decide(time ? 'snooze' : 'inbox', [item], time)).done.length;
-    changed(await call('snooze_threads', time ? { ...one, until: time } : one));
-    return true;
+  const until = async name => {
+    if (asks()) return decide(name ? 'snooze' : 'inbox', [item], name);
+    const out = await call('snooze_threads', name ? { ...one, until: name } : one);
+    changed(out);
+    return { done: out.changed, until: out.until };
   };
-  if (await until(time.until)) await gone(item, 'snooze', W.snoozed(item.from, moment(time.until)), async () => !!await until());
+  const out = await until(time.name);
+  if (out.done.length) await gone(item, 'snooze', W.snoozed(item.from, moment(out.until || time.until)), async () => (await until()).done.length > 0);
 }).then(() => focus(item));
 const archiveRest = list => doing(async () => {
-  const { done, why } = await move(list, 'archive');
+  let { done, some } = await move(list, 'archive');
   if (!done.length) return;
   done.forEach(i => away.set(key(i), 'archive'));
   reading = null;
-  said = { text: W.archivedAll(done.length) + (why ? `. ${W.failed(why)}` : ''), undo: async () => {
-    const out = await move(done, 'unarchive');
-    out.done.forEach(i => away.delete(key(i)));
-    if (out.done.length && out.why) throw new Error(out.why);
+  said = { text: W.archivedAll(done.length) + (some ? `. ${W.notAll}` : ''), undo: async () => {
+    const back = (await move(done, 'unarchive')).done;
+    if (!back.length) return false;
+    back.forEach(i => away.delete(key(i)));
+    // Those still away are what a second Undo is about.
+    done = done.filter(i => away.has(key(i)));
+    if (done.length) throw new Error(W.failed);
   } };
 });
 // Which of them can be left is asked once, when they are first shown.
@@ -406,7 +411,7 @@ async function unfold() {
   reading = null;
   draw();
   view.querySelector('.others').focus({ preventScroll: true });
-  if (!unfolded || lists || phone) return;
+  if (!unfolded || lists || phone || !CAN.ask) return;
   lists = new Set();
   const all = mail.rest.map(ref);
   for (let at = 0; at < all.length; at += 20) try {
@@ -425,14 +430,22 @@ const answer = (item, how) => doing(async () => {
   const { done } = await decide(how, [item]);
   if (done.length) await gone(item, how, how === 'accept' ? W.accepted(item.from) : W.blocked(item.from));
 }).then(() => focus(item));
-const undo = () => { const { undo } = said; doing(async () => { said = null; await undo(); }); };
-// Asked as the user's own words, so never in the sender's: their address alone, and the
-// thread as data beside it.
+// Undone, or offered again: a no in Nimbra, or what didn't work, takes nothing back.
+const undo = () => {
+  const { undo } = said;
+  doing(async () => {
+    said = null;
+    try { if (await undo() === false) said = { text: W.refused, undo }; } catch (error) { said = { text: error.message, undo }; }
+  });
+};
+// Asked as the user's own words, so nothing in it is the sender's: which email, by its id
+// alone, and only one that can't read as words.
 const reply = item => doing(async () => {
   said = null;
-  if (!host.message || !/^[^\s<>"]+@[^\s<>"]+$/.test(item.from_address)) { said = { text: W.noMessage }; return; }
-  if (host.updateModelContext) await request('ui/update-model-context', { structuredContent: { reply_to: { account: item.account, thread_id: item.thread_id } } }).catch(() => {});
-  const sent = await request('ui/message', { role: 'user', content: [{ type: 'text', text: W.ask(item.from_address) }] });
+  if (!host.message) { said = { text: W.noMessage }; return; }
+  if (host.updateModelContext) await request('ui/update-model-context', { structuredContent: { reply_to: ref(item) } }).catch(() => {});
+  const id = /^[\w.=-]{1,200}$/.test(item.thread_id) ? ` (thread_id: ${item.thread_id})` : '';
+  const sent = await request('ui/message', { role: 'user', content: [{ type: 'text', text: W.ask + id }] }).catch(() => ({ isError: true }));
   if (sent?.isError) said = { text: W.noMessage };
 });
 

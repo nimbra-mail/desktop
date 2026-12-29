@@ -767,17 +767,7 @@ impl Nimbra {
     pub(super) fn snooze_of(&self, mail: &Mail) -> Option<Snooze> {
         let account = self.account_of(mail);
         let thread = mail::thread_of_row(mail.id.as_deref()?);
-        let away = self
-            .snoozed_away
-            .iter()
-            .map(|(keeper, (_, list))| (keeper.as_str(), list));
-        std::iter::once((self.account_id.as_str(), &self.snoozed))
-            .chain(away)
-            .find_map(|(keeper, list)| {
-                list.iter()
-                    .find(|s| super::threads::is_snooze_of(s, keeper, account, thread))
-                    .cloned()
-            })
+        self.kept_snooze(account, thread)
     }
 
     /// Takes back the snoozes a quick action set: those before it are there again.
