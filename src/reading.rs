@@ -3260,9 +3260,7 @@ impl Nimbra {
         let m = &self.mails[self.selected];
         // The subject is broken into lines by hand (see `balance_title`), for the width the
         // reader gives it.
-        let pane_w = self.frame.map_or(0., |f| from_screen(f.size.width))
-            - self.pane_left()
-            - self.ask_room();
+        let pane_w = self.reader_w();
         // Done, Delete and Snooze have their words (a narrow pane keeps every action but
         // drops them); replying is each message's own (its header's buttons, R, A and F). A narrow
         // pane also drops the previous and next arrows (the list, J and K do that too). Show
@@ -3500,6 +3498,8 @@ impl Nimbra {
                         .id("conversation")
                         .flex_1()
                         .min_h(dp(0.))
+                        // Before the first frame its width is not known.
+                        .when(pane_w > 0., |d| d.w(dp(pane_w)))
                         .overflow_y_scroll()
                         .track_scroll(&self.reader_scroll)
                         // A column kept narrow is centred in the pane.
@@ -3532,13 +3532,19 @@ impl Nimbra {
                 // Across the whole pane, its rows as far in as an email's in the original
                 // view (in line with its attachments), in the reader too.
                 .when(!inline, |d| {
-                    d.child(div().flex_none().w_full().child(self.compose_view(
-                        t,
-                        viewport,
-                        Some((pane_w, ORIGINAL_SIDE)),
-                        false,
-                        cx,
-                    )))
+                    d.child(
+                        div()
+                            .flex_none()
+                            .w_full()
+                            .when(pane_w > 0., |d| d.w(dp(pane_w)))
+                            .child(self.compose_view(
+                                t,
+                                viewport,
+                                Some((pane_w, ORIGINAL_SIDE)),
+                                false,
+                                cx,
+                            )),
+                    )
                 })
             })
             .children(self.menu_view(t, cx))
@@ -8514,7 +8520,7 @@ pub(super) fn email_frame(
                         .absolute()
                         .top_0()
                         .left(px(lead))
-                        .right_0()
+                        .right(px(-lead))
                         .child(gpui::img(picture).w_full().h(px(shown)))
                 }))
                 .children(first.map(|(picture, shown)| {
@@ -8522,7 +8528,7 @@ pub(super) fn email_frame(
                         .absolute()
                         .top_0()
                         .left(px(lead))
-                        .right_0()
+                        .right(px(-lead))
                         .child(gpui::img(picture).w_full().h(px(shown)))
                 }))
                 // Drawn only while it stands in: kept on the GPU otherwise, for nothing.
@@ -8568,7 +8574,7 @@ pub(super) fn email_frame(
                                 (
                                     f32::from(bounds.origin.x) + lead,
                                     f32::from(bounds.origin.y),
-                                    f32::from(bounds.size.width) - lead,
+                                    f32::from(bounds.size.width),
                                     full,
                                 ),
                                 none,
@@ -8591,7 +8597,7 @@ pub(super) fn email_frame(
                             (
                                 f32::from(bounds.origin.x) + lead,
                                 f32::from(bounds.origin.y),
-                                f32::from(bounds.size.width) - lead,
+                                f32::from(bounds.size.width),
                                 full,
                             ),
                             (

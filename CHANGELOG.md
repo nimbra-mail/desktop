@@ -36,6 +36,7 @@
 - **Scam warnings show in the inbox before you open the email.** Mail already kept on your computer is checked in the background, so a suspicious one gets its shield in the list. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - In the AppImage and the tarball on Linux, **Settings › General › Update automatically** says how they update: Nimbra downloads the new version from its releases on GitHub itself. Thanks, [cvcvka5](https://github.com/cvcvka5).
 - **Short headings stay on one line** at display scales such as 1.2. "TODAY" in the message list could lose its last letter to a second line. Thanks, [MDrueke](https://github.com/MDrueke).
+- **An open email stays steady while the list or the sidebar slides.** Its text wrapped again at every step of the way, and on Linux the email moved sideways from its header.
 
 ## [0.1.89] - 2026-12-28
 

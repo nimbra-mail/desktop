@@ -4398,6 +4398,15 @@ impl Nimbra {
         (side_now + list_now, end)
     }
 
+    /// The reading pane's width once any slide ends. What is in it is laid out at this width
+    /// from the slide's start, so it wraps once instead of at every width on the way; the
+    /// pane cuts off what it has no room for yet.
+    pub(super) fn reader_w(&self) -> f32 {
+        self.frame.map_or(0., |f| from_screen(f.size.width))
+            - self.pane_layout().1
+            - self.ask_room()
+    }
+
     /// How far the reading pane's left edge will move during the next frame of a sidebar or
     /// list slide. The email is a native view that is placed one frame after the rest of the
     /// window is drawn; moving it by this much in advance keeps it in step with the slide.

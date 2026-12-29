@@ -1020,6 +1020,14 @@ fn the_list_slides_away_for_the_panel_and_back() {
         assert_eq!(n.list_shown(), beside, "no jump as it starts");
         assert_eq!(n.list_gen, gen_before + 1);
     });
+    // The conversation is laid out once, as wide as it ends up.
+    let sliding = nimbra.read_with(cx, |n, _| n.reader_w());
+    nimbra.update(cx, |n, _| {
+        let slides = (n.list_toggled.take(), n.sidebar_toggled.take());
+        assert_eq!(n.reader_w(), sliding);
+        assert!(sliding >= list::READER_MIN, "{sliding}");
+        (n.list_toggled, n.sidebar_toggled) = slides;
+    });
     let at = toggle(cx);
     nimbra.read_with(cx, |n, _| {
         assert!(n.list_open && !n.no_split());
