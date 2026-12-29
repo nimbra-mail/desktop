@@ -339,7 +339,7 @@ impl Nimbra {
         let phase = match event.touch_phase {
             gpui::TouchPhase::Started => Phase::Started,
             gpui::TouchPhase::Moved => Phase::Moved,
-            // Fingers the system took away count as lifted.
+            // Fingers the system took away end the gesture too, but run nothing (below).
             gpui::TouchPhase::Ended | gpui::TouchPhase::Cancelled => Phase::Ended,
         };
         let (dx, dy) = (from_screen(delta.x), from_screen(delta.y));
@@ -385,6 +385,12 @@ impl Nimbra {
             Step::Track(dx) => {
                 let hint = self.swiping.under.map_or(0, |(hint, _)| hint);
                 self.track_held(hint, dx, event.position, now, cx);
+                true
+            }
+            Step::End if event.touch_phase == gpui::TouchPhase::Cancelled => {
+                // Nobody let go: whatever its length, the row goes back.
+                self.spring_swipe(0.);
+                cx.notify();
                 true
             }
             Step::End => {
