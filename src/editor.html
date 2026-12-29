@@ -148,12 +148,19 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
 #marks i { border-radius: 5px; background: color-mix(in srgb, var(--mint, var(--accent)) 24%, transparent); transition: background-color .2s; }
 #marks i.cur { background: color-mix(in srgb, var(--mint, var(--accent)) 44%, transparent); }
 #marks i.off { background: none; border-radius: 0; border-bottom: 2px dotted var(--dim); }
-#marks.land i { animation: land .6s cubic-bezier(.2,.8,.2,1) backwards; }
+#marks.land i { animation: land .45s ease-out backwards; }
 #marks.leave { opacity: 0; transition: opacity .8s; }
 #marks.wait i { animation: wait 1.2s ease-in-out infinite alternate; }
-@keyframes land { from { background: color-mix(in srgb, var(--mint, var(--accent)) 70%, transparent); opacity: 0; } }
+@keyframes land { from { opacity: 0; } }
 @keyframes wait { from { opacity: .35; } }
-#editor.lit { caret-color: transparent; -webkit-text-fill-color: transparent; background: linear-gradient(100deg, var(--text) 0 38%, #5e81ac 45%, #b06a9b 50%, #d08770 55%, var(--text) 62%) 100% 0 / 280% 100%; -webkit-background-clip: text; background-clip: text; animation: light 1.9s linear infinite; }
+/* How strong the light is, so that it fades away once the answer is there. */
+@property --glow { syntax: "<percentage>"; inherits: false; initial-value: 100%; }
+#editor.lit { --glow: 100%; -webkit-text-fill-color: transparent; background: linear-gradient(100deg, var(--text) 0 38%, color-mix(in srgb, #5e81ac var(--glow), var(--text)) 45%, color-mix(in srgb, #b06a9b var(--glow), var(--text)) 50%, color-mix(in srgb, #d08770 var(--glow), var(--text)) 55%, var(--text) 62%) 100% 0 / 280% 100%; -webkit-background-clip: text; background-clip: text; animation: light 1.9s linear infinite; }
+#editor.lit:not(.dim) { caret-color: transparent; }
+#editor.lit.dim { --glow: 0%; transition: --glow .4s ease-out; }
+/* What has a colour of its own keeps it: it would jump back to it at the end.
+   The opacity keeps the light's dark from showing at the edges of its letters. */
+#editor.lit :is(a, font[color], [style*="color"]) { -webkit-text-fill-color: currentcolor; opacity: .999; }
 @keyframes light { from { background-position: 100% 0; } to { background-position: 0 0; } }
 .fixing #wrap { padding-bottom: 84px; }
 #fixbar, #fixpop { position: fixed; z-index: 1; display: none; align-items: center; gap: 4px; border: 1px solid var(--line); background: var(--bg); box-shadow: 0 10px 28px -8px var(--shadow); font: 14px/20px Geist, -apple-system, sans-serif; color: var(--text); }
@@ -177,7 +184,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
 #fixbar button.main:hover { filter: brightness(.92); }
 #fixpop button, #fixbar button.second { border-color: var(--line); background: color-mix(in srgb, var(--text) 5%, transparent); }
 @media (prefers-reduced-motion: reduce) {
-  #marks i, #marks.leave { animation: none !important; transition: none; }
+  #marks i, #marks.leave, #editor.lit.dim { animation: none !important; transition: none; }
   #editor.lit { animation: none; background: none; -webkit-text-fill-color: currentColor; opacity: .55; }
 }
 #url, #alt { width: 280px; border: 0; outline: none; background: transparent; color: var(--text); font: 13px Geist, -apple-system, sans-serif; padding: 4px 6px; }
@@ -2046,7 +2053,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     clearTimeout(fixTimer);
     const inBar = fixbar.contains(document.activeElement) || fixpop.contains(document.activeElement);
     fix = null;
-    editor.classList.remove('lit');
+    editor.classList.remove('lit', 'dim');
     document.body.classList.remove('fixing');
     fixbar.classList.remove('open');
     fixpop.classList.remove('open');
@@ -2071,9 +2078,20 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   // Goes to state `at`, with the keyboard on the bar's main button when it asks something.
   function fixTo(at, focus = false) {
     clearTimeout(fixTimer);
+    // The review and its original have the same bar.
+    const same = [fix.at, at].every((a) => a === 'review' || a === 'original');
     fix.at = at;
+    fix.since = performance.now();
     const inBar = fixbar.contains(document.activeElement);
+    const width = same ? 0 : fixbar.offsetWidth;
     drawFix();
+    // The bar grows to its new words rather than jump there.
+    if (width && at !== 'say' && innerWidth > 500 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const line = { flexWrap: 'nowrap', whiteSpace: 'nowrap', overflow: 'hidden' };
+      fixbar.animate([{ width: width + 'px', ...line }, { width: fixbar.offsetWidth + 'px', ...line }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' });
+      // Once there is room for them.
+      for (const el of [fixsay, ...fixdo.children]) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, delay: 110, fill: 'backwards' });
+    }
     if (focus || inBar) (fixdo.querySelector('.main') || fixdo.querySelector('button')).focus({ preventScroll: true });
     if (at === 'accepted' || at === 'refused') fixTimer = setTimeout(() => closeFix(), 6000);
   }
@@ -2110,7 +2128,13 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     fixbar.classList.add('open');
     document.body.classList.add('fixing');
     // The whole message is lit; of a selection, only that part waits.
-    editor.classList.toggle('lit', at === 'wait' && !fix.part);
+    if (at === 'wait' && !fix.part) {
+      editor.classList.remove('dim');
+      editor.classList.add('lit');
+    } else if (editor.classList.contains('lit') && !editor.classList.contains('dim')) {
+      editor.classList.add('dim');
+      setTimeout(() => editor.classList.contains('dim') && editor.classList.remove('lit', 'dim'), 400);
+    }
     marks.classList.toggle('wait', at === 'wait');
     marks.classList.toggle('leave', at === 'accepted');
     if (!reviewing && at !== 'accepted') fix.current = -1;
@@ -2121,6 +2145,8 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     if (!fix) return;
     const from = marks.getBoundingClientRect();
     const boxes = [];
+    // Drawn again, they go on from where they were.
+    const since = Math.round(performance.now() - fix.since);
     fix.boxes = [];
     const box = (all, look, i) => {
       const range = all.cloneRange();
@@ -2132,7 +2158,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
         fix.boxes.push({ rect, i });
         const el = document.createElement('i');
         el.className = look;
-        el.style.cssText = `left:${rect.left - from.left - 2}px;top:${rect.top - from.top - 1}px;width:${rect.width + 4}px;height:${rect.height + 2}px;animation-delay:${Math.min(i, 12) * 70}ms`;
+        el.style.cssText = `left:${rect.left - from.left - 2}px;top:${rect.top - from.top - 1}px;width:${rect.width + 4}px;height:${rect.height + 2}px;animation-delay:${Math.min(i, 12) * 40 - since}ms`;
         boxes.push(el);
       }
     };
