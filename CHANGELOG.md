@@ -24,6 +24,7 @@
 - **Subscriptions works with a screen reader.** `J` and `K` say the sender they move to, and what is selected or finished is announced.
 - **Drafts is for drafts.** It no longer has All and Unread, nor Done, Snooze, Remind, Mark as unread and Report spam, which are for mail you receive. A draft's row offers to discard it, and Report spam there can no longer send a whole conversation to Spam. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **Many accounts on a Mac keep working.** With about 30 accounts, Nimbra could go over macOS's limit on open files: some accounts could no longer be checked for new mail, and changes were not saved, until it was restarted.
+- **A screen reader calls the signature field "Signature"** in Settings › Composing. It said "Message". Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **One click opens an account.** After All inboxes, an account's row in the sidebar could bring All inboxes back, and had to be clicked again. It now opens the account's Inbox. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **"Release to refresh" no longer stays stuck** over the list when the end of the pull is not heard there. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - On a Mac, a swipe on a conversation that the system interrupts puts it back in place, instead of marking it done or deleting it.
