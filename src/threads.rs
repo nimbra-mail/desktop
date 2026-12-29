@@ -2364,6 +2364,15 @@ impl Nimbra {
         // Out of Blocked, its sender is unblocked too (`leave_label`): the pill says so.
         let unblocks = change == mail::Change::Unarchive && self.blocked_to_leave(index).is_some();
         let drafts = self.mailbox.base() == View::Drafts;
+        // The draft being written: discarded as from its composer, which closes, rather than
+        // staying open on a draft that is gone. Undo brings both back.
+        if drafts
+            && change == mail::Change::Trash
+            && self.mails.get(index).is_some_and(|m| self.composes_row(m))
+        {
+            self.discard_compose(cx);
+            return;
+        }
         // Out of the inbox into a label (`move_selected`): said as the move it is.
         let moving = match &self.jobs.naming {
             Some(super::queue::Kind::Move { name, .. }) => Some(name.clone()),
