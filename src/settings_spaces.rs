@@ -965,7 +965,6 @@ impl SettingsWindow {
                 detail: Some(t!("spaces-delete-detail", first = first)),
                 warnings: Vec::new(),
                 confirm: t!("spaces-delete-confirm"),
-                confirm_color: None,
                 on_cancel: Self::cancel_delete_space,
                 on_confirm: Self::confirm_delete_space,
             },

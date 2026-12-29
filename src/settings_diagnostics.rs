@@ -978,9 +978,6 @@ impl SettingsWindow {
                 detail: Some(t!("settings-diagnostics-clear-detail")),
                 warnings: Vec::new(),
                 confirm: t!("settings-diagnostics-clear-confirm"),
-                // White where it reads on the rose, else the rose's own hue deep enough to
-                // (`Theme::on_swipe`, the words on a swipe's button).
-                confirm_color: Some(t.on_swipe(t.rose)),
                 on_cancel: Self::cancel_clear_log,
                 on_confirm: Self::clear_log,
             },

@@ -488,7 +488,6 @@ impl SettingsWindow {
                 detail: Some(detail.into()),
                 warnings: Vec::new(),
                 confirm: t!("settings-backup-replace"),
-                confirm_color: None,
                 on_cancel: Self::cancel_import,
                 on_confirm: Self::confirm_import,
             },

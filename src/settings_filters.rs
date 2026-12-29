@@ -618,7 +618,6 @@ impl SettingsWindow {
                 detail: Some(detail.into()),
                 warnings: Vec::new(),
                 confirm: t!("settings-filter-delete"),
-                confirm_color: None,
                 on_cancel: Self::cancel_delete_filter,
                 on_confirm: Self::confirm_delete_filter,
             },

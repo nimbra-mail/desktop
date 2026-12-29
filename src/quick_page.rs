@@ -245,7 +245,6 @@ impl SettingsWindow {
                 detail: None,
                 warnings: Vec::new(),
                 confirm: t!("quick-delete"),
-                confirm_color: None,
                 on_cancel: Self::cancel_delete_quick,
                 on_confirm: Self::confirm_delete_quick,
             },

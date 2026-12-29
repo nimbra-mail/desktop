@@ -295,8 +295,6 @@ struct Question {
     warnings: Vec<SharedString>,
     /// The words on the button that does it.
     confirm: SharedString,
-    /// Their colour, when it is not white.
-    confirm_color: Option<Hsla>,
     on_cancel: fn(&mut SettingsWindow, &mut Context<SettingsWindow>),
     on_confirm: fn(&mut SettingsWindow, &mut Context<SettingsWindow>),
 }
@@ -1623,7 +1621,6 @@ impl SettingsWindow {
             detail,
             warnings,
             confirm,
-            confirm_color,
             on_cancel,
             on_confirm,
         } = question;
@@ -1641,8 +1638,8 @@ impl SettingsWindow {
             .px(dp(14.))
             .py(dp(6.))
             .rounded(dp(9.))
-            .bg(t.rose)
-            .text_color(confirm_color.unwrap_or(gpui::white()))
+            .bg(t.removing().0)
+            .text_color(t.removing().1)
             .font_weight(FontWeight::SEMIBOLD)
             .cursor_pointer()
             .hover(|s| s.opacity(0.9))
@@ -1744,7 +1741,6 @@ impl SettingsWindow {
                 detail: Some(t!("settings-sign-out-detail")),
                 warnings: self.unsent.lines(),
                 confirm: t!("settings-sign-out"),
-                confirm_color: None,
                 on_cancel: Self::cancel_remove,
                 on_confirm: Self::confirm_remove,
             },
@@ -7968,7 +7964,6 @@ impl SettingsWindow {
                 detail: Some(t!("settings-mailbox-emptied")),
                 warnings: Vec::new(),
                 confirm: action,
-                confirm_color: None,
                 on_cancel: Self::cancel_mailbox,
                 on_confirm: Self::confirm_mailbox,
             },
@@ -10496,7 +10491,6 @@ impl SettingsWindow {
                 detail: Some(detail),
                 warnings: Vec::new(),
                 confirm: t!("settings-signature-delete-confirm"),
-                confirm_color: None,
                 on_cancel: Self::cancel_delete_signature,
                 on_confirm: Self::confirm_delete_signature,
             },
@@ -10546,7 +10540,6 @@ impl SettingsWindow {
                 detail: Some(detail),
                 warnings: Vec::new(),
                 confirm: action,
-                confirm_color: None,
                 on_cancel: Self::cancel_reset_shortcuts,
                 on_confirm: Self::reset_all_shortcuts,
             },
