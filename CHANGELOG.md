@@ -31,6 +31,7 @@
 - Deleting a draft from the list closes its composer, instead of leaving it open over the list. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **Nimbra asks to send notifications on a Mac.** The question could be skipped as the app opened, which left out both notifications and the Dock's unread count. The count now also shows as soon as you allow it. Thanks, [LiukerSun](https://github.com/LiukerSun).
 - **A new label or folder goes in its place by name.** Once you had moved any of them, a new one was always listed last. Those you moved stay where you put them. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **"Sending…" no longer waits on a slow draft.** A message sent while its draft was being saved over an earlier one waited for that save, however long it took. On IMAP and Microsoft accounts it now goes after about three seconds. Thanks, [corentinclichy](https://github.com/corentinclichy).
 
 ## [0.1.90] - 2026-12-29
 

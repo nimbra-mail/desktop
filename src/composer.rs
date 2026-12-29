@@ -4188,6 +4188,7 @@ impl Nimbra {
                 .background_executor()
                 .spawn(async move {
                     let _working = working;
+                    let began = std::time::Instant::now();
                     let saved = save_or_redraft(
                         &*client,
                         draft_id.as_deref(),
@@ -4195,6 +4196,7 @@ impl Nimbra {
                         in_drafts_at,
                         &outgoing,
                     );
+                    super::outgoing::note_slow("saving a draft", began);
                     if let Ok(saved) = &saved {
                         *saved_as
                             .lock()
@@ -5317,13 +5319,22 @@ impl Nimbra {
         .detach();
     }
 
-    /// Whether a message can go while its draft is still being saved: only the first save of
-    /// a new one. Over a draft it has, a late save could put older text in what is sent
-    /// (Gmail sends the draft as it is then), or take away the draft being sent; a scheduled
-    /// one moved to another account would be put on the schedule again; one called back is
-    /// to be saved over that draft; and one kept on this computer is taken out from there.
+    /// Whether a message can go while its draft is still being saved. Over a draft it has,
+    /// only where it is sent as it was written (IMAP, Microsoft) and needs no file of that
+    /// draft: elsewhere a late save could put older text in what is sent (Gmail sends the
+    /// draft as it is then), or take away the draft being sent. A scheduled one moved to
+    /// another account would be put on the schedule again; one called back is to be saved
+    /// over its draft; and one kept on this computer is taken out from there.
     fn can_go_unsaved(&self, composer: &Composer) -> bool {
-        composer.draft_id.is_none()
+        let account = composer.account.as_deref().unwrap_or(&self.account_id);
+        let sent_as_written = || {
+            use nimbra_core::accounts::Kind;
+            let mut accounts = self.settings.accounts.iter();
+            accounts
+                .find(|a| a.id == account)
+                .is_some_and(|a| matches!(a.kind(), Kind::Imap | Kind::Microsoft))
+        };
+        (composer.draft_id.is_none() || composer.kept.is_empty() && sent_as_written())
             && composer.moved_time.is_none()
             && !composer.local
             && self
