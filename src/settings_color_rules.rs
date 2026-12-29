@@ -899,7 +899,9 @@ impl SettingsWindow {
             id: "delete-color-rule",
             title: t!("color-rules-delete-title"),
             detail: Some(cut_short(words)),
+            warnings: Vec::new(),
             confirm: t!("color-rules-delete-confirm"),
+            confirm_color: None,
             on_cancel: Self::cancel_delete_color_rule,
             on_confirm: Self::confirm_delete_color_rule,
         };
