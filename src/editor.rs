@@ -626,10 +626,15 @@ mod platform {
         }
 
         /// What a screen reader calls the editable text: the message's (`compose-body-a11y`)
-        /// unless given another, as Settings' signature editor would.
-        #[allow(dead_code)] // For a page that edits something else (Settings' signature).
+        /// unless given another, as Settings' signature editor does.
         pub fn label(&self, text: &str) {
             self.call("label", &[text.into()]);
+            // Its pane in UI Automation's tree too, named as the message's when it was made.
+            #[cfg(target_os = "windows")]
+            {
+                use wry::WebViewExtWindows as _;
+                crate::webview::name_for_screen_readers(self.view.hwnd(), text);
+            }
         }
 
         /// Keeps the selection as it is now (writing help's menu opening) for
@@ -834,7 +839,6 @@ mod platform {
         pub fn reveal(&self) {}
         pub fn source(&self, _: u64, _: &str) {}
         pub fn placeholder(&self, _: &str) {}
-        #[allow(dead_code)]
         pub fn label(&self, _: &str) {}
         pub fn exec(&self, _: &str) {}
         pub fn insert_plain(&self, _: &str) {}
@@ -963,8 +967,7 @@ mod drawn {
         }
 
         /// What a screen reader calls the editable text: the message's (`compose-body-a11y`)
-        /// unless given another, as Settings' signature editor would.
-        #[allow(dead_code)] // For a page that edits something else (Settings' signature).
+        /// unless given another, as Settings' signature editor does.
         pub fn label(&self, text: &str) {
             self.call("label", &[text.into()]);
         }

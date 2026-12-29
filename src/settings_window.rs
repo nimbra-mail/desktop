@@ -10334,6 +10334,7 @@ impl SettingsWindow {
                 "--pad": format!("{}px", 12. - SIG_EDITOR_INSET),
             }));
             editor.placeholder(&t!("settings-signature-placeholder"));
+            editor.label(&t!("compose-signature-a11y"));
             self.sig_editor_dark = Some(dark);
         }
         if self.sig_loaded.as_ref() != Some(&wanted) {
