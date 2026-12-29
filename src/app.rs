@@ -3370,14 +3370,22 @@ impl Nimbra {
         }
         this.show_sample_subscriptions(&screen, cx);
         // NIMBRA_SCREEN=reply: a reply docked under the open conversation (screenshots).
-        if screen == "reply" {
+        // reply-ai: with writing help writing it.
+        if screen == "reply" || screen == "reply-ai" {
+            let written = screen == "reply-ai";
             // Once the conversation is open, as a click on Reply would find it.
             cx.spawn(async move |this, cx| {
                 cx.background_executor()
                     .timer(std::time::Duration::from_millis(800))
                     .await;
-                this.update(cx, |this, cx| this.open_compose(ComposeKind::Reply, cx))
-                    .ok();
+                this.update(cx, |this, cx| {
+                    this.open_compose(ComposeKind::Reply, cx);
+                    if written {
+                        let intent = String::new();
+                        this.start_review(crate::ai::actions::Action::Reply { intent }, cx);
+                    }
+                })
+                .ok();
             })
             .detach();
         }
