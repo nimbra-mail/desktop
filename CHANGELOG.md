@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### New
+
+- **Put a copy in a folder with a quick action.** **Also copy to**, a new step in Settings › Shortcuts › Quick actions, files the conversation in a second folder (a second label on Gmail), whether the action leaves it where it is, archives it or moves it. Undo takes the copy away. Where a server keeps each email in one folder, as Zoho Mail and Proton Mail Bridge do, nothing is copied and Nimbra says why. Thanks, [kurrat](https://github.com/kurrat).
+
 ### Fixed
 
 - **Drafts is for drafts.** It no longer has All and Unread, nor Done, Snooze, Remind, Mark as unread and Report spam, which are for mail you receive. A draft's row offers to discard it, and Report spam there can no longer send a whole conversation to Spam. Thanks, [corentinclichy](https://github.com/corentinclichy).
