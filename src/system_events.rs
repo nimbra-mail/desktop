@@ -644,6 +644,11 @@ impl Nimbra {
             Event::Appearance => self.apply_theme(cx),
             // Settings says when macOS has turned these off.
             Event::BadgeSetting => {
+                // The Dock may have ignored the same count before authorization.
+                #[cfg(target_os = "macos")]
+                {
+                    self.badge = None;
+                }
                 self.update_badge();
                 cx.notify();
             }
