@@ -37,6 +37,7 @@
 - In the AppImage and the tarball on Linux, **Settings › General › Update automatically** says how they update: Nimbra downloads the new version from its releases on GitHub itself. Thanks, [cvcvka5](https://github.com/cvcvka5).
 - **Short headings stay on one line** at display scales such as 1.2. "TODAY" in the message list could lose its last letter to a second line. Thanks, [MDrueke](https://github.com/MDrueke).
 - **An open email stays steady while the list or the sidebar slides.** Its text wrapped again at every step of the way, and on Linux the email moved sideways from its header.
+- **A Gmail account with a lot of changes catches up.** Opened after hours away, or while Gmail was limiting requests, it could time out at every check and start over each time, so new mail did not show and the download stayed at 99%. Each check now goes on where the last one stopped.
 
 ## [0.1.89] - 2026-12-28
 
