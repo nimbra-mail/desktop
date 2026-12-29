@@ -21,6 +21,10 @@
 - **Many accounts on a Mac keep working.** With about 30 accounts, Nimbra could go over macOS's limit on open files: some accounts could no longer be checked for new mail, and changes were not saved, until it was restarted.
 - **"Release to refresh" no longer stays stuck** over the list when the end of the pull is not heard there. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - On a Mac, a swipe on a conversation that the system interrupts puts it back in place, instead of marking it done or deleting it.
+- **Change a draft's From and it moves.** Its row leaves the Drafts it was in at once, instead of staying beside the new one. If the old draft could not be deleted, Nimbra says so. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- A draft opened again takes the signature of the account you change From to. It could keep the old account's, taken for one you had edited. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- **Add a signature** under a message puts in the signature of the address it is from with one click. It opened a menu first; it still does when the account has several and no default. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- Deleting a draft from the list closes its composer, instead of leaving it open over the list. Thanks, [corentinclichy](https://github.com/corentinclichy).
 
 ## [0.1.90] - 2026-12-29
 
