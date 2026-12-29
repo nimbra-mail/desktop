@@ -19,6 +19,7 @@
 - **A clearer Subscriptions page.** The senders you never opened come first, then the others, and each part folds. The menu at the top right picks one mailbox or all of them, and from All inboxes each line says which mailbox it is for. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **Reply with AI writes at once.** It no longer asks what to say first. What only you know, such as a date or a price, is left blank in square brackets for you to fill in, and under the reply are up to three suggestions taken from the email. **What should change?** rewrites it in your words. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **A label you choose for Archive on Gmail is no longer listed under Labels too.** Its mail is in Done. The label shows there while you have it open. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **With a label chosen for Archive on Gmail, Done lists only that label's mail**, not every archived conversation. Mail archived without the label is still in All Mail. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
 ### Fixed
 
@@ -49,6 +50,8 @@
 - **"You don't usually get email from" shows less often** for senders you know, on servers that check a message's sender without writing down a DMARC result. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - A reply begun in Zoho Mail keeps its signature above the quoted message when you open its draft. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **Pictures inside an email show when their sender labels them wrongly**, such as a biller's logo or a photo sent as `image/jpg`. Emails already on your computer with one missing are downloaded again once. Thanks, El_Duderito (Discord), for the report.
+- **Done works on Gmail when All Mail is hidden from IMAP**, for accounts added with an app password that have a label chosen for Archive. The mail stayed in the inbox. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Drafts save while an IMAP account is being checked**, instead of waiting for the check to end, which could take tens of seconds on a slow server. Thanks, [corentinclichy](https://github.com/corentinclichy).
 
 ## [0.1.90] - 2026-12-29
 
