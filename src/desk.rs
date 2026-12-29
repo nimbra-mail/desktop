@@ -216,12 +216,18 @@ impl Nimbra {
 
     /// Whether the window `key` has a message being written in it.
     pub(super) fn desk_busy(&self, key: Option<gpui::AnyWindowHandle>) -> bool {
-        if self.desk_at == key {
-            return self.compose.is_some();
-        }
-        self.desks
-            .iter()
-            .any(|d| d.key == key && d.compose.is_some())
+        self.desk_serial(key).is_some()
+    }
+
+    /// The message being written in the window `key`, by its serial.
+    pub(super) fn desk_serial(&self, key: Option<gpui::AnyWindowHandle>) -> Option<u64> {
+        let open = if self.desk_at == key {
+            self.compose.as_ref()
+        } else {
+            let mut desks = self.desks.iter().filter(|d| d.key == key);
+            desks.find_map(|d| d.compose.as_ref())
+        };
+        open.map(|c| c.serial)
     }
 
     /// Every open composer: the one in use and those of the other windows.

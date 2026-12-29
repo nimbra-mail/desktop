@@ -1402,8 +1402,9 @@ pub struct Nimbra {
     /// it, and is not used.
     drafts_outdated: std::collections::HashSet<ThreadKey>,
     /// Edit draft was pressed while its draft was still on its way: opened when it is here
-    /// (`true`: in a window of its own).
-    draft_wanted: Option<(ThreadKey, bool)>,
+    /// (`true`: in a window of its own), in place of the message being written in the main
+    /// window as it was pressed, by its serial.
+    draft_wanted: Option<(ThreadKey, bool, Option<u64>)>,
     /// Closed composers whose new drafts show in Drafts as made-up rows (`show_in_drafts`)
     /// until Drafts is listed again, by row id: Edit draft on such a row brings its
     /// composer back, as Gmail does not know the row's id.
@@ -1431,6 +1432,10 @@ pub struct Nimbra {
     /// now: their draft ids, which stay the same across saves, so their rows are opened by
     /// id (`prefetch_draft`) rather than looked for in Drafts by a thread just changed.
     saved_drafts: HashMap<ThreadKey, String>,
+    /// The draft ids of the drafts read or saved here this session, by the message each is
+    /// (its key or Message-ID) and the account: with several in a conversation, the one
+    /// pressed is opened, not whichever its thread is answered with (`prefetch_draft`).
+    known_drafts: HashMap<(String, String), String>,
     /// Rows a change here took out of the lists kept for a return (`reflect`), for Undo
     /// to put back, by (thread id, account).
     pruned: crate::pending::Pruned,
@@ -3096,6 +3101,7 @@ impl Nimbra {
             sent_drafts: HashSet::new(),
             discarding: HashSet::new(),
             saved_drafts: HashMap::new(),
+            known_drafts: HashMap::new(),
             pruned: HashMap::new(),
             fold_heights: Default::default(),
             text_cuts: Default::default(),

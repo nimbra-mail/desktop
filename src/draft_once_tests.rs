@@ -1025,3 +1025,103 @@ fn add_a_signature_puts_in_the_one_of_the_address() {
         });
     }
 }
+
+/// A reply to Mira's message open in the conversation that has a draft already, with "Sure"
+/// written in it; `saved`: on the server too, as typing paused.
+fn answering_beside_the_draft(
+    nimbra: &Entity<Nimbra>,
+    saved: bool,
+    cx: &mut gpui::VisualTestContext,
+) -> u64 {
+    a_reply_in_drafts_open(View::Inbox, nimbra, cx);
+    nimbra.update(cx, |n, cx| {
+        let source = Source::earlier(&n.mails[n.selected], 0);
+        n.open_compose_from(ComposeKind::Reply, source, cx);
+    });
+    cx.run_until_parked();
+    cx.simulate_input("Sure");
+    if saved {
+        wait(cx, Duration::from_secs(5));
+    }
+    open(nimbra, cx).expect("the reply")
+}
+
+/// What the drafts on the server say.
+fn bodies(fake: &Fake) -> Vec<String> {
+    let drafts = fake.drafts.lock().unwrap();
+    drafts.values().map(|d| d.body.clone()).collect()
+}
+
+#[test]
+fn edit_beside_a_draft_puts_the_reply_being_written_away_and_opens_it() {
+    for saved in [false, true] {
+        let fake = a_reply_in_drafts();
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        let reply = answering_beside_the_draft(&nimbra, saved, cx);
+        assert_eq!(fake.drafts.lock().unwrap().len(), 1 + usize::from(saved));
+        click(cx, "edit-message-draft-0");
+        wait(cx, Duration::from_secs(5));
+        nimbra.read_with(cx, |n, cx| {
+            let composer = n.compose.as_ref().expect("a composer");
+            assert_ne!(composer.serial, reply, "saved: {saved}");
+            assert_eq!(composer.draft_id.as_deref(), Some("d1"), "saved: {saved}");
+            assert!(composer.outgoing(cx).body.contains("See you at noon"));
+        });
+        let bodies = bodies(&fake);
+        assert_eq!(bodies.len(), 2, "{bodies:?}");
+        assert!(bodies.iter().any(|b| b.contains("Sure")), "{bodies:?}");
+        assert!(bodies.iter().any(|b| b.contains("See you at noon")));
+    }
+}
+
+#[test]
+fn undo_brings_back_the_reply_a_draft_took_the_place_of() {
+    let fake = a_reply_in_drafts();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let reply = answering_beside_the_draft(&nimbra, true, cx);
+    click(cx, "edit-message-draft-0");
+    wait(cx, Duration::from_secs(1));
+    assert_ne!(open(&nimbra, cx), Some(reply));
+    nimbra.update(cx, |n, cx| n.undo(cx));
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, cx| {
+        let body = n.compose.as_ref().expect("the reply").outgoing(cx).body;
+        assert!(body.contains("Sure"), "{body}");
+    });
+}
+
+#[test]
+fn edit_on_a_draft_floating_over_its_conversation_keeps_it_open() {
+    let fake = a_reply_in_drafts();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    nimbra.update(cx, |n, _| n.composer_place.reply_floats = true);
+    a_reply_in_drafts_open(View::Inbox, &nimbra, cx);
+    click(cx, "edit-message-draft-0");
+    let serial = open(&nimbra, cx).expect("open");
+    nimbra.update(cx, |n, cx| n.edit_message(0, false, cx));
+    wait(cx, Duration::from_secs(1));
+    assert_eq!(open(&nimbra, cx), Some(serial));
+    assert_eq!(composers(&nimbra, cx), 1);
+}
+
+/// Begun while the draft asked for was on its way: it is not put away for it.
+#[test]
+fn a_message_begun_since_edit_was_pressed_stays_open() {
+    let fake = a_reply_in_drafts();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    a_reply_in_drafts_open(View::Inbox, &nimbra, cx);
+    let begun = nimbra.update(cx, |n, cx| {
+        n.drafts_ready.clear();
+        n.edit_message(0, false, cx);
+        assert!(n.draft_wanted.is_some());
+        n.open_compose(ComposeKind::New, cx);
+        n.compose.as_ref().map(|c| c.serial)
+    });
+    wait(cx, Duration::from_secs(1));
+    assert!(begun.is_some());
+    assert_eq!(open(&nimbra, cx), begun);
+}

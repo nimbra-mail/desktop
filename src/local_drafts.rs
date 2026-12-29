@@ -406,9 +406,7 @@ impl Nimbra {
     /// Edit draft on a closed draft kept here: its composer, made from what is on disk as it
     /// would be from the server's copy.
     pub(super) fn open_local(&mut self, at: usize, in_window: bool, cx: &mut Context<Self>) {
-        if self.compose.is_some() {
-            return;
-        }
+        let shown = self.shown_draft();
         let (draft, asked) = self.take_local(at);
         let (draft_id, outgoing) = draft.job.mail();
         let account = draft.job.account.clone();
@@ -423,7 +421,7 @@ impl Nimbra {
             return;
         }
         if !in_window {
-            self.dock_draft(&draft.row, &account);
+            self.dock_draft(&draft.row, &account, shown);
         }
         self.drop_on_its_way(draft.serial, cx);
         if let Some(replaced) = &mut self.replaced
