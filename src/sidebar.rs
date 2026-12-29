@@ -741,10 +741,7 @@ impl Nimbra {
             SidebarRow::AllInboxes => self.select_mailbox(View::ALL_INBOXES, cx),
             SidebarRow::Mailbox(view) => self.select_mailbox(view, cx),
             SidebarRow::Subscriptions => self.show_subscriptions(cx),
-            SidebarRow::Account(id) if id == self.account_id => {
-                self.select_mailbox(View::Inbox, cx)
-            }
-            SidebarRow::Account(id) => self.switch_account(id, cx),
+            SidebarRow::Account(id) => self.show_account(id, cx),
             SidebarRow::Spaces => self.open_band_item(cx),
             SidebarRow::Settings => self.open_shown_account_settings(cx),
             SidebarRow::Section(key) => self.toggle_fold(key, cx),
@@ -1865,11 +1862,7 @@ impl Nimbra {
                                 .map(|n| mono(n, if shown { t.accent_text } else { t.text3 })),
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            if id == this.account_id {
-                                this.select_mailbox(View::Inbox, cx);
-                            } else {
-                                this.switch_account(id.clone(), cx);
-                            }
+                            this.show_account(id.clone(), cx);
                         }));
                     let row = self.account_menu_row(row, &account.id, &cursor, cx);
                     // Dragged onto another account, it takes that one's place (as in
