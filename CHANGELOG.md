@@ -4,6 +4,7 @@
 
 ### Fixed
 
+- **Drafts is for drafts.** It no longer has All and Unread, nor Done, Snooze, Remind, Mark as unread and Report spam, which are for mail you receive. A draft's row offers to discard it, and Report spam there can no longer send a whole conversation to Spam. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **Many accounts on a Mac keep working.** With about 30 accounts, Nimbra could go over macOS's limit on open files: some accounts could no longer be checked for new mail, and changes were not saved, until it was restarted.
 
 ## [0.1.90] - 2026-12-29

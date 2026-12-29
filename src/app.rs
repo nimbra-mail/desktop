@@ -6939,6 +6939,7 @@ impl Nimbra {
             .on_action(cx.listener(|this, _: &MarkDone, _, cx| {
                 if !this.act_on_subscriptions(subscriptions::Act::Keep, cx)
                     && !this.palette
+                    && !this.in_drafts()
                     && this.aim(cx)
                 {
                     this.mark_done(cx)
@@ -6983,7 +6984,7 @@ impl Nimbra {
                 }
             }))
             .on_action(cx.listener(|this, _: &MarkUnread, _, cx| {
-                if this.aim(cx) {
+                if !this.in_drafts() && this.aim(cx) {
                     this.toggle_unread(cx)
                 }
             }))
@@ -7057,7 +7058,11 @@ impl Nimbra {
                 }
             }))
             .on_action(cx.listener(|this, _: &OpenSnooze, window, cx| {
-                if !this.palette && !this.visible().is_empty() && !this.modal_open() && this.aim(cx)
+                if !this.palette
+                    && !this.in_drafts()
+                    && !this.visible().is_empty()
+                    && !this.modal_open()
+                    && this.aim(cx)
                 {
                     this.leave_sidebar(cx);
                     this.open_snooze(None, window, cx);
@@ -7114,14 +7119,16 @@ impl Nimbra {
                 d.on_action(cx.listener(|this, _: &MenuMarkDone, _, cx| this.mark_done(cx)))
             })
             .when(enabled.targets, |d| {
-                d.on_action(cx.listener(|this, _: &MenuMarkUnread, _, cx| this.toggle_unread(cx)))
-                    .on_action(cx.listener(|this, _: &MenuStar, _, cx| this.toggle_star(cx)))
+                d.on_action(cx.listener(|this, _: &MenuStar, _, cx| this.toggle_star(cx)))
                     .on_action(cx.listener(|this, _: &MenuTrash, _, cx| this.trash(cx)))
-                    .on_action(cx.listener(|this, _: &MenuSnooze, window, cx| {
-                        this.open_snooze(None, window, cx)
-                    }))
                     .on_action(cx.listener(|this, _: &MenuMoveTo, _, cx| {
                         this.open_palette(palette::PaletteMode::Move, cx)
+                    }))
+            })
+            .when(enabled.received, |d| {
+                d.on_action(cx.listener(|this, _: &MenuMarkUnread, _, cx| this.toggle_unread(cx)))
+                    .on_action(cx.listener(|this, _: &MenuSnooze, window, cx| {
+                        this.open_snooze(None, window, cx)
                     }))
             })
             .when(enabled.spam, |d| {

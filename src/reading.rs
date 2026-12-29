@@ -3040,7 +3040,8 @@ impl Nimbra {
     }
 
     /// Done, Delete and Snooze (as words unless `narrow`): the reading toolbar's first
-    /// actions, for the open thread or the picked ones.
+    /// actions, for the open thread or the picked ones. In Drafts only Discard: the others
+    /// are for mail received.
     pub(super) fn first_actions(
         &self,
         d: Div,
@@ -3067,18 +3068,20 @@ impl Nimbra {
                 crate::shortcuts::label("mark-done"),
             ),
         };
-        d.child(
-            action_button(t, icon, &word, !narrow)
-                .id("mark-done")
-                .accessibility_id("reader-mark-done")
-                .press(t)
-                .role(gpui::Role::Button)
-                .labelled_tip(t.dark, tip, key)
-                .on_click(cx.listener(|this, _, _, cx| this.press_done(cx))),
-        )
+        let drafts = self.in_drafts();
+        d.when(!drafts, |d| {
+            d.child(
+                action_button(t, icon, &word, !narrow)
+                    .id("mark-done")
+                    .accessibility_id("reader-mark-done")
+                    .press(t)
+                    .role(gpui::Role::Button)
+                    .labelled_tip(t.dark, tip, key)
+                    .on_click(cx.listener(|this, _, _, cx| this.press_done(cx))),
+            )
+        })
         .child({
             // In Drafts it deletes the draft itself (`sync`), and says so.
-            let drafts = self.mailbox.base() == View::Drafts;
             let trash = if drafts {
                 "reading-discard-draft"
             } else {
@@ -3096,36 +3099,38 @@ impl Nimbra {
                 )
                 .on_click(cx.listener(|this, _, _, cx| this.trash(cx)))
         })
-        .child({
-            // Where the Snooze menu drops from, also when opened with H.
-            let anchor = self.snooze_anchor.clone();
-            action_button(t, "clock", &t!("reading-snooze"), !narrow)
-                .id("snooze")
-                .accessibility_id("reader-snooze")
-                .relative()
-                .press(t)
-                .role(gpui::Role::Button)
-                .labelled_tip(
-                    t.dark,
-                    t!("reading-snooze"),
-                    crate::shortcuts::label("snooze"),
-                )
-                .child(
-                    gpui::canvas(
-                        move |bounds, _, _| {
-                            anchor.set(Some(gpui::point(
-                                bounds.left(),
-                                bounds.bottom() + to_screen(6.),
-                            )))
-                        },
-                        |_, _, _, _| {},
+        .when(!drafts, |d| {
+            d.child({
+                // Where the Snooze menu drops from, also when opened with H.
+                let anchor = self.snooze_anchor.clone();
+                action_button(t, "clock", &t!("reading-snooze"), !narrow)
+                    .id("snooze")
+                    .accessibility_id("reader-snooze")
+                    .relative()
+                    .press(t)
+                    .role(gpui::Role::Button)
+                    .labelled_tip(
+                        t.dark,
+                        t!("reading-snooze"),
+                        crate::shortcuts::label("snooze"),
                     )
-                    .absolute()
-                    .size_full(),
-                )
-                .on_click(cx.listener(|this, _, window, cx| {
-                    this.open_snooze(this.snooze_anchor.get(), window, cx)
-                }))
+                    .child(
+                        gpui::canvas(
+                            move |bounds, _, _| {
+                                anchor.set(Some(gpui::point(
+                                    bounds.left(),
+                                    bounds.bottom() + to_screen(6.),
+                                )))
+                            },
+                            |_, _, _, _| {},
+                        )
+                        .absolute()
+                        .size_full(),
+                    )
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.open_snooze(this.snooze_anchor.get(), window, cx)
+                    }))
+            })
         })
     }
 
@@ -3156,7 +3161,7 @@ impl Nimbra {
         } else {
             "reading-star"
         };
-        d.when(!self.in_scheduled(), |d| {
+        d.when(!self.in_scheduled() && !self.in_drafts(), |d| {
             d.child(
                 icon_button(t, read_icon)
                     .id("toggle-read")
@@ -3239,21 +3244,24 @@ impl Nimbra {
                     ),
             )
         })
-        .child(
-            icon_button(t, "more")
-                .id("more")
-                .accessibility_id("reader-more")
-                .aria_expanded(self.menu == Some(Menu::More))
-                .relative()
-                .child(menus::anchor_for(&self.menu_anchors, Menu::More))
-                .press(t)
-                .role(gpui::Role::Button)
-                .labelled_tip(t.dark, t!("reading-more-actions"), "")
-                .when(self.menu == Some(Menu::More), |d| d.bg(t.selected))
-                .on_click(
-                    cx.listener(|this, _, window, cx| this.toggle_menu(Menu::More, window, cx)),
-                ),
-        )
+        // Several drafts picked: it would have nothing in it.
+        .when(!(self.in_drafts() && self.picked.len() >= 2), |d| {
+            d.child(
+                icon_button(t, "more")
+                    .id("more")
+                    .accessibility_id("reader-more")
+                    .aria_expanded(self.menu == Some(Menu::More))
+                    .relative()
+                    .child(menus::anchor_for(&self.menu_anchors, Menu::More))
+                    .press(t)
+                    .role(gpui::Role::Button)
+                    .labelled_tip(t.dark, t!("reading-more-actions"), "")
+                    .when(self.menu == Some(Menu::More), |d| d.bg(t.selected))
+                    .on_click(
+                        cx.listener(|this, _, window, cx| this.toggle_menu(Menu::More, window, cx)),
+                    ),
+            )
+        })
     }
 
     pub(super) fn reading(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
@@ -3266,11 +3274,8 @@ impl Nimbra {
         // pane also drops the previous and next arrows (the list, J and K do that too). Show
         // original is in More actions (and V).
         let narrow = pane_w
-            < worded_toolbar(
-                self.mailbox.base() == View::Drafts && !self.is_demo(),
-                &self.done_word(),
-                cx,
-            ) + if self.quick_button() { 32. } else { 0. }
+            < worded_toolbar(self.in_drafts(), &self.done_word(), cx)
+                + if self.quick_button() { 32. } else { 0. }
                 + if self.asks() { 32. } else { 0. };
         // Edit draft leaves no room for Ask in the narrowest pane; its keys still open it.
         let ask_fits = self.mailbox.base() != View::Drafts || pane_w >= list::READER_MIN + 32.;
@@ -8717,13 +8722,15 @@ pub(super) fn worded_toolbar(draft: bool, done: &str, cx: &App) -> f32 {
     let mut width = 2. * (LIST_RIGHT - 7.)
         + 30.
         + rule(7., 9.)
-        + word(done)
         + word(&trash_word(draft))
-        + word(&t!("reading-snooze"))
-        + 5. * 30.
+        + 4. * 30.
         + rule(7., 7.)
         + 2. * 30.
-        + 13. * 2.;
+        + 10. * 2.;
+    if !draft {
+        // Done, Snooze and Mark as unread, which a draft has not.
+        width += word(done) + word(&t!("reading-snooze")) + 30. + 3. * 2.;
+    }
     if draft {
         // Edit draft between its two spaces (`reading`), in its semibold 13pt.
         let button = button_width(&t!("reading-edit-draft"), cx);
@@ -8751,15 +8758,18 @@ pub(super) fn rule(before: f32, after: f32) -> f32 {
 /// `extra` (how many are picked, Select all) before the space that pushes the icons over:
 /// a pane narrower than this drops the words.
 pub(super) fn worded_bulk(extra: f32, drafts: bool, done: &str, cx: &App) -> f32 {
-    2. * (LIST_RIGHT - 7.)
+    let width = 2. * (LIST_RIGHT - 7.)
         + 30.
         + rule(7., 9.)
-        + worded_action(done, cx)
         + worded_action(&trash_word(drafts), cx)
-        + worded_action(&t!("reading-snooze"), cx)
         + extra
-        + 5. * 30.
-        + 12. * 2.
+        + 3. * 30.
+        + 8. * 2.;
+    if drafts {
+        return width;
+    }
+    // Done, Snooze, Mark as unread and More, which picked drafts have not.
+    width + worded_action(done, cx) + worded_action(&t!("reading-snooze"), cx) + 2. * 30. + 4. * 2.
 }
 
 /// How wide an `action_button` is with its word: its padding, icon and gap, and the word

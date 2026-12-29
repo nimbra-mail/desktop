@@ -353,7 +353,8 @@ impl Nimbra {
 
     /// The list's Unread filter on, or off again; on only with something unread, as its tab.
     pub(super) fn toggle_unread_only(&mut self, cx: &mut Context<Self>) {
-        if self.subscriptions.is_open() {
+        // Drafts has no such tab.
+        if self.subscriptions.is_open() || self.in_drafts() {
             return;
         }
         if self.unread_only {
