@@ -25,6 +25,7 @@
 - A draft opened again takes the signature of the account you change From to. It could keep the old account's, taken for one you had edited. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **Add a signature** under a message puts in the signature of the address it is from with one click. It opened a menu first; it still does when the account has several and no default. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - Deleting a draft from the list closes its composer, instead of leaving it open over the list. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- **Nimbra asks to send notifications on a Mac.** The question could be skipped as the app opened, which left out both notifications and the Dock's unread count. The count now also shows as soon as you allow it. Thanks, [LiukerSun](https://github.com/LiukerSun).
 
 ## [0.1.90] - 2026-12-29
 
