@@ -23,6 +23,9 @@
 
 ### Fixed
 
+- **Long Gmail conversations open.** One with more than 10 MB of messages said "Gmail's answer did not arrive" each time, though the connection was fine. When a conversation can't be opened, Nimbra now says why in its place, instead of a notice over the whole mailbox at every check for new mail.
+- **Gmail with an app password groups conversations as Gmail does**, by Gmail's own conversation number. Mail Gmail keeps together was sometimes listed as separate conversations, and some it keeps apart as one. Mail already in Nimbra is grouped again once, at the next check, and your snoozes and private notes stay with their conversations. Thanks, [quer3q](https://github.com/quer3q).
+- **Mail that was already in your inbox is checked for scams in full.** Mail kept before scam warnings came was checked only in part. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Ctrl+Backspace deletes one word on Windows and Linux.** It emptied the field up to the cursor. Ctrl+Delete, Ctrl+← / Ctrl+→ and Ctrl+Shift+← / Ctrl+Shift+→ go by word too, in every text field.
 - **Home and End go to the ends of the line you are on** in fields of several lines, such as private notes, not of the whole text. Ctrl+Home and Ctrl+End (⌘↑ and ⌘↓ on a Mac) go to the ends of the text.
 - **Open menus and cards follow the theme.** Switch between light and dark with the shortcut while a sender's card, a menu or a notice is open, and it changes with the rest of the window.

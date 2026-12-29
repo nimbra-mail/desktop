@@ -814,6 +814,8 @@ pub(crate) fn error_text(error: &anyhow::Error) -> String {
     }
     let text = if own::<mail::MayHaveArrived>(error).is_some() {
         t!("errors-may-have-arrived")
+    } else if own::<mail::TooLarge>(error).is_some() {
+        t!("errors-too-large")
     } else if let Some(needs) = own::<mail::NeedsAppPassword>(error) {
         let provider = match needs.0 {
             mail::AppPasswordProvider::Apple => "apple",
@@ -1941,8 +1943,8 @@ pub struct Nimbra {
     more_failed: HashSet<View>,
     /// Threads whose content could not be loaded.
     body_failed: HashSet<ThreadKey>,
-    /// Those of them the server said it has no more (`load_body`).
-    body_gone: HashSet<ThreadKey>,
+    /// Why, for those of them where that is said in the message's place (`load_body`).
+    body_why: HashMap<ThreadKey, mailbox::BodyFailure>,
     /// The open conversation as it was, while it is read again (`Nimbra::install`): only
     /// for the reader to draw (`with_held`). Its row has no content until that is read.
     held: Option<Mail>,
@@ -2932,7 +2934,7 @@ impl Nimbra {
             next_pages: HashMap::new(),
             more_failed: HashSet::new(),
             body_failed: HashSet::new(),
-            body_gone: HashSet::new(),
+            body_why: HashMap::new(),
             held: None,
             loading_more: false,
             loading_from: Vec::new(),

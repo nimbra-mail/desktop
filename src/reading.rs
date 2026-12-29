@@ -1,6 +1,7 @@
 //! The reading pane: a thread and its messages, their headers and attachments, the original
 //! HTML view beside the native one, printing and unsubscribing.
 
+use super::mailbox::BodyFailure;
 use super::reader_keys::AsStop;
 use super::selection::BLOCK_IDS;
 use super::*;
@@ -4215,32 +4216,39 @@ impl Nimbra {
         if !self.body_failed.contains(&key) {
             return line;
         }
-        // The server has it no more: said, also to a screen reader, and nothing to try again.
-        if self.body_gone.contains(&key) {
-            let gone = t!("reading-message-gone");
-            return line.child(
-                div()
-                    .id("message-gone")
-                    .role(gpui::Role::Status)
-                    .aria_live(gpui::Live::Polite)
-                    .aria_label(gone.clone())
-                    .min_w(dp(0.))
-                    .child(gone),
-            );
+        let failed = t!("reading-load-failed");
+        let (said, again) = match self.body_why.get(&key) {
+            Some(BodyFailure::Gone) => (t!("reading-message-gone"), false),
+            Some(BodyFailure::TooLarge) => (t!("errors-too-large"), false),
+            Some(BodyFailure::Said(why)) => (format!("{failed}\n{why}").into(), true),
+            None => (failed, true),
+        };
+        // Said, also to a screen reader.
+        let line = line.child(
+            div()
+                .id("message-failed")
+                .role(gpui::Role::Status)
+                .aria_live(gpui::Live::Polite)
+                .aria_label(said.clone())
+                .min_w(dp(0.))
+                .child(said.clone()),
+        );
+        // Nothing to try again: it would end the same.
+        if !again {
+            return line;
         }
-        line.child(div().min_w(dp(0.)).child(t!("reading-load-failed")))
-            .child(
-                button(t, ButtonKind::Secondary, &t!("reading-try-again"), None)
-                    .id("message-retry")
-                    .reader_stop(stop, 9., t.violet)
-                    .a11y_button(t!("reading-try-again"))
-                    .aria_description(t!("reading-load-failed"))
-                    .press_soft()
-                    .on_click(move |_, _, cx| {
-                        let (id, account) = key.clone();
-                        owner.update(cx, |n, cx| n.load_body(id, account, cx));
-                    }),
-            )
+        line.child(
+            button(t, ButtonKind::Secondary, &t!("reading-try-again"), None)
+                .id("message-retry")
+                .reader_stop(stop, 9., t.violet)
+                .a11y_button(t!("reading-try-again"))
+                .aria_description(said)
+                .press_soft()
+                .on_click(move |_, _, cx| {
+                    let (id, account) = key.clone();
+                    owner.update(cx, |n, cx| n.load_body(id, account, cx));
+                }),
+        )
     }
 
     /// Reply, Reply all or Forward from message `index` of the conversation `window` shows:

@@ -1251,7 +1251,7 @@ impl Nimbra {
         self.prefetching = false;
         self.loading_more = false;
         self.body_failed.clear();
-        self.body_gone.clear();
+        self.body_why.clear();
         self.mailbox = View::Inbox;
         self.mails.clear();
         self.done.clear();
