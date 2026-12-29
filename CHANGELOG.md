@@ -35,6 +35,7 @@
 - **A new label or folder goes in its place by name.** Once you had moved any of them, a new one was always listed last. Those you moved stay where you put them. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **"Sending…" no longer waits on a slow draft.** A message sent while its draft was being saved over an earlier one waited for that save, however long it took. On IMAP and Microsoft accounts it now goes after about three seconds. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - A draft's copy in Drafts shows the signature's picture as soon as you close it, instead of a broken image until it was read again. Thanks, [kua8](https://github.com/kua8).
+- **Screen readers read the questions in Settings as they open**, such as **Sign out** and **Delete signature**, with everything they say. The one before a backup is imported also fits a narrow window. Thanks, [corentinclichy](https://github.com/corentinclichy).
 
 ## [0.1.90] - 2026-12-29
 
