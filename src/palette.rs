@@ -581,7 +581,9 @@ impl Nimbra {
                     };
                     (icon, title.to_string(), hint)
                 }
+                // Subscriptions has a command of its own.
                 SidebarRow::Search
+                | SidebarRow::Subscriptions
                 | SidebarRow::Spaces
                 | SidebarRow::Settings
                 | SidebarRow::Section(_) => continue,

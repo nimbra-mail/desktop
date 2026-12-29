@@ -2,8 +2,18 @@
 
 ## [Unreleased]
 
+### New
+
+- **Subscriptions in the sidebar.** The page has its own row, under Gatekeeper or your inbox, so you can open it without inbox categories. The button over Newsletters still goes there. Right-click the row to hide it. Thanks, [corentinclichy](https://github.com/corentinclichy).
+
+### Changed
+
+- **A clearer Subscriptions page.** The senders you never opened come first, then the others, and each part folds. The menu at the top right picks one mailbox or all of them, and from All inboxes each line says which mailbox it is for. Thanks, [corentinclichy](https://github.com/corentinclichy).
+
 ### Fixed
 
+- **Subscriptions shows the account you are in**, not every account at once. Open it from All inboxes to see them all. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- Senders you unsubscribed from move to the bottom of Subscriptions when you open it again. What is left to finish by hand stays at the top. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **Many accounts on a Mac keep working.** With about 30 accounts, Nimbra could go over macOS's limit on open files: some accounts could no longer be checked for new mail, and changes were not saved, until it was restarted.
 
 ## [0.1.90] - 2026-12-29

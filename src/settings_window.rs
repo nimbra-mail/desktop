@@ -5627,6 +5627,7 @@ impl SettingsWindow {
             "sidebar-show-22",
             "sidebar-show-23",
         ];
+        let subscriptions_shown = !self.owner.read(cx).sidebar_now().subscriptions_hidden();
         let (entries, hidden_row, titles_in_view) = {
             let owner = self.owner.read(cx);
             let bar = owner.sidebar_now();
@@ -5677,6 +5678,23 @@ impl SettingsWindow {
                 .spoken(title.clone(), ""),
             ));
         }
+        let title = t!("subscriptions-title");
+        rows.push(row(
+            t,
+            &title,
+            "",
+            self.toggle_control(
+                t,
+                "sidebar-show-subscriptions",
+                subscriptions_shown,
+                cx,
+                |n| {
+                    let hidden = n.sidebar_now().subscriptions_hidden();
+                    n.hide_subscriptions(!hidden);
+                },
+            )
+            .spoken(title.clone(), ""),
+        ));
         let row_switch = self.toggle(
             t,
             setting!(

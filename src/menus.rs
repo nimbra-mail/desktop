@@ -199,7 +199,9 @@ impl Menu {
             Menu::Quick => t!("settings-quick-actions"),
             Menu::Label(_) | Menu::EveryLabel(_) => t!("actions-menu-label-a11y"),
             Menu::Row(_) => t!("actions-menu-conversation-a11y"),
-            Menu::Mailbox(_) | Menu::Hidden(_) => t!("actions-menu-mailbox-a11y"),
+            Menu::Mailbox(_) | Menu::Subscriptions | Menu::Hidden(_) => {
+                t!("actions-menu-mailbox-a11y")
+            }
             Menu::Signature => t!("settings-signatures"),
             Menu::Templates => t!("compose-templates"),
             Menu::Answer => t!("compose-answer-tip"),
@@ -213,6 +215,7 @@ impl Menu {
             Menu::Category(_) => t!("actions-menu-always-show-in"),
             Menu::FileKinds => t!("files-kinds-a11y"),
             Menu::FileSenders => t!("files-senders-a11y"),
+            Menu::SubscriptionMailbox => t!("subscriptions-mailbox-a11y"),
         }
     }
 }
@@ -246,6 +249,8 @@ pub(super) enum Menu {
     Row(usize),
     /// The right-click menu of a mailbox in the sidebar: hide it, or reset its section.
     Mailbox(View),
+    /// The same for the Subscriptions page's row: hide it, or show it again.
+    Subscriptions,
     /// The right-click menu of a section's "4 hidden" row: show one of them again, all of
     /// them, or Settings › Appearance › Sidebar.
     Hidden(&'static str),
@@ -284,6 +289,8 @@ pub(super) enum Menu {
     /// (`files_view.rs`).
     FileKinds,
     FileSenders,
+    /// The mailbox the Subscriptions page is about, from its top bar (`subscriptions.rs`).
+    SubscriptionMailbox,
 }
 
 /// What an item of the signature menu does.
@@ -3299,6 +3306,11 @@ impl Nimbra {
                 trail = counts;
                 items
             }
+            Menu::SubscriptionMailbox => {
+                let (items, counts) = self.subscription_mailbox_items(&t);
+                trail = counts;
+                items
+            }
             Menu::Copy => vec![("copy", t!("actions-menu-copy"), t.text2)],
             Menu::Ai(page) => {
                 self.ai_menu_window = Some(window.window_handle());
@@ -3432,7 +3444,7 @@ impl Nimbra {
                 items
             }
             // Hide or show, move, Reset order, then Empty (Trash and Spam).
-            Menu::Mailbox(_) => self
+            Menu::Mailbox(_) | Menu::Subscriptions => self
                 .side_actions(menu)
                 .into_iter()
                 .map(|action| self.side_item(menu, action, &t))
@@ -3678,6 +3690,9 @@ impl Nimbra {
         } else if menu == Menu::FileSenders {
             // Files' senders, to search.
             Some((self.file_sender_tree(), items.len(), None))
+        } else if menu == Menu::SubscriptionMailbox {
+            // Many mailboxes, to search.
+            (self.subscription_mailbox_tree()).map(|tree| (tree, items.len(), None))
         } else {
             (matches!(menu, Menu::Labels | Menu::MoveTo) && enabled && !tree.is_empty())
                 .then_some((tree, account_labels.len(), None))
@@ -3807,6 +3822,11 @@ impl Nimbra {
                 Some((left, bottom, _)) => (left, bottom + 4.),
                 None => (pane_left, 50.),
             },
+            // Under its button, at the page's right.
+            Menu::SubscriptionMailbox => match anchored {
+                Some((_, bottom, right)) => (right - width, bottom + 4.),
+                None => (from_screen(viewport.width) - 20. - width, 50.),
+            },
             // Under the list header's pill, from its left edge.
             Menu::Queue => match anchored {
                 Some((left, bottom, _)) => (left, bottom + 6.),
@@ -3854,6 +3874,7 @@ impl Nimbra {
             | Menu::Label(_)
             | Menu::EveryLabel(_)
             | Menu::Mailbox(_)
+            | Menu::Subscriptions
             | Menu::Account
             | Menu::Hidden(_)
             | Menu::Signature
@@ -3897,6 +3918,7 @@ impl Nimbra {
                 | Menu::Queue
                 | Menu::FileKinds
                 | Menu::FileSenders
+                | Menu::SubscriptionMailbox
                 | Menu::AvatarColor(_)
                 | Menu::Person(_)
         ) && beside.is_none()
@@ -4924,7 +4946,10 @@ impl Nimbra {
                     None => self.list_changed(cx),
                 }
             }
-            (Menu::Label(_) | Menu::EveryLabel(_) | Menu::Mailbox(_), index) => {
+            (
+                Menu::Label(_) | Menu::EveryLabel(_) | Menu::Mailbox(_) | Menu::Subscriptions,
+                index,
+            ) => {
                 if let Some(action) = self.side_actions(menu).get(index).copied() {
                     self.run_side_action(menu, action, cx);
                 }
@@ -5149,6 +5174,7 @@ impl Nimbra {
             // whose swatches pick (`MenuPopup::pick_color`).
             (Menu::Queue | Menu::AvatarColor(_) | Menu::Account | Menu::Person(_), _) => {}
             (Menu::FileKinds | Menu::FileSenders, index) => self.pick_file_filter(menu, index, cx),
+            (Menu::SubscriptionMailbox, index) => self.pick_subscription_mailbox(index, cx),
         }
     }
 
@@ -6136,11 +6162,13 @@ impl Nimbra {
             | Menu::Email
             | Menu::Ai(_)
             | Menu::Mailbox(_)
+            | Menu::Subscriptions
             | Menu::Account
             | Menu::Hidden(_)
             | Menu::Queue
             | Menu::FileKinds
             | Menu::FileSenders
+            | Menu::SubscriptionMailbox
             | Menu::AvatarColor(_)
             | Menu::Person(_) => {
                 return None;

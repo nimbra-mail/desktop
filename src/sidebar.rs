@@ -459,6 +459,8 @@ impl Nimbra {
             revealing: &self.revealing,
             scheduled: self.waiting_count() > 0,
             screener: self.screened_count() > 0,
+            subscriptions: !self.in_empty_space(),
+            subscriptions_open: self.subscriptions.is_open(),
             proton: !every && keyboard::on_bridge(&self.labels),
             label_shared: if every {
                 Vec::new()
@@ -628,10 +630,22 @@ impl Nimbra {
         }
     }
 
+    /// The Subscriptions page's row, hidden or shown again (`set_hidden`).
+    pub(super) fn hide_subscriptions(&mut self, hidden: bool) {
+        let list = &mut self.settings.sidebar_hidden;
+        list.retain(|h| h != keyboard::SUBSCRIPTIONS);
+        if hidden {
+            list.push(keyboard::SUBSCRIPTIONS.to_string());
+        }
+    }
+
     /// Shows every hidden mailbox of a section again (a right-click on its "4 hidden").
     pub(super) fn show_hidden_in(&mut self, section: &'static str, cx: &mut Context<Self>) {
         for view in self.sidebar_now().hidden_views(section) {
             self.mark_hidden(view, false);
+        }
+        if section == "mailbox" {
+            self.hide_subscriptions(false);
         }
         self.revealing.retain(|s| *s != section);
         self.save_settings(cx);
@@ -668,6 +682,9 @@ impl Nimbra {
         self.settings
             .sidebar_hidden
             .retain(|h| !all.contains(&h.as_str()));
+        if section == "mailbox" {
+            self.hide_subscriptions(false);
+        }
         self.revealing.retain(|s| *s != section);
         self.save_settings(cx);
         cx.notify();
@@ -736,6 +753,7 @@ impl Nimbra {
             SidebarRow::Search => self.focus_search(cx),
             SidebarRow::AllInboxes => self.select_mailbox(View::ALL_INBOXES, cx),
             SidebarRow::Mailbox(view) => self.select_mailbox(view, cx),
+            SidebarRow::Subscriptions => self.show_subscriptions(cx),
             SidebarRow::Account(id) if id == self.account_id => {
                 self.select_mailbox(View::Inbox, cx)
             }
@@ -2071,7 +2089,8 @@ impl Nimbra {
             let hidden = bar.is_hidden(view);
             let hover = t.hover;
             let title = self.title(view);
-            let selected = self.mailbox == view;
+            // The Subscriptions page is over it: that one's row is lit.
+            let selected = self.mailbox == view && !bar.subscriptions_open;
             // Its count is its unread (not Drafts' or Scheduled's total). Spam keeps
             // its count but not the bold: unread there is almost always junk.
             let unread = count.is_some() && super::mailbox::in_split(view.base());
@@ -2148,7 +2167,7 @@ impl Nimbra {
                     t,
                     &cursor,
                     SidebarRow::Mailbox(view),
-                    self.mailbox == view,
+                    selected,
                     NAV_RADIUS,
                 )
                 .into_any_element();
@@ -2210,9 +2229,42 @@ impl Nimbra {
             }
             look_own(view.base())
         };
+        // The Subscriptions page's, among the mailboxes.
+        let subscriptions_row = || {
+            let (title, open) = (t!("subscriptions-title"), bar.subscriptions_open);
+            let row = nav(t, "news", &title, None, open, None)
+                .id("sidebar-subscriptions")
+                .debug_selector(|| "sidebar-subscriptions".into())
+                .map(|d| tree_item(d, title, level("mailbox"), open, None))
+                .map(|d| self.keyed_row(d, &cursor, &SidebarRow::Subscriptions))
+                .press(t)
+                .when(bar.subscriptions_hidden(), |d| d.opacity(0.5))
+                .on_click(cx.listener(|this, _, _, cx| this.show_subscriptions(cx)))
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(|this, event: &gpui::MouseDownEvent, window, cx| {
+                        this.menu_at =
+                            (from_screen(event.position.x), from_screen(event.position.y));
+                        this.menu_dismissed = None;
+                        this.toggle_menu(Menu::Subscriptions, window, cx);
+                    }),
+                );
+            let row = self
+                .cursor_on(row, t, &cursor, SidebarRow::Subscriptions, open, NAV_RADIUS)
+                .into_any_element();
+            self.fold_row("mailbox", open, 931, row)
+        };
         let section_rows = |key: &'static str| -> Vec<AnyElement> {
             let mut rows = Vec::new();
-            for view in bar.section(key) {
+            let views = bar.section(key);
+            let subscriptions = (key == "mailbox")
+                .then(|| bar.subscriptions_at(&views))
+                .flatten();
+            let last = views.len();
+            for (at, view) in views.into_iter().enumerate() {
+                if subscriptions == Some(at) {
+                    rows.extend(subscriptions_row());
+                }
                 let (icon_name, count) = look(view);
                 rows.extend(mailbox(view, icon_name, count));
                 // The labels inside the inbox, under it.
@@ -2221,6 +2273,9 @@ impl Nimbra {
                         self.label_in_view(t, line, false, say_folder, &cursor, key, level(key), cx)
                     }));
                 }
+            }
+            if subscriptions == Some(last) {
+                rows.extend(subscriptions_row());
             }
             rows
         };

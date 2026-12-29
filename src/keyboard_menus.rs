@@ -515,6 +515,13 @@ impl Nimbra {
     /// The items of a label's or mailbox's menu, in order: what is harmless first, deleting
     /// or emptying last.
     pub(super) fn side_actions(&self, menu: Menu) -> Vec<SideAction> {
+        if menu == Menu::Subscriptions {
+            return vec![if self.sidebar_now().subscriptions_hidden() {
+                SideAction::Show
+            } else {
+                SideAction::Hide
+            }];
+        }
         let Some(view) = Self::side_view(menu) else {
             return Vec::new();
         };
@@ -719,6 +726,11 @@ impl Nimbra {
                 }
                 _ => {}
             },
+            Menu::Subscriptions => {
+                self.hide_subscriptions(action == SideAction::Hide);
+                self.save_settings(cx);
+                cx.notify();
+            }
             Menu::Mailbox(view) => match action {
                 SideAction::Hide => self.set_hidden(view, true, cx),
                 SideAction::Show => self.set_hidden(view, false, cx),

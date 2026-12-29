@@ -20,6 +20,8 @@ pub enum Row {
     /// An account's own row (several accounts), by its id.
     Account(String),
     Mailbox(View),
+    /// The Subscriptions page, among the mailboxes (`Sidebar::subscriptions_at`).
+    Subscriptions,
     /// The Space switcher, between the rows and Settings: ← and → move along its Spaces.
     Spaces,
     Settings,
@@ -71,6 +73,10 @@ pub struct Sidebar<'a> {
     pub scheduled: bool,
     /// Mail waits in the Screener (as `scheduled`): it is listed, under the inbox.
     pub screener: bool,
+    /// There is an account whose newsletters the Subscriptions page can list.
+    pub subscriptions: bool,
+    /// That page is open, over `mailbox`: its row is the one lit.
+    pub subscriptions_open: bool,
     /// The account shown is on Proton Mail Bridge (`on_bridge`).
     pub proton: bool,
     /// The shared mailbox each label is a folder of, by index (`mail::Label::shared`):
@@ -283,6 +289,10 @@ pub fn view_name(view: View) -> Option<&'static str> {
     })
 }
 
+/// What the Subscriptions page's row is called among the hidden mailboxes (`Sidebar::hidden`):
+/// it is no mailbox of the engine's (`view_name`).
+pub const SUBSCRIPTIONS: &str = "subscriptions";
+
 /// Where Files comes among a section's mailboxes: under Done, else last.
 fn files_place(views: &[View]) -> usize {
     views
@@ -476,6 +486,29 @@ impl Sidebar<'_> {
             .collect()
     }
 
+    /// Whether the Subscriptions page has its row: not hidden, or open.
+    pub fn lists_subscriptions(&self) -> bool {
+        self.subscriptions
+            && (self.subscriptions_open
+                || !self.subscriptions_hidden()
+                || self.revealing.contains(&"mailbox"))
+    }
+
+    pub fn subscriptions_hidden(&self) -> bool {
+        self.hidden.iter().any(|h| h == SUBSCRIPTIONS)
+    }
+
+    /// Where that row comes among the mailbox section's: before the one at this index, which
+    /// is under Gatekeeper, else under the inbox (and the labels inside it), else first.
+    pub fn subscriptions_at(&self, views: &[View]) -> Option<usize> {
+        let under = |view: View| views.iter().position(|v| v.base() == view);
+        self.lists_subscriptions().then(|| {
+            under(View::Screener)
+                .or_else(|| under(View::Inbox))
+                .map_or(0, |at| at + 1)
+        })
+    }
+
     /// Whether the mailbox is hidden. The inbox is only while it can be (`inbox_hideable`).
     pub fn is_hidden(&self, view: View) -> bool {
         let view = view.base();
@@ -526,6 +559,7 @@ impl Sidebar<'_> {
             .into_iter()
             .filter(|view| self.is_hidden(*view))
             .count()
+            + usize::from(section == "mailbox" && self.subscriptions && self.subscriptions_hidden())
     }
 
     /// The section's labels as a tree, in the order dragged: each label under the nearest
@@ -863,26 +897,38 @@ impl Sidebar<'_> {
             if self.titled(key) {
                 rows.push(Row::Section(key));
             }
-            let views: Vec<(View, bool)> = if key == "labels" {
-                labels(false, false)
+            let of = |(view, kept)| (Row::Mailbox(view), kept);
+            let listed: Vec<(Row, bool)> = if key == "labels" {
+                labels(false, false).into_iter().map(of).collect()
             } else if key == "tags" {
-                labels(false, true)
+                labels(false, true).into_iter().map(of).collect()
             } else {
-                let mut views = Vec::new();
-                for view in self.section(key) {
+                let mut listed = Vec::new();
+                let views = self.section(key);
+                let subscriptions = (key == "mailbox")
+                    .then(|| self.subscriptions_at(&views))
+                    .flatten();
+                let page = (Row::Subscriptions, self.subscriptions_open);
+                for (at, view) in views.iter().copied().enumerate() {
+                    if subscriptions == Some(at) {
+                        listed.push(page.clone());
+                    }
                     let kept = view == self.mailbox || (view == View::Inbox && inbox_kept);
-                    views.push((view, kept));
+                    listed.push(of((view, kept)));
                     if view == View::Inbox && holds == Some(key) {
-                        views.extend(labels(true, false));
+                        listed.extend(labels(true, false).into_iter().map(of));
                     }
                 }
-                views
-            };
-            for (view, kept) in views {
-                if open(key) || kept {
-                    rows.push(Row::Mailbox(view));
+                if subscriptions == Some(views.len()) {
+                    listed.push(page);
                 }
-            }
+                listed
+            };
+            rows.extend(
+                (listed.into_iter())
+                    .filter(|(_, kept)| open(key) || *kept)
+                    .map(|(row, _)| row),
+            );
         }
         // The shared mailboxes' folders, those folded away left out, as labels'.
         if self.titled("shared") {
@@ -923,6 +969,7 @@ impl Sidebar<'_> {
     /// The row of what is open, where the cursor starts.
     pub fn here(&self) -> Row {
         match self.mailbox {
+            _ if self.subscriptions_open => Row::Subscriptions,
             view if view.base() == View::Search => Row::Search,
             View::ALL_INBOXES if !self.several() => Row::Mailbox(View::Inbox),
             View::ALL_INBOXES => Row::AllInboxes,
@@ -1207,11 +1254,46 @@ mod tests {
             revealing: &[],
             scheduled: false,
             screener: false,
+            subscriptions: false,
+            subscriptions_open: false,
             proton: false,
             label_shared: Vec::new(),
             spaces: false,
             keeps_tags: false,
         }
+    }
+
+    #[test]
+    fn subscriptions_is_under_gatekeeper_else_under_the_inbox_else_first() {
+        let one = ["a".to_string()];
+        let bar = |split: bool, screener: bool| Sidebar {
+            subscriptions: true,
+            screener,
+            split: if split {
+                vec![View::Inbox, View::Promotions]
+            } else {
+                Vec::new()
+            },
+            ..sidebar(&one, &[], View::Drafts)
+        };
+        let above = |bar: Sidebar| {
+            let rows = bar.rows();
+            let at = rows.iter().position(|r| *r == Row::Subscriptions);
+            rows[at.expect("listed") - 1].clone()
+        };
+        assert_eq!(above(bar(false, true)), Row::Mailbox(View::Screener));
+        assert_eq!(above(bar(true, true)), Row::Mailbox(View::Screener));
+        assert_eq!(above(bar(false, false)), Row::Mailbox(View::Inbox));
+        assert_eq!(above(bar(true, false)), Row::Section("mailbox"));
+        // Its section folded, it stays while the page is open.
+        let folded = ["mailbox".to_string()];
+        let mut bar = Sidebar {
+            collapsed: &folded,
+            ..bar(false, false)
+        };
+        assert!(!bar.rows().contains(&Row::Subscriptions));
+        bar.subscriptions_open = true;
+        assert!(bar.rows().contains(&Row::Subscriptions));
     }
 
     /// One account's labels: nested, one whose parent is not a label, and a plain one.
@@ -2225,6 +2307,8 @@ mod tests {
         let waiting = Sidebar {
             scheduled: true,
             screener: false,
+            subscriptions: false,
+            subscriptions_open: false,
             ..sidebar(&one, &[], View::Inbox)
         };
         let views = waiting.section("mailbox");
@@ -2236,6 +2320,8 @@ mod tests {
         let every = Sidebar {
             scheduled: true,
             screener: false,
+            subscriptions: false,
+            subscriptions_open: false,
             ..sidebar(&two, &[], View::ALL_INBOXES)
         };
         assert!(
@@ -2260,6 +2346,8 @@ mod tests {
         let bar = Sidebar {
             scheduled: true,
             screener: false,
+            subscriptions: false,
+            subscriptions_open: false,
             order: &order,
             ..sidebar(&one, &[], View::Inbox)
         };
@@ -2276,6 +2364,8 @@ mod tests {
         let bar = Sidebar {
             scheduled: true,
             screener: false,
+            subscriptions: false,
+            subscriptions_open: false,
             order: &order,
             ..sidebar(&one, &[], View::Inbox)
         };

@@ -3545,7 +3545,7 @@ fn a_folder_can_be_dropped_past_the_sidebars_bottom() {
     let scroll = nimbra.read_with(cx, |nimbra, _| nimbra.sidebar_scroll.clone());
     let (view, none) = (scroll.bounds(), Modifiers::none());
     // The folders in view, with many more below.
-    scroll.set_offset(point(px(0.), px(-500.)));
+    scroll.set_offset(point(px(0.), px(-530.)));
     nimbra.update(cx, |_, cx| cx.notify());
     cx.run_until_parked();
     let (x, end) = (view.center().x, scroll.max_offset().y);
