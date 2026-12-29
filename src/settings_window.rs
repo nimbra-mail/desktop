@@ -5627,19 +5627,18 @@ impl SettingsWindow {
             "sidebar-show-22",
             "sidebar-show-23",
         ];
-        let subscriptions_shown = !self.owner.read(cx).sidebar_now().subscriptions_hidden();
         let (entries, hidden_row, titles_in_view) = {
             let owner = self.owner.read(cx);
             let bar = owner.sidebar_now();
-            let entries: Vec<(View, SharedString, bool, bool)> = ["split", "mailbox"]
+            let entries: Vec<(Listed, SharedString, bool, bool)> = ["split", "mailbox"]
                 .into_iter()
-                .flat_map(|section| bar.all_views(section))
-                .map(|view| {
+                .flat_map(|section| bar.arranged(section))
+                .map(|row| {
                     (
-                        view,
-                        owner.title(view),
-                        !bar.is_hidden(view),
-                        bar.can_hide(view),
+                        row,
+                        owner.listed_title(row),
+                        !bar.is_hidden(row),
+                        bar.can_hide(row),
                     )
                 })
                 .collect();
@@ -5647,7 +5646,7 @@ impl SettingsWindow {
             (entries, prefs.hidden_row, prefs.titles_in_view)
         };
         let mut rows = Vec::new();
-        for (index, (view, title, shown, can)) in entries.into_iter().enumerate() {
+        for (index, (listed, title, shown, can)) in entries.into_iter().enumerate() {
             let Some(id) = IDS.get(index).copied() else {
                 break;
             };
@@ -5672,29 +5671,12 @@ impl SettingsWindow {
                 &title,
                 "",
                 self.toggle_control(t, id, shown, cx, move |n| {
-                    let hidden = n.sidebar_now().is_hidden(view);
-                    n.mark_hidden(view, !hidden);
+                    let hidden = n.sidebar_now().is_hidden(listed);
+                    n.mark_hidden(listed, !hidden);
                 })
                 .spoken(title.clone(), ""),
             ));
         }
-        let title = t!("subscriptions-title");
-        rows.push(row(
-            t,
-            &title,
-            "",
-            self.toggle_control(
-                t,
-                "sidebar-show-subscriptions",
-                subscriptions_shown,
-                cx,
-                |n| {
-                    let hidden = n.sidebar_now().subscriptions_hidden();
-                    n.hide_subscriptions(!hidden);
-                },
-            )
-            .spoken(title.clone(), ""),
-        ));
         let row_switch = self.toggle(
             t,
             setting!(
