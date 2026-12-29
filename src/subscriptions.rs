@@ -45,6 +45,8 @@ const UNOPENED: usize = 3;
 const ASKED_AT_ONCE: usize = 6;
 
 const ROW_H: f32 = 42.;
+/// A sender's picture.
+const FACE: f32 = 26.;
 /// The least room for what is at the end of a line, so the mailboxes before it line up.
 const END_W: f32 = 150.;
 /// The same where a sender to finish by hand has two buttons.
@@ -393,6 +395,8 @@ pub(super) struct Subscriptions {
     /// When the mail was last read, and whether it is being.
     read_at: Option<Instant>,
     reading: bool,
+    /// The accounts whose mail was last read.
+    read_of: Vec<String>,
     /// Bumped with each read: an answer for an older one is dropped.
     serial: u64,
     /// The sender the keys are on (`Line::key`).
@@ -421,6 +425,92 @@ pub(super) struct Subscriptions {
     pub(super) stops: reader_keys::Scope,
 }
 
+/// The page while the mail is first read: a part's heading and senders in ink where they
+/// will be, as the mail list's skeleton draws them, with its faint wave (unless motion is
+/// reduced). Read out once as the mail being looked through; its shapes are not.
+fn page_skeleton(t: &Theme, named: bool, narrow: bool) -> AnyElement {
+    use super::skeleton::{ink, inks, wave};
+    /// Each sender's name and address, as shares of the room for both, uneven as they are.
+    const SENDERS: [(f32, f32); 8] = [
+        (0.20, 0.30),
+        (0.27, 0.36),
+        (0.15, 0.27),
+        (0.33, 0.31),
+        (0.22, 0.40),
+        (0.18, 0.25),
+        (0.30, 0.34),
+        (0.24, 0.28),
+    ];
+    let (strong, soft) = inks(t);
+    let still = crate::integration::display_options().reduce_motion;
+    let waved = |at: usize, line: Div| {
+        if still {
+            line.into_any_element()
+        } else {
+            wave(300 + at, at as f32 / 20., line)
+        }
+    };
+    let head = div()
+        .flex_none()
+        .h(dp(HEAD_H))
+        .pt(dp(14.))
+        .pb(dp(4.))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .h(dp(HEAD_H - 18.))
+                .border_b_1()
+                .border_color(t.border)
+                .child(ink(dp(96.), 8., 20., strong)),
+        );
+    let senders = SENDERS.iter().enumerate().map(|(at, (name, address))| {
+        let line = div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(dp(12.))
+            .h(dp(ROW_H))
+            .child(div().flex_none().size(dp(FACE)).rounded_full().bg(soft))
+            .child(
+                div()
+                    .flex()
+                    .flex_1()
+                    .min_w(dp(0.))
+                    .items_center()
+                    .gap(dp(9.))
+                    .child(ink(relative(*name), 8., 20., strong))
+                    .when(!narrow, |d| d.child(ink(relative(*address), 6., 18., soft))),
+            )
+            .when(named && !narrow, |d| {
+                d.child(
+                    div()
+                        .flex_none()
+                        .w(dp(110.))
+                        .child(ink(dp(64.), 6., 18., soft)),
+                )
+            })
+            .child(
+                div()
+                    .flex()
+                    .flex_none()
+                    .justify_end()
+                    .when(!narrow, |d| d.min_w(dp(END_W)))
+                    .child(ink(dp(58.), 6., 18., soft)),
+            );
+        waved(at + 1, line)
+    });
+    div()
+        .id("subscriptions-loading")
+        .debug_selector(|| "subscriptions-loading".into())
+        .role(Role::Status)
+        .aria_label(t!("subscriptions-reading"))
+        .aria_live(gpui::Live::Polite)
+        .child(waved(0, head))
+        .children(senders)
+        .into_any_element()
+}
+
 impl Subscriptions {
     pub(super) fn new() -> Self {
         Self {
@@ -434,6 +524,7 @@ impl Subscriptions {
             store: None,
             read_at: None,
             reading: false,
+            read_of: Vec::new(),
             serial: 0,
             cursor: None,
             picked: HashSet::new(),
@@ -849,6 +940,11 @@ impl Nimbra {
         if !self.subscriptions_are_theirs(&sources) {
             self.subscriptions.lines.clear();
         }
+        let accounts: Vec<String> = sources.iter().map(|(id, ..)| id.clone()).collect();
+        if self.subscriptions.read_of != accounts {
+            // Nothing is known of them yet: the page says so, not that there is no one.
+            self.subscriptions.read_at = None;
+        }
         self.subscriptions.serial += 1;
         self.subscriptions.reading = true;
         let serial = self.subscriptions.serial;
@@ -884,6 +980,7 @@ impl Nimbra {
                 }
                 this.subscriptions.reading = false;
                 this.subscriptions.read_at = Some(Instant::now());
+                this.subscriptions.read_of = accounts;
                 if let Some(found) = found {
                     this.subscriptions.lines = found.lines;
                 }
@@ -1572,7 +1669,9 @@ impl Nimbra {
             };
             shown.push(within(div()).flex_none().child(element).into_any_element());
         }
-        let none = shown.is_empty();
+        // Read again with no one found, it goes on saying so.
+        let loading = shown.is_empty() && page.read_at.is_none();
+        let none = shown.is_empty() && !loading;
         div()
             .id("subscriptions")
             .role(Role::Main)
@@ -1607,18 +1706,18 @@ impl Nimbra {
                     .track_scroll(&page.scroll)
                     .pt(dp(6.))
                     .children(shown)
+                    .when(loading, |d| {
+                        d.child(within(div()).child(page_skeleton(t, named, narrow)))
+                    })
                     .when(none, |d| {
-                        let words = if page.reading || page.read_at.is_none() {
-                            t!("subscriptions-reading")
-                        } else {
-                            t!("subscriptions-none")
-                        };
+                        let words = t!("subscriptions-none");
                         d.child(
                             within(div()).child(
                                 div()
                                     .id("subscriptions-none")
                                     .role(Role::Status)
                                     .aria_label(words.clone())
+                                    .aria_live(gpui::Live::Polite)
                                     .pt(dp(16.))
                                     .text_color(t.text2)
                                     .child(words),
@@ -1962,6 +2061,7 @@ impl Nimbra {
                 .id(id)
                 .role(Role::Status)
                 .aria_label(words.clone())
+                .aria_live(gpui::Live::Polite)
                 .flex()
                 .flex_col()
                 .flex_1()
@@ -2119,7 +2219,6 @@ impl Nimbra {
     /// A sender's picture, which gives its place to a box to tick (`ticked`) under the
     /// pointer, and on every line once one is ticked.
     fn line_face(&self, t: &Theme, line: &Line, ticked: Option<bool>, boxes: bool) -> Div {
-        const SIZE: f32 = 26.;
         let name = line.name();
         let face = Mail {
             initials: crate::data::initials(&name).into(),
@@ -2137,10 +2236,10 @@ impl Nimbra {
         div()
             .relative()
             .flex_none()
-            .size(dp(SIZE))
+            .size(dp(FACE))
             .child(
                 over()
-                    .child(self.sender_avatar(&face, false, SIZE))
+                    .child(self.sender_avatar(&face, false, FACE))
                     .map(|d| match ticked {
                         _ if boxes => d.invisible(),
                         Some(_) => d.group_hover("subscription", |s| s.invisible()),
@@ -2286,6 +2385,8 @@ impl Nimbra {
             .when(on, |d| d.bg(t.selected))
             .aria_label(said)
             .aria_selected(lit)
+            // As a row of the list: what the keys are on is said as focused.
+            .when(lit && self.list_has_keys(), |d| d.aria_active_descendant())
             .map(|d| {
                 if !pickable {
                     return d.role(Role::Group);
@@ -2460,6 +2561,8 @@ impl Nimbra {
             .role(Role::Group)
             .aria_label(crate::a11y::spoken_join([who.as_ref(), under.as_ref()]))
             .aria_selected(lit)
+            // As a row of the list: what the keys are on is said as focused.
+            .when(lit && self.list_has_keys(), |d| d.aria_active_descendant())
             .flex()
             .mx(dp(-ROW_PAD))
             .px(dp(ROW_PAD - 1.))
@@ -2498,7 +2601,7 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// Screenshots: `NIMBRA_SCREEN=subscriptions`, `-one` (one mailbox), `-picked`, `-ask` (the question before
+    /// Screenshots: `NIMBRA_SCREEN=subscriptions`, `-loading`, `-one` (one mailbox), `-picked`, `-ask` (the question before
     /// they are left), `-sending`, `-answers` (some to finish by hand) and `-done`.
     pub(super) fn show_sample_subscriptions(&mut self, screen: &str, cx: &mut Context<Self>) {
         let Some(step) = screen.strip_prefix("subscriptions") else {
@@ -2506,6 +2609,11 @@ impl Nimbra {
         };
         self.show_subscriptions(cx);
         if step.is_empty() {
+            return;
+        }
+        if step == "-loading" {
+            self.subscriptions.lines.clear();
+            self.subscriptions.read_at = None;
             return;
         }
         if step == "-one" {

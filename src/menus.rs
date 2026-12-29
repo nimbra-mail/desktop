@@ -250,7 +250,7 @@ pub(super) enum Menu {
     Row(usize),
     /// The right-click menu of a mailbox in the sidebar: hide it, or reset its section.
     Mailbox(View),
-    /// The same for the Subscriptions page's row: hide it, or show it again.
+    /// The same for the Subscriptions page's row.
     Subscriptions,
     /// The right-click menu of a section's "4 hidden" row: show one of them again, all of
     /// them, or Settings › Appearance › Sidebar.
@@ -3432,14 +3432,14 @@ impl Nimbra {
             Menu::Hidden(section) => {
                 let mut items: Vec<_> = self
                     .sidebar_now()
-                    .hidden_views(section)
+                    .hidden_rows(section)
                     .into_iter()
-                    .map(|view| {
+                    .map(|row| {
                         (
                             "eye",
                             t!(
                                 "actions-menu-show-mailbox",
-                                name = self.title(view).to_string()
+                                name = self.listed_title(row).to_string()
                             ),
                             t.text2,
                         )
@@ -4981,9 +4981,9 @@ impl Nimbra {
                 }
             }
             (Menu::Hidden(section), index) => {
-                let hidden = self.sidebar_now().hidden_views(section);
-                if let Some(view) = hidden.get(index) {
-                    self.set_hidden(*view, false, cx);
+                let hidden = self.sidebar_now().hidden_rows(section);
+                if let Some(row) = hidden.get(index) {
+                    self.set_hidden(*row, false, cx);
                 } else if index == hidden.len() {
                     self.show_hidden_in(section, cx);
                 } else {

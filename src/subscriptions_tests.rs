@@ -1007,8 +1007,8 @@ fn the_page_has_a_row_in_the_sidebar_without_any_category() {
     let listed = rows(cx);
     let at = (listed.iter()).position(|r| *r == SidebarRow::Subscriptions);
     assert_eq!(
-        listed[at.expect("listed") - 1],
-        SidebarRow::Mailbox(View::Inbox)
+        listed[at.expect("listed") + 1],
+        SidebarRow::Mailbox(View::Files)
     );
     click(cx, "sidebar-subscriptions");
     // A page like the others there: nothing to go back to.
@@ -1023,7 +1023,7 @@ fn the_page_has_a_row_in_the_sidebar_without_any_category() {
     });
     nimbra.read_with(cx, |n, _| assert!(!n.subscriptions.is_open()));
     // Hidden, it is there only while the page is open.
-    nimbra.update(cx, |n, _| n.hide_subscriptions(true));
+    nimbra.update(cx, |n, _| n.mark_hidden(Listed::Subscriptions, true));
     assert!(!rows(cx).contains(&SidebarRow::Subscriptions));
     nimbra.update(cx, |n, cx| n.show_subscriptions(cx));
     assert!(rows(cx).contains(&SidebarRow::Subscriptions));
@@ -1032,6 +1032,64 @@ fn the_page_has_a_row_in_the_sidebar_without_any_category() {
         n.show_hidden_in("mailbox", cx);
     });
     assert!(rows(cx).contains(&SidebarRow::Subscriptions));
+}
+
+#[test]
+fn its_row_moves_and_resets_as_a_mailbox_does() {
+    use crate::keyboard::Row as SidebarRow;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    let above = |cx: &mut gpui::VisualTestContext| {
+        nimbra.read_with(cx, |n, _| {
+            let rows = n.sidebar_now().rows();
+            let at = rows.iter().position(|r| *r == SidebarRow::Subscriptions);
+            rows[at.expect("listed") - 1].clone()
+        })
+    };
+    let first = above(cx);
+    // Dropped on Drafts, it takes its place.
+    nimbra.update(cx, |n, cx| {
+        n.move_in_sidebar("mailbox", Listed::Subscriptions, View::Drafts, cx)
+    });
+    let order = nimbra.read_with(cx, |n, _| n.settings.sidebar_order["mailbox"].clone());
+    let at = |name: &str| order.iter().position(|n| n == name).expect("kept");
+    assert_eq!(at("subscriptions") + 1, at("drafts"));
+    // A mailbox dropped on it, too, and its menu moves it back up.
+    nimbra.update(cx, |n, cx| {
+        n.move_in_sidebar("mailbox", View::Trash, Listed::Subscriptions, cx)
+    });
+    assert_eq!(above(cx), SidebarRow::Mailbox(View::Trash));
+    nimbra.update(cx, |n, cx| {
+        assert!(n.move_sidebar_row(Listed::Subscriptions, -1, cx))
+    });
+    assert_ne!(above(cx), SidebarRow::Mailbox(View::Trash));
+    nimbra.update(cx, |n, cx| n.reset_sidebar_section("mailbox", cx));
+    assert_eq!(above(cx), first);
+}
+
+#[test]
+fn a_screen_reader_hears_the_sender_the_keys_are_on() {
+    use crate::app::a11y_tests::{A11yTree, screen_reader_on};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    page(&nimbra, cx, "https://list.example/u");
+    let both: &[Sender<'_>] = &[
+        ("a", (5, 5, 0), "one://a.example/u", &[]),
+        ("b", (4, 4, 0), "one://b.example/u", &[]),
+    ];
+    senders(&nimbra, cx, both);
+    screen_reader_on(cx);
+    let said = |cx: &mut gpui::VisualTestContext, name: &str| {
+        cx.run_until_parked();
+        let focused = A11yTree::of(cx).focused().expect("a node said as focused");
+        assert_eq!(focused.role(), "CheckBox");
+        let label = focused.label().unwrap_or_default().to_string();
+        assert!(label.starts_with(name), "{label}");
+    };
+    cx.simulate_keystrokes("j");
+    said(cx, "a");
+    cx.simulate_keystrokes("j");
+    said(cx, "b");
 }
 
 #[test]

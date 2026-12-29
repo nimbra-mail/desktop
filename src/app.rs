@@ -16,7 +16,7 @@ use crate::checking::{Asked, Checks, within, within_unless};
 use crate::data::{Mail, inbox};
 use crate::gmail;
 use crate::input::{InputEvent, TextInput};
-use crate::keyboard::{self, LabelRow, Pane, Row as SidebarRow};
+use crate::keyboard::{self, LabelRow, Listed, Pane, Row as SidebarRow};
 use crate::leaving::{self, End, Leaving, SavedAs, Steps, Underway};
 use crate::mail::{self, View};
 use crate::rich::{self, Block, Kind};
@@ -7453,9 +7453,8 @@ impl Nimbra {
                         // Its own rows too: near its top or bottom edge, it scrolls.
                         .on_drag_move::<sidebar::DraggedView>(cx.listener(
                             |this, event: &gpui::DragMoveEvent<sidebar::DraggedView>, _, cx| {
-                                let view = event.drag(cx).view;
-                                this.dragged_label =
-                                    matches!(view.base(), View::Label(_)).then_some(view);
+                                this.dragged_label = (event.drag(cx).row.view())
+                                    .filter(|view| matches!(view.base(), View::Label(_)));
                                 this.drag_over_sidebar(event, true, cx);
                             },
                         ))

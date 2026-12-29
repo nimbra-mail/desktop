@@ -4741,7 +4741,7 @@ impl Nimbra {
     /// move in, and nothing over the window (a menu, search, the palette, a sheet) claims
     /// the focus a screen reader announces instead (`panes_claim_a11y_focus`). Its row then
     /// claims it (`aria_active_descendant`): only one may, in a frame.
-    fn list_has_keys(&self) -> bool {
+    pub(super) fn list_has_keys(&self) -> bool {
         self.pane == Pane::List && self.panes_claim_a11y_focus()
     }
 
