@@ -249,3 +249,39 @@ fn a_swipe_the_system_takes_away_runs_nothing() {
         nimbra.read_with(cx, |n, _| assert_eq!(n.visible().len(), left, "{phase:?}"));
     }
 }
+
+/// The composer floats over the list: what is scrolled in its card stays there, and the mail
+/// around the card still scrolls.
+#[test]
+fn a_scroll_in_the_floating_composer_leaves_the_list_behind_it() {
+    let fake = inbox_of(40);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    cx.simulate_keystrokes("c");
+    let list = nimbra.read_with(cx, |n, _| n.list_scroll.bounds());
+    let place = |cx: &mut gpui::VisualTestContext, left: f32| {
+        nimbra.update(cx, |n, cx| {
+            let composer = n.compose.as_mut().expect("a composer");
+            composer.position = Some((left, 60.));
+            composer.size = (620., 560.);
+            cx.notify();
+        });
+        cx.run_until_parked();
+    };
+    // Over the middle of the list, from its fields to its footer.
+    place(cx, from_screen(list.center().x) - 310.);
+    for y in (70..=610).step_by(20) {
+        cx.simulate_event(ScrollEvent {
+            position: point(list.center().x, to_screen(y as f32)),
+            delta: ScrollDelta::Pixels(point(px(0.), to_screen(-40.))),
+            ..Default::default()
+        });
+        cx.run_until_parked();
+        assert_eq!(scroll(&nimbra, cx), 0., "scrolled at {y}");
+    }
+    // Beside the card.
+    place(cx, from_screen(list.right()) + 20.);
+    wheel(&nimbra, cx, -40., TouchPhase::Moved);
+    cx.run_until_parked();
+    assert!(scroll(&nimbra, cx) < 0.);
+}

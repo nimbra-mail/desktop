@@ -20,6 +20,7 @@
 
 ### Fixed
 
+- **Scrolling in the composer stays there.** Over its attachments or its fields, the wheel also scrolled the list or the conversation behind it. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **Subscriptions shows the account you are in**, not every account at once. Open it from All inboxes to see them all. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - Senders you unsubscribed from move to the bottom of Subscriptions when you open it again. What is left to finish by hand stays at the top. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **Subscriptions works with a screen reader.** `J` and `K` say the sender they move to, and what is selected or finished is announced.

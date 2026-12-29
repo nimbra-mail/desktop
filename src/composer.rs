@@ -7568,6 +7568,10 @@ impl Nimbra {
             })
             .when(!full && !docked, |d| {
                 d.absolute()
+                    // What scrolls in the card stops there: the mail behind scrolls only
+                    // around it. Not `occlude`, which would take the mouse from a drag of
+                    // the card (heard behind it).
+                    .on_scroll(|_, _, cx| cx.stop_propagation())
                     .left(dp(left))
                     .top(dp(top))
                     .w(dp(width))
