@@ -221,8 +221,9 @@ fn a_pull_let_go_off_the_list_closes() {
 /// back, and only fingers that lift run it.
 #[test]
 fn a_swipe_the_system_takes_away_runs_nothing() {
-    for (phase, left) in [(TouchPhase::Cancelled, 40), (TouchPhase::Ended, 39)] {
-        let fake = inbox_of(40);
+    // Fewer than the list first loads, so all are in it.
+    for (phase, left) in [(TouchPhase::Cancelled, 20), (TouchPhase::Ended, 19)] {
+        let fake = inbox_of(20);
         let mut app = gpui::TestAppContext::single();
         let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
         // On the first row, under the day's heading.
