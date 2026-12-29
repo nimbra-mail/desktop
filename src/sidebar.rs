@@ -1352,7 +1352,7 @@ impl Nimbra {
             }
             None => label.name.clone(),
         };
-        let selected = self.mailbox == view;
+        let selected = self.mailbox == view && !self.today.is_open();
         // Bold while it holds unread mail, as Gmail's; not a Drafts' total, nor Sent,
         // Spam or Trash.
         let unread = count.is_some()
@@ -1511,7 +1511,7 @@ impl Nimbra {
                 t,
                 cursor,
                 SidebarRow::Mailbox(view),
-                self.mailbox == view,
+                self.mailbox == view && !self.today.is_open(),
                 NAV_RADIUS,
             )
             .into_any_element();
@@ -1792,7 +1792,9 @@ impl Nimbra {
                 .enumerate()
                 .filter_map(|(i, account)| {
                     // Not under every account's mailboxes: All inboxes is the one highlighted then.
-                    let shown = account.id == self.account_id && !self.mailbox.is_every();
+                    let shown = account.id == self.account_id
+                        && !self.mailbox.is_every()
+                        && !self.today.is_open();
                     let id = account.id.clone();
                     // Its nickname, if it has one, else its address.
                     let shown_name = account.shown_name().to_string();
@@ -2071,7 +2073,7 @@ impl Nimbra {
             let hidden = bar.is_hidden(view);
             let hover = t.hover;
             let title = self.title(view);
-            let selected = self.mailbox == view;
+            let selected = self.mailbox == view && !self.today.is_open();
             // Its count is its unread (not Drafts' or Scheduled's total). Spam keeps
             // its count but not the bold: unread there is almost always junk.
             let unread = count.is_some() && super::mailbox::in_split(view.base());
@@ -2148,7 +2150,7 @@ impl Nimbra {
                     t,
                     &cursor,
                     SidebarRow::Mailbox(view),
-                    self.mailbox == view,
+                    self.mailbox == view && !self.today.is_open(),
                     NAV_RADIUS,
                 )
                 .into_any_element();
@@ -2305,6 +2307,24 @@ impl Nimbra {
             .flex()
             .flex_col()
             .flex_none()
+            .when(self.has_today(), |d| {
+                let (open, count) = (self.today.is_open(), self.today_count());
+                d.child(
+                    nav(
+                        t,
+                        "sun",
+                        &t!("today-title"),
+                        Some(count).filter(|n| *n > 0).map(|n| n.to_string()),
+                        open,
+                        None,
+                    )
+                    .mt(dp(SEARCH_GAP))
+                    .id("today-row")
+                    .map(|d| tree_item(d, t!("today-title"), 1, open, None))
+                    .press(t)
+                    .on_click(cx.listener(|this, _, _, cx| this.show_today(cx))),
+                )
+            })
             .when(many, |d| {
                 d.child(
                     nav(
@@ -2312,7 +2332,7 @@ impl Nimbra {
                         "inbox",
                         &t!("sidebar-all-inboxes"),
                         Some(all_unread).filter(|n| *n > 0).map(|n| n.to_string()),
-                        self.mailbox.is_every(),
+                        self.mailbox.is_every() && !self.today.is_open(),
                         None,
                     )
                     .when(all_unread > 0, bold)
@@ -2325,7 +2345,7 @@ impl Nimbra {
                             d,
                             t!("sidebar-all-inboxes"),
                             1,
-                            self.mailbox.is_every(),
+                            self.mailbox.is_every() && !self.today.is_open(),
                             said,
                         )
                     })
@@ -2349,7 +2369,7 @@ impl Nimbra {
                             t,
                             &cursor,
                             SidebarRow::AllInboxes,
-                            self.mailbox.is_every(),
+                            self.mailbox.is_every() && !self.today.is_open(),
                             NAV_RADIUS,
                         )
                     }),

@@ -31,8 +31,8 @@ use crate::app::{
     Last, MarkDone, MarkUnread, Minimize, MoveTo, Next, NextSpace, OpenInWindow, OpenSettings,
     OpenSnooze, PageDown, PageUp, PickDown, PickThread, PickUp, Prev, PrevSpace, Print,
     PrintMessage, Reload, Reply, ReplyAll, ReportSpam, SaveDraft, SearchAnywhere, SelectAllThreads,
-    SendLaterMenu, SendMail, SendScheduledNow, ShowPerson, ShowSubscriptions, ToggleCcBcc,
-    ToggleFullCompose, ToggleList, ToggleOriginal, TogglePalette, ToggleReaderImages,
+    SendLaterMenu, SendMail, SendScheduledNow, ShowPerson, ShowSubscriptions, ShowToday,
+    ToggleCcBcc, ToggleFullCompose, ToggleList, ToggleOriginal, TogglePalette, ToggleReaderImages,
     ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleTheme, Trash, Undo,
 };
 
@@ -175,6 +175,7 @@ pub static TABLE: &[Shortcut] = {
         ),
         s("ai-translate", Reading, &[], M, boxed::<AiTranslateMessage>),
         s("ai-translate-to", Reading, &[], M, boxed::<AiTranslateTo>),
+        s("today", Reading, &[], None, boxed::<ShowToday>),
         s(
             "subscriptions",
             Reading,

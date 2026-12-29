@@ -175,6 +175,70 @@ ai-error-cancelled = Stopped.
 ai-limit-reached = The answer reached the limit of { $limit } tokens and stopped before it was finished.
 ai-limit-change = Change limit
 
+## The Today page: the day's brief, prepared once a morning (`today.rs`).
+
+today-title = Today
+today-headline = { $count ->
+    [one] One person needs something from you.
+    [2] Two people need something from you.
+    [3] Three people need something from you.
+    [4] Four people need something from you.
+    [5] Five people need something from you.
+   *[other] { $count } people need something from you.
+}
+today-headline-home = Let’s look at your day.
+today-headline-reading = Reading your mail
+today-headline-failed = Your day isn’t ready.
+today-headline-over = Nobody is waiting on you.
+today-all-done = That’s everything for today.
+today-nothing = Nothing needs you today.
+today-ready-at = Ready at { $time }
+today-again = Prepare it again
+today-needs = Needs you
+today-waiting = Waiting for a reply
+today-know = Good to know
+today-rest = The rest
+today-newsletters = { $count ->
+    [one] { $count } newsletter, only counted.
+   *[other] { $count } newsletters, only counted.
+}
+today-others = { $count ->
+    [one] { $count } other email, with nothing for you to do.
+   *[other] { $count } other emails, with nothing for you to do.
+}
+today-rest-none = Nothing else came in.
+today-missing = { $account } couldn’t be read.
+today-days = { $count ->
+    [one] { $count } day
+   *[other] { $count } days
+}
+# Under "That's everything for today": opens the rest of the page.
+today-action-done = Done
+today-action-snooze = Snooze
+today-action-reply = Reply
+today-action-hide = Not important
+today-close-email = Close the email
+today-undo = Undo
+today-said-done = Done
+today-said-hidden = Not important
+# $provider is who runs the model, "Anthropic".
+today-notice = To prepare your day, Nimbra sends your recent emails, and those you’re still waiting on, to { $provider }, under its terms. Newsletters stay here.
+today-notice-local = Nimbra prepares your day with the model on this computer. Your emails stay here.
+today-notice-when = When should it do it? Every morning, it opens by itself once your day is ready.
+today-every-morning = Every morning
+today-when-opened = Only when I open it
+today-turn-off = Turn off
+today-cancel = Cancel
+today-stop = Stop
+today-prepare = Prepare my day
+today-try-again = Try again
+today-starting = Looking through your inbox
+today-read = Read “{ $subject }”
+today-thinking = Choosing what matters
+today-mode-morning = Prepared every morning.
+today-mode-opened = Prepared when you open it.
+today-change = Change
+
 ## The panel beside the mail (ask_panel.rs)
 
 ask-title = Ask

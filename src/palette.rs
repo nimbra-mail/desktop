@@ -90,6 +90,7 @@ const COMMANDS: &[(&str, &str, bool)] = &[
     ("ai-summarize", "sparkles", true),
     ("ai-translate", "languages", true),
     ("ai-translate-to", "languages", true),
+    ("today", "sun", false),
     ("subscriptions", "news", false),
     ("ai-ask", "wand-sparkles", false),
     ("open-in-window", "detach", true),

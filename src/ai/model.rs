@@ -16,6 +16,10 @@ pub struct Request {
     /// The longest answer allowed, in tokens, a thinking model's thinking included: the
     /// user's limit (Settings › AI).
     pub max_tokens: u32,
+    /// Whether the same request should get the same answer, as far as the model can: for
+    /// sorting, not for writing. Only told to a model on this computer: several online ones
+    /// refuse a request that says it.
+    pub steady: bool,
 }
 
 /// How an answer that came whole ended.

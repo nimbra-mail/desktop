@@ -98,6 +98,7 @@ pub fn plan_request(question: &str, past: &[Past], today: &str, open: bool, limi
         system: PLAN.replace("{open}", if open { PLAN_OPEN } else { "" }),
         user,
         max_tokens: limit,
+        steady: false,
     }
 }
 
@@ -214,6 +215,7 @@ pub fn answer_request(
         system,
         user,
         max_tokens: limit,
+        steady: false,
     }
 }
 

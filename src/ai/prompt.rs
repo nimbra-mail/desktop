@@ -204,6 +204,7 @@ pub fn request(action: &Action, job: &Job, limit: u32) -> Request {
         system,
         user,
         max_tokens: limit,
+        steady: false,
     }
 }
 
@@ -243,6 +244,7 @@ fn signature_request(instruction: &str, earlier: &[String], job: &Job, limit: u3
         system,
         user,
         max_tokens: limit,
+        steady: false,
     }
 }
 

@@ -338,6 +338,8 @@ pub(crate) mod reading;
 mod subscriptions;
 #[path = "templates.rs"]
 mod templates;
+#[path = "today.rs"]
+mod today;
 pub(crate) use reading::file_size;
 use reading::*;
 
@@ -430,6 +432,8 @@ actions!(
         AiTranslateMessage,
         /// The newest message in a language picked from a list (`ai_ui`).
         AiTranslateTo,
+        /// The day's brief (`today`).
+        ShowToday,
         /// The newsletters the user gets (`subscriptions`).
         ShowSubscriptions,
         /// The panel beside the mail where the user asks about it (`ask_panel`).
@@ -1979,6 +1983,7 @@ pub struct Nimbra {
     /// Writing help's cards for the open conversation (`ai_ui`): one for the whole of it and
     /// one for each message asked about from its own ⋯, each until it is closed.
     ai_cards: Vec<ai_ui::AiCard>,
+    today: today::Today,
     subscriptions: subscriptions::Subscriptions,
     /// The panel beside the mail where the user asks about it.
     ask: ask_panel::Ask,
@@ -2948,6 +2953,7 @@ impl Nimbra {
             raw_source: None,
             raw_source_seq: 0,
             ai_cards: Vec::new(),
+            today: today::Today::new(),
             subscriptions: subscriptions::Subscriptions::new(),
             ask: ask_panel::Ask::default(),
             ai_choices: Vec::new(),
@@ -3363,6 +3369,8 @@ impl Nimbra {
                 _ => this.open_compose(ComposeKind::New, cx),
             }
         }
+        this.show_sample_today(&screen, cx);
+        this.load_today(cx);
         this.show_sample_subscriptions(&screen, cx);
         // NIMBRA_SCREEN=reply: a reply docked under the open conversation (screenshots).
         if screen == "reply" {
@@ -5267,7 +5275,7 @@ impl Nimbra {
                 self.space_band_scroll.reveal(self.space_cursor);
             }
             self.reveal_cursor.set(true);
-        } else if self.step_subscriptions(delta, cx) {
+        } else if self.step_today(delta, cx) || self.step_subscriptions(delta, cx) {
             // The page has the keys.
         } else if self.in_files() {
             self.files_step(delta, cx);
@@ -5326,6 +5334,9 @@ impl Nimbra {
 
     /// Opens the unread row `row` for Space, as J would open it.
     pub(super) fn open_unread(&mut self, row: usize, cx: &mut Context<Self>) {
+        if self.today.covers() {
+            return;
+        }
         if self.subscriptions.is_open() {
             return;
         }
@@ -6768,6 +6779,7 @@ impl Nimbra {
         if self.peek.moving() || self.sidebar_sliding() {
             window.request_animation_frame();
         }
+        self.settle_today(window, cx);
         // Files says itself what it has none of, under its filters.
         let empty = !self.any_visible() && !self.in_files();
         // An inbox known to be empty, checked again: the sky, waiting.
@@ -6937,19 +6949,24 @@ impl Nimbra {
                 }),
             )
             .on_action(cx.listener(|this, _: &MarkDone, _, cx| {
-                if !this.act_on_subscriptions(subscriptions::Act::Keep, cx)
+                if !this.act_on_today(today::Act::Done, cx)
+                    && !this.act_on_subscriptions(subscriptions::Act::Keep, cx)
                     && !this.palette
                     && this.aim(cx)
                 {
                     this.mark_done(cx)
                 }
             }))
-            .on_action(cx.listener(|this, _: &Undo, _, cx| this.undo(cx)))
+            .on_action(cx.listener(|this, _: &Undo, _, cx| {
+                if !this.undo_today(cx) {
+                    this.undo(cx)
+                }
+            }))
             .on_action(
                 cx.listener(|this, _: &Compose, _, cx| this.open_compose(ComposeKind::New, cx)),
             )
             .on_action(cx.listener(|this, _: &Reply, _, cx| {
-                if this.aim(cx) {
+                if !this.act_on_today(today::Act::Reply, cx) && this.aim(cx) {
                     this.open_compose(ComposeKind::Reply, cx)
                 }
             }))
@@ -7045,6 +7062,7 @@ impl Nimbra {
                     this.ai_translate_menu(window, cx)
                 }),
             )
+            .on_action(cx.listener(|this, _: &ShowToday, _, cx| this.show_today(cx)))
             .on_action(
                 cx.listener(|this, _: &ShowSubscriptions, _, cx| this.show_subscriptions(cx)),
             )
@@ -7057,7 +7075,11 @@ impl Nimbra {
                 }
             }))
             .on_action(cx.listener(|this, _: &OpenSnooze, window, cx| {
-                if !this.palette && !this.visible().is_empty() && !this.modal_open() && this.aim(cx)
+                if this.act_on_today(today::Act::Snooze, cx) {
+                } else if !this.palette
+                    && !this.visible().is_empty()
+                    && !this.modal_open()
+                    && this.aim(cx)
                 {
                     this.leave_sidebar(cx);
                     this.open_snooze(None, window, cx);
@@ -7231,7 +7253,9 @@ impl Nimbra {
                 }
             }))
             .on_action(cx.listener(|this, _: &Confirm, _, cx| {
-                if this.act_on_subscriptions(subscriptions::Act::Leave, cx) {
+                if this.act_on_today(today::Act::Open, cx)
+                    || this.act_on_subscriptions(subscriptions::Act::Leave, cx)
+                {
                 } else if this.palette {
                     this.run_palette(cx);
                 } else if this.pane == Pane::Sidebar {
@@ -7333,6 +7357,10 @@ impl Nimbra {
                 _ if self.in_empty_space() => {
                     let width = viewport.0 - self.sidebar_width(0.) - self.ask_room();
                     d.child(self.empty_space(&t, width, cx))
+                }
+                _ if self.today.is_open() => {
+                    let reader = panes::embed(&panes.reader).into_any_element();
+                    d.child(self.today_view(&t, reader, cx))
                 }
                 _ if self.subscriptions.is_open() => {
                     d.child(self.subscriptions_view(&t, window.is_a11y_active(), cx))

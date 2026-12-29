@@ -119,6 +119,11 @@ encrypted mail, it can't search again from what it read.
 All of these are in the command bar (⌘K) too, and their keys can be changed in **Settings ›
 Shortcuts**.
 
+**Starting the day.** **Today**, at the top of the sidebar, sorts recent mail in three: what
+needs you, who hasn't answered you, and what is good to know. Each line opens its email
+beside the page, where you can reply, snooze or mark it done as usual. Prepared every
+morning, it opens by itself once, when it is ready; never over a message you are writing.
+
 **Making a signature** (Settings › Composing). The sparkles in the signature's toolbar
 (beside Text, HTML and Preview when there's no toolbar) turn the signature's box into a
 chat. Say what it should have: "my name, title and phone on the left, riangle.com and
@@ -152,6 +157,13 @@ Only what the action needs, and only when you ask for it:
   They are read from the mail kept on your computer, when you ask, and no profile of how you
   write is made or kept.
 - To translate a message: that message's text.
+- To prepare **Today**: the sender or recipient's name, the subject and up to 1,500
+  characters of each conversation, for up to 24 received in the last two days (three on a
+  Monday) and 12 you sent two days to two weeks ago, from each account that is on (10 and 5
+  for a model on this computer). Newsletters, and mail
+  Gmail files under Promotions, Social or Forums, are only counted.
+  Mail from senders you blocked, or waiting in Gatekeeper, is left out. When a model on this
+  computer gives an answer that can't be read, it is asked once more.
 - To find an email you describe: your question, your questions before it with their searches,
   today's date and whether an email is open. No email.
 - To answer a question about your mail: that, the answers before it, and the conversations
@@ -167,7 +179,13 @@ will go and asks before sending anything. With **Write like me** on, it asks onc
 that provider, saying that emails you sent go too, the first time you write, reply, improve,
 expand or ask with it. The panel asks once too, as it can read more than the email you're on.
 
-Nothing is kept: Nimbra doesn't save your requests or the answers, and asks the CLIs not to
+**Today** asks separately, before the first day it prepares and again if you change
+provider: every morning, or only when you open it. Every morning means the first time your
+computer is awake and online after 5 AM, without a click. That choice can be changed or
+turned off at the bottom of the page.
+
+Apart from the day's brief, which **Today** keeps encrypted on this computer until the next
+one, nothing is kept: Nimbra doesn't save your requests or the answers, and asks the CLIs not to
 keep a session either. The log records which provider and action ran, how long it took and
 whether it worked, never the text.
 
@@ -208,6 +226,8 @@ The code is in [`src/ai/`](../src/ai/):
   close the message.
 - `http.rs`: HTTPS to any address; plain HTTP only to localhost and loopback addresses such as 127.0.0.1 (not names ending in .localhost); no redirects.
 - `prompt.rs` and `context.rs`: what the model reads.
+- `brief.rs`: what the model is asked for **Today**, and what is kept of its answer; the page
+  is [`src/today.rs`](../src/today.rs).
 - `voice.rs`: the user's own emails, picked for Write like me.
 
 Writing help is separate from [Assistants](assistants.md). Writing help brings a model

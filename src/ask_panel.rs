@@ -194,10 +194,11 @@ impl Nimbra {
     }
 
     /// The conversation the reader shows, as the panel can read it.
-    fn ask_open(&self) -> Option<Cow<'_, Mail>> {
+    pub(super) fn ask_open(&self) -> Option<Cow<'_, Mail>> {
         if self.in_empty_space()
             || self.list_fills()
             || self.reader_waits()
+            || self.today.covers()
             || self.subscriptions.is_open()
         {
             return None;
@@ -275,8 +276,14 @@ impl Nimbra {
     /// Opens an email an answer came from: in the list if it has it, else among what
     /// `search` finds, which is how it was found (an archived one is in no inbox). False when
     /// it is in a window of its own instead.
-    fn ask_show(&mut self, mail: &Mail, search: Option<&str>, cx: &mut Context<Self>) -> bool {
+    pub(super) fn ask_show(
+        &mut self,
+        mail: &Mail,
+        search: Option<&str>,
+        cx: &mut Context<Self>,
+    ) -> bool {
         if self.compose.is_none() {
+            self.leave_today();
             self.leave_subscriptions();
         }
         // The sample's have no id to be opened by.
@@ -369,6 +376,7 @@ impl Nimbra {
     fn ask_left(&self, mail: &Mail) -> bool {
         let failed = |open: &Mail| self.body_failed.contains(&self.thread_key(open));
         self.list_fills()
+            || self.today.covers()
             || self.subscriptions.is_open()
             || (self.open_mail()).is_some_and(|open| self.ask_same(&open, mail) && failed(&open))
     }

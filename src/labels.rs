@@ -725,6 +725,10 @@ impl Nimbra {
         if let Some(rows) = &self.targets_for {
             return rows.clone();
         }
+        // Today is over the list: nothing under it is meant.
+        if self.today.covers() {
+            return Vec::new();
+        }
         // Subscriptions is over the list: nothing under it is meant.
         if self.subscriptions.is_open() {
             return Vec::new();

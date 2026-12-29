@@ -2360,6 +2360,7 @@ impl Nimbra {
         if self.palette
             || self.pane == Pane::Sidebar
             || self.visible().is_empty()
+            || self.today.covers()
             || self.subscriptions.is_open()
         {
             return;
@@ -3482,6 +3483,7 @@ impl Nimbra {
                                 )
                         })
                     })
+                    .children(self.today_close_button(t, cx))
                     .children(self.ask_button(t, cx).filter(|_| ask_fits))
                     // The conversation's actions, for a screen reader.
                     .id("reader-toolbar")

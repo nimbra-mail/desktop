@@ -7,8 +7,9 @@
 //! hold addresses and subject words, which the line under the buttons says). Left out on
 //! purpose: what assistants may do (a file must never grant access to mail), Apple Contacts
 //! (each Mac's own permission), Gatekeeper (it holds mail back from the moment it is turned
-//! on, and is kept with each account's mail, as blocked senders are), and state that is no
-//! setting (where windows sit, what was seen).
+//! on, and is kept with each account's mail, as blocked senders are), when Today may send mail
+//! to a model (agreed to on each computer), and state that is no setting (where windows sit,
+//! what was seen).
 
 use super::*;
 use crate::store::Store;

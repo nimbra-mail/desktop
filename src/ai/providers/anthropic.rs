@@ -165,6 +165,7 @@ mod tests {
             system: "s".into(),
             user: "u".into(),
             max_tokens: 10,
+            steady: false,
         });
         assert!(body.get("tools").is_none());
         assert_eq!(body["system"], "s");

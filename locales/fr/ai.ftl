@@ -174,6 +174,70 @@ ai-error-cancelled = Arrêté.
 ai-limit-reached = La réponse a atteint la limite de { $limit } tokens et s’est arrêtée avant d’être finie.
 ai-limit-change = Modifier la limite
 
+## The Today page: the day's brief, prepared once a morning (`today.rs`).
+
+today-title = Aujourd’hui
+today-headline = { $count ->
+    [one] Une personne attend quelque chose de vous.
+    [2] Deux personnes attendent quelque chose de vous.
+    [3] Trois personnes attendent quelque chose de vous.
+    [4] Quatre personnes attendent quelque chose de vous.
+    [5] Cinq personnes attendent quelque chose de vous.
+   *[other] { $count } personnes attendent quelque chose de vous.
+}
+today-headline-home = Voyons votre journée.
+today-headline-reading = Lecture de vos e-mails
+today-headline-failed = Votre journée n’est pas prête.
+today-headline-over = Plus personne ne vous attend.
+today-all-done = C’est tout pour aujourd’hui.
+today-nothing = Rien ne vous attend aujourd’hui.
+today-ready-at = Prêt à { $time }
+today-again = Préparer à nouveau
+today-needs = À traiter
+today-waiting = En attente de réponse
+today-know = Bon à savoir
+today-rest = Le reste
+today-newsletters = { $count ->
+    [one] { $count } newsletter, seulement comptée.
+   *[other] { $count } newsletters, seulement comptées.
+}
+today-others = { $count ->
+    [one] { $count } autre e-mail, sans rien à faire.
+   *[other] { $count } autres e-mails, sans rien à faire.
+}
+today-rest-none = Rien d’autre n’est arrivé.
+today-missing = { $account } n’a pas pu être lu.
+today-days = { $count ->
+    [one] { $count } jour
+   *[other] { $count } jours
+}
+# Under "That's everything for today": opens the rest of the page.
+today-action-done = Terminé
+today-action-snooze = Reporter
+today-action-reply = Répondre
+today-action-hide = Pas important
+today-close-email = Fermer l’e-mail
+today-undo = Annuler
+today-said-done = Terminé
+today-said-hidden = Pas important
+# $provider is who runs the model, "Anthropic".
+today-notice = Pour préparer votre journée, Nimbra envoie vos e-mails récents, et ceux dont vous attendez la réponse, à { $provider }, selon ses conditions. Les newsletters restent ici.
+today-notice-local = Nimbra prépare votre journée avec le modèle de cet ordinateur. Vos e-mails restent ici.
+today-notice-when = Quand le faire ? Chaque matin, la page s’ouvre d’elle-même dès que votre journée est prête.
+today-every-morning = Chaque matin
+today-when-opened = Seulement quand je l’ouvre
+today-turn-off = Désactiver
+today-cancel = Annuler
+today-stop = Arrêter
+today-prepare = Préparer ma journée
+today-try-again = Réessayer
+today-starting = Parcours de votre boîte de réception
+today-read = Lecture de « { $subject } »
+today-thinking = Choix de ce qui compte
+today-mode-morning = Préparé chaque matin.
+today-mode-opened = Préparé quand vous l’ouvrez.
+today-change = Modifier
+
 ## The panel beside the mail (ask_panel.rs)
 
 ask-title = Demander

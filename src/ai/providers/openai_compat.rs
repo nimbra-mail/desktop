@@ -42,6 +42,9 @@ impl OpenAiCompat {
         if is_gemini_host(&self.base) {
             body["reasoning_effort"] = json!("low");
         }
+        if request.steady && http::is_local(&self.base) {
+            body["temperature"] = json!(0);
+        }
         body
     }
 
@@ -231,6 +234,7 @@ mod tests {
             system: "Be brief.".into(),
             user: "Make this nicer: hi".into(),
             max_tokens: 64,
+            steady: false,
         };
         let mut parts = Vec::new();
         let ended = model.run(&request, &Cancel::new(), &mut |text| {
@@ -357,6 +361,7 @@ mod tests {
             system: "s".into(),
             user: "u".into(),
             max_tokens: 100,
+            steady: false,
         });
         assert!(body.get("tools").is_none());
         assert_eq!(body["messages"][0]["role"], "system");
@@ -372,6 +377,7 @@ mod tests {
             system: "s".into(),
             user: "u".into(),
             max_tokens: 10_000,
+            steady: false,
         };
         let gemini = OpenAiCompat {
             base: http::endpoint(super::super::super::settings::GEMINI).unwrap(),
@@ -393,11 +399,34 @@ mod tests {
     }
 
     #[test]
+    fn only_a_local_model_is_asked_to_be_steady() {
+        let body = |base: &str, steady| {
+            OpenAiCompat {
+                base: http::endpoint(base).unwrap(),
+                model: "m".into(),
+                key: None,
+            }
+            .body(&Request {
+                system: "s".into(),
+                user: "u".into(),
+                max_tokens: 100,
+                steady,
+            })
+        };
+        let local = "http://localhost:1234/v1";
+        assert_eq!(body(local, true)["temperature"], 0);
+        assert!(body(local, false).get("temperature").is_none());
+        let online = body("https://api.openai.com/v1", true);
+        assert!(online.get("temperature").is_none());
+    }
+
+    #[test]
     fn openai_uses_max_completion_tokens() {
         let req = Request {
             system: "s".into(),
             user: "u".into(),
             max_tokens: 400,
+            steady: false,
         };
         let nano = OpenAiCompat {
             base: http::endpoint("https://api.openai.com/v1").unwrap(),
@@ -433,6 +462,7 @@ mod tests {
             system: "s".into(),
             user: "u".into(),
             max_tokens: 400,
+            steady: false,
         };
         for model in [
             "openai/gpt-5.4-nano",

@@ -4406,7 +4406,7 @@ const MOON_GLOW: (u32, [(f32, f32); 5]) = (
 const MOON_DISC: f32 = 0.035;
 
 /// The sun or the moon in its place, its light at `glow`.
-fn body_at_rest(body: crate::daylight::Body, glow: f32, ink: Hsla) -> Div {
+pub(super) fn body_at_rest(body: crate::daylight::Body, glow: f32, ink: Hsla) -> Div {
     use crate::daylight::Body;
     match body {
         Body::Sun => div()

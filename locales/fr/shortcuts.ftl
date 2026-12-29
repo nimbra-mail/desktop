@@ -12,6 +12,7 @@ shortcuts-action-full-view = Affichage complet
 shortcuts-action-toggle-original = Mise en forme d’origine ou lecteur
 shortcuts-action-ai-summarize = Résumer avec l’IA
 shortcuts-action-ai-ask = Poser une question sur vos e-mails
+shortcuts-action-today = Aujourd’hui
 shortcuts-action-ai-translate = Traduire le message
 shortcuts-action-ai-translate-to = Traduire le message en…
 shortcuts-action-subscriptions = Voir vos abonnements

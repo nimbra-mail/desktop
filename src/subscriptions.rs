@@ -513,6 +513,7 @@ impl Nimbra {
             return;
         }
         self.leave_sidebar(cx);
+        self.leave_today();
         self.subscriptions.open = true;
         self.subscriptions.cursor = None;
         self.reader_idle = true;

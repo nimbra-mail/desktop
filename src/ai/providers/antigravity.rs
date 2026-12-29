@@ -906,6 +906,7 @@ done
                 system: "Be a translator.".into(),
                 user: "Translate: Hi Mandro".into(),
                 max_tokens: 10_000,
+                steady: false,
             };
             let mut text = String::new();
             let ended = agy.run(&request, &Cancel::new(), &mut |t| text.push_str(t));

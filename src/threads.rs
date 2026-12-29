@@ -437,6 +437,10 @@ impl Nimbra {
     /// A key that acts on the thread under the cursor, while none is aimed at, lights the
     /// row it would act on (as J does) instead. Whether the key goes on.
     pub(super) fn aim(&mut self, cx: &mut Context<Self>) -> bool {
+        // Today is over the list: nothing under it is meant.
+        if self.today.covers() {
+            return false;
+        }
         // Subscriptions is over the list: nothing under it is meant.
         if self.subscriptions.is_open() {
             return false;

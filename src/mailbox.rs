@@ -296,6 +296,7 @@ impl Nimbra {
         if view.is_every() {
             self.leave_unconnected(cx);
         }
+        self.leave_today();
         self.leave_subscriptions();
         self.leave_sidebar(cx);
         self.show_list(true, cx);
@@ -1559,7 +1560,10 @@ impl Nimbra {
         let listed =
             |view: &View| view.is_every() || !in_split(*view) || self.shown_split().contains(view);
         if let Some(view) = view.filter(|view| *view != self.mailbox && listed(view)) {
+            // Today stays, over the mailbox it opened on.
+            self.today_stays(true);
             self.select_mailbox(view, cx);
+            self.today_stays(false);
         }
     }
 
@@ -1866,6 +1870,7 @@ impl Nimbra {
             // Leave a message being written alone; just bring the app forward.
             return;
         }
+        self.leave_today();
         self.leave_subscriptions();
         let (account, thread) = match id
             .strip_prefix("acct:")
