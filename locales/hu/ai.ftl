@@ -157,6 +157,25 @@ ai-review-apply-tip = Beillesztés az üzenetbe
 ai-review-stop = Leállítás
 ai-review-discard = Elvetés
 
+## Fix grammar, in the message itself: the bar over it, and each correction's own box
+
+ai-fix-word = Javítás
+ai-fix-working = Javítás folyamatban…
+ai-fix-previous = Előző javítás
+ai-fix-next = Következő javítás
+ai-fix-original = Eredeti
+ai-fix-reject = Elutasítás
+ai-fix-accept = Elfogadás
+ai-fix-accepted = Javítások elfogadva
+ai-fix-rejected = A szöveg visszaállítva
+ai-fix-none = Nincs hiba
+ai-fix-put-back = Visszaállítás
+ai-fix-correct = Javítás
+ai-fix-count = { $count ->
+    [one] { $count } javítás
+    *[other] { $count } javítás
+}
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = Az írássegéd még nincs beállítva: válasszon szolgáltatót és modellt itt: Beállítások › MI.

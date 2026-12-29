@@ -143,6 +143,25 @@ ai-review-apply-tip = İletiye koy
 ai-review-stop = Durdur
 ai-review-discard = At
 
+## Fix grammar, in the message itself: the bar over it, and each correction's own box
+
+ai-fix-word = Bir düzeltme
+ai-fix-working = Düzeltiliyor…
+ai-fix-previous = Önceki düzeltme
+ai-fix-next = Sonraki düzeltme
+ai-fix-original = Orijinal
+ai-fix-reject = Reddet
+ai-fix-accept = Kabul et
+ai-fix-accepted = Düzeltmeler kabul edildi
+ai-fix-rejected = Metniniz geri geldi
+ai-fix-none = Hata bulunamadı
+ai-fix-put-back = Geri koy
+ai-fix-correct = Düzelt
+ai-fix-count = { $count ->
+    [one] { $count } düzeltme
+    *[other] { $count } düzeltme
+}
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = Yazma yardımı henüz kurulmadı: Ayarlar › Yapay Zekâ bölümünde bir sağlayıcı ve model seçin.

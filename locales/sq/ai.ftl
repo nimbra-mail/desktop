@@ -143,6 +143,25 @@ ai-review-apply-tip = Vendose në mesazh
 ai-review-stop = Ndalo
 ai-review-discard = Hidh
 
+## Fix grammar, in the message itself: the bar over it, and each correction's own box
+
+ai-fix-word = Një korrigjim
+ai-fix-working = Po korrigjohet…
+ai-fix-previous = Korrigjimi i mëparshëm
+ai-fix-next = Korrigjimi tjetër
+ai-fix-original = Origjinali
+ai-fix-reject = Refuzo
+ai-fix-accept = Prano
+ai-fix-accepted = Korrigjimet u pranuan
+ai-fix-rejected = Teksti juaj u rikthye
+ai-fix-none = Nuk u gjet asnjë gabim
+ai-fix-put-back = Rikthe
+ai-fix-correct = Korrigjo
+ai-fix-count = { $count ->
+    [one] { $count } korrigjim
+    *[other] { $count } korrigjime
+}
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = Ndihma në shkrim nuk është konfiguruar ende: zgjidhni një ofrues dhe një model te Preferencat › IA.

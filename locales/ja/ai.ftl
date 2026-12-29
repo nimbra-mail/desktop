@@ -142,6 +142,22 @@ ai-review-apply-tip = メッセージに入れる
 ai-review-stop = 停止
 ai-review-discard = 破棄
 
+## Fix grammar, in the message itself: the bar over it, and each correction's own box
+
+ai-fix-word = 修正
+ai-fix-working = 修正中…
+ai-fix-previous = 前の修正
+ai-fix-next = 次の修正
+ai-fix-original = 元の文章
+ai-fix-reject = 却下
+ai-fix-accept = 承認
+ai-fix-accepted = 修正を承認しました
+ai-fix-rejected = 元の文章に戻しました
+ai-fix-none = 間違いは見つかりませんでした
+ai-fix-put-back = 元に戻す
+ai-fix-correct = 修正する
+ai-fix-count = { $count }件の修正
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = 文章作成サポートはまだ準備されていません。「設定 › AI」でプロバイダとモデルを選んでください。

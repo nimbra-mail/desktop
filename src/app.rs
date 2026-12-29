@@ -333,6 +333,9 @@ mod desk;
 // Writing help in the reader: the summary and translation card (`crate::ai`).
 #[path = "ai_compose.rs"]
 mod ai_compose;
+// Writing help's Fix grammar, in the message itself.
+#[path = "proofread.rs"]
+mod proofread;
 // The composer's templates: saved messages to start from.
 #[path = "ai_ui.rs"]
 mod ai_ui;
@@ -3398,6 +3401,35 @@ impl Nimbra {
                         let intent = String::new();
                         this.start_review(crate::ai::actions::Action::Reply { intent }, cx);
                     }
+                })
+                .ok();
+            })
+            .detach();
+        }
+        // NIMBRA_SCREEN=reply-fix: a reply with mistakes in it, being proofread.
+        if screen == "reply-fix" {
+            cx.spawn(async move |this, cx| {
+                let clock = cx.background_executor().clone();
+                let wait = |ms| clock.timer(std::time::Duration::from_millis(ms));
+                wait(800).await;
+                this.update(cx, |this, cx| {
+                    this.open_compose(ComposeKind::Reply, cx);
+                    if let Some(composer) = this.compose.as_mut() {
+                        composer.load = Some(
+                            "<div>Hi Mira,</div><div><br></div><div>The launch on \
+                             <b>Desember 9</b> work for me, and I has checked the \
+                             <a href=\"https://example.com/deck\">pricing teirs</a>.</div>\
+                             <div>I send you a date for the embargo <i>before friday</i>.</div>"
+                                .into(),
+                        );
+                    }
+                    cx.notify();
+                })
+                .ok();
+                // Once the editor shows it.
+                wait(1500).await;
+                this.update(cx, |this, cx| {
+                    this.start_review(crate::ai::actions::Action::FixGrammar, cx);
                 })
                 .ok();
             })

@@ -143,6 +143,25 @@ ai-review-apply-tip = Lägg in det i meddelandet
 ai-review-stop = Stoppa
 ai-review-discard = Släng
 
+## Fix grammar, in the message itself: the bar over it, and each correction's own box
+
+ai-fix-word = En rättelse
+ai-fix-working = Rättar…
+ai-fix-previous = Föregående rättelse
+ai-fix-next = Nästa rättelse
+ai-fix-original = Original
+ai-fix-reject = Avvisa
+ai-fix-accept = Godkänn
+ai-fix-accepted = Rättelserna godkändes
+ai-fix-rejected = Din text är tillbaka
+ai-fix-none = Inga fel hittades
+ai-fix-put-back = Återställ
+ai-fix-correct = Rätta
+ai-fix-count = { $count ->
+    [one] { $count } rättelse
+    *[other] { $count } rättelser
+}
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = Skrivhjälpen är inte inställd än: välj en leverantör och en modell i Inställningar › AI.

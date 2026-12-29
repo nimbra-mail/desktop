@@ -157,6 +157,25 @@ ai-review-apply-tip = Lisää viestiin
 ai-review-stop = Pysäytä
 ai-review-discard = Hylkää
 
+## Fix grammar, in the message itself: the bar over it, and each correction's own box
+
+ai-fix-word = Korjaus
+ai-fix-working = Korjataan…
+ai-fix-previous = Edellinen korjaus
+ai-fix-next = Seuraava korjaus
+ai-fix-original = Alkuperäinen
+ai-fix-reject = Hylkää
+ai-fix-accept = Hyväksy
+ai-fix-accepted = Korjaukset hyväksytty
+ai-fix-rejected = Tekstisi on palautettu
+ai-fix-none = Virheitä ei löytynyt
+ai-fix-put-back = Palauta
+ai-fix-correct = Korjaa
+ai-fix-count = { $count ->
+    [one] { $count } korjaus
+    *[other] { $count } korjausta
+}
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = Kirjoitusapua ei ole vielä otettu käyttöön: valitse palveluntarjoaja ja malli kohdassa Asetukset › Tekoäly.

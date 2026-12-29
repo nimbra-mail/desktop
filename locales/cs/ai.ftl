@@ -178,6 +178,27 @@ ai-review-apply-tip = Vložit do zprávy
 ai-review-stop = Zastavit
 ai-review-discard = Zahodit
 
+## Fix grammar, in the message itself: the bar over it, and each correction's own box
+
+ai-fix-word = Oprava
+ai-fix-working = Opravuje se…
+ai-fix-previous = Předchozí oprava
+ai-fix-next = Další oprava
+ai-fix-original = Původní
+ai-fix-reject = Odmítnout
+ai-fix-accept = Přijmout
+ai-fix-accepted = Opravy přijaty
+ai-fix-rejected = Tvůj text je zpět
+ai-fix-none = Nenalezeny žádné chyby
+ai-fix-put-back = Vrátit
+ai-fix-correct = Opravit
+ai-fix-count = { $count ->
+    [one] { $count } oprava
+    [few] { $count } opravy
+    [many] { $count } opravy
+    *[other] { $count } oprav
+}
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = Pomoc s psaním ještě není nastavená: vyber poskytovatele a model v Nastavení › AI.

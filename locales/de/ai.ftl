@@ -143,6 +143,25 @@ ai-review-apply-tip = In die Nachricht übernehmen
 ai-review-stop = Stoppen
 ai-review-discard = Verwerfen
 
+## Fix grammar, in the message itself: the bar over it, and each correction's own box
+
+ai-fix-word = Eine Korrektur
+ai-fix-working = Wird korrigiert…
+ai-fix-previous = Vorherige Korrektur
+ai-fix-next = Nächste Korrektur
+ai-fix-original = Original
+ai-fix-reject = Ablehnen
+ai-fix-accept = Annehmen
+ai-fix-accepted = Korrekturen angenommen
+ai-fix-rejected = Ihr Text ist wieder da
+ai-fix-none = Keine Fehler gefunden
+ai-fix-put-back = Zurücksetzen
+ai-fix-correct = Korrigieren
+ai-fix-count = { $count ->
+    [one] { $count } Korrektur
+    *[other] { $count } Korrekturen
+}
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = Die Schreibhilfe ist noch nicht eingerichtet: Wähle einen Anbieter und ein Modell unter Einstellungen › KI.

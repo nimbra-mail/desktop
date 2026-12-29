@@ -157,6 +157,25 @@ ai-review-apply-tip = Προσθήκη στο μήνυμα
 ai-review-stop = Διακοπή
 ai-review-discard = Απόρριψη
 
+## Fix grammar, in the message itself: the bar over it, and each correction's own box
+
+ai-fix-word = Μια διόρθωση
+ai-fix-working = Διόρθωση…
+ai-fix-previous = Προηγούμενη διόρθωση
+ai-fix-next = Επόμενη διόρθωση
+ai-fix-original = Αρχικό
+ai-fix-reject = Απόρριψη
+ai-fix-accept = Αποδοχή
+ai-fix-accepted = Οι διορθώσεις έγιναν δεκτές
+ai-fix-rejected = Το κείμενό σας επανήλθε
+ai-fix-none = Δεν βρέθηκαν λάθη
+ai-fix-put-back = Επαναφορά
+ai-fix-correct = Διόρθωση
+ai-fix-count = { $count ->
+    [one] { $count } διόρθωση
+    *[other] { $count } διορθώσεις
+}
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = Η βοήθεια γραφής δεν έχει ρυθμιστεί ακόμα: επιλέξτε πάροχο και μοντέλο στις Ρυθμίσεις › AI.

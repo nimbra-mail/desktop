@@ -144,6 +144,25 @@ ai-review-apply-tip = Put it in the message
 ai-review-stop = Stop
 ai-review-discard = Discard
 
+## Fix grammar, in the message itself: the bar over it, and each correction's own box
+
+ai-fix-word = A correction
+ai-fix-working = Fixing…
+ai-fix-previous = Previous correction
+ai-fix-next = Next correction
+ai-fix-original = Original
+ai-fix-reject = Reject
+ai-fix-accept = Accept
+ai-fix-accepted = Corrections accepted
+ai-fix-rejected = Your text is back
+ai-fix-none = No mistakes found
+ai-fix-put-back = Put back
+ai-fix-correct = Correct
+ai-fix-count = { $count ->
+    [one] { $count } correction
+    *[other] { $count } corrections
+}
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = Writing help isn't set up yet: choose a provider and a model in Settings › AI.

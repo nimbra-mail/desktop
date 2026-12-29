@@ -259,6 +259,8 @@ pub(super) struct ComposeAi {
     /// opening a page of the menu or the card may move the message's own.
     pub(super) pinned: String,
     pub(super) card: Option<ReviewCard>,
+    /// The proofread on its way (`proofread.rs`), stopped when dropped.
+    pub(super) proofread: Option<super::proofread::Proofread>,
 }
 
 pub(super) enum ReviewState {
@@ -680,6 +682,13 @@ impl Nimbra {
             let language = language.clone();
             ai_settings::change(|s| s.last_language = language);
         }
+        // In the message itself, where it can be: the card is for what writes anew.
+        if action == Action::FixGrammar && self.proofread(cx) {
+            return;
+        }
+        let Some(card) = self.compose.as_mut().and_then(|c| c.ai.card.as_mut()) else {
+            return;
+        };
         let job = Job {
             thread: matches!(
                 action,
@@ -880,7 +889,7 @@ impl Nimbra {
         self.composer_changed(cx);
     }
 
-    fn open_ai_settings_from_composer(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn open_ai_settings_from_composer(&mut self, cx: &mut Context<Self>) {
         self.review_discard(cx);
         self.open_settings_on(Some(settings_window::Tab::Ai), None, cx);
     }
@@ -1134,17 +1143,7 @@ impl Nimbra {
                     column =
                         column.children(card.field.as_ref().map(|(input, _)| words_box(input, t)));
                 }
-                let set_up = failed.is_some_and(|e| {
-                    matches!(
-                        e,
-                        AiError::NotSetUp
-                            | AiError::CliMissing
-                            | AiError::CliSignedOut
-                            | AiError::Unauthorized
-                            | AiError::NoSuchModel
-                            | AiError::BadEndpoint
-                    )
-                });
+                let set_up = failed.is_some_and(AiError::set_up);
                 let mut buttons = row();
                 if card.asks_change(cx) {
                     // What is typed goes first: putting the reply in now would drop it.

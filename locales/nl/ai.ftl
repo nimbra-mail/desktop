@@ -143,6 +143,25 @@ ai-review-apply-tip = Zet het in het bericht
 ai-review-stop = Stop
 ai-review-discard = Gooi weg
 
+## Fix grammar, in the message itself: the bar over it, and each correction's own box
+
+ai-fix-word = Een correctie
+ai-fix-working = Bezig met corrigeren…
+ai-fix-previous = Vorige correctie
+ai-fix-next = Volgende correctie
+ai-fix-original = Origineel
+ai-fix-reject = Weigeren
+ai-fix-accept = Accepteren
+ai-fix-accepted = Correcties geaccepteerd
+ai-fix-rejected = Je tekst is terug
+ai-fix-none = Geen fouten gevonden
+ai-fix-put-back = Terugzetten
+ai-fix-correct = Corrigeren
+ai-fix-count = { $count ->
+    [one] { $count } correctie
+    *[other] { $count } correcties
+}
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = Schrijfhulp is nog niet ingesteld: kies een provider en een model in Instellingen › AI.

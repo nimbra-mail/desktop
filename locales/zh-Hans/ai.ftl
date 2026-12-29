@@ -142,6 +142,22 @@ ai-review-apply-tip = 放入邮件
 ai-review-stop = 停止
 ai-review-discard = 丢弃
 
+## Fix grammar, in the message itself: the bar over it, and each correction's own box
+
+ai-fix-word = 一处更正
+ai-fix-working = 正在更正…
+ai-fix-previous = 上一处更正
+ai-fix-next = 下一处更正
+ai-fix-original = 原文
+ai-fix-reject = 拒绝
+ai-fix-accept = 接受
+ai-fix-accepted = 已接受更正
+ai-fix-rejected = 已恢复原文
+ai-fix-none = 未发现错误
+ai-fix-put-back = 还原
+ai-fix-correct = 更正
+ai-fix-count = { $count } 处更正
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = 写作辅助尚未设置：请在“设置 › AI”中选择提供商和模型。

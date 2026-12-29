@@ -145,6 +145,27 @@ ai-review-apply-tip = Wstaw do wiadomości
 ai-review-stop = Zatrzymaj
 ai-review-discard = Odrzuć
 
+## Fix grammar, in the message itself: the bar over it, and each correction's own box
+
+ai-fix-word = Poprawka
+ai-fix-working = Poprawianie…
+ai-fix-previous = Poprzednia poprawka
+ai-fix-next = Następna poprawka
+ai-fix-original = Oryginał
+ai-fix-reject = Odrzuć
+ai-fix-accept = Zaakceptuj
+ai-fix-accepted = Poprawki zaakceptowane
+ai-fix-rejected = Przywrócono Twój tekst
+ai-fix-none = Nie znaleziono błędów
+ai-fix-put-back = Przywróć
+ai-fix-correct = Popraw
+ai-fix-count = { $count ->
+    [one] { $count } poprawka
+    [few] { $count } poprawki
+    [many] { $count } poprawek
+    *[other] { $count } poprawki
+}
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = Pomoc w pisaniu nie jest jeszcze skonfigurowana: wybierz dostawcę i model w Ustawieniach › AI.

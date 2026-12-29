@@ -159,6 +159,27 @@ ai-review-apply-tip = Вставить в письмо
 ai-review-stop = Остановить
 ai-review-discard = Отбросить
 
+## Fix grammar, in the message itself: the bar over it, and each correction's own box
+
+ai-fix-word = Исправление
+ai-fix-working = Исправление…
+ai-fix-previous = Предыдущее исправление
+ai-fix-next = Следующее исправление
+ai-fix-original = Оригинал
+ai-fix-reject = Отклонить
+ai-fix-accept = Принять
+ai-fix-accepted = Исправления приняты
+ai-fix-rejected = Ваш текст возвращён
+ai-fix-none = Ошибок не найдено
+ai-fix-put-back = Вернуть
+ai-fix-correct = Исправить
+ai-fix-count = { $count ->
+    [one] { $count } исправление
+    [few] { $count } исправления
+    [many] { $count } исправлений
+    *[other] { $count } исправления
+}
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = Помощь с текстом ещё не настроена: выберите поставщика и модель в разделе «Настройки › ИИ».

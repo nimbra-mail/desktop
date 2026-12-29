@@ -375,7 +375,7 @@ const BODY_MIN: f32 = 64.;
 /// What the editor's page was last styled for: dark, full page, the colours (custom ones
 /// change without the set changing), and docked, the column it keeps to (width, side
 /// padding).
-pub(super) type EditorLook = (bool, bool, [Hsla; 6], Option<(f32, f32)>, f32);
+pub(super) type EditorLook = (bool, bool, [Hsla; 10], Option<(f32, f32)>, f32);
 
 /// A recipient's pill dragged from one of To, Cc and Bcc (`from`, its slot) to another.
 #[derive(Clone)]
@@ -1877,6 +1877,8 @@ impl Nimbra {
         // What is written shows at the mail text size, as emails read do (⌘+ and ⌘- change
         // it here too); only the view is zoomed, the message sent is the same.
         let zoom = crate::webview::zoom_for(self.settings.reader_text);
+        // The proofread's bar has a primary button of the app's own (`ui::primary_fill`).
+        let (from, to) = crate::theme::primary_button();
         let look = (
             self.dark,
             full,
@@ -1887,6 +1889,10 @@ impl Nimbra {
                 t.violet,
                 t.border_strong,
                 t.shadow,
+                t.mint,
+                t.error,
+                gpui::rgb(from).into(),
+                gpui::rgb(to).into(),
             ],
             column,
             zoom,
@@ -1914,6 +1920,10 @@ impl Nimbra {
                 "--link": css(t.link()),
                 "--line": css(t.border_strong),
                 "--shadow": css(t.shadow),
+                "--mint": css(t.mint),
+                "--rose": css(t.error),
+                "--primary": format!("linear-gradient(90deg, #{from:06x}, #{to:06x})"),
+                "--onprimary": css(crate::theme::primary_words()),
                 "--max": match column {
                     _ if full => px(860.),
                     Some((width, _)) => px(width),
@@ -2113,6 +2123,9 @@ impl Nimbra {
                 }
             }
             EditorEvent::Ai => self.ai_menu_from_editor(cx),
+            EditorEvent::Proofread { session, asks } => {
+                self.on_serial(session, cx, |this, cx| this.proofread_asks(asks, cx));
+            }
             // The message's own scroll is the page's: nothing around it scrolls.
             EditorEvent::Overscroll(_) => {}
             EditorEvent::Send => self.send_mail(cx),

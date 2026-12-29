@@ -84,7 +84,14 @@ show, it writes as it does with this off. The card says how many it used ("like 
 emails"). Haiku follows your habits most of the time; a larger model such as Sonnet does it
 better.
 
-The answer appears above what you're writing as it's written. **Replace** (or **Insert**)
+**Fix grammar** works in the message itself: a light passes over your text while the model
+reads it, then the words it corrected are changed in place and marked. Your bold, italics,
+links and pictures stay. Click a marked word (or use the arrows in the bar) to see what it
+was and put it back; **Original** shows your text as it was; **Accept** (`↵`) keeps the
+corrections and **Reject** (`esc`) takes them all back, as Undo does. You can keep writing or
+send meanwhile: what you see is what goes. Line breaks are never changed.
+
+For the others, the answer appears above what you're writing as it's written. **Replace** (or **Insert**)
 puts it in, as one step that Undo takes back; **Try again** asks once more; **Discard**
 throws it away.
 

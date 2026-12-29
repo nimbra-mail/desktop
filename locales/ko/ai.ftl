@@ -142,6 +142,22 @@ ai-review-apply-tip = 메시지에 넣기
 ai-review-stop = 중지
 ai-review-discard = 폐기
 
+## Fix grammar, in the message itself: the bar over it, and each correction's own box
+
+ai-fix-word = 수정 사항
+ai-fix-working = 수정 중…
+ai-fix-previous = 이전 수정 사항
+ai-fix-next = 다음 수정 사항
+ai-fix-original = 원본
+ai-fix-reject = 거부
+ai-fix-accept = 수락
+ai-fix-accepted = 수정 사항을 수락했습니다
+ai-fix-rejected = 원래 텍스트로 되돌렸습니다
+ai-fix-none = 오류가 없습니다
+ai-fix-put-back = 되돌리기
+ai-fix-correct = 수정
+ai-fix-count = 수정 { $count }개
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = 글쓰기 도우미가 아직 설정되지 않았습니다. 설정 › AI에서 제공자와 모델을 선택하십시오.

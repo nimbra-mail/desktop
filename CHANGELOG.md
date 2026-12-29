@@ -15,6 +15,7 @@
 
 ### Changed
 
+- **Fix grammar corrects your message in place.** The text changes where it is, with your bold, italics and links kept, and each correction is marked. Click one to put your own word back, or accept or reject them all from the bar at the foot of the message. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **A clearer Subscriptions page.** The senders you never opened come first, then the others, and each part folds. The menu at the top right picks one mailbox or all of them, and from All inboxes each line says which mailbox it is for. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **Reply with AI writes at once.** It no longer asks what to say first. What only you know, such as a date or a price, is left blank in square brackets for you to fill in, and under the reply are up to three suggestions taken from the email. **What should change?** rewrites it in your words. Thanks, [corentinclichy](https://github.com/corentinclichy).
 

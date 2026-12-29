@@ -144,6 +144,26 @@ ai-review-apply-tip = Pune în mesaj
 ai-review-stop = Oprește
 ai-review-discard = Renunță
 
+## Fix grammar, in the message itself: the bar over it, and each correction's own box
+
+ai-fix-word = O corectură
+ai-fix-working = Se corectează…
+ai-fix-previous = Corectura anterioară
+ai-fix-next = Corectura următoare
+ai-fix-original = Original
+ai-fix-reject = Respinge
+ai-fix-accept = Acceptă
+ai-fix-accepted = Corecturi acceptate
+ai-fix-rejected = Textul dvs. a fost restabilit
+ai-fix-none = Nu s-au găsit greșeli
+ai-fix-put-back = Restabilește
+ai-fix-correct = Corectează
+ai-fix-count = { $count ->
+    [one] { $count } corectură
+    [few] { $count } corecturi
+    *[other] { $count } de corecturi
+}
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = Ajutorul la scriere nu este încă configurat: alegeți un furnizor și un model în Setări › AI.
