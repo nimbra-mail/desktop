@@ -32,6 +32,7 @@
 - A draft opened again takes the signature of the account you change From to. It could keep the old account's, taken for one you had edited. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **Add a signature** under a message puts in the signature of the address it is from with one click. It opened a menu first; it still does when the account has several and no default. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - Deleting a draft from the list closes its composer, instead of leaving it open over the list. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- **The words on red buttons are easy to read**, such as **Sign out**, **Delete** and **Replace** in Settings, in every theme. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **Nimbra asks to send notifications on a Mac.** The question could be skipped as the app opened, which left out both notifications and the Dock's unread count. The count now also shows as soon as you allow it. Thanks, [LiukerSun](https://github.com/LiukerSun).
 - **A new label or folder goes in its place by name.** Once you had moved any of them, a new one was always listed last. Those you moved stay where you put them. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **"Sending…" no longer waits on a slow draft.** A message sent while its draft was being saved over an earlier one waited for that save, however long it took. On IMAP and Microsoft accounts it now goes after about three seconds. Thanks, [corentinclichy](https://github.com/corentinclichy).
