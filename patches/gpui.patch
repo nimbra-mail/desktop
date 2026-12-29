@@ -6663,6 +6663,18 @@ index 82b7c96312b3b0bdc95b42fd8acbd7b93acbfb06..e5ffb36cadde76289d06b9a553b4eb12
              x11rb::protocol::xproto::KEY_PRESS_EVENT => {
                  self.last_callback_event = Some(XimCallbackEvent::XimXEvent(Event::KeyPress(xev)));
              }
+diff --git a/third_party/gpui/gpui_platform_macos/src/events.rs b/third_party/gpui/gpui_platform_macos/src/events.rs
+index 029862d13316fbf28097f2d6c0e58d9935a9b2c6..07ad3b6e66944ed694543d5f493fbc442335ecf9 100644
+--- a/third_party/gpui/gpui_platform_macos/src/events.rs
++++ b/third_party/gpui/gpui_platform_macos/src/events.rs
+@@ -270,6 +270,7 @@ pub(crate) unsafe fn platform_input_from_native(
+                 let phase = match native_event.phase() {
+                     NSEventPhase::MayBegin | NSEventPhase::Began => TouchPhase::Started,
+                     NSEventPhase::Ended => TouchPhase::Ended,
++                    NSEventPhase::Cancelled => TouchPhase::Cancelled,
+                     _ => TouchPhase::Moved,
+                 };
+ 
 diff --git a/third_party/gpui/gpui_platform_macos/src/gpui_platform_macos.rs b/third_party/gpui/gpui_platform_macos/src/gpui_platform_macos.rs
 index c117e0ce99a832abf374b2cdb415b42c06d7ec21..e3cbd995ea7b676684c8ee9c3e28d185a8b4040c 100644
 --- a/third_party/gpui/gpui_platform_macos/src/gpui_platform_macos.rs

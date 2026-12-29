@@ -650,7 +650,9 @@ impl Nimbra {
                 self.pull_coast = Some(std::time::Instant::now());
                 self.pull_gen += 1;
                 self.pull_done = false;
-                if shown >= PULL_TRIGGER && !self.fetching() {
+                // One the system took away is undone, whatever its length.
+                let lifted = event.touch_phase == gpui::TouchPhase::Ended;
+                if lifted && shown >= PULL_TRIGGER && !self.fetching() {
                     // Settle at the resting height and stay there while mail is fetched.
                     self.pull_anim = Some((shown, PULL_REST, std::time::Instant::now()));
                     self.pull_hold = true;
@@ -686,6 +688,38 @@ impl Nimbra {
             self.list_scroll.set_offset(gpui::point(px(0.), px(0.)));
             cx.notify();
         }
+    }
+
+    /// While the list is pulled: hears the fingers lift anywhere in the window. The list may
+    /// be gone from under them by then (another mailbox opened, something drawn over it), and
+    /// the strip stayed open at "Release to refresh". A new gesture closes a pull whose end
+    /// never came.
+    pub(super) fn pull_release(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let entity = cx.entity();
+        gpui::canvas(
+            |_, _, _| {},
+            move |_, _, window, _| {
+                window.on_mouse_event(move |event: &gpui::ScrollEvent, phase, _, cx| {
+                    if phase != gpui::DispatchPhase::Capture
+                        || event.touch_phase == gpui::TouchPhase::Moved
+                    {
+                        return;
+                    }
+                    entity.update(cx, |this, cx| {
+                        if this.pull <= 0. {
+                            return;
+                        }
+                        let mut end = event.clone();
+                        if end.touch_phase == gpui::TouchPhase::Started {
+                            end.touch_phase = gpui::TouchPhase::Cancelled;
+                        }
+                        this.pull_list(&end, cx);
+                    });
+                });
+            },
+        )
+        .absolute()
+        .size_0()
     }
 
     /// The strip at the top of the list while pulling, refreshing or settling.
