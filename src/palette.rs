@@ -389,6 +389,14 @@ impl Nimbra {
             .filter(|(_, _, conversation)| open || !conversation)
             // Where the mail is in folders, a label would only move it, as Move to does.
             .filter(|(id, _, _)| !(folders && *id == "label"))
+            // For mail received, not for a draft.
+            .filter(|(id, _, _)| {
+                !(self.in_drafts()
+                    && matches!(
+                        *id,
+                        "mark-done" | "snooze" | "mark-unread" | "report-spam" | "unread-only"
+                    ))
+            })
             // Only with someone or a subject to go by.
             .filter(|(id, _, _)| {
                 let related = match *id {

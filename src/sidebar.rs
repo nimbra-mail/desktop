@@ -1943,7 +1943,13 @@ impl Nimbra {
                             }),
                         )
                         // Its own conversations dropped here go back to its inbox.
-                        .drag_over::<DraggedThreads>(move |style, _, _, _| style.bg(hover))
+                        .drag_over::<DraggedThreads>(move |style, dragged, _, _| {
+                            if dragged.drafts {
+                                style
+                            } else {
+                                style.bg(hover)
+                            }
+                        })
                         .on_drop(cx.listener({
                             let account = account.id.clone();
                             move |this, dragged: &DraggedThreads, window, cx| {
@@ -2334,7 +2340,13 @@ impl Nimbra {
                     // Conversations dropped here go back to their inboxes.
                     .drag_over::<DraggedThreads>({
                         let hover = t.hover;
-                        move |style, _, _, _| style.bg(hover)
+                        move |style, dragged, _, _| {
+                            if dragged.drafts {
+                                style
+                            } else {
+                                style.bg(hover)
+                            }
+                        }
                     })
                     .on_drop(cx.listener(|this, dragged: &DraggedThreads, window, cx| {
                         crate::glide::landed();
@@ -3346,6 +3358,7 @@ fn draggable(
             .is_some_and(|d| d.section == section)
             || value.downcast_ref::<DraggedThreads>().is_some_and(|d| {
                 drag_threads::accepts(onto, shared.as_deref(), d.shared.as_deref())
+                    && (!d.drafts || drag_threads::takes_drafts(onto))
             })
     })
     // Without room made for it, the row it would take the place of shows.

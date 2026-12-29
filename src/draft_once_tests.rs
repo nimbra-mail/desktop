@@ -340,6 +340,61 @@ fn a_draft_deleted_in_drafts_leaves_its_count_at_once_and_says_discard() {
 }
 
 #[test]
+fn drafts_offers_nothing_meant_for_mail_received() {
+    use super::menus::{MoreAction, RowAction};
+    use nimbra_core::settings::RowButton;
+    // Mira's message is in the inbox: elsewhere its conversation can be marked done.
+    let fake = a_reply_in_drafts();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    a_reply_in_drafts_open(View::Drafts, &nimbra, cx);
+    let row = nimbra.update(cx, |n, _| {
+        n.settings.row_buttons = vec![
+            RowButton::Done,
+            RowButton::Snooze,
+            RowButton::Remind,
+            RowButton::Read,
+            RowButton::Star,
+            RowButton::Spam,
+        ];
+        n.row_of("t1", &n.account_id).expect("in Drafts")
+    });
+    nimbra.read_with(cx, |n, _| {
+        let buttons: Vec<_> = n.row_buttons(row, &n.mails[row]);
+        let kinds: Vec<_> = buttons.iter().map(|(button, ..)| *button).collect();
+        assert!(kinds == [RowButton::Star, RowButton::Trash]);
+        assert!(!n.more_menu().iter().any(|(a, ..)| *a == MoreAction::Spam));
+        let menu = n.menu_state();
+        assert!(menu.targets && !menu.received && !menu.done && !menu.spam);
+    });
+    // Its keys do nothing there either.
+    let asked = fake.asked().len();
+    let unread = nimbra.read_with(cx, |n, _| n.mails[row].unread);
+    cx.simulate_keystrokes("e u h ! shift-u");
+    wait(cx, Duration::from_secs(1));
+    nimbra.read_with(cx, |n, _| {
+        assert!(!n.done[row] && !n.unread_only);
+        assert_eq!(n.mails[row].unread, unread);
+        assert!(n.snooze_window.is_none());
+    });
+    assert_eq!(fake.asked().len(), asked);
+    // Nor its row's menu.
+    cx.update(|window, cx| nimbra.update(cx, |n, cx| n.toggle_menu(Menu::Row(row), window, cx)));
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        for action in [
+            RowAction::Done,
+            RowAction::MarkRead,
+            RowAction::MarkUnread,
+            RowAction::ReportSpam,
+        ] {
+            assert!(!n.row_actions.contains(&action));
+        }
+        assert!(n.row_actions.contains(&RowAction::DiscardDraft));
+    });
+}
+
+#[test]
 fn a_draft_discarded_from_its_conversation_is_deleted_for_good() {
     discarded_from_its_conversation(false);
 }
