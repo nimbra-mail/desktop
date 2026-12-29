@@ -543,10 +543,14 @@ impl Nimbra {
                                     )
                                 },
                             )
-                            .child(
-                                action("bulk-read", "mail", t!("list-read-or-unread"))
-                                    .on_click(cx.listener(|this, _, _, cx| this.toggle_unread(cx))),
-                            )
+                            .when(!drafts, |d| {
+                                d.child(
+                                    action("bulk-read", "mail", t!("list-read-or-unread"))
+                                        .on_click(
+                                            cx.listener(|this, _, _, cx| this.toggle_unread(cx)),
+                                        ),
+                                )
+                            })
                             .child(
                                 action("bulk-star", "star", t!("list-star"))
                                     .on_click(cx.listener(|this, _, _, cx| this.toggle_star(cx))),
@@ -589,7 +593,7 @@ impl Nimbra {
                                     }),
                                 ))
                             })
-                            .when(self.mailbox.base() != View::Spam && !self.is_demo(), |d| {
+                            .when(self.reports_spam(), |d| {
                                 d.child(action("bulk-spam", "ban", t!("list-spam")).on_click(
                                     cx.listener(|this, _, _, cx| {
                                         this.remove_selected(mail::Change::Spam, cx)
@@ -597,8 +601,16 @@ impl Nimbra {
                                 ))
                             })
                             .child(
-                                action("bulk-trash", "trash", t!("list-trash"))
-                                    .on_click(cx.listener(|this, _, _, cx| this.trash(cx))),
+                                action(
+                                    "bulk-trash",
+                                    "trash",
+                                    if drafts {
+                                        t!("compose-discard")
+                                    } else {
+                                        t!("list-trash")
+                                    },
+                                )
+                                .on_click(cx.listener(|this, _, _, cx| this.trash(cx))),
                             ),
                     ),
             )
@@ -1236,7 +1248,7 @@ impl Nimbra {
         // the pointer, past the time's room: the labels stop short of them, so "+N" is never
         // under them where it could not be pointed at.
         let under_actions = if quick && !text.one_line {
-            let buttons = self.settings.row_buttons.len() as f32;
+            let buttons = self.row_button_kinds().len() as f32;
             (buttons * 26. + QUICK_FADE - 13. * 7.4).max(0.)
         } else {
             0.
@@ -2039,6 +2051,13 @@ impl Nimbra {
         let pill_w = queue_pill
             .as_ref()
             .map(|pill| super::queue::pill_width(&pill.label(), cx));
+        // Drafts has no filters (nothing in it is unread): its name is in their place.
+        let drafts = self.in_drafts();
+        let name = self.inbox_name();
+        let name_w = 9. + 16. + 6. + word(&name) + 9.;
+        if drafts {
+            (switch_w, switch_icons) = (name_w, FILTER_ICON_W);
+        }
         let fit = HeaderFit::new(
             self.list_w() - 1. - LIST_LEFT - LIST_RIGHT,
             (switch_w, switch_icons),
@@ -2189,7 +2208,18 @@ impl Nimbra {
                         crate::csd::title_menu(event, window)
                     })
                     .when(files, |d| d.child(self.files_header(t, cx)))
-                    .when(!files, |d| {
+                    .when(drafts && !files, |d| {
+                        let width = if labels { name_w } else { FILTER_ICON_W };
+                        d.child(
+                            segment("draft", &name, None, true, false, width)
+                                .id("list-name")
+                                .role(gpui::Role::Heading)
+                                .aria_level(1)
+                                .aria_label(name.clone())
+                                .when(!labels, |d| d.tooltip(tip(t.dark, name.clone(), ""))),
+                        )
+                    })
+                    .when(!drafts && !files, |d| {
                         d.child(
                             div()
                                 .id("list-filters")
@@ -4791,10 +4821,22 @@ impl Nimbra {
         crate::a11y::spoken_join(&parts).into()
     }
 
+    /// The buttons rows have where they are, of those Settings › Appearance chose. In Drafts
+    /// a row is a message being written: it is discarded, and starred if that was chosen.
+    /// Done, Snooze, Remind, Read and Spam are for mail received.
+    fn row_button_kinds(&self) -> Vec<RowButton> {
+        let mut kinds = self.settings.row_buttons.clone();
+        if self.in_drafts() && !kinds.is_empty() {
+            kinds.retain(|b| *b == RowButton::Star);
+            kinds.push(RowButton::Trash);
+        }
+        kinds
+    }
+
     /// The buttons the row of `mail` (at `i`) shows under the pointer, as Settings ›
     /// Appearance chose them, each with its icon, tooltip and key: only those that apply
     /// to it where it is.
-    fn row_buttons(
+    pub(super) fn row_buttons(
         &self,
         i: usize,
         mail: &Mail,
@@ -4818,10 +4860,9 @@ impl Nimbra {
         }
         let base = self.mailbox.base();
         let key = crate::shortcuts::label;
-        self.settings
-            .row_buttons
-            .iter()
-            .filter_map(|&button| {
+        self.row_button_kinds()
+            .into_iter()
+            .filter_map(|button| {
                 let (icon, label, key) = match button {
                     RowButton::Done => {
                         if !self.can_mark_done(i) {
@@ -4862,7 +4903,7 @@ impl Nimbra {
                     RowButton::Trash if base == View::Trash => {
                         ("trash", t!("actions-menu-delete-forever"), key("trash"))
                     }
-                    RowButton::Trash if self.mailbox.base() == View::Drafts => {
+                    RowButton::Trash if self.in_drafts() => {
                         ("trash", t!("reading-discard-draft"), key("trash"))
                     }
                     RowButton::Trash => ("trash", t!("actions-menu-move-to-trash"), key("trash")),

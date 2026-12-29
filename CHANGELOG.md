@@ -5,6 +5,7 @@
 ### New
 
 - **Subscriptions in the sidebar.** The page has its own row, under Gatekeeper or your inbox, so you can open it without inbox categories. The button over Newsletters still goes there. Right-click the row to hide it. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- **Put a copy in a folder with a quick action.** **Also copy to**, a new step in Settings › Shortcuts › Quick actions, files the conversation in a second folder (a second label on Gmail), whether the action leaves it where it is, archives it or moves it. Undo takes the copy away. Where a server keeps each email in one folder, as Zoho Mail and Proton Mail Bridge do, nothing is copied and Nimbra says why. Thanks, [kurrat](https://github.com/kurrat).
 
 ### Changed
 
@@ -14,6 +15,7 @@
 
 - **Subscriptions shows the account you are in**, not every account at once. Open it from All inboxes to see them all. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - Senders you unsubscribed from move to the bottom of Subscriptions when you open it again. What is left to finish by hand stays at the top. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- **Drafts is for drafts.** It no longer has All and Unread, nor Done, Snooze, Remind, Mark as unread and Report spam, which are for mail you receive. A draft's row offers to discard it, and Report spam there can no longer send a whole conversation to Spam. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **Many accounts on a Mac keep working.** With about 30 accounts, Nimbra could go over macOS's limit on open files: some accounts could no longer be checked for new mail, and changes were not saved, until it was restarted.
 
 ## [0.1.90] - 2026-12-29

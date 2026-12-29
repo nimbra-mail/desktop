@@ -3503,19 +3503,21 @@ impl Nimbra {
                     || (self.done_change().is_none()
                         && rows.iter().all(|i| self.can_mark_done(*i)));
                 // For several, as their toolbar's buttons and the keys do.
-                let mut actions = vec![
-                    if mails.iter().all(|m| m.unread) {
+                let mut actions = Vec::new();
+                // Read or unread, and Done: for mail received, not for a draft.
+                if !self.in_drafts() {
+                    actions.push(if mails.iter().all(|m| m.unread) {
                         RowAction::MarkRead
                     } else {
                         RowAction::MarkUnread
-                    },
-                    if mails.iter().all(|m| m.starred) {
-                        RowAction::Unstar
-                    } else {
-                        RowAction::Star
-                    },
-                ];
-                if archivable {
+                    });
+                }
+                actions.push(if mails.iter().all(|m| m.starred) {
+                    RowAction::Unstar
+                } else {
+                    RowAction::Star
+                });
+                if archivable && !self.in_drafts() {
                     actions.push(RowAction::Done);
                 }
                 if matches!(self.mailbox.base(), View::Done | View::Trash | View::Spam) {
@@ -3567,7 +3569,7 @@ impl Nimbra {
                     actions.push(RowAction::CopyLink);
                 }
                 // What takes it away last, away from the harmless ones (the ⋯ menus' order).
-                if !self.is_demo() && !matches!(self.mailbox.base(), View::Spam | View::Trash) {
+                if self.reports_spam() {
                     actions.push(RowAction::ReportSpam);
                 }
                 if self.mailbox.base() == View::Trash {
@@ -4465,10 +4467,10 @@ impl Nimbra {
         // Several picked: what is done to all of them at once (`toggle_unread`'s way).
         if self.picked.len() >= 2 {
             let mut items = Vec::new();
-            if self.targets().iter().all(|i| self.sent_last(*i)) {
+            if !self.in_drafts() && self.targets().iter().all(|i| self.sent_last(*i)) {
                 items.push(remind_item());
             }
-            if !demo && self.mailbox.base() != View::Spam {
+            if !demo && !self.in_drafts() && self.mailbox.base() != View::Spam {
                 items.push((MoreAction::Spam, "ban", t!("actions-menu-report-spam")));
             }
             return items;
@@ -4545,7 +4547,7 @@ impl Nimbra {
         }
         // Last, as it takes the conversation away. Not in Spam, where the reader's own
         // banner says Not spam.
-        if !demo && self.mailbox.base() != View::Spam {
+        if !demo && !draft && self.mailbox.base() != View::Spam {
             items.push((MoreAction::Spam, "ban", t!("actions-menu-report-spam")));
         }
         items
