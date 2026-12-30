@@ -3293,7 +3293,7 @@ impl Nimbra {
                 self.move_accounts = (items.len(), others.clone());
                 for id in others {
                     let address = self.email_of(&id).unwrap_or(id);
-                    let label = t!("across-menu-account", account = address.as_str());
+                    let label = t!("palette-across-menu-account", account = address.as_str());
                     items.push(("folder-input", label, t.text2));
                 }
                 nowhere = items.is_empty();

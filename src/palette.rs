@@ -300,13 +300,16 @@ impl Nimbra {
         match (self.palette_mode, self.targets().len()) {
             (PaletteMode::Commands, _) => t!("palette-placeholder"),
             (PaletteMode::Move, n) if self.palette_copy => {
-                t!("across-copy-placeholder", n = n)
+                t!("palette-across-copy-placeholder", n = n)
             }
             (PaletteMode::Move, n) => t!("palette-move-placeholder", n = n),
             (PaletteMode::Into, _) => {
                 let into = self.palette_into.as_deref().unwrap_or_default();
                 let account = self.email_of(into).unwrap_or_default();
-                t!("across-into-placeholder", account = account.as_str())
+                t!(
+                    "palette-across-into-placeholder",
+                    account = account.as_str()
+                )
             }
         }
     }
@@ -877,14 +880,28 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// Tab in the bar: in Move to, where another account can take the conversations, the
+    /// other of Move to and Copy to (`set_palette_copy`); else the next row, or with
+    /// `back` the one before.
+    pub(super) fn palette_tab(&mut self, back: bool, cx: &mut Context<Self>) {
+        if self.palette_mode != PaletteMode::Commands && !self.across_places().is_empty() {
+            self.set_palette_copy(!self.palette_copy, cx);
+        } else {
+            self.palette_step(if back { -1 } else { 1 }, cx);
+        }
+    }
+
+    /// Whether `account` can take the open or picked conversations (`across_places`).
+    pub(super) fn takes_across(&self, account: &str) -> bool {
+        self.across_places()
+            .iter()
+            .any(|(_, places)| places.iter().any(|place| place.account == account))
+    }
+
     /// The bar with the folders of `account` alone, to move the open or picked
     /// conversations of another account there. Whether that account can take them.
     pub(super) fn open_palette_into(&mut self, account: &str, cx: &mut Context<Self>) -> bool {
-        let takes = self
-            .across_places()
-            .iter()
-            .any(|(_, places)| places.iter().any(|place| place.account == account));
-        if !takes {
+        if !self.takes_across(account) {
             return false;
         }
         self.open_palette(PaletteMode::Move, cx);
@@ -1102,7 +1119,7 @@ impl Nimbra {
         let panel_w = self.panel_width();
         let moving = self.palette_mode != PaletteMode::Commands;
         let enter = match self.palette_rows.get(self.palette_sel).map(|r| &r.run) {
-            Some(PaletteRun::MoveAcross(to)) if to.copy => t!("across-enter-copy"),
+            Some(PaletteRun::MoveAcross(to)) if to.copy => t!("palette-across-enter-copy"),
             Some(PaletteRun::Move(_) | PaletteRun::MoveAcross(_)) => t!("palette-enter-move"),
             Some(PaletteRun::Go(_) | PaletteRun::GoSpace(_)) => t!("palette-enter-open"),
             Some(PaletteRun::Search(_)) => t!("palette-enter-search"),
@@ -1113,13 +1130,15 @@ impl Nimbra {
         // picking a folder does, the other a click away.
         let (copy, can_copy) = (
             self.palette_copy,
-            moving && !self.across_places().is_empty(),
+            // Still shown lit once nothing can take a copy any more (an account gone).
+            moving && (self.palette_copy || !self.across_places().is_empty()),
         );
         let chip = |id: &'static str, label: SharedString, on: bool| {
             div()
                 .id(id)
                 .role(gpui::Role::Button)
                 .aria_label(label.clone())
+                .aria_selected(on)
                 .flex_none()
                 .px(dp(8.))
                 .py(dp(3.))
@@ -1145,7 +1164,7 @@ impl Nimbra {
                 this.set_palette_copy(false, cx)
             }),
         );
-        let copy_chip = chip("palette-copy-chip", t!("across-copy-badge"), copy).on_click(
+        let copy_chip = chip("palette-copy-chip", t!("palette-across-copy-badge"), copy).on_click(
             cx.listener(|this, _, _, cx| {
                 cx.stop_propagation();
                 this.set_palette_copy(true, cx)
@@ -1246,6 +1265,13 @@ impl Nimbra {
                         );
                         let mut hints: Vec<(&[&str], &str)> =
                             vec![(&["↑", "↓"], &navigate), (&["↵"], &enter)];
+                        let other = match copy {
+                            true => t!("palette-move-to-badge"),
+                            false => t!("palette-across-copy-badge"),
+                        };
+                        if can_copy {
+                            hints.push((&["tab"], &other));
+                        }
                         if moving {
                             hints.push((&["⌫"], &commands));
                         }

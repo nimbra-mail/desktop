@@ -196,9 +196,9 @@ fn several_conversations_go_at_once() {
 }
 
 /// A conversation of several messages: each goes over, oldest first, but not what is in
-/// its Trash nor a draft of it.
+/// its Trash.
 #[test]
-fn every_message_of_a_conversation_goes_but_its_trash_and_drafts() {
+fn every_message_of_a_conversation_goes_but_what_is_in_its_trash() {
     let servers = work_and_home();
     let raw =
         |id: &str| format!("Message-ID: <{id}@work.example>\r\n\r\nText {id}\r\n").into_bytes();
@@ -206,7 +206,6 @@ fn every_message_of_a_conversation_goes_but_its_trash_and_drafts() {
         ("first", ["INBOX"], 1_000),
         ("second", ["INBOX"], 2_000),
         ("binned", ["TRASH"], 3_000),
-        ("unsent", ["DRAFT"], 4_000),
     ] {
         servers[0].add_message("w1", message, &labels, at);
         let mut originals = servers[0].originals.lock().unwrap();
@@ -498,4 +497,154 @@ fn a_sample_drop_on_the_other_accounts_row_moves_it_there() {
     nimbra.update(cx, |n, cx| n.switch_account(HELLO.to_string(), cx));
     cx.run_until_parked();
     assert_eq!(sample_listed(&nimbra, cx, ROADMAP), [HELLO]);
+}
+
+/// The second of two fails: the first is in the other account and trashed here, the
+/// second stays, and the notice says so instead of "the original is unchanged".
+#[test]
+fn after_one_went_and_the_next_failed_the_notice_says_which() {
+    let servers = work_and_home();
+    servers[0].add(Fake::thread("w2", &["INBOX"], 2_000));
+    // No Message-ID: refused.
+    let mut originals = servers[0].originals.lock().unwrap();
+    originals.insert("w2-1".into(), b"Subject: None\r\n\r\nText\r\n".to_vec());
+    drop(originals);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = both_connected(&mut app, &servers);
+    let order = rows(&nimbra, cx);
+    let first = order.iter().position(|id| id == "w1").unwrap();
+    nimbra.update(cx, |n, cx| {
+        n.targets_for = Some(vec![first, 1 - first]);
+        n.move_across(home_inbox(&ids), cx);
+        n.targets_for = None;
+    });
+    cx.run_until_parked();
+    assert_eq!(servers[1].imported.lock().unwrap().len(), 1);
+    assert_eq!(
+        servers[0].asked(),
+        [("w1".to_string(), "Trash".to_string())]
+    );
+    assert_eq!(rows(&nimbra, cx), ["w2"]);
+    let said = nimbra.read_with(cx, |n, _| n.notice.clone().unwrap().to_string());
+    assert!(said.starts_with("One is in me@home.example"), "{said}");
+}
+
+/// A conversation with a draft that was not sent is not moved (the draft would go to
+/// Trash with it), but it can be copied.
+#[test]
+fn a_conversation_with_an_unsent_draft_is_only_copied() {
+    let servers = work_and_home();
+    servers[0].add_message("w1", "first", &["INBOX"], 1_000);
+    servers[0].add_message("w1", "unsent", &["DRAFT"], 2_000);
+    let raw = b"Message-ID: <first@work.example>\r\n\r\nText\r\n";
+    let mut originals = servers[0].originals.lock().unwrap();
+    originals.insert("first".into(), raw.to_vec());
+    drop(originals);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = both_connected(&mut app, &servers);
+    nimbra.update(cx, |n, cx| n.move_across(home_inbox(&ids), cx));
+    cx.run_until_parked();
+    assert!(servers[1].imported.lock().unwrap().is_empty());
+    assert!(servers[0].asked().is_empty());
+    assert_eq!(rows(&nimbra, cx), ["w1"]);
+    let copy = Across {
+        copy: true,
+        ..home_inbox(&ids)
+    };
+    nimbra.update(cx, |n, cx| n.move_across(copy, cx));
+    cx.run_until_parked();
+    assert_eq!(servers[1].imported.lock().unwrap().len(), 1);
+    assert!(servers[0].asked().is_empty());
+}
+
+/// What a message kept where it was goes with it: unread, its star, when it came.
+#[test]
+fn a_message_goes_with_its_state() {
+    let servers = work_and_home();
+    servers[0].add(Fake::thread("w1", &["INBOX", "UNREAD", "STARRED"], 5_000));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = both_connected(&mut app, &servers);
+    nimbra.update(cx, |n, cx| n.move_across(home_inbox(&ids), cx));
+    cx.run_until_parked();
+    let imported = servers[1].imported.lock().unwrap().clone();
+    assert_eq!(imported.len(), 1);
+    assert!(imported[0].state.starred);
+    assert_eq!(imported[0].state.received_ms, Some(5_000));
+}
+
+/// From Drafts, Trash and Spam nothing goes to another account: none is offered.
+#[test]
+fn drafts_trash_and_spam_offer_no_other_account() {
+    let servers = work_and_home();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = both_connected(&mut app, &servers);
+    assert_eq!(
+        nimbra.read_with(cx, |n, _| n.across_accounts(&ids[0])),
+        [ids[1].clone()]
+    );
+    for view in [View::Drafts, View::Trash, View::Spam] {
+        nimbra.update(cx, |n, cx| n.select_mailbox(view, cx));
+        cx.run_until_parked();
+        nimbra.read_with(cx, |n, _| {
+            assert!(n.across_accounts(&ids[0]).is_empty(), "{view:?}");
+            assert!(n.across_places().is_empty(), "{view:?}");
+        });
+    }
+}
+
+/// Tab in Move to is Copy to, and back, where another account can take a copy; a drop on
+/// an account that takes none picks nothing.
+#[test]
+fn tab_switches_to_copy_to_and_a_refused_drop_picks_nothing() {
+    let servers = work_and_home();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx) = both_connected(&mut app, &servers);
+    nimbra.update(cx, |n, cx| {
+        n.open_palette(palette::PaletteMode::Move, cx);
+        n.palette_tab(false, cx);
+    });
+    assert!(nimbra.read_with(cx, |n, _| n.palette_copy));
+    nimbra.update(cx, |n, cx| {
+        n.palette_tab(true, cx);
+        assert!(!n.palette_copy);
+        n.close_palette(cx);
+    });
+    cx.update(|window, cx| {
+        nimbra.update(cx, |n, cx| {
+            let dragged = n.dragged_threads(0, false).expect("its card");
+            n.drop_threads(&dragged, View::Inbox, Some("no-such-account"), window, cx)
+        })
+    });
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        assert!(!n.palette);
+        assert!(n.picked.is_empty());
+        assert!(n.notice.is_some());
+    });
+}
+
+/// Move to and Copy to for a screen reader: two buttons, the one in use said as selected,
+/// and Copy to pressed is Copy to.
+#[test]
+fn a_screen_reader_gets_move_to_and_copy_to_as_buttons() {
+    use super::a11y_tests::{A11yTree, press, redraw, screen_reader_on};
+    let servers = work_and_home();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx) = both_connected(&mut app, &servers);
+    screen_reader_on(cx);
+    nimbra.update(cx, |n, cx| n.open_palette(palette::PaletteMode::Move, cx));
+    cx.run_until_parked();
+    redraw(cx);
+    let tree = A11yTree::of(cx);
+    let moves = tree.expect("Button", &t!("palette-move-to-badge"));
+    let copies = tree.expect("Button", &t!("palette-across-copy-badge"));
+    assert_eq!(moves.selected(), Some(true));
+    assert_eq!(copies.selected(), Some(false));
+    press(cx, &copies);
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |n, _| n.palette_copy));
+    redraw(cx);
+    let tree = A11yTree::of(cx);
+    let copies = tree.expect("Button", &t!("palette-across-copy-badge"));
+    assert_eq!(copies.selected(), Some(true));
 }

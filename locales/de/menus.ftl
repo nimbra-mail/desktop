@@ -136,21 +136,33 @@ palette-count-a11y =
         [one] { $n } Treffer
        *[other] { $n } Treffer
     }
-across-moving = Wird nach { $folder } in { $account } verschoben…
-across-moved = Nach { $folder } in { $account } verschoben. „Rückgängig“ holt nur das Original zurück.
-across-copied = Nach { $folder } in { $account } kopiert. Weil sich die Liste inzwischen geändert hat, wurde das Original nicht verschoben.
-across-failed = Nicht nach { $account } verschoben, das Original ist unverändert: { $why }
-across-not-connected = { $account } ist nicht verbunden.
-across-copy-badge = Kopieren nach
-across-copy-placeholder =
+# Moving or copying conversations into a folder of another account. $folder is the
+# folder's name, $account the other account's address, $why what went wrong.
+palette-across-moving = Wird nach { $folder } in { $account } verschoben…
+palette-across-moved = Nach { $folder } in { $account } verschoben. „Rückgängig“ holt nur das Original zurück.
+palette-across-copied = Nach { $folder } in { $account } kopiert. Weil sich die Liste inzwischen geändert hat, wurde das Original nicht verschoben.
+palette-across-failed = Nicht nach { $account } verschoben, das Original ist unverändert: { $why }
+palette-across-not-connected = { $account } ist nicht verbunden.
+palette-across-copy-badge = Kopieren nach
+palette-across-copy-placeholder =
     { $n ->
         [0] Ordner in einem anderen Konto für eine Kopie
         [one] Ordner in einem anderen Konto für eine Kopie
        *[other] Ordner in einem anderen Konto für Kopien von { $n } Konversationen
     }
-across-enter-copy = Kopieren
-across-copying = Wird nach { $folder } in { $account } kopiert…
-across-copy-done = Nach { $folder } in { $account } kopiert. Das Original bleibt, wo es ist.
-across-copy-failed = Nicht nach { $account } kopiert: { $why }
-across-into-placeholder = Ordner in { $account }
-across-menu-account = Nach { $account }…
+palette-across-enter-copy = Kopieren
+palette-across-copying = Wird nach { $folder } in { $account } kopiert…
+palette-across-copy-done = Nach { $folder } in { $account } kopiert. Das Original bleibt, wo es ist.
+palette-across-copy-failed = Nicht nach { $account } kopiert: { $why }
+palette-across-into-placeholder = Ordner in { $account }
+palette-across-menu-account = Nach { $account }…
+# A notice: a conversation with an unsent draft is only copied, not moved.
+palette-across-has-draft = Diese Konversation hat einen Entwurf, der nicht gesendet wurde. Sende oder verwirf ihn zuerst, oder kopiere die Konversation.
+# A notice: every message of the conversation is in Trash or Spam.
+palette-across-nothing = Diese Konversation hat keine Nachricht zum Verschieben.
+# A notice: $n conversations went to $account before one failed; $why is what went wrong.
+palette-across-partly =
+    { $n ->
+        [one] Eine ist in { $account }, die übrigen bleiben, wie sie waren: { $why }
+       *[other] { $n } sind in { $account }, die übrigen bleiben, wie sie waren: { $why }
+    }

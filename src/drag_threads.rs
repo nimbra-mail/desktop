@@ -349,8 +349,14 @@ impl Nimbra {
                 .iter()
                 .any(|&i| self.account_of(&self.mails[i]) != account)
         {
-            self.act_on(&rows, cx);
-            if !self.open_palette_into(account, cx) {
+            // Asked before anything is picked: one that takes none leaves all as it was.
+            self.targets_for = Some(rows.clone());
+            let takes = self.takes_across(account);
+            self.targets_for = None;
+            if takes {
+                self.act_on(&rows, cx);
+                self.open_palette_into(account, cx);
+            } else {
                 self.notice = Some(t!("list-drag-other-account"));
                 cx.notify();
             }

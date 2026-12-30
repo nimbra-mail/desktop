@@ -31,23 +31,37 @@ struct Wanted {
     newest_ms: i64,
 }
 
-/// Puts every message of one conversation into `label` of `target`. Not its drafts, nor
-/// what is in Trash or Spam. Blocking (network), with no limit of time: a large message
-/// takes as long as it takes to send.
-fn take_over(wanted: &Wanted, target: &mail::Client, label: &str) -> anyhow::Result<()> {
-    let messages = super::mailbox::read_row(&*wanted.client, &wanted.key.0)?;
+/// Puts every message of one conversation into `label` of `target`. Not what is in Trash
+/// or Spam, nor its drafts: one with a draft is only copied, never moved. What went wrong,
+/// in the language shown. Blocking (network), with no limit of time: a large message takes
+/// as long as it takes to send.
+fn take_over(
+    wanted: &Wanted,
+    target: &mail::Client,
+    label: &str,
+    copy: bool,
+) -> Result<(), String> {
+    let said = |error: anyhow::Error| crate::app::error_text(&error);
+    let messages = super::mailbox::read_row(&*wanted.client, &wanted.key.0).map_err(said)?;
+    // Moved, a draft of it would go to Trash with the rest, and be nowhere else.
+    if !copy && messages.iter().any(|m| m.bin.is_none() && m.draft) {
+        return Err(t!("palette-across-has-draft").to_string());
+    }
     let messages: Vec<&mail::Message> = messages
         .iter()
         .filter(|message| message.bin.is_none() && !message.draft)
         .collect();
-    anyhow::ensure!(!messages.is_empty(), "the conversation is empty");
+    if messages.is_empty() {
+        return Err(t!("palette-across-nothing").to_string());
+    }
     for message in messages {
         let raw = super::reading::download_found(
             &*wanted.client,
             &message.key,
             &message.message_id,
             mail::ORIGINAL,
-        )?;
+        )
+        .map_err(said)?;
         // Its own state where the account knows it, else what the message and its row say.
         let known = wanted.client.carried(&message.key);
         let state = known.unwrap_or(mail::Carried {
@@ -55,7 +69,7 @@ fn take_over(wanted: &Wanted, target: &mail::Client, label: &str) -> anyhow::Res
             starred: wanted.starred,
             received_ms: Some(message.timestamp_ms),
         });
-        target.import_message(&raw, label, &state)?;
+        target.import_message(&raw, label, &state).map_err(said)?;
     }
     Ok(())
 }
@@ -104,6 +118,13 @@ impl Nimbra {
     /// that are connected and keep mail in folders. In the sample with its Spaces, the
     /// others of the Space shown that are on; none in the sample without them.
     pub(super) fn across_accounts(&self, own: &str) -> Vec<String> {
+        // Not what is not mail yet, nor what was thrown away: none of it is taken over.
+        if self.in_drafts()
+            || self.in_scheduled()
+            || matches!(self.mailbox.base(), View::Trash | View::Spam)
+        {
+            return Vec::new();
+        }
         if self.sample_with_spaces() {
             return self
                 .settings
@@ -118,7 +139,7 @@ impl Nimbra {
         self.settings
             .space_accounts()
             .map(|account| account.id.clone())
-            .filter(|id| id != own && self.over_imap(id))
+            .filter(|id| id != own && self.over_imap(id) && !self.settings.is_off(id))
             .filter(|id| self.client_for(Some(id)).is_some())
             .collect()
     }
@@ -131,7 +152,10 @@ impl Nimbra {
             return self.move_across_sample(&to, &address, cx);
         }
         let Some(target) = self.client_for(Some(&to.account)) else {
-            self.notice = Some(t!("across-not-connected", account = address.as_str()));
+            self.notice = Some(t!(
+                "palette-across-not-connected",
+                account = address.as_str()
+            ));
             return cx.notify();
         };
         let mut wanted: Vec<Wanted> = Vec::new();
@@ -156,12 +180,12 @@ impl Nimbra {
         let (folder, account) = (to.name.clone(), address.clone());
         self.notice = Some(match to.copy {
             true => t!(
-                "across-copying",
+                "palette-across-copying",
                 folder = folder.as_str(),
                 account = account.as_str()
             ),
             false => t!(
-                "across-moving",
+                "palette-across-moving",
                 folder = folder.as_str(),
                 account = account.as_str()
             ),
@@ -179,12 +203,12 @@ impl Nimbra {
                     for one in &wanted {
                         // After one that failed the others are not tried: the same server.
                         let done = match failed {
-                            None => take_over(one, &*target, &label),
-                            Some(_) => Err(anyhow::anyhow!("not tried")),
+                            None => take_over(one, &*target, &label, copy),
+                            Some(_) => Err(String::new()),
                         };
                         there.push(done.is_ok());
-                        if let (Err(error), None) = (done, &failed) {
-                            failed = Some(format!("{error:#}"));
+                        if let (Err(why), None) = (done, &failed) {
+                            failed = Some(why);
                         }
                     }
                     let wanted: Vec<(Wanted, bool)> = wanted.into_iter().zip(there).collect();
@@ -222,18 +246,39 @@ impl Nimbra {
                 }
                 let (folder, account) = (folder.as_str(), account.as_str());
                 let said = match (&failed, copy, copied == rows.len()) {
+                    // Some went before one failed: those are there, and moved if listed.
+                    (Some(why), _, _) if copied > 0 => t!(
+                        "palette-across-partly",
+                        n = copied,
+                        account = account,
+                        why = why.as_str()
+                    ),
                     (Some(why), true, _) => {
-                        t!("across-copy-failed", account = account, why = why.as_str())
+                        t!(
+                            "palette-across-copy-failed",
+                            account = account,
+                            why = why.as_str()
+                        )
                     }
                     (Some(why), false, _) => {
-                        t!("across-failed", account = account, why = why.as_str())
+                        t!(
+                            "palette-across-failed",
+                            account = account,
+                            why = why.as_str()
+                        )
                     }
                     (None, true, _) => {
-                        t!("across-copy-done", folder = folder, account = account)
+                        t!(
+                            "palette-across-copy-done",
+                            folder = folder,
+                            account = account
+                        )
                     }
-                    (None, false, true) => t!("across-moved", folder = folder, account = account),
+                    (None, false, true) => {
+                        t!("palette-across-moved", folder = folder, account = account)
+                    }
                     (None, false, false) => {
-                        t!("across-copied", folder = folder, account = account)
+                        t!("palette-across-copied", folder = folder, account = account)
                     }
                 };
                 this.notice = Some(said.clone());
@@ -274,8 +319,12 @@ impl Nimbra {
         }
         let (folder, account) = (to.name.as_str(), address);
         let said = match to.copy {
-            true => t!("across-copy-done", folder = folder, account = account),
-            false => t!("across-moved", folder = folder, account = account),
+            true => t!(
+                "palette-across-copy-done",
+                folder = folder,
+                account = account
+            ),
+            false => t!("palette-across-moved", folder = folder, account = account),
         };
         self.notice = Some(said.clone());
         self.must_show = Some(said);

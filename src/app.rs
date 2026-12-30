@@ -2801,8 +2801,10 @@ impl Nimbra {
                 &palette_input,
                 |this, _, event: &InputEvent, cx| match event {
                     InputEvent::Changed => this.palette_changed(cx),
-                    InputEvent::Down | InputEvent::Tab => this.palette_step(1, cx),
-                    InputEvent::Up | InputEvent::BackTab => this.palette_step(-1, cx),
+                    InputEvent::Down => this.palette_step(1, cx),
+                    InputEvent::Up => this.palette_step(-1, cx),
+                    InputEvent::Tab => this.palette_tab(false, cx),
+                    InputEvent::BackTab => this.palette_tab(true, cx),
                     InputEvent::Enter => this.run_palette(cx),
                     InputEvent::BackspaceAtStart => this.palette_back(cx),
                     InputEvent::Blur => {}
