@@ -17,6 +17,8 @@ pub(super) struct Across {
     /// The folder's label id there (`INBOX` for its inbox), and its name as shown.
     pub label: String,
     pub name: String,
+    /// A copy is put there, and the conversation stays where it is.
+    pub copy: bool,
 }
 
 /// A conversation to take over.
@@ -85,6 +87,7 @@ impl Nimbra {
                     account: id.clone(),
                     label: "INBOX".into(),
                     name: t!("palette-inbox").to_string(),
+                    copy: false,
                 };
                 let folders = self
                     .labels_of(&id)
@@ -95,6 +98,7 @@ impl Nimbra {
                         account: id.clone(),
                         label: label.id.clone(),
                         name: crate::keyboard::shown_label(&label.name, holders).to_string(),
+                        copy: false,
                     });
                 let places = std::iter::once(inbox).chain(folders).collect();
                 (self.email_of(&id).unwrap_or(id), places)
@@ -102,7 +106,8 @@ impl Nimbra {
             .collect()
     }
 
-    /// Moves the open or picked conversations into a folder of another account.
+    /// Moves the open or picked conversations into a folder of another account, or with
+    /// `to.copy` only puts a copy of each there.
     pub(super) fn move_across(&mut self, to: Across, cx: &mut Context<Self>) {
         let address = self.email_of(&to.account).unwrap_or(to.account.clone());
         let Some(target) = self.client_for(Some(&to.account)) else {
@@ -129,13 +134,20 @@ impl Nimbra {
             return;
         }
         let (folder, account) = (to.name.clone(), address.clone());
-        self.notice = Some(t!(
-            "across-moving",
-            folder = folder.as_str(),
-            account = account.as_str()
-        ));
+        self.notice = Some(match to.copy {
+            true => t!(
+                "across-copying",
+                folder = folder.as_str(),
+                account = account.as_str()
+            ),
+            false => t!(
+                "across-moving",
+                folder = folder.as_str(),
+                account = account.as_str()
+            ),
+        });
         cx.notify();
-        let from = (self.mailbox, self.account_id.clone());
+        let (from, copy) = ((self.mailbox, self.account_id.clone()), to.copy);
         let writing = self.writes.begin();
         cx.spawn(async move |this, cx| {
             let executor = cx.background_executor().clone();
@@ -178,6 +190,8 @@ impl Nimbra {
                     .collect();
                 let copied = wanted.iter().filter(|(_, there)| *there).count();
                 match rows[..] {
+                    // A copy: all stay where they are.
+                    _ if copy => {}
                     [] => {}
                     [row] => this.remove_thread(row, mail::Change::Trash, cx),
                     _ => {
@@ -186,24 +200,21 @@ impl Nimbra {
                         this.targets_for = None;
                     }
                 }
-                let said = match (&failed, copied == rows.len()) {
-                    (Some(why), _) => {
-                        t!(
-                            "across-failed",
-                            account = account.as_str(),
-                            why = why.as_str()
-                        )
+                let (folder, account) = (folder.as_str(), account.as_str());
+                let said = match (&failed, copy, copied == rows.len()) {
+                    (Some(why), true, _) => {
+                        t!("across-copy-failed", account = account, why = why.as_str())
                     }
-                    (None, true) => t!(
-                        "across-moved",
-                        folder = folder.as_str(),
-                        account = account.as_str()
-                    ),
-                    (None, false) => t!(
-                        "across-copied",
-                        folder = folder.as_str(),
-                        account = account.as_str()
-                    ),
+                    (Some(why), false, _) => {
+                        t!("across-failed", account = account, why = why.as_str())
+                    }
+                    (None, true, _) => {
+                        t!("across-copy-done", folder = folder, account = account)
+                    }
+                    (None, false, true) => t!("across-moved", folder = folder, account = account),
+                    (None, false, false) => {
+                        t!("across-copied", folder = folder, account = account)
+                    }
                 };
                 this.notice = Some(said.clone());
                 this.must_show = Some(said);

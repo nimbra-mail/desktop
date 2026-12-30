@@ -144,3 +144,14 @@ across-moved = Moved to { $folder } in { $account }. Undo brings it back here fr
 across-copied = Copied to { $folder } in { $account }, but the list changed meanwhile, so it is still here too.
 across-failed = Not moved to { $account }, everything is still here: { $why }
 across-not-connected = { $account } is not connected.
+across-copy-row = Copy to another account…
+across-copy-placeholder =
+    { $n ->
+        [0] Folder in another account for a copy
+        [one] Folder in another account for a copy
+       *[other] Folder in another account for copies of { $n } conversations
+    }
+across-enter-copy = Copy
+across-copying = Copying to { $folder } in { $account }…
+across-copy-done = Copied to { $folder } in { $account }. It is still here too.
+across-copy-failed = Not copied to { $account }: { $why }

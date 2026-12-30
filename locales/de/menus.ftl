@@ -141,3 +141,14 @@ across-moved = Nach { $folder } in { $account } verschoben. Rückgängig holt es
 across-copied = Nach { $folder } in { $account } kopiert, aber die Liste hat sich inzwischen geändert, darum ist es auch noch hier.
 across-failed = Nicht nach { $account } verschoben, alles ist noch hier: { $why }
 across-not-connected = { $account } ist nicht verbunden.
+across-copy-row = In ein anderes Konto kopieren…
+across-copy-placeholder =
+    { $n ->
+        [0] Ordner in einem anderen Konto für eine Kopie
+        [one] Ordner in einem anderen Konto für eine Kopie
+       *[other] Ordner in einem anderen Konto für Kopien von { $n } Konversationen
+    }
+across-enter-copy = Kopieren
+across-copying = Wird nach { $folder } in { $account } kopiert…
+across-copy-done = Nach { $folder } in { $account } kopiert. Es ist auch noch hier.
+across-copy-failed = Nicht nach { $account } kopiert: { $why }

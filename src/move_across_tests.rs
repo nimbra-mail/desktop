@@ -28,6 +28,7 @@ fn home_inbox(ids: &[String]) -> Across {
         account: ids[1].clone(),
         label: "INBOX".into(),
         name: "Inbox".into(),
+        copy: false,
     }
 }
 
@@ -77,4 +78,23 @@ fn the_other_accounts_folders_are_offered() {
     assert_eq!(places.len(), 1, "{places:?}");
     assert_eq!(places[0].0, "me@home.example");
     assert_eq!(places[0].1[0], home_inbox(&ids));
+}
+
+/// A copy is put in the other account, and the conversation is left as it is.
+#[test]
+fn a_copy_leaves_the_conversation_where_it_is() {
+    let servers = work_and_home();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = both_connected(&mut app, &servers);
+    let copy = Across {
+        copy: true,
+        ..home_inbox(&ids)
+    };
+    nimbra.update(cx, |n, cx| n.move_across(copy, cx));
+    cx.run_until_parked();
+    let imported = servers[1].imported.lock().unwrap().clone();
+    assert_eq!(imported.len(), 1);
+    assert_eq!(imported[0].raw, RAW);
+    assert!(servers[0].asked().is_empty(), "nothing is trashed");
+    assert_eq!(rows(&nimbra, cx), ["w1"]);
 }
