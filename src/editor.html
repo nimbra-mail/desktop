@@ -482,13 +482,17 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     return parseRgb(getComputedStyle(document.body).backgroundColor);
   };
   // In what is being written only a colour that all but vanishes is (a black chosen on the
-  // dark theme): a red stays red.
+  // dark theme): a red stays red. A dark grey or black on a dark page is held to the quote's
+  // measure: it is ordinary text pasted from a light page, and reads well where it is sent.
+  const grey = (rgb) => Math.max(...rgb) - Math.min(...rgb) < 24;
   function readable(root = quote, least = root === quote ? 3 : 1.5) {
     root.querySelectorAll(`[${DIM}]`).forEach((el) => el.removeAttribute(DIM));
     if (root === quote || root === editor) clearLight(root);
     for (const el of root.querySelectorAll('*')) {
-      const [one, two] = [lum(parseRgb(getComputedStyle(el).color)), lum(backOf(el))];
-      if ((Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05) < least) el.setAttribute(DIM, '');
+      const ink = parseRgb(getComputedStyle(el).color).slice(0, 3);
+      const [one, two] = [lum(ink), lum(backOf(el))];
+      const need = two <= 0.24 && grey(ink) ? 3 : least;
+      if ((Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05) < need) el.setAttribute(DIM, '');
     }
   }
   // A light box in the quote (a signature or a reply on a white table), or in a draft's own
@@ -2596,6 +2600,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
       // template put in after text starts a line of its own.
       const lead = !empty && before.toString().trim() !== '' ? '<div><br></div>' : '';
       document.execCommand('insertHTML', false, lead + box.innerHTML);
+      readable(editor);
       aiRange = null;
       changed();
       state();
@@ -2757,12 +2762,23 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   document.documentElement.addEventListener('pointerleave', () => point(''));
 
   editor.addEventListener('input', keepCaret);
+  // Puts in HTML from elsewhere, cleaned. Browsers copy the page's white along with the
+  // text: it is left behind, or the text would sit in a white box on the dark theme. A
+  // colour that barely shows here (black on the dark theme) is drawn in one that does.
+  const insertForeign = (html) => {
+    const box = document.createElement('div');
+    box.appendChild(clean(html));
+    for (const el of box.querySelectorAll('[style]')) {
+      if (/^(white|rgb\(255, 255, 255\))$/.test(el.style.backgroundColor)) el.style.removeProperty('background-color');
+      if (!el.getAttribute('style')) el.removeAttribute('style');
+    }
+    document.execCommand('insertHTML', false, box.innerHTML);
+    readable(editor);
+  };
   // Pastes the clipboard's HTML (cleaned) or, without it, its text.
   const pasteContent = (html, text) => {
     if (html) {
-      const box = document.createElement('div');
-      box.appendChild(clean(html));
-      document.execCommand('insertHTML', false, box.innerHTML);
+      insertForeign(html);
     } else {
       insertText(text || '');
     }
@@ -2814,9 +2830,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     const html = !dragging && event.dataTransfer && event.dataTransfer.getData('text/html');
     if (html) {
       event.preventDefault();
-      const box = document.createElement('div');
-      box.appendChild(clean(html));
-      document.execCommand('insertHTML', false, box.innerHTML);
+      insertForeign(html);
     }
   });
 

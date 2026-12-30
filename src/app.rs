@@ -2323,9 +2323,14 @@ pub struct Nimbra {
     pending_focus: Option<FocusHandle>,
     /// The list's Unread filter.
     unread_only: bool,
-    /// Switched to Unread with a thread open that was read already: that thread, which is
-    /// then not listed there (the open thread otherwise stays listed once read).
-    unread_left_out: Option<ThreadKey>,
+    /// The open thread, unread when Unread listed it: read since, it stays listed until it
+    /// is left. No other read thread is, wherever the selection falls.
+    unread_held: Option<ThreadKey>,
+    /// The mailbox Unread stays on in once nothing is unread: it was picked there with
+    /// nothing unread, or has listed some. In another it goes back to All (`settle_unread`).
+    unread_in: Option<(String, View)>,
+    /// What `reader_idle` and `list_cursor` were before an empty Unread left nothing open.
+    unread_idled: Option<(bool, bool)>,
     /// The thread open before switching to Unread, and the one Unread opened in its place
     /// (`None`: none, nothing unread): back in All, the first is open again unless another
     /// was opened meanwhile.
@@ -3228,7 +3233,9 @@ impl Nimbra {
             compose: None,
             pending_focus: None,
             unread_only: false,
-            unread_left_out: None,
+            unread_held: None,
+            unread_in: None,
+            unread_idled: None,
             unread_return: None,
             removed_by: HashMap::new(),
             drafted: HashMap::new(),
@@ -5311,14 +5318,13 @@ impl Nimbra {
             (true, View::Promotions) => !self.done[i] && self.mails[i].header.unsubscribe.is_some(),
             (true, View::Inbox | View::ALL_INBOXES) if self.mails[i].is_sample_draft() => false,
             (true, View::Inbox | View::ALL_INBOXES) | (false, _) => {
-                // The open thread stays listed under Unread even once it is read, unless it
-                // was read already when Unread was picked.
+                // The open thread stays listed under Unread even once it is read
+                // (`unread_held`).
                 !self.done[i]
                     && (!self.unread_only
                         || self.mails[i].unread
                         || (i == self.selected
-                            && self.unread_left_out.as_ref()
-                                != Some(&self.thread_key(&self.mails[i]))))
+                            && self.unread_held.as_ref() == Some(&self.thread_key(&self.mails[i]))))
             }
             (true, _) => false,
         }
@@ -6746,9 +6752,11 @@ impl Nimbra {
         // list (or straight away when the list does not fill the pane yet), and one page is
         // kept ahead: a page that lands within that reach asks for the next one. A check
         // running meanwhile does not hold it up (`load_more` drops a page it outdated).
-        // Not under a folded Everything else: its rows are not shown.
+        // Not under a folded Everything else: its rows are not shown. Nor under Unread with
+        // nothing unread: its list never fills, and every page would load.
         let seeking = self.seeking_unread();
         if self.more().is_some()
+            && !self.unread_empty()
             && !self.loading_more
             && (seeking || !(self.in_sections() && self.folded_away(list::Section::Rest)))
             && (seeking
@@ -6864,7 +6872,7 @@ impl Nimbra {
             self.pull_gen += 1;
         }
         self.watch_edge(window, cx);
-        self.open_new_unread(cx);
+        self.settle_unread(cx);
         let place = self.sidebar_place(0.);
         if place.is_none() {
             // Nothing see-through to blur behind (`erase::sidebar` says where it is).
@@ -6878,9 +6886,13 @@ impl Nimbra {
         if self.peek.moving() || self.sidebar_sliding() {
             window.request_animation_frame();
         }
-        // Files says itself what it has none of, under its filters. Looking for the unread
-        // further down, the list shows, with its filters and the rows still to come.
-        let empty = !self.any_visible() && !self.in_files() && !self.seeking_unread();
+        // Files says itself what it has none of, under its filters, and so does Unread.
+        // Looking for the unread further down, the list shows, with its filters and the rows
+        // still to come.
+        let empty = !self.any_visible()
+            && !self.in_files()
+            && !self.seeking_unread()
+            && !self.unread_empty();
         // An inbox known to be empty, checked again: the sky, waiting.
         // Also while it opens to what was empty last time.
         let zero_waiting = empty && self.zero_while_loading();
