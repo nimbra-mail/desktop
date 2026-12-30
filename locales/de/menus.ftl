@@ -141,7 +141,7 @@ across-moved = Nach { $folder } in { $account } verschoben. „Rückgängig“ h
 across-copied = Nach { $folder } in { $account } kopiert. Weil sich die Liste inzwischen geändert hat, wurde das Original nicht verschoben.
 across-failed = Nicht nach { $account } verschoben, das Original ist unverändert: { $why }
 across-not-connected = { $account } ist nicht verbunden.
-across-copy-row = In ein anderes Konto kopieren…
+across-copy-badge = Kopieren nach
 across-copy-placeholder =
     { $n ->
         [0] Ordner in einem anderen Konto für eine Kopie

@@ -214,3 +214,36 @@ fn an_account_that_is_not_connected_is_refused() {
     assert!(servers[0].asked().is_empty());
     assert_eq!(rows(&nimbra, cx), ["w1"]);
 }
+
+/// Copy to, clicked in the bar: only the other account's folders are listed, each for a
+/// copy; Move to brings the account's own places back.
+#[test]
+fn copy_to_lists_the_other_accounts_folders_for_a_copy() {
+    let servers = work_and_home();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = both_connected(&mut app, &servers);
+    let runs = |n: &Nimbra| -> Vec<palette::PaletteRun> {
+        n.palette_rows.iter().map(|row| row.run.clone()).collect()
+    };
+    nimbra.update(cx, |n, cx| {
+        n.open_palette(palette::PaletteMode::Move, cx);
+        n.set_palette_copy(true, cx);
+    });
+    let copying = nimbra.read_with(cx, |n, _| runs(n));
+    let copy = Across {
+        copy: true,
+        ..home_inbox(&ids)
+    };
+    assert_eq!(copying, [palette::PaletteRun::MoveAcross(copy)]);
+    nimbra.update(cx, |n, cx| n.set_palette_copy(false, cx));
+    let moving = nimbra.read_with(cx, |n, _| runs(n));
+    assert!(moving.len() > 1, "{moving:?}");
+    assert!(moving.contains(&palette::PaletteRun::MoveAcross(home_inbox(&ids))));
+    // Opened again, it is Move to.
+    nimbra.update(cx, |n, cx| {
+        n.set_palette_copy(true, cx);
+        n.close_palette(cx);
+        n.open_palette(palette::PaletteMode::Move, cx);
+    });
+    assert!(!nimbra.read_with(cx, |n, _| n.palette_copy));
+}

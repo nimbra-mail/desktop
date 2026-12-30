@@ -144,7 +144,7 @@ across-moved = Moved to { $folder } in { $account }. Undo brings the original ba
 across-copied = Copied to { $folder } in { $account }. The list changed meanwhile, so the original was not moved.
 across-failed = Not moved to { $account }, the original is unchanged: { $why }
 across-not-connected = { $account } is not connected.
-across-copy-row = Copy to another account…
+across-copy-badge = Copy to
 across-copy-placeholder =
     { $n ->
         [0] Folder in another account for a copy

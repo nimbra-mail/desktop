@@ -2448,6 +2448,9 @@ pub struct Nimbra {
     /// The account whose folders the bar lists alone (`PaletteMode::Into`): the one
     /// conversations of another account were dropped on.
     palette_into: Option<String>,
+    /// Copy to is lit in the bar instead of Move to: the folder picked gets a copy, and
+    /// only other accounts' folders are listed.
+    palette_copy: bool,
     palette_input: Entity<TextInput>,
     _palette_events: gpui::Subscription,
     /// What the bar lists for the words in it.
@@ -3378,6 +3381,7 @@ impl Nimbra {
             palette_sel: 0,
             palette_mode: palette::PaletteMode::Commands,
             palette_into: None,
+            palette_copy: false,
             palette_input,
             _palette_events: palette_events,
             palette_rows: Vec::new(),
