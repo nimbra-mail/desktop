@@ -137,9 +137,9 @@ palette-count-a11y =
        *[other] { $n } Treffer
     }
 across-moving = Wird nach { $folder } in { $account } verschoben…
-across-moved = Nach { $folder } in { $account } verschoben. Rückgängig holt es aus dem Papierkorb hierher zurück; die Kopie dort bleibt.
-across-copied = Nach { $folder } in { $account } kopiert, aber die Liste hat sich inzwischen geändert, darum ist es auch noch hier.
-across-failed = Nicht nach { $account } verschoben, alles ist noch hier: { $why }
+across-moved = Nach { $folder } in { $account } verschoben. „Rückgängig“ holt das Original aus dem Papierkorb zurück; im anderen Konto bleibt die Nachricht trotzdem erhalten.
+across-copied = Nach { $folder } in { $account } kopiert. Weil sich die Liste inzwischen geändert hat, wurde das Original nicht verschoben.
+across-failed = Nicht nach { $account } verschoben, das Original ist unverändert: { $why }
 across-not-connected = { $account } ist nicht verbunden.
 across-copy-row = In ein anderes Konto kopieren…
 across-copy-placeholder =
@@ -150,5 +150,5 @@ across-copy-placeholder =
     }
 across-enter-copy = Kopieren
 across-copying = Wird nach { $folder } in { $account } kopiert…
-across-copy-done = Nach { $folder } in { $account } kopiert. Es ist auch noch hier.
+across-copy-done = Nach { $folder } in { $account } kopiert. Das Original bleibt, wo es ist.
 across-copy-failed = Nicht nach { $account } kopiert: { $why }

@@ -140,9 +140,9 @@ palette-count-a11y =
        *[other] { $n } matches
     }
 across-moving = Moving to { $folder } in { $account }…
-across-moved = Moved to { $folder } in { $account }. Undo brings it back here from Trash; the copy there stays.
-across-copied = Copied to { $folder } in { $account }, but the list changed meanwhile, so it is still here too.
-across-failed = Not moved to { $account }, everything is still here: { $why }
+across-moved = Moved to { $folder } in { $account }. Undo brings the original back from Trash; the message stays in the other account as well.
+across-copied = Copied to { $folder } in { $account }. The list changed meanwhile, so the original was not moved.
+across-failed = Not moved to { $account }, the original is unchanged: { $why }
 across-not-connected = { $account } is not connected.
 across-copy-row = Copy to another account…
 across-copy-placeholder =
@@ -153,5 +153,5 @@ across-copy-placeholder =
     }
 across-enter-copy = Copy
 across-copying = Copying to { $folder } in { $account }…
-across-copy-done = Copied to { $folder } in { $account }. It is still here too.
+across-copy-done = Copied to { $folder } in { $account }. The original stays where it is.
 across-copy-failed = Not copied to { $account }: { $why }
