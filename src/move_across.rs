@@ -72,14 +72,7 @@ impl Nimbra {
         if self.is_demo() || self.targets().is_empty() {
             return Vec::new();
         }
-        let accounts: Vec<String> = self
-            .settings
-            .space_accounts()
-            .map(|account| account.id.clone())
-            .filter(|id| *id != own && self.over_imap(id))
-            .filter(|id| self.client_for(Some(id)).is_some())
-            .collect();
-        accounts
+        self.across_accounts(&own)
             .into_iter()
             .map(|id| {
                 let holders = crate::keyboard::Holders::of(self.labels_of(&id));
@@ -103,6 +96,20 @@ impl Nimbra {
                 let places = std::iter::once(inbox).chain(folders).collect();
                 (self.email_of(&id).unwrap_or(id), places)
             })
+            .collect()
+    }
+
+    /// The accounts that can take conversations of `own`: the others of the Space shown
+    /// that are connected and keep mail in folders. None in the sample.
+    pub(super) fn across_accounts(&self, own: &str) -> Vec<String> {
+        if self.is_demo() {
+            return Vec::new();
+        }
+        self.settings
+            .space_accounts()
+            .map(|account| account.id.clone())
+            .filter(|id| id != own && self.over_imap(id))
+            .filter(|id| self.client_for(Some(id)).is_some())
             .collect()
     }
 

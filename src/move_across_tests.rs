@@ -247,3 +247,26 @@ fn copy_to_lists_the_other_accounts_folders_for_a_copy() {
     });
     assert!(!nimbra.read_with(cx, |n, _| n.palette_copy));
 }
+
+/// The Move to menu ends with a row for the other account: picked, the bar lists that
+/// account's folders.
+#[test]
+fn the_move_to_menu_ends_with_the_other_account() {
+    let servers = work_and_home();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = both_connected(&mut app, &servers);
+    cx.update(|window, cx| nimbra.update(cx, |n, cx| n.toggle_menu(Menu::MoveTo, window, cx)));
+    cx.run_until_parked();
+    let (first, accounts) = nimbra.read_with(cx, |n, _| n.move_accounts.clone());
+    assert_eq!(accounts, [ids[1].clone()]);
+    assert!(first > 0, "after the account's own places");
+    nimbra.update(cx, |n, cx| n.menu_choice(Menu::MoveTo, first, cx));
+    cx.run_until_parked();
+    let (open, mode, into) = nimbra.read_with(cx, |n, _| {
+        (n.palette, n.palette_mode, n.palette_into.clone())
+    });
+    assert!(open);
+    assert_eq!(mode, palette::PaletteMode::Into);
+    assert_eq!(into, Some(ids[1].clone()));
+    assert!(servers[1].imported.lock().unwrap().is_empty());
+}

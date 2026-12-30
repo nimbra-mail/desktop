@@ -2089,6 +2089,9 @@ pub struct Nimbra {
     note_edits: Vec<note_card::NoteEdit>,
     /// What each item of the open Move to menu does.
     move_targets: Vec<MoveTarget>,
+    /// Move to's last rows, one for each other account that can take the conversations
+    /// (`move_across.rs`), and the index of the first.
+    move_accounts: (usize, Vec<String>),
     /// The quick actions their menu lists, by id (`Menu::Quick`).
     menu_quick: Vec<String>,
     /// A thread to open once it appears in the list (from a clicked notification or a
@@ -3088,6 +3091,7 @@ impl Nimbra {
             _new_label_subscription: None,
             note_edits: Vec::new(),
             move_targets: Vec::new(),
+            move_accounts: (0, Vec::new()),
             menu_quick: Vec::new(),
             editor: None,
             editor_failed: false,
