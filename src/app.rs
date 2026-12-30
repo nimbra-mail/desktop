@@ -2445,6 +2445,9 @@ pub struct Nimbra {
     palette: bool,
     palette_sel: usize,
     palette_mode: palette::PaletteMode,
+    /// The account whose folders the bar lists alone (`PaletteMode::Into`): the one
+    /// conversations of another account were dropped on.
+    palette_into: Option<String>,
     palette_input: Entity<TextInput>,
     _palette_events: gpui::Subscription,
     /// What the bar lists for the words in it.
@@ -3374,6 +3377,7 @@ impl Nimbra {
             palette: false,
             palette_sel: 0,
             palette_mode: palette::PaletteMode::Commands,
+            palette_into: None,
             palette_input,
             _palette_events: palette_events,
             palette_rows: Vec::new(),

@@ -1,5 +1,6 @@
 //! Conversations dragged from the list onto the sidebar: the inbox (one account's, every
-//! account's, or an account's row) brings them back, Done archives, Trash and Spam move them
+//! account's, or an account's row) brings them back (another account's row asks for one of
+//! its folders and moves them there, `move_across.rs`), Done archives, Trash and Spam move them
 //! there, Starred stars them, Snoozed opens the snooze picker, and a label moves them there
 //! (Move to). What they do is what the same keys and buttons do, with the same Undo.
 
@@ -341,14 +342,18 @@ impl Nimbra {
             self.list_changed(cx);
             return;
         }
-        // An account's row takes only its own conversations.
+        // An account's row takes its own conversations back into its inbox. Those of one
+        // other account it takes into a folder picked next (`move_across.rs`), where it can.
         if let Some(account) = account
             && rows
                 .iter()
                 .any(|&i| self.account_of(&self.mails[i]) != account)
         {
-            self.notice = Some(t!("list-drag-other-account"));
-            cx.notify();
+            self.act_on(&rows, cx);
+            if !self.open_palette_into(account, cx) {
+                self.notice = Some(t!("list-drag-other-account"));
+                cx.notify();
+            }
             return;
         }
         self.act_on(&rows, cx);

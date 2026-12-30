@@ -152,3 +152,4 @@ across-enter-copy = Kopieren
 across-copying = Wird nach { $folder } in { $account } kopiert…
 across-copy-done = Nach { $folder } in { $account } kopiert. Das Original bleibt, wo es ist.
 across-copy-failed = Nicht nach { $account } kopiert: { $why }
+across-into-placeholder = Ordner in { $account }

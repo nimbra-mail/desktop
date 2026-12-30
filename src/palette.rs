@@ -15,6 +15,9 @@ pub(super) enum PaletteMode {
     Move,
     /// The folders of the other accounts a copy of them can be put in (`move_across.rs`).
     Copy,
+    /// The folders of one other account (`palette_into`), to move them to: after a drop
+    /// on that account's row in the sidebar.
+    Into,
 }
 
 /// What a row does when it is picked.
@@ -301,6 +304,11 @@ impl Nimbra {
             (PaletteMode::Commands, _) => t!("palette-placeholder"),
             (PaletteMode::Move, n) => t!("palette-move-placeholder", n = n),
             (PaletteMode::Copy, n) => t!("across-copy-placeholder", n = n),
+            (PaletteMode::Into, _) => {
+                let into = self.palette_into.as_deref().unwrap_or_default();
+                let account = self.email_of(into).unwrap_or_default();
+                t!("across-into-placeholder", account = account.as_str())
+            }
         }
     }
 
@@ -322,6 +330,9 @@ impl Nimbra {
 
     /// Lists another kind of row, from an empty field.
     fn set_palette_mode(&mut self, mode: PaletteMode, cx: &mut Context<Self>) {
+        if mode != PaletteMode::Into {
+            self.palette_into = None;
+        }
         self.palette_mode = mode;
         let placeholder = self.palette_placeholder();
         self.palette_input.update(cx, |input, cx| {
@@ -348,7 +359,11 @@ impl Nimbra {
         self.palette_rows = match self.palette_mode {
             PaletteMode::Commands => self.command_rows(&query),
             PaletteMode::Move => self.move_rows(&query),
-            PaletteMode::Copy => self.across_rows(query.trim(), true),
+            PaletteMode::Copy => self.across_rows(query.trim(), true, None),
+            PaletteMode::Into => {
+                let into = self.palette_into.clone();
+                self.across_rows(query.trim(), false, into.as_deref())
+            }
         };
         self.palette_sel = 0;
         super::finder::reveal_row(&self.palette_scroll, 0, PALETTE_PAD);
@@ -360,7 +375,7 @@ impl Nimbra {
     pub(super) fn palette_back(&mut self, cx: &mut Context<Self>) {
         match self.palette_mode {
             PaletteMode::Move => self.set_palette_mode(PaletteMode::Commands, cx),
-            PaletteMode::Copy => self.set_palette_mode(PaletteMode::Move, cx),
+            PaletteMode::Copy | PaletteMode::Into => self.set_palette_mode(PaletteMode::Move, cx),
             PaletteMode::Commands => {}
         }
     }
@@ -788,7 +803,7 @@ impl Nimbra {
         }
         // Then the other accounts' folders, each account's under its address, and a way
         // to put a copy there instead.
-        let across = self.across_rows(words, false);
+        let across = self.across_rows(words, false, None);
         if !across.is_empty() {
             rows.extend(across);
             rows.push(PaletteRow {
@@ -824,10 +839,14 @@ impl Nimbra {
 
     /// The other accounts' folders the open or picked conversations can go to
     /// (`across_places`), each account's under its address, those `words` find; `copy` for
-    /// rows that put a copy there and leave the conversation where it is.
-    fn across_rows(&self, words: &str, copy: bool) -> Vec<PaletteRow> {
+    /// rows that put a copy there and leave the conversation where it is; with `only`,
+    /// that account's alone.
+    fn across_rows(&self, words: &str, copy: bool, only: Option<&str>) -> Vec<PaletteRow> {
         let mut rows = Vec::new();
         for (address, places) in self.across_places() {
+            if only.is_some_and(|only| places.iter().any(|place| place.account != only)) {
+                continue;
+            }
             let across: Vec<PaletteRow> = places
                 .into_iter()
                 .map(|place| PaletteRow {
@@ -853,6 +872,24 @@ impl Nimbra {
             rows.extend(across);
         }
         rows
+    }
+
+    /// The bar with the folders of `account` alone, to move the open or picked
+    /// conversations of another account there. Whether that account can take them.
+    pub(super) fn open_palette_into(&mut self, account: &str, cx: &mut Context<Self>) -> bool {
+        let takes = self
+            .across_places()
+            .iter()
+            .any(|(_, places)| places.iter().any(|place| place.account == account));
+        if !takes {
+            return false;
+        }
+        self.open_palette(PaletteMode::Move, cx);
+        if self.palette {
+            self.palette_into = Some(account.to_string());
+            self.set_palette_mode(PaletteMode::Into, cx);
+        }
+        self.palette
     }
 
     /// An account's address, as the sidebar shows it.

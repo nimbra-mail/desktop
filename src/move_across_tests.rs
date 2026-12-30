@@ -98,3 +98,60 @@ fn a_copy_leaves_the_conversation_where_it_is() {
     assert!(servers[0].asked().is_empty(), "nothing is trashed");
     assert_eq!(rows(&nimbra, cx), ["w1"]);
 }
+
+/// Dropped on the other account's row in the sidebar: the bar lists that account's folders
+/// alone, and the one picked takes the conversation.
+#[test]
+fn a_drop_on_the_other_accounts_row_asks_for_one_of_its_folders() {
+    let servers = work_and_home();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = both_connected(&mut app, &servers);
+    let home = ids[1].clone();
+    cx.update(|window, cx| {
+        nimbra.update(cx, |n, cx| {
+            let dragged = n.dragged_threads(0, false).expect("its card");
+            n.drop_threads(&dragged, View::Inbox, Some(&home), window, cx)
+        })
+    });
+    cx.run_until_parked();
+    let (open, mode, first) = nimbra.read_with(cx, |n, _| {
+        let first = n.palette_rows.first().map(|row| row.run.clone());
+        (n.palette, n.palette_mode, first)
+    });
+    assert!(open);
+    assert_eq!(mode, palette::PaletteMode::Into);
+    assert_eq!(
+        first,
+        Some(palette::PaletteRun::MoveAcross(home_inbox(&ids)))
+    );
+    assert!(
+        servers[0].asked().is_empty(),
+        "nothing moves before a folder is picked"
+    );
+    nimbra.update(cx, |n, cx| n.run_palette(cx));
+    cx.run_until_parked();
+    assert_eq!(servers[1].imported.lock().unwrap().len(), 1);
+    assert_eq!(
+        servers[0].asked(),
+        [("w1".to_string(), "Trash".to_string())]
+    );
+    assert!(rows(&nimbra, cx).is_empty());
+}
+
+/// Dropped on its own account's row, a conversation still only goes back to its inbox.
+#[test]
+fn a_drop_on_its_own_accounts_row_opens_no_picker() {
+    let servers = work_and_home();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = both_connected(&mut app, &servers);
+    let work = ids[0].clone();
+    cx.update(|window, cx| {
+        nimbra.update(cx, |n, cx| {
+            let dragged = n.dragged_threads(0, false).expect("its card");
+            n.drop_threads(&dragged, View::Inbox, Some(&work), window, cx)
+        })
+    });
+    cx.run_until_parked();
+    assert!(!nimbra.read_with(cx, |n, _| n.palette));
+    assert!(servers[1].imported.lock().unwrap().is_empty());
+}
