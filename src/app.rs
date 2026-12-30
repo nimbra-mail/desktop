@@ -297,6 +297,9 @@ mod local_drafts_tests;
 #[path = "mail_safety_tests.rs"]
 mod mail_safety_tests;
 #[cfg(test)]
+#[path = "move_across_tests.rs"]
+mod move_across_tests;
+#[cfg(test)]
 #[path = "no_network_tests.rs"]
 mod no_network_tests;
 #[cfg(test)]
@@ -386,6 +389,8 @@ mod palette;
 #[path = "panes.rs"]
 mod panes;
 
+#[path = "move_across.rs"]
+mod move_across;
 #[path = "pictures.rs"]
 mod pictures;
 #[path = "quick_run.rs"]
@@ -1986,6 +1991,9 @@ pub struct Nimbra {
     quick_going: Vec<quick_run::UndoQuick>,
     /// Conversations a quick action is saving the attachments of (`quick_save`).
     quick_saving: HashSet<ThreadKey>,
+    /// The conversations being moved into another account (`move_across.rs`): asked again
+    /// meanwhile, they are left to the run before.
+    moving_across: HashSet<ThreadKey>,
     /// Conversations a quick action could not put in their folder, and why: they do not
     /// leave the inbox (`start_steps`).
     unfiled: HashMap<ThreadKey, anyhow::Error>,
@@ -3031,6 +3039,7 @@ impl Nimbra {
             quick_behind: Vec::new(),
             quick_going: Vec::new(),
             quick_saving: HashSet::new(),
+            moving_across: HashSet::new(),
             unfiled: HashMap::new(),
             undo_message: None,
             undo_discard: None,

@@ -1,0 +1,80 @@
+//! Moving a conversation into a folder of another account (`move_across.rs`): every message
+//! is put there first, and only then is the conversation trashed where it was (in GPUI's
+//! test app, with two servers in memory, as `bulk_tests`).
+
+use super::app_tests::{rows, server_with};
+use super::bulk_tests::both_connected;
+use super::move_across::Across;
+use super::*;
+use nimbra_core::testing::Fake;
+use std::sync::atomic::Ordering;
+
+const RAW: &[u8] = b"Message-ID: <w1@work.example>\r\nSubject: Offers\r\n\r\nText\r\n";
+
+/// `w1` at work, shown, with its message as the server has it, and `h1` at home.
+fn work_and_home() -> [Arc<Fake>; 2] {
+    let servers = [
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    ];
+    let mut originals = servers[0].originals.lock().unwrap();
+    originals.insert("w1-1".into(), RAW.to_vec());
+    drop(originals);
+    servers
+}
+
+fn home_inbox(ids: &[String]) -> Across {
+    Across {
+        account: ids[1].clone(),
+        label: "INBOX".into(),
+        name: "Inbox".into(),
+    }
+}
+
+#[test]
+fn a_conversation_is_put_in_the_other_account_then_trashed_in_its_own() {
+    let servers = work_and_home();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = both_connected(&mut app, &servers);
+    assert_eq!(rows(&nimbra, cx), ["w1"]);
+    nimbra.update(cx, |n, cx| n.move_across(home_inbox(&ids), cx));
+    cx.run_until_parked();
+    let [work, home] = &servers;
+    let imported = home.imported.lock().unwrap().clone();
+    assert_eq!(imported.len(), 1);
+    assert_eq!(imported[0].label, "INBOX");
+    assert_eq!(imported[0].raw, RAW);
+    assert_eq!(work.asked(), [("w1".to_string(), "Trash".to_string())]);
+    assert!(home.asked().is_empty());
+    assert!(rows(&nimbra, cx).is_empty());
+}
+
+/// What the other account does not take stays where it is, untouched.
+#[test]
+fn a_conversation_the_other_account_refuses_stays() {
+    let servers = work_and_home();
+    servers[1].refuses_import.store(true, Ordering::SeqCst);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = both_connected(&mut app, &servers);
+    nimbra.update(cx, |n, cx| n.move_across(home_inbox(&ids), cx));
+    cx.run_until_parked();
+    assert!(servers[1].imported.lock().unwrap().is_empty());
+    assert!(servers[0].asked().is_empty());
+    assert_eq!(rows(&nimbra, cx), ["w1"]);
+    let said = nimbra
+        .read_with(cx, |n, _| n.notice.clone())
+        .expect("a notice");
+    assert!(said.contains("me@home.example"), "{said}");
+}
+
+/// Move to offers the other account's folders, its inbox first, never the own account's.
+#[test]
+fn the_other_accounts_folders_are_offered() {
+    let servers = work_and_home();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = both_connected(&mut app, &servers);
+    let places = nimbra.read_with(cx, |n, _| n.across_places());
+    assert_eq!(places.len(), 1, "{places:?}");
+    assert_eq!(places[0].0, "me@home.example");
+    assert_eq!(places[0].1[0], home_inbox(&ids));
+}

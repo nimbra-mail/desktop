@@ -139,3 +139,8 @@ palette-count-a11y =
         [one] { $n } match
        *[other] { $n } matches
     }
+across-moving = Moving to { $folder } in { $account }…
+across-moved = Moved to { $folder } in { $account }. Undo brings it back here from Trash; the copy there stays.
+across-copied = Copied to { $folder } in { $account }, but the list changed meanwhile, so it is still here too.
+across-failed = Not moved to { $account }, everything is still here: { $why }
+across-not-connected = { $account } is not connected.

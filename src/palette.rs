@@ -41,6 +41,8 @@ pub(super) enum PaletteRun {
     /// The sample's next new mail, now (`sample_spaces.rs`): only in the sample with Spaces.
     DeliverSample,
     Move(MoveTarget),
+    /// Move into a folder of another account (`move_across.rs`).
+    MoveAcross(super::move_across::Across),
     /// Move into a label made for it (the New label sheet).
     NewLabel,
     /// Edit or delete the open label, as its menu in the sidebar does.
@@ -775,6 +777,36 @@ impl Nimbra {
             let all: Vec<PaletteRow> = everywhere.iter().cloned().filter_map(place).collect();
             rows.extend(headed(ranked(all, words), t!("palette-head-move-to")));
         }
+        // Then the other accounts' folders, each account's under its address.
+        for (address, places) in self.across_places() {
+            let across: Vec<PaletteRow> = places
+                .into_iter()
+                .map(|place| PaletteRow {
+                    head: None,
+                    icon: if place.label == "INBOX" {
+                        "inbox"
+                    } else {
+                        "folder"
+                    },
+                    path: place.name.rfind('/').map_or(0, |at| at + 1),
+                    label: place.name.clone(),
+                    lit: Vec::new(),
+                    hint: String::new(),
+                    key: SharedString::default(),
+                    run: PaletteRun::MoveAcross(place),
+                })
+                .collect();
+            let across = match words.is_empty() {
+                true => across,
+                false => ranked(across, words),
+            };
+            let mut across = headed(across, address.clone().into());
+            // Said with the row too: a screen reader does not read the heading.
+            if let Some(first) = across.first_mut() {
+                first.hint = address;
+            }
+            rows.extend(across);
+        }
         if let Some(account) = account.filter(|_| !self.is_demo() && new_label) {
             let folders = self.has_folders(&account);
             rows.push(PaletteRow {
@@ -817,7 +849,11 @@ impl Nimbra {
         let meant = self.palette_for.take();
         let for_threads = matches!(
             row.run,
-            PaletteRun::Move(_) | PaletteRun::NewLabel | PaletteRun::Labels | PaletteRun::Quick(_)
+            PaletteRun::Move(_)
+                | PaletteRun::MoveAcross(_)
+                | PaletteRun::NewLabel
+                | PaletteRun::Labels
+                | PaletteRun::Quick(_)
         );
         if for_threads && meant.is_some() && !self.still_meant(&meant, cx) {
             return;
@@ -857,6 +893,7 @@ impl Nimbra {
                 }
                 self.move_selected(target, cx)
             }
+            PaletteRun::MoveAcross(to) => self.move_across(to, cx),
             PaletteRun::NewLabel => self.open_new_label(true, name_typed(&row.label, &typed), cx),
             PaletteRun::Search(words) => {
                 self.focus_search(cx);
@@ -997,7 +1034,7 @@ impl Nimbra {
         let panel_w = self.panel_width();
         let moving = self.palette_mode == PaletteMode::Move;
         let enter = match self.palette_rows.get(self.palette_sel).map(|r| &r.run) {
-            Some(PaletteRun::Move(_)) => t!("palette-enter-move"),
+            Some(PaletteRun::Move(_) | PaletteRun::MoveAcross(_)) => t!("palette-enter-move"),
             Some(PaletteRun::Go(_) | PaletteRun::GoSpace(_)) => t!("palette-enter-open"),
             Some(PaletteRun::Search(_)) => t!("palette-enter-search"),
             _ => t!("palette-enter-run"),

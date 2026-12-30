@@ -136,3 +136,8 @@ palette-count-a11y =
         [one] { $n } Treffer
        *[other] { $n } Treffer
     }
+across-moving = Wird nach { $folder } in { $account } verschoben…
+across-moved = Nach { $folder } in { $account } verschoben. Rückgängig holt es aus dem Papierkorb hierher zurück; die Kopie dort bleibt.
+across-copied = Nach { $folder } in { $account } kopiert, aber die Liste hat sich inzwischen geändert, darum ist es auch noch hier.
+across-failed = Nicht nach { $account } verschoben, alles ist noch hier: { $why }
+across-not-connected = { $account } ist nicht verbunden.
