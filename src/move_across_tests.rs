@@ -155,3 +155,62 @@ fn a_drop_on_its_own_accounts_row_opens_no_picker() {
     assert!(!nimbra.read_with(cx, |n, _| n.palette));
     assert!(servers[1].imported.lock().unwrap().is_empty());
 }
+
+/// Several picked at once: each is put in the other account, and all are trashed together.
+#[test]
+fn several_conversations_go_at_once() {
+    let servers = work_and_home();
+    servers[0].add(Fake::thread("w2", &["INBOX"], 2_000));
+    let second = b"Message-ID: <w2@work.example>\r\nSubject: More\r\n\r\nText\r\n";
+    let mut originals = servers[0].originals.lock().unwrap();
+    originals.insert("w2-1".into(), second.to_vec());
+    drop(originals);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = both_connected(&mut app, &servers);
+    assert_eq!(rows(&nimbra, cx).len(), 2);
+    nimbra.update(cx, |n, cx| {
+        n.targets_for = Some(vec![0, 1]);
+        n.move_across(home_inbox(&ids), cx);
+        n.targets_for = None;
+    });
+    cx.run_until_parked();
+    let mut raws: Vec<Vec<u8>> = servers[1]
+        .imported
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|one| one.raw.clone())
+        .collect();
+    raws.sort();
+    assert_eq!(raws, [RAW.to_vec(), second.to_vec()]);
+    let mut trashed = servers[0].asked();
+    trashed.sort();
+    assert_eq!(
+        trashed,
+        [
+            ("w1".to_string(), "Trash".to_string()),
+            ("w2".to_string(), "Trash".to_string())
+        ]
+    );
+    assert!(rows(&nimbra, cx).is_empty());
+}
+
+/// An account that is not connected takes nothing: a notice says so, and all stays.
+#[test]
+fn an_account_that_is_not_connected_is_refused() {
+    let servers = work_and_home();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx) = both_connected(&mut app, &servers);
+    let gone = Across {
+        account: "no-such-account".into(),
+        label: "INBOX".into(),
+        name: "Inbox".into(),
+        copy: false,
+    };
+    nimbra.update(cx, |n, cx| n.move_across(gone, cx));
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |n, _| n.notice.is_some()));
+    assert!(servers[1].imported.lock().unwrap().is_empty());
+    assert!(servers[0].asked().is_empty());
+    assert_eq!(rows(&nimbra, cx), ["w1"]);
+}
