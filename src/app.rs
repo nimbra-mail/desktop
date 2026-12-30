@@ -3518,7 +3518,9 @@ impl Nimbra {
         }
         // NIMBRA_SCREEN=reply-fix: a reply with mistakes in it, being proofread.
         // reply-ask: the same reply, its formatting being improved.
-        if screen == "reply-fix" || screen == "reply-ask" {
+        // reply-words: the same reply, with the field that asks what to change.
+        if ["reply-fix", "reply-ask", "reply-words"].contains(&screen.as_str()) {
+            let words = screen == "reply-words";
             let action = if screen == "reply-fix" {
                 crate::ai::actions::Action::FixGrammar
             } else {
@@ -3546,7 +3548,11 @@ impl Nimbra {
                 // Once the editor shows it.
                 wait(1500).await;
                 this.update(cx, |this, cx| {
-                    this.start_review(action, cx);
+                    if words {
+                        this.ask_in_message(ai_compose::AskFor::Ask, cx);
+                    } else {
+                        this.start_review(action, cx);
+                    }
                 })
                 .ok();
             })

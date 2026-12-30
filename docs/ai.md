@@ -82,7 +82,7 @@ account: first those to the same person, then those closest to what you asked fo
 so far, in the language of the message you're answering. It also counts a few habits in them
 (how long they are, how they start and end, capitals), which small models follow better than
 examples; Improve and Expand keep your text's own length. With fewer than three emails to
-show, it writes as it does with this off. For Write and Reply, the card says how many it used
+show, it writes as it does with this off. For Reply, the card says how many it used
 ("like 7 of your emails"). Haiku follows your habits most of the time; a larger model such as
 Sonnet does it better.
 
@@ -98,7 +98,12 @@ all back, as Undo does. You can keep writing or send meanwhile: what you see is 
 grammar never changes line breaks. A picture or a whole table goes only when you ask for it with
 Change ("remove the logo"); a table's rows and columns never change.
 
-For Write and Reply, the answer appears above what you're writing as it's written. **Replace**
+For Write and Change, a field opens in a bar at the bottom of the message, ready to type in.
+`↵` sends it: your words stay in the bar while the model works, then the same bar lets you accept
+or reject. **Stop** brings your words back, to say it another way. What Write wrote goes straight
+into the message.
+
+For Reply, the answer appears above what you're writing as it's written. **Replace**
 (or **Insert**) puts it in, as one step that Undo takes back; **Try again** asks once more;
 **Discard** throws it away. In the plain editor, used where there is no web view, the others
 work this way too.

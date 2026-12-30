@@ -267,6 +267,8 @@ pub(super) struct ComposeAi {
     pub(super) card: Option<ReviewCard>,
     /// The proofread on its way (`proofread.rs`), stopped when dropped.
     pub(super) proofread: Option<super::proofread::Proofread>,
+    /// What the words typed in the message's bar are for (`Nimbra::ask_in_message`).
+    pub(super) asking: Option<AskFor>,
 }
 
 pub(super) enum ReviewState {
@@ -388,7 +390,11 @@ impl Nimbra {
         match choice {
             AiChoice::Page(page) => self.open_ai_page(page, cx),
             AiChoice::Run(action) => self.start_review(action, cx),
-            AiChoice::Ask(what) => self.show_review_card(None, ReviewState::Words(what), cx),
+            AiChoice::Ask(what) => {
+                if !self.ask_in_message(what, cx) {
+                    self.show_review_card(None, ReviewState::Words(what), cx);
+                }
+            }
             AiChoice::TranslateMessage(language) => self.ai_translate_message_to(language, cx),
             AiChoice::Typed(of) => {
                 let Some(language) = typed_language(&std::mem::take(&mut self.ai_typed)) else {
@@ -464,7 +470,8 @@ impl Nimbra {
             return;
         };
         // Not a card over the message and its own bar under it at once.
-        let anew = action.as_ref().is_none_or(|a| a.needs() != Needs::Text);
+        let anew = action.as_ref().is_none_or(|a| a.needs() != Needs::Text)
+            || matches!(state, ReviewState::Notice | ReviewState::Empty);
         if anew && let Some(editor) = self.editor.as_ref().filter(|_| composer.rich) {
             editor.proofread_keep();
         }
@@ -600,7 +607,7 @@ impl Nimbra {
 
     /// The thread a reply answers, as the model reads it: the conversation when it's loaded
     /// here, or else the quoted message alone.
-    fn reply_thread(&self) -> Option<Thread> {
+    pub(super) fn reply_thread(&self) -> Option<Thread> {
         let composer = self.compose.as_ref()?;
         let key = composer.dock_on.as_ref()?;
         if let Some(mail) = self
@@ -704,7 +711,9 @@ impl Nimbra {
             ai_settings::change(|s| s.last_language = language);
         }
         // In the message itself, where it can be: the card is for what writes anew.
-        if action.needs() == Needs::Text && self.proofread(&action, cx) {
+        if (action.needs() == Needs::Text || matches!(action, Action::Write { .. }))
+            && self.proofread(&action, cx)
+        {
             return;
         }
         let Some(card) = self.compose.as_mut().and_then(|c| c.ai.card.as_mut()) else {

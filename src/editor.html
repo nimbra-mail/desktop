@@ -178,6 +178,14 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
 #fixsay { display: flex; align-items: center; gap: 8px; padding: 0 8px 0 6px; font-weight: 700; }
 #fixsay.long { font-weight: 400; }
 #fixsay svg { flex: none; width: 16px; height: 16px; color: var(--mint, var(--accent)); }
+/* The words asked for: typed in the bar, then lit there while they are worked on. */
+#fixbar input { box-sizing: border-box; width: 330px; min-width: 0; flex: 0 1 auto; height: 32px; margin-left: -4px; padding: 0 8px 0 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; }
+#fixbar input::placeholder { color: var(--dim); opacity: 1; }
+#fixbar.ask { flex-wrap: nowrap; }
+#fixbar.ask #fixsay { padding-right: 0; }
+#fixsay .asked { width: min(330px, 50vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; -webkit-text-fill-color: transparent; background: linear-gradient(100deg, var(--text) 0 38%, #5e81ac 45%, #b06a9b 50%, #d08770 55%, var(--text) 62%) 100% 0 / 280% 100%; -webkit-background-clip: text; background-clip: text; animation: light 1.9s linear infinite; }
+#fixbar .gone { position: absolute; left: 36px; pointer-events: none; font-weight: 400; white-space: nowrap; }
+#fixbar button:disabled { opacity: .4; cursor: default; }
 #fixbar .sep { width: 1px; height: 20px; margin: 0 4px; background: var(--line); }
 @media (max-width: 500px) { #fixbar .sep { display: none; } }
 #fixbar button, #fixpop button { box-sizing: border-box; min-height: 32px; padding: 5px 13px; border: 1px solid transparent; border-radius: 9px; background: none; color: inherit; font: inherit; font-weight: 700; white-space: nowrap; cursor: pointer; }
@@ -190,7 +198,8 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
 #fixbar button.main:hover { filter: brightness(.92); }
 #fixpop button, #fixbar button.second { border-color: var(--line); background: color-mix(in srgb, var(--text) 5%, transparent); }
 @media (prefers-reduced-motion: reduce) {
-  #marks i, #marks.leave, #editor.lit.dim { animation: none !important; transition: none; }
+  #marks i, #marks.leave, #editor.lit.dim, #fixsay .asked { animation: none !important; transition: none; }
+  #fixsay .asked { -webkit-text-fill-color: currentcolor; background: none; }
   #editor.lit { animation: none; background: none; -webkit-text-fill-color: currentColor; opacity: .55; }
 }
 #url, #alt { width: 280px; border: 0; outline: none; background: transparent; color: var(--text); font: 13px Geist, -apple-system, sans-serif; padding: 4px 6px; }
@@ -1941,7 +1950,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   const fixpop = document.getElementById('fixpop');
   const fixwas = document.getElementById('fixwas');
   const fixswap = document.getElementById('fixswap');
-  // `at`: 'wait', 'review', 'original', 'accepted', 'refused' or 'say' (nothing found, or
+  // `at`: 'ask' (for the user's words, in the bar itself), 'wait', 'review', 'original', 'accepted', 'refused' or 'say' (nothing found, or
   // what went wrong).
   let fix = null;
   let fixTimer = null;
@@ -2078,6 +2087,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     change();
     endStep();
     if (fix.lines) readable(editor);
+    blank();
     keepStage();
     changed();
     state();
@@ -2087,9 +2097,10 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     clearTimeout(fixTimer);
     const inBar = fixbar.contains(document.activeElement) || fixpop.contains(document.activeElement);
     fix = null;
+    fixbar.querySelector('.gone')?.remove();
     editor.classList.remove('lit', 'dim');
     document.body.classList.remove('fixing');
-    fixbar.classList.remove('open');
+    fixbar.classList.remove('open', 'ask');
     fixpop.classList.remove('open');
     marks.className = '';
     marks.replaceChildren();
@@ -2118,25 +2129,59 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     fix.since = performance.now();
     const inBar = fixbar.contains(document.activeElement);
     const width = same ? 0 : fixbar.offsetWidth;
+    const words = fixsay.lastChild.classList.contains('asked') ? fixsay.lastChild.textContent : '';
     drawFix();
+    const moves = innerWidth > 500 && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const ease = 'cubic-bezier(.2,.8,.2,1)';
+    if (moves && at === 'ask' && !width) fixbar.animate([{ opacity: 0, transform: 'translate(-50%, 16px) scale(.95)' }, { opacity: 1, transform: 'translate(-50%, 0)' }], { duration: 300, easing: ease });
     // The bar grows to its new words rather than jump there.
-    if (width && at !== 'say' && innerWidth > 500 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (width && at !== 'say' && moves) {
       const line = { flexWrap: 'nowrap', whiteSpace: 'nowrap', overflow: 'hidden' };
-      fixbar.animate([{ width: width + 'px', ...line }, { width: fixbar.offsetWidth + 'px', ...line }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' });
-      // Once there is room for them.
-      for (const el of [fixsay, ...fixdo.children]) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, delay: 110, fill: 'backwards' });
+      fixbar.animate([{ width: width + 'px', ...line }, { width: fixbar.offsetWidth + 'px', ...line }], { duration: fix.asks ? 380 : 240, easing: ease });
+      // Once there is room for them. What was typed stays where it is while it is worked on,
+      // then goes up as what came of it takes its place.
+      const typed = at === 'wait' && fix.words;
+      if (words && !typed && at !== 'ask') {
+        const gone = document.createElement('span');
+        gone.className = 'gone';
+        gone.setAttribute('aria-hidden', 'true');
+        gone.textContent = words;
+        fixbar.append(gone);
+        gone.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateY(-14px)' }], { duration: 190, easing: ease, fill: 'both' });
+        setTimeout(() => gone.remove(), 190);
+        fixsay.lastChild.animate([{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: 90, easing: ease, fill: 'backwards' });
+      } else if (!typed) fixsay.lastChild.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, delay: 110, fill: 'backwards' });
+      Array.from(fixdo.children).forEach((el, i) => el.nodeName !== 'INPUT' && el.animate([{ opacity: 0, transform: fix.asks ? 'translateX(-10px)' : 'none' }, { opacity: 1, transform: 'none' }], { duration: fix.asks ? 280 : 180, delay: 110 + (fix.asks ? i * 25 : 0), easing: ease, fill: 'backwards' }));
     }
-    if (focus || inBar) (fixdo.querySelector('.main') || fixdo.querySelector('button')).focus({ preventScroll: true });
+    if (focus || inBar) fixMain().focus({ preventScroll: true });
     if (at === 'accepted' || at === 'refused') fixTimer = setTimeout(() => closeFix(), 6000);
   }
-  const ICONS = { previous: 'm15 18-6-6 6-6', next: 'm9 18 6-6-6-6' };
+  // Where the keyboard goes in the bar.
+  const fixMain = () => fixdo.querySelector('input') || fixdo.querySelector('.main') || fixdo.querySelector('button');
+  const ICONS = { close: 'M18 6 6 18M6 6l12 12', previous: 'm15 18-6-6 6-6', next: 'm9 18 6-6-6-6' };
   // The bar's own words: Fix grammar's, or those of any other change.
   const said = (name, from = fixbar) => (fix.lines && from.dataset['edit' + name[0].toUpperCase() + name.slice(1)]) || from.dataset[name];
+  function askFor(asks, words, part) {
+    fix = { at: 'ask', asks, words, part, lines: [], marks: null, stages: [], current: -1, boxes: [], counts: [], buttons: [] };
+    fixTo('ask', true);
+  }
+  // The field in the bar, with what was typed when it comes back to it (Stop).
+  function askField() {
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.value = fix.words;
+    input.placeholder = fix.asks.hint;
+    input.setAttribute('aria-label', fix.asks.hint);
+    input.addEventListener('input', () => { fixdo.querySelector('.main').disabled = !input.value.trim(); });
+    // The app gives the page the keyboard, as for the message.
+    input.addEventListener('focus', () => post({ t: 'focus', s: session }));
+    return input;
+  }
   const fixButton = (act, look = '', label = said(act)) => {
     const button = document.createElement('button');
     button.dataset.act = act;
     button.className = look;
-    if (ICONS[act]) {
+    if (ICONS[act] && look === 'icon') {
       button.title = label;
       button.setAttribute('aria-label', label);
       button.innerHTML = `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${ICONS[act]}"/></svg>`;
@@ -2147,16 +2192,21 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     const at = fix.at;
     const reviewing = at === 'review' || at === 'original';
     const words = {
-      wait: said('working'), accepted: said('accepted'), refused: said('refused'), say: fix.say,
-    }[at] ?? fix.counts[fix.marks.filter((mark) => (at === 'original' ? mark.kept : mark.on)).length];
+      ask: '', wait: fix.words || said('working'), accepted: said('accepted'), refused: said('refused'), say: fix.say,
+    }[at] ?? (fix.anew ? fixbar.dataset.editName : null) ?? fix.counts[fix.marks.filter((mark) => (at === 'original' ? mark.kept : mark.on)).length];
     // Said again only when it changes, so a screen reader doesn't repeat it.
     if (fixsay.lastChild.textContent !== words) fixsay.lastChild.textContent = words;
+    fixsay.lastChild.classList.toggle('asked', at === 'wait' && !!fix.words);
+    fixbar.classList.toggle('ask', at === 'ask');
     fixbar.setAttribute('aria-label', said('name'));
     fixpop.setAttribute('aria-label', said('word'));
     fixsay.classList.toggle('long', at === 'say' && !!fix.buttons.length);
-    const buttons = at === 'wait' ? [fixButton('stop')]
+    const buttons = at === 'ask' ? [askField(), fixButton('close', 'icon'), Object.assign(fixButton('go', 'main', fix.asks.go), { disabled: !fix.words })]
+      : at === 'wait' ? [fixButton('stop')]
       : at === 'accepted' || at === 'refused' ? [fixButton('undo')]
         : at === 'say' ? [...fix.buttons.map(([act, label]) => fixButton(act, 'second', label)), fixButton('close')]
+          // Written anew, there is nothing to go through nor to compare it with.
+          : fix.anew ? [fixButton('refuse'), fixButton('accept', 'main')]
           : [fixButton('previous', 'icon'), fixButton('next', 'icon'), Object.assign(document.createElement('span'), { className: 'sep' }), fixButton('original'), fixButton('refuse'), fixButton('accept', 'main')];
     const toggle = buttons.find((b) => b.dataset.act === 'original');
     if (toggle) toggle.setAttribute('aria-pressed', String(at === 'original'));
@@ -2209,8 +2259,8 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
         boxes.push(el);
       }
     };
-    if (fix.at === 'wait' && fix.part) box(fix.part, '', 0);
-    if (fix.at === 'review' || fix.at === 'accepted') {
+    if ((fix.at === 'wait' || fix.at === 'ask') && fix.part) box(fix.part, '', 0);
+    if (!fix.anew && (fix.at === 'review' || fix.at === 'accepted')) {
       fix.marks.forEach((mark, i) => {
         for (const range of mark.slots ? rangesOf(mark) : [mark.range]) if (mark.on || fix.at === 'review') box(range, `${mark.on ? '' : 'off'} ${i === fix.current ? 'cur' : ''}`, i);
       });
@@ -2252,14 +2302,32 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   function fixAct(act) {
     if (!fix) return;
     const { marks: all, current } = fix;
-    if (act === 'stop') { settleFix(); editor.focus(); }
+    if (act === 'go') {
+      const words = fixdo.querySelector('input').value.trim();
+      if (!words || fix.sent) return;
+      fix.sent = true;
+      fix.words = words;
+      post({ t: 'fix', s: session, k: 'words', text: words });
+    } else if (act === 'stop') {
+      // Back to what was typed, to say it another way.
+      if (fix.asks) {
+        post({ t: 'fix', s: session, k: 'stop' });
+        askFor(fix.asks, fix.words, fix.part);
+      } else {
+        settleFix();
+        editor.focus();
+      }
+    }
     else if (act === 'close') { closeFix(); editor.focus(); }
     else if (act === 'original') showOriginal(fix.at === 'review');
     else if (act === 'accept') {
       if (fix.at === 'original') showOriginal(false);
       fix.current = -1;
-      fixTo('accepted');
+      const { anew } = fix;
+      if (anew) closeFix(); else fixTo('accepted');
       editor.focus();
+      // To go on writing after it.
+      if (anew) { getSelection().selectAllChildren(editor); getSelection().collapseToEnd(); }
     } else if (act === 'refuse') {
       if (fix.at === 'original') showOriginal(false);
       all.forEach((mark) => { mark.kept = mark.on; });
@@ -2288,18 +2356,24 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     } else post({ t: 'fix', s: session, k: act });
   }
   for (const bar of [fixbar, fixpop]) {
-    bar.addEventListener('mousedown', (event) => event.preventDefault());
+    bar.addEventListener('mousedown', (event) => { if (event.target.nodeName !== 'INPUT') event.preventDefault(); });
     bar.addEventListener('click', (event) => {
       const button = event.target.closest('button');
       if (button) fixAct(button === fixswap ? 'swap' : button.dataset.act);
     });
     bar.addEventListener('keydown', (event) => {
+      // A language's own keyboard composes with these keys.
+      if (event.isComposing || event.keyCode === 229) return;
       if (event.key === 'Escape') { event.preventDefault(); fixEscape(); return; }
       if (event.key === 'Tab') {
         event.preventDefault();
-        const stops = [...(fixpop.classList.contains('open') ? [fixswap] : []), ...fixdo.querySelectorAll('button')];
+        const stops = [...(fixpop.classList.contains('open') ? [fixswap] : []), ...fixdo.querySelectorAll('input, button:not(:disabled)')];
         const to = stops.indexOf(document.activeElement) + (event.shiftKey ? -1 : 1);
         if (stops[to]) stops[to].focus(); else { restore(); }
+        return;
+      }
+      if (event.target.nodeName === 'INPUT') {
+        if (event.key === 'Enter') { event.preventDefault(); fixAct('go'); }
         return;
       }
       if (event.key === 'Enter' || event.key === ' ' || ['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) return;
@@ -2335,7 +2409,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     const stop = () => { event.preventDefault(); event.stopImmediatePropagation(); };
     if (event.key === 'Escape') { stop(); fixEscape(); }
     // Writing help's key goes to the bar while it asks something.
-    else if (is(event, 'ai') && fixdo.querySelector('button')) { stop(); (fixdo.querySelector('.main') || fixdo.querySelector('button')).focus(); }
+    else if (is(event, 'ai') && fixdo.querySelector('button')) { stop(); fixMain().focus(); }
     // The page's own edits (a tab, a list, Undo) don't ask `beforeinput`.
     else if (fix.at === 'wait' && !['send', 'later', 'save', 'discard', 'full'].some((key) => is(event, key))
       && (event.key === 'Tab' || event.key === 'Enter' || event.key === 'Backspace' || event.metaKey || event.ctrlKey)) stop();
@@ -2814,17 +2888,27 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     // Starts a proofread of what was selected when writing help's menu opened, or of the
     // whole message, and gives the app its text. `again`: of the same as last time.
     // `rewrite`: any other change, for which the app gets the lines and their formatting.
-    proofread(again, rewrite) {
+    // `words`: what the user asked for, shown in the bar meanwhile. `anew`: the message is
+    // written rather than changed, and there is nothing to read.
+    proofread(again, rewrite, words = '', anew = false) {
       const part = again && fix ? fix.part
         : aiPinned && editor.contains(aiPinned.commonAncestorContainer) && aiPinned.toString().trim() ? aiPinned.cloneRange() : null;
-      closeFix();
+      const asks = words && fix?.asks || null;
+      // The bar that asked goes on; the keyboard waits in the message.
+      if (fix?.at === 'ask') restore(); else closeFix();
       closeMenus();
       pick(null);
+      if (anew) {
+        fix = { at: 'wait', anew, asks, words, part: null, lines: [], marks: null, stages: [], current: -1, boxes: [], counts: [], buttons: [] };
+        fixTo('wait');
+        post({ t: 'fix', s: session, k: 'new' });
+        return;
+      }
       const whole = document.createRange();
       whole.selectNodeContents(editor);
       if (rewrite) {
         const lines = readLines(part);
-        fix = { at: 'wait', part, lines, pictures: [], marks: null, stages: [], current: -1, boxes: [], counts: [], buttons: [] };
+        fix = { at: 'wait', asks, words, part, lines, pictures: [], marks: null, stages: [], current: -1, boxes: [], counts: [], buttons: [] };
         fixTo('wait');
         post({ t: 'fix', s: session, k: 'lines', lines: lines.map(asGiven) });
         return;
@@ -2834,6 +2918,26 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
       fix = { at: 'wait', part, parts, text, marks: null, stages: [], current: -1, boxes: [], counts: [], buttons: [] };
       fixTo('wait');
       post({ t: 'fix', s: session, k: 'text', text });
+    },
+    // The bar with a field for the user's words, and the keyboard in it.
+    askWords(hint, go) {
+      settleFix();
+      closeFix();
+      closeMenus();
+      pick(null);
+      const part = aiPinned && editor.contains(aiPinned.commonAncestorContainer) && aiPinned.toString().trim() ? aiPinned.cloneRange() : null;
+      askFor({ hint, go }, '', part);
+    },
+    // A message written anew (`html`, of plain text): in place of the empty one, or over
+    // the pictures there are.
+    written(html) {
+      if (fix?.at !== 'wait' || !fix.anew) return;
+      const news = Array.from(clean(String(html), true).childNodes);
+      const empty = !editor.textContent.trim() && !editor.querySelector('img');
+      if (!empty) news.push(blankLine());
+      const slot = slotAt((anchor) => editor.prepend(anchor), empty ? Array.from(editor.childNodes) : [], news, []);
+      fix.marks = [{ on: false, slots: [slot], touched: new Set(), text: textOf(slot.olds) }];
+      fixLand();
     },
     // What to change (`ai::changes::Change`), and the bar's words for each number of
     // corrections, from none.
@@ -3171,6 +3275,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     },
     focus() {
       if (source.style.display === 'block') source.focus();
+      else if (fix?.at === 'ask') fixMain().focus({ preventScroll: true });
       else restore();
     },
   };

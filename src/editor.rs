@@ -124,6 +124,10 @@ pub enum ProofreadAsks {
     Read(String),
     /// The same as lines with their formatting, for what changes more than letters.
     Lines(Vec<crate::ai::rewrite::Line>),
+    /// Nothing to read: the message is written anew.
+    New,
+    /// What the user typed in the bar's field (`ask_words`).
+    Words(String),
     Stop,
     Again,
     /// Settings › AI.
@@ -302,6 +306,8 @@ fn parse(body: &str) -> Option<EditorEvent> {
             asks: match k.as_str() {
                 "text" => ProofreadAsks::Read(text),
                 "lines" => ProofreadAsks::Lines(lines),
+                "words" => ProofreadAsks::Words(text),
+                "new" => ProofreadAsks::New,
                 "stop" => ProofreadAsks::Stop,
                 "again" => ProofreadAsks::Again,
                 "settings" => ProofreadAsks::Settings,
@@ -723,8 +729,24 @@ mod platform {
         /// (`ProofreadAsks::Read`) and waits for one of the next two. `again`: of the same
         /// text as the last one. `rewrite`: any other change, so with the text's formatting
         /// (`ProofreadAsks::Lines`), and `rewrite_done` in place of `proofread_done`.
-        pub fn proofread(&self, again: bool, rewrite: bool) {
-            self.call("proofread", &[again.into(), rewrite.into()]);
+        /// `words`: what the user asked for, which the bar shows. `anew`: nothing to read
+        /// (`ProofreadAsks::New`), and `written` in place of `proofread_done`.
+        pub fn proofread(&self, again: bool, rewrite: bool, words: &str, anew: bool) {
+            self.call(
+                "proofread",
+                &[again.into(), rewrite.into(), words.into(), anew.into()],
+            );
+        }
+
+        /// The same bar, first, with a field for the user's words and the keyboard in it
+        /// (`ProofreadAsks::Words`). `hint` is the field's, `go` the button's.
+        pub fn ask_words(&self, hint: &str, go: &str) {
+            self.call("askWords", &[hint.into(), go.into()]);
+        }
+
+        /// Puts a message written anew in (`html`, made from plain text), to keep or not.
+        pub fn written(&self, html: &str) {
+            self.call("written", &[html.into()]);
         }
 
         /// Makes `edits` in the message, as `proofread_done` does.
@@ -942,7 +964,9 @@ mod platform {
         pub fn pin_selection(&self) {}
         pub fn replace_selection(&self, _: &str) {}
         pub fn replace_body(&self, _: &str) {}
-        pub fn proofread(&self, _: bool, _: bool) {}
+        pub fn proofread(&self, _: bool, _: bool, _: &str, _: bool) {}
+        pub fn ask_words(&self, _: &str, _: &str) {}
+        pub fn written(&self, _: &str) {}
         pub fn rewrite_done(&self, _: &[crate::ai::rewrite::Edit], _: Vec<String>) {}
         pub fn proofread_done(&self, _: &[crate::ai::changes::Change], _: Vec<String>) {}
         pub fn proofread_says(&self, _: &str, _: Vec<(&str, String)>) {}
@@ -1090,8 +1114,24 @@ mod drawn {
         /// (`ProofreadAsks::Read`) and waits for one of the next two. `again`: of the same
         /// text as the last one. `rewrite`: any other change, so with the text's formatting
         /// (`ProofreadAsks::Lines`), and `rewrite_done` in place of `proofread_done`.
-        pub fn proofread(&self, again: bool, rewrite: bool) {
-            self.call("proofread", &[again.into(), rewrite.into()]);
+        /// `words`: what the user asked for, which the bar shows. `anew`: nothing to read
+        /// (`ProofreadAsks::New`), and `written` in place of `proofread_done`.
+        pub fn proofread(&self, again: bool, rewrite: bool, words: &str, anew: bool) {
+            self.call(
+                "proofread",
+                &[again.into(), rewrite.into(), words.into(), anew.into()],
+            );
+        }
+
+        /// The same bar, first, with a field for the user's words and the keyboard in it
+        /// (`ProofreadAsks::Words`). `hint` is the field's, `go` the button's.
+        pub fn ask_words(&self, hint: &str, go: &str) {
+            self.call("askWords", &[hint.into(), go.into()]);
+        }
+
+        /// Puts a message written anew in (`html`, made from plain text), to keep or not.
+        pub fn written(&self, html: &str) {
+            self.call("written", &[html.into()]);
         }
 
         /// Makes `edits` in the message, as `proofread_done` does.

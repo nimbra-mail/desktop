@@ -4,9 +4,11 @@
 //! answer never takes the message's place.
 //!
 //! Fix grammar sends the words alone and corrects letters (`ai::changes`). The others send the
-//! formatting with them, and can change it (`ai::rewrite`). Without the web editor they are on
+//! formatting with them, and can change it (`ai::rewrite`). Write puts a new message in the
+//! same way, and what the user asks for is typed in the same bar. Without the web editor they are on
 //! the card (`ai_compose.rs`).
 
+use super::ai_compose::{AskFor, asked};
 use super::*;
 use crate::ai::{
     self, StopOnDrop, Update,
@@ -33,6 +35,8 @@ pub(super) struct Proofread {
 enum Given {
     Text(String),
     Lines(Vec<rewrite::Line>),
+    /// Nothing: the message is written anew.
+    New,
 }
 
 /// How a proofread ended.
@@ -40,9 +44,20 @@ enum Given {
 enum Ended {
     Changes(Vec<Change>),
     Edits(Vec<Edit>),
+    Written(String),
     /// Stopped at the limit (Settings › AI): the rest of the message would read as removed.
     Cut,
     Failed(AiError),
+}
+
+/// Asks the page for what `action` needs, its bar saying what was asked for.
+fn start(editor: &crate::editor::EditorView, again: bool, action: &Action) {
+    let words = match action {
+        Action::Ask { instruction } | Action::Write { instruction } => instruction,
+        _ => "",
+    };
+    let anew = matches!(action, Action::Write { .. });
+    editor.proofread(again, *action != Action::FixGrammar, words, anew);
 }
 
 /// What the model's whole `answer` changes in what it was given for `action`.
@@ -53,6 +68,7 @@ fn outcome(action: &Action, given: &Given, answer: &str) -> Ended {
     }
     let text = match given {
         Given::Text(text) => text,
+        Given::New => return Ended::Written(answer),
         Given::Lines(lines) => {
             let asked = match action {
                 Action::Ask { instruction } => instruction,
@@ -86,7 +102,7 @@ impl Nimbra {
             action: action.clone(),
             on_its_way: None,
         });
-        editor.proofread(false, *action != Action::FixGrammar);
+        start(editor, false, action);
         // Return accepts, there.
         self.back_to_message(cx);
         cx.notify();
@@ -98,6 +114,8 @@ impl Nimbra {
         match asks {
             ProofreadAsks::Read(text) => self.proofread_given(Given::Text(text), cx),
             ProofreadAsks::Lines(lines) => self.proofread_given(Given::Lines(lines), cx),
+            ProofreadAsks::New => self.proofread_given(Given::New, cx),
+            ProofreadAsks::Words(words) => self.proofread_words(&words, cx),
             ProofreadAsks::Stop => {
                 if let Some(composer) = self.compose.as_mut() {
                     composer.ai.proofread = None;
@@ -111,10 +129,51 @@ impl Nimbra {
                 if ai_settings::load().needs_notice_for(&action) {
                     self.start_review(action, cx);
                 } else if let Some(editor) = &self.editor {
-                    editor.proofread(true, action != Action::FixGrammar);
+                    start(editor, true, &action);
                 }
             }
             ProofreadAsks::Settings => self.open_ai_settings_from_composer(cx),
+        }
+    }
+
+    /// Asks for the user's words in the bar, in place of the card. False where there is no
+    /// web editor.
+    pub(super) fn ask_in_message(&mut self, what: AskFor, cx: &mut Context<Self>) -> bool {
+        let Some(composer) = self.compose.as_mut().filter(|c| c.rich) else {
+            return false;
+        };
+        let Some(editor) = &self.editor else {
+            return false;
+        };
+        composer.ai.card = None;
+        composer.ai.proofread = None;
+        composer.ai.asking = Some(what);
+        let (hint, go) = match what {
+            AskFor::Write => (t!("ai-ask-write"), t!("ai-action-write")),
+            AskFor::Ask => (t!("ai-ask-ask"), t!("ai-action-ask")),
+        };
+        editor.ask_words(&hint, &go);
+        // The page has it in the field.
+        self.back_to_message(cx);
+        cx.notify();
+        true
+    }
+
+    /// The words typed in the bar: what they ask for starts, there.
+    fn proofread_words(&mut self, words: &str, cx: &mut Context<Self>) {
+        let asking = self.compose.as_ref().and_then(|c| c.ai.asking);
+        let Some(action) = asking.and_then(|what| asked(what, words)) else {
+            return;
+        };
+        let settings = ai_settings::load();
+        // The provider's notice first, on the card; or turned off since.
+        if !settings.ready() || settings.needs_notice_for(&action) {
+            if let Some(editor) = &self.editor {
+                editor.proofread_keep();
+            }
+            self.start_review(action, cx);
+        } else {
+            self.proofread(&action, cx);
         }
     }
 
@@ -138,6 +197,17 @@ impl Nimbra {
         let job = match &given {
             Given::Text(text) => Job {
                 text: text.clone(),
+                budget: settings.budget(),
+                ..Default::default()
+            },
+            Given::New => Job {
+                thread: self.reply_thread(),
+                subject: self
+                    .compose
+                    .as_ref()
+                    .map(|c| c.subject.read(cx).text())
+                    .unwrap_or_default(),
+                me: self.writer(),
                 budget: settings.budget(),
                 ..Default::default()
             },
@@ -216,6 +286,7 @@ impl Nimbra {
                     .collect();
                 editor.rewrite_done(&edits, counts);
             }
+            Ended::Written(text) => editor.written(&crate::editor::text_to_html(&text)),
             Ended::Changes(changes) => {
                 let counts = (0..=changes.len())
                     .map(|count| t!("ai-fix-count", count = count).to_string())
@@ -254,6 +325,17 @@ mod tests {
         };
         assert_eq!(changes.len(), 1);
         assert_eq!(fix("un chien", "un chien"), Ended::Changes(Vec::new()));
+        let write = Action::Write {
+            instruction: "say hi".into(),
+        };
+        assert_eq!(
+            outcome(&write, &Given::New, "\nHi Mira,\n"),
+            Ended::Written("Hi Mira,".into())
+        );
+        assert_eq!(
+            outcome(&write, &Given::New, " "),
+            Ended::Failed(AiError::BadAnswer)
+        );
         // Nothing back never empties the message.
         assert_eq!(fix("un chien", " \n"), Ended::Failed(AiError::BadAnswer));
     }
