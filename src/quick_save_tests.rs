@@ -265,3 +265,56 @@ fn with_another_mailbox_open_meanwhile_the_other_steps_are_left() {
     let said = notice(&nimbra, cx);
     assert!(said.contains(t!("quick-saved-only").as_ref()), "{said}");
 }
+
+/// One the first look left alone (its account was not connected, say) is not put away once
+/// the others' files are saved, though it could be by then: its own are not.
+#[test]
+fn a_mail_left_alone_before_the_save_is_not_put_away_after_it() {
+    let folder = Folder::new("quick-save-barred");
+    let (fake, with) = server(&["One.pdf"], &["Two.pdf"]);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in_to(&mut app, "me@example.com", with);
+    nimbra.update(cx, |n, cx| {
+        let kept = n.undo_key(0).expect("a conversation");
+        let place = folder.0.to_string_lossy().to_string();
+        let left = vec![(crate::quick_actions::Left::NotConnected, kept.1.clone())];
+        let saved = quick_save::Saved::to(place, left, [kept].into_iter().collect());
+        n.save_then_run(&folder.action(), saved, &[1], &[0, 1], &[], cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(folder.files(), ["Two.pdf"]);
+    assert!(asked_of(&fake, "t1").is_empty());
+    assert_eq!(asked_of(&fake, "t2"), ["Archive"]);
+    assert_eq!(rows(&nimbra, cx), ["t1"]);
+}
+
+/// A message that comes while the files are saved may have files too: its mail stays.
+#[test]
+fn a_mail_with_a_new_message_meanwhile_stays() {
+    let folder = Folder::new("quick-save-newer");
+    let (fake, with) = server(&["One.pdf"], &["Two.pdf"]);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in_to(&mut app, "me@example.com", with);
+    start(&nimbra, &[0, 1], &folder.action(), cx);
+    nimbra.update(cx, |n, _| n.mails[0].timestamp_ms += 1_000);
+    cx.run_until_parked();
+    assert!(asked_of(&fake, "t1").is_empty());
+    assert_eq!(asked_of(&fake, "t2"), ["Archive"]);
+    let said = notice(&nimbra, cx);
+    assert!(said.contains(t!("quick-saved-only").as_ref()), "{said}");
+}
+
+/// The list left meanwhile, a file that was not saved is still named.
+#[test]
+fn a_file_not_saved_is_named_with_another_mailbox_open() {
+    let folder = Folder::new("quick-save-away-broken");
+    let (_, with) = server(&["broken"], &["Two.pdf"]);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in_to(&mut app, "me@example.com", with);
+    start(&nimbra, &[0, 1], &folder.action(), cx);
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Starred, cx));
+    cx.run_until_parked();
+    let said = notice(&nimbra, cx);
+    assert!(said.contains("broken"), "{said}");
+    assert!(said.contains(t!("quick-saved-only").as_ref()), "{said}");
+}

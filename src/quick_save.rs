@@ -18,16 +18,39 @@ pub(super) struct Saved {
     before: usize,
     /// The conversations left alone, and why, with their accounts.
     pub(super) left: Vec<(Left, String)>,
+    /// All that are to stay as they are, whatever may be possible by now (an account that
+    /// connects meanwhile, say): what they have attached is not saved.
+    pub(super) barred: HashSet<ThreadKey>,
+    /// Some whose files are saved are no longer listed as they were, and are left too.
+    changed: bool,
 }
 
 impl Saved {
-    /// What the notice says of it; none when no conversation got as far.
+    /// Nothing saved yet, to `folder`: `left` and `barred` could not be done anyway.
+    pub(super) fn to(
+        folder: String,
+        left: Vec<(Left, String)>,
+        barred: HashSet<ThreadKey>,
+    ) -> Self {
+        Self {
+            folder,
+            left,
+            barred,
+            ..Default::default()
+        }
+    }
+
+    /// What the notice says of it.
     pub(super) fn said(&self) -> SharedString {
         let folder = crate::saving::folder_name(Path::new(&self.folder));
-        match (self.files, self.before) {
+        let said = match (self.files, self.before) {
             (0, 0) => t!("quick-no-files"),
             (0, _) => t!("quick-saved-before", folder = folder),
             (n, _) => t!("quick-saved", folder = folder, n = n),
+        };
+        match self.changed {
+            true => format!("{said} {}", t!("quick-saved-only")).into(),
+            false => said,
         }
     }
 }
@@ -37,6 +60,9 @@ struct Wanted {
     key: ThreadKey,
     client: Arc<mail::Client>,
     jmap: bool,
+    /// Its newest message's time as listed when it started: a newer one by the end has not
+    /// been looked at for files.
+    newest_ms: i64,
 }
 
 /// Saves the files of one conversation to `dir`: how many are new there, and how many were
@@ -82,45 +108,52 @@ async fn save_files(
     Ok((files, before))
 }
 
+/// Whether files can be saved to `dir` now. Never on the main thread: a network share that is
+/// gone takes its time.
+async fn is_there(executor: &gpui::BackgroundExecutor, dir: &Path) -> bool {
+    let dir = dir.to_path_buf();
+    let there = within(executor, move || Ok(dir.is_absolute() && dir.is_dir()));
+    there.await.unwrap_or(false)
+}
+
 impl Nimbra {
-    /// Saves the attachments of the conversations in `saves` to `folder`, then runs `action`
-    /// on `rows` but those whose files could not be saved.
+    /// Saves the attachments of the conversations in `saves` to `saved`'s folder, then runs
+    /// `action` on `rows`, but only on those whose files are saved now.
     pub(super) fn save_then_run(
         &mut self,
         action: &QuickAction,
-        folder: String,
+        mut saved: Saved,
         saves: &[usize],
         rows: &[usize],
         only_remind: &[usize],
         cx: &mut Context<Self>,
     ) {
-        let mut saved = Saved {
-            folder,
-            ..Default::default()
-        };
-        // Those left as they are: never put away with a file not saved.
-        let mut failed: Vec<ThreadKey> = Vec::new();
         let mut wanted: Vec<Wanted> = Vec::new();
         for &row in saves {
             let Some(key) = self.undo_key(row) else {
                 continue;
             };
+            // Its key pressed again meanwhile: the run before goes on with it.
+            if self.quick_saving.contains(&key) {
+                saved.barred.insert(key);
+                continue;
+            }
             match self.client_at(row) {
                 Some(client) => wanted.push(Wanted {
                     client,
                     jmap: self.kind_of(&key.1) == Some(AccountKind::Jmap),
+                    newest_ms: self.mails[row].timestamp_ms,
                     key,
                 }),
                 None => {
                     saved.left.push((Left::NotConnected, key.1.clone()));
-                    failed.push(key);
+                    saved.barred.insert(key);
                 }
             }
         }
         self.notice = Some(t!("quick-saving", name = action.name.as_str()));
         cx.notify();
-        // Its key pressed again meanwhile.
-        if wanted.iter().any(|w| self.quick_saving.contains(&w.key)) {
+        if wanted.is_empty() && saved.left.is_empty() {
             return;
         }
         let keys = |rows: &[usize]| -> Vec<ThreadKey> {
@@ -133,12 +166,9 @@ impl Nimbra {
         cx.spawn(async move |this, cx| {
             let executor = cx.background_executor().clone();
             let dir = PathBuf::from(&saved.folder);
-            let looked = dir.clone();
-            // Never on the main thread: a network share that is gone takes its time.
-            let there = within(&executor, move || {
-                Ok(looked.is_absolute() && looked.is_dir())
-            });
-            let there = there.await.unwrap_or(false);
+            let mut there = is_there(&executor, &dir).await;
+            // Those with every file saved: no other is put away.
+            let mut safe: Vec<&Wanted> = Vec::new();
             for one in &wanted {
                 let done = match there {
                     true => save_files(&executor, one, &dir).await,
@@ -148,9 +178,14 @@ impl Nimbra {
                     Ok((files, before)) => {
                         saved.files += files;
                         saved.before += before;
+                        safe.push(one);
                     }
                     Err(why) => {
-                        failed.push(one.key.clone());
+                        // A share that went off meanwhile is not waited for with each.
+                        if matches!(why, Left::NotSaved(..)) {
+                            there = is_there(&executor, &dir).await;
+                        }
+                        saved.barred.insert(one.key.clone());
                         saved.left.push((why, one.key.1.clone()));
                     }
                 }
@@ -160,26 +195,38 @@ impl Nimbra {
                     this.quick_saving.remove(&one.key);
                 }
                 let here = from == (this.mailbox, this.account_id.clone());
+                let listed = |this: &Self, (id, account): &ThreadKey| {
+                    (this.row_of(id, account)).filter(|row| here && !this.done[*row])
+                };
+                // Gone from the list, or with a message that came meanwhile.
+                for one in &safe {
+                    let same = |row: usize| this.mails[row].timestamp_ms <= one.newest_ms;
+                    if !listed(this, &one.key).is_some_and(same) {
+                        saved.changed = true;
+                        saved.barred.insert(one.key.clone());
+                    }
+                }
                 let rows_of = |keys: &[ThreadKey]| -> Vec<usize> {
                     (keys.iter())
-                        .filter(|key| here && !failed.contains(key))
-                        .filter_map(|(id, account)| this.row_of(id, account))
-                        .filter(|row| !this.done[*row])
+                        .filter(|key| !saved.barred.contains(key))
+                        .filter(|key| only.contains(key) || safe.iter().any(|w| w.key == **key))
+                        .filter_map(|key| listed(this, key))
                         .collect()
                 };
                 let (rows, only) = (rows_of(&all), rows_of(&only));
-                if rows.is_empty() && failed.len() < all.len() {
-                    // Another mailbox is open, or they left this one.
-                    let changed = t!("quick-saved-only");
-                    this.notice = Some(format!("{} {changed}", saved.said()).into());
-                    // That mailbox's list may still be on its way.
-                    this.must_show = this.notice.clone();
+                let must_show = saved.changed || !saved.left.is_empty();
+                let goes = |one: &&Wanted| !saved.barred.contains(&one.key);
+                if safe.iter().any(goes) {
+                    this.run_quick_saved(&action, rows, &only, Some(saved), cx);
+                } else {
+                    let said = (!safe.is_empty()).then(|| saved.said());
+                    let said = said.into_iter().chain(this.quick_left(&saved.left));
+                    let said: Vec<SharedString> = said.collect();
+                    this.notice = Some(said.join(" ").into());
                     cx.notify();
-                    return;
                 }
-                let failed = !saved.left.is_empty();
-                this.run_quick_saved(&action, rows, &only, Some(saved), cx);
-                if failed {
+                // Another mailbox's list may still be on its way.
+                if must_show {
                     this.must_show = this.notice.clone();
                 }
             })

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### New
+
+- **Save attachments with a quick action.** **Save attachments to**, a new step in Settings › Shortcuts › Quick actions, saves a conversation's files to a folder on your computer or network before the action archives or moves it. If a file can't be saved, that conversation stays where it is and Nimbra names the file. Files already in the folder are never overwritten. Thanks, [kurrat](https://github.com/kurrat).
+
 ### Changed
 
 - **Unread stays open when nothing is unread.** Clearing your last unread email no longer jumps back to All, where the next key could act on an email you had already read. The list says nothing is unread, with nothing selected, and new mail shows there as it comes. You can pick Unread at any time. Thanks, [kzssc](https://github.com/kzssc) and [tomav](https://github.com/tomav), for the idea.

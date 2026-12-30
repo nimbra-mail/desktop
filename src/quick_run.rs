@@ -323,12 +323,19 @@ impl Nimbra {
             Some(_) => self.with_their_conversations(rows),
             None => rows,
         };
+        // Those the save left alone stay so, though one may be in a conversation that goes.
+        let barred = |row: &usize| {
+            let key = self.undo_key(*row);
+            (saved.as_ref().zip(key)).is_some_and(|(saved, key)| saved.barred.contains(&key))
+        };
+        let rows: Vec<usize> = rows.into_iter().filter(|row| !barred(row)).collect();
         let only_reminded = QuickAction {
             remind: action.remind,
             ..Default::default()
         };
         let mut plans: Vec<(usize, Plan)> = Vec::new();
         let mut left = saved.as_ref().map_or(Vec::new(), |s| s.left.clone());
+        let mut left_keys: HashSet<ThreadKey> = HashSet::new();
         for row in rows {
             let Some(mail) = self.mails.get(row) else {
                 continue;
@@ -377,7 +384,10 @@ impl Nimbra {
             };
             match planned {
                 Ok(plan) => plans.push((row, plan)),
-                Err(why) => left.push((why, account)),
+                Err(why) => {
+                    left.push((why, account));
+                    left_keys.extend(self.undo_key(row));
+                }
             }
         }
         let why = self.quick_left(&left);
@@ -392,7 +402,8 @@ impl Nimbra {
             let saves: Vec<usize> = (plans.iter().map(|(row, _)| *row))
                 .filter(|row| picked.contains(row))
                 .collect();
-            return self.save_then_run(action, folder.clone(), &saves, &given, only_remind, cx);
+            let saved = super::quick_save::Saved::to(folder.clone(), left, left_keys);
+            return self.save_then_run(action, saved, &saves, &given, only_remind, cx);
         }
         // What was saved, before what was left.
         let why = match (&saved, why) {
@@ -456,7 +467,7 @@ impl Nimbra {
     }
 
     /// "2 left as they were: gmx.ch has no folder GitHub.", a sentence for each reason.
-    fn quick_left(&self, left: &[(Left, String)]) -> Option<SharedString> {
+    pub(super) fn quick_left(&self, left: &[(Left, String)]) -> Option<SharedString> {
         let mut reasons: Vec<(&Left, usize, Vec<String>)> = Vec::new();
         for (why, account) in left {
             let name = self

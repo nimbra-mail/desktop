@@ -64,16 +64,51 @@ pub(crate) fn save_new(
     anyhow::bail!("too many files with that name in {}", dir.display())
 }
 
-/// "Plan.pdf", then "Plan 2.pdf" and on.
+/// "Plan.pdf", then "Plan 2.pdf" and on, as names a disk takes (`storable`).
 fn numbered(name: &str) -> impl Iterator<Item = String> {
-    let (stem, ext) = match name.rsplit_once('.') {
-        Some((stem, ext)) if !stem.is_empty() => (stem.to_string(), format!(".{ext}")),
-        _ => (name.to_string(), String::new()),
-    };
+    let (stem, ext) = storable(name, cfg!(target_os = "windows"));
     (1..1000).map(move |n| match n {
         1 => format!("{stem}{ext}"),
         n => format!("{stem} {n}{ext}"),
     })
+}
+
+/// The name and the extension (with its dot) of a file called `name`, as a disk takes them:
+/// 255 bytes at most, room left for a number, which 120 Chinese characters are over. On
+/// Windows without what it refuses, nor as one of its devices (what is written to `NUL` is
+/// gone).
+fn storable(name: &str, windows: bool) -> (String, String) {
+    let mut name = name.to_string();
+    if windows {
+        name = name.replace(['<', '>', '"', '|', '?', '*'], "_");
+        name.truncate(name.trim_end_matches(['.', ' ']).len());
+        let first = name.split('.').next().unwrap_or_default().trim_end();
+        let upper = first.to_uppercase();
+        let numbered = |device: &str| {
+            let n = upper.strip_prefix(device).unwrap_or_default();
+            n.chars().count() == 1 && n.contains(|c| "123456789¹²³".contains(c))
+        };
+        if ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"].contains(&upper.as_str())
+            || numbered("COM")
+            || numbered("LPT")
+            || name.is_empty()
+        {
+            name.insert(0, '_');
+        }
+    }
+    let cut = |text: &str, most: usize| -> String {
+        let fits = |(at, c): &(usize, char)| at + c.len_utf8() <= most;
+        text.char_indices()
+            .take_while(fits)
+            .map(|(_, c)| c)
+            .collect()
+    };
+    match name.rsplit_once('.') {
+        Some((stem, ext)) if !stem.is_empty() && ext.len() <= 40 => {
+            (cut(stem, 200), format!(".{ext}"))
+        }
+        _ => (cut(&name, 240), String::new()),
+    }
 }
 
 /// `save_new`, unless the same file is in `dir` already, under the name or a numbered one:
@@ -97,10 +132,23 @@ pub(super) fn save_unless_there(
         }
     }
     let path = save_new(dir, name, bytes)?;
-    std::fs::OpenOptions::new()
-        .write(true)
-        .open(path)?
-        .sync_all()?;
+    let kept = || -> anyhow::Result<()> {
+        use std::io::ErrorKind::{InvalidInput, Unsupported};
+        let file = std::fs::OpenOptions::new().write(true).open(&path)?;
+        match file.sync_all() {
+            // Some network folders have no such thing.
+            Err(error) if !matches!(error.kind(), InvalidInput | Unsupported) => Err(error)?,
+            _ => {}
+        }
+        // Said as not saved by now (`checking::within`): then it isn't, or it would be there
+        // twice the next time.
+        nimbra_core::quota::go_on()?;
+        Ok(())
+    };
+    if let Err(error) = kept() {
+        std::fs::remove_file(&path).ok();
+        return Err(error);
+    }
     Ok(true)
 }
 
@@ -9130,6 +9178,27 @@ mod a11y_tests;
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_files_name_is_one_the_disk_takes() {
+        use super::storable;
+        let whole = |name: &str, windows| {
+            let (stem, ext) = storable(name, windows);
+            stem + &ext
+        };
+        assert_eq!(whole("Plan.v2.pdf", true), "Plan.v2.pdf");
+        assert_eq!(whole("Offer?.pdf", false), "Offer?.pdf");
+        assert_eq!(whole("Offer? <2>.pdf. ", true), "Offer_ _2_.pdf");
+        for device in ["NUL", "nul.pdf", "Com1.txt", "LPT³", "con .txt"] {
+            assert!(whole(device, true).starts_with('_'), "{device}");
+            assert_eq!(whole(device, false), device);
+        }
+        assert_eq!(whole("COM10.txt", true), "COM10.txt");
+        assert_eq!(whole("Console.txt", true), "Console.txt");
+        let long = whole(&("計".repeat(116) + ".pdf"), false);
+        assert!(long.len() <= 250 && long.ends_with("計.pdf"), "{long}");
+        assert!(whole(&"計".repeat(120), false).len() <= 250);
+    }
+
     use super::*;
 
     #[test]
