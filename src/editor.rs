@@ -1279,6 +1279,18 @@ mod tests {
         assert!(!report.contains("aiRange.toString()"));
     }
 
+    /// Reads the page's source only, as above: a quote made again took the list in it along.
+    #[test]
+    fn a_changed_line_takes_nothing_else_with_it() {
+        let page = page("abc123");
+        let (_, slots) = page
+            .split_once("function lineSlots(")
+            .expect("the page makes lines");
+        let (slots, _) = slots.split_once("const lineFrom").expect("from pieces");
+        assert!(slots.contains("if (gone.some((node) => others(node, olds))) return [];"));
+        assert!(slots.contains("!others(box, olds)"));
+    }
+
     #[test]
     fn page_colour_is_read() {
         assert_eq!(rgba("rgba(22,21,28,1.000)"), Some((22, 21, 28, 255)));

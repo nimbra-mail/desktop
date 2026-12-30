@@ -2468,6 +2468,8 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
         || each.nodes.some((node) => owners.get(node) > 1);
       each.i = i;
     });
+    // What an edit must leave alone is told from all of them (`others`).
+    real.forEach((each) => { each.all = real; });
     if (!part) return real;
     for (const each of real) {
       const at = each.leaves.filter(({ node }) => part.intersectsNode(node));
@@ -2641,6 +2643,8 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     while (node.parentNode !== editor && alone(node.parentNode)) node = node.parentNode;
     return node;
   }
+  // Whether something else than `lines` is in `node`: a list in a quote, a table in a list.
+  const others = (node, lines) => lines[0].all.some((line) => !lines.includes(line) && line.leaves.some((leaf) => node.contains(leaf.node)));
   function lineSlots({ from, to, place, news }) {
     const { lines } = fix;
     const olds = lines.slice(from, to);
@@ -2652,7 +2656,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     const touched = [];
     if (place) {
       const at = lines[place.line];
-      const nodes = place.outside && at.box ? [at.box] : nodesOf(at);
+      const nodes = place.outside && at.box && !others(at.box, lines.filter((line) => line.box === at.box)) ? [at.box] : nodesOf(at);
       const made = place.outside ? blocksFrom(news, touched, spaced, at) : itemsFrom(news, touched, at);
       const gap = place.outside && spaced ? [blankLine()] : [];
       const all = place.after ? [...gap, ...made] : [...made, ...gap];
@@ -2662,7 +2666,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     }
     const gone = [];
     const add = (node) => { if (!gone.some((one) => one.contains(node))) gone.push(node); };
-    const boxed = (box) => olds.filter((line) => line.box === box).length === lines.filter((line) => line.box === box).length && !olds.some((line) => line.box === box && line.part);
+    const boxed = (box) => olds.filter((line) => line.box === box).length === lines.filter((line) => line.box === box).length && !olds.some((line) => line.box === box && line.part) && !others(box, olds);
     olds.forEach((line, k) => {
       if (k > 0) line.blanks.forEach(add);
       if (line.box && boxed(line.box)) add(!news.length && line.box.nodeName === 'TABLE' ? aroundOnly(line.box) : line.box);
@@ -2673,6 +2677,8 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
       if (next && (olds[0].blanks.length || olds[0].i === 0)) next.blanks.forEach(add);
       else if (!next) olds[0].blanks.forEach(add);
     }
+    // Never takes with it what the change is not about.
+    if (gone.some((node) => others(node, olds))) return [];
     const inItem = gone[0].nodeName === 'LI';
     const made = !news.length ? [] : inItem ? itemsFrom(news, touched, near) : blocksFrom(news, touched, spaced, near);
     // Neighbours go together; the first place takes what is new.
