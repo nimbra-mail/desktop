@@ -1860,7 +1860,10 @@ fn saved_accounts() -> Vec<String> {
         .collect()
 }
 
-fn notice(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Option<SharedString> {
+pub(super) fn notice(
+    nimbra: &Entity<Nimbra>,
+    cx: &mut gpui::VisualTestContext,
+) -> Option<SharedString> {
     nimbra.read_with(cx, |nimbra, _| nimbra.notice.clone())
 }
 
@@ -2678,7 +2681,10 @@ fn pick(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, ids: &[&str])
 }
 
 /// The action queue's pill, as it would show.
-fn queue_pill(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Option<queue::Pill> {
+pub(super) fn queue_pill(
+    nimbra: &Entity<Nimbra>,
+    cx: &mut gpui::VisualTestContext,
+) -> Option<queue::Pill> {
     nimbra.read_with(cx, |nimbra, _| nimbra.queue_pill())
 }
 
@@ -4940,6 +4946,48 @@ fn space_with_no_split_opens_the_lit_first_unread_in_the_lists_place() {
     nimbra.read_with(cx, |n, _| {
         assert_eq!(n.selected, rows[3]);
         assert!(!n.list_fills(), "the conversation is shown");
+    });
+}
+
+#[test]
+fn back_does_not_go_to_the_row_lit_in_an_idle_pane() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = open(&mut app);
+    // Nothing open; a row clicked; the pane idle again.
+    let row = nimbra.update(cx, |n, cx| {
+        let row = n.visible()[3];
+        n.click_row(row, gpui::Modifiers::none(), 1, cx);
+        row
+    });
+    cx.simulate_keystrokes("escape");
+    nimbra.read_with(cx, |n, _| {
+        assert!(!n.can_go_back(), "nowhere to go back to")
+    });
+    cx.dispatch_action(Back);
+    cx.dispatch_action(Forward);
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.reader_waits(), "nothing opened");
+        assert_eq!(n.selected, row);
+    });
+}
+
+/// Back from an idle pane opens the conversation before; forward from there has nowhere to
+/// go, as the row that was lit was never open.
+#[test]
+fn forward_does_not_go_to_the_row_lit_in_an_idle_pane() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = open(&mut app);
+    cx.simulate_keystrokes("j");
+    cx.simulate_keystrokes("j");
+    let shown = nimbra.update(cx, |n, _| {
+        assert!(n.can_go_back());
+        n.reader_idle = true;
+        n.selected
+    });
+    cx.dispatch_action(Back);
+    nimbra.read_with(cx, |n, _| {
+        assert_ne!(n.selected, shown);
+        assert!(!n.can_go_forward(), "the lit row was not open");
     });
 }
 

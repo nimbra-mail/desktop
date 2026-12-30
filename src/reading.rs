@@ -43,16 +43,7 @@ pub(crate) fn save_new(
     bytes: &[u8],
 ) -> anyhow::Result<std::path::PathBuf> {
     use std::io::Write as _;
-    let (stem, ext) = match name.rsplit_once('.') {
-        Some((stem, ext)) if !stem.is_empty() => (stem.to_string(), format!(".{ext}")),
-        _ => (name.to_string(), String::new()),
-    };
-    for n in 1..1000 {
-        let file = if n == 1 {
-            format!("{stem}{ext}")
-        } else {
-            format!("{stem} {n}{ext}")
-        };
+    for file in numbered(name) {
         let path = dir.join(file);
         let mut options = std::fs::OpenOptions::new();
         options.write(true).create_new(true);
@@ -71,6 +62,94 @@ pub(crate) fn save_new(
         return Ok(path);
     }
     anyhow::bail!("too many files with that name in {}", dir.display())
+}
+
+/// "Plan.pdf", then "Plan 2.pdf" and on, as names a disk takes (`storable`).
+fn numbered(name: &str) -> impl Iterator<Item = String> {
+    let (stem, ext) = storable(name, cfg!(target_os = "windows"));
+    (1..1000).map(move |n| match n {
+        1 => format!("{stem}{ext}"),
+        n => format!("{stem} {n}{ext}"),
+    })
+}
+
+/// The name and the extension (with its dot) of a file called `name`, as a disk takes them:
+/// 255 bytes at most, room left for a number, which 120 Chinese characters are over. On
+/// Windows without what it refuses, nor as one of its devices (what is written to `NUL` is
+/// gone).
+fn storable(name: &str, windows: bool) -> (String, String) {
+    let mut name = name.to_string();
+    if windows {
+        name = name.replace(['<', '>', '"', '|', '?', '*'], "_");
+        name.truncate(name.trim_end_matches(['.', ' ']).len());
+        let first = name.split('.').next().unwrap_or_default().trim_end();
+        let upper = first.to_uppercase();
+        let numbered = |device: &str| {
+            let n = upper.strip_prefix(device).unwrap_or_default();
+            n.chars().count() == 1 && n.contains(|c| "123456789¹²³".contains(c))
+        };
+        if ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"].contains(&upper.as_str())
+            || numbered("COM")
+            || numbered("LPT")
+            || name.is_empty()
+        {
+            name.insert(0, '_');
+        }
+    }
+    let cut = |text: &str, most: usize| -> String {
+        let fits = |(at, c): &(usize, char)| at + c.len_utf8() <= most;
+        text.char_indices()
+            .take_while(fits)
+            .map(|(_, c)| c)
+            .collect()
+    };
+    match name.rsplit_once('.') {
+        Some((stem, ext)) if !stem.is_empty() && ext.len() <= 40 => {
+            (cut(stem, 200), format!(".{ext}"))
+        }
+        _ => (cut(&name, 240), String::new()),
+    }
+}
+
+/// `save_new`, unless the same file is in `dir` already, under the name or a numbered one:
+/// whether it is new. On the disk (or the share) for good when this returns, as the mail it
+/// is from may be put away next.
+pub(super) fn save_unless_there(
+    dir: &std::path::Path,
+    name: &str,
+    bytes: &[u8],
+) -> anyhow::Result<bool> {
+    for file in numbered(name) {
+        let path = dir.join(file);
+        let Ok(found) = std::fs::symlink_metadata(&path) else {
+            break;
+        };
+        if found.is_file()
+            && found.len() == bytes.len() as u64
+            && std::fs::read(&path).is_ok_and(|there| there == bytes)
+        {
+            return Ok(false);
+        }
+    }
+    let path = save_new(dir, name, bytes)?;
+    let kept = || -> anyhow::Result<()> {
+        use std::io::ErrorKind::{InvalidInput, Unsupported};
+        let file = std::fs::OpenOptions::new().write(true).open(&path)?;
+        match file.sync_all() {
+            // Some network folders have no such thing.
+            Err(error) if !matches!(error.kind(), InvalidInput | Unsupported) => Err(error)?,
+            _ => {}
+        }
+        // Said as not saved by now (`checking::within`): then it isn't, or it would be there
+        // twice the next time.
+        nimbra_core::quota::go_on()?;
+        Ok(())
+    };
+    if let Err(error) = kept() {
+        std::fs::remove_file(&path).ok();
+        return Err(error);
+    }
+    Ok(true)
 }
 
 /// What an attachment is fetched for.
@@ -1395,7 +1474,7 @@ impl Nimbra {
         }
         // The conversations beside it in the list: their latest email loaded and laid out,
         // hidden, so that moving to one (J, K, a click) shows it at once.
-        let visible = self.visible();
+        let visible = self.shown_rows();
         if let Some(at) = visible.iter().position(|row| *row == self.selected) {
             let near = [at.checked_sub(1), at.checked_add(1)];
             for row in near.into_iter().flatten().filter_map(|at| visible.get(at)) {
@@ -2387,6 +2466,8 @@ impl Nimbra {
             if down && let Some(row) = self.space_start() {
                 self.show_list(false, cx);
                 self.open_unread(row, cx);
+            } else if down && self.aim_at_group() {
+                cx.notify();
             }
             return;
         }
@@ -3353,12 +3434,8 @@ impl Nimbra {
                 + if self.asks() { 32. } else { 0. };
         // Edit draft leaves no room for Ask in the narrowest pane; its keys still open it.
         let ask_fits = self.mailbox.base() != View::Drafts || pane_w >= list::READER_MIN + 32.;
-        let visible = self.visible();
-        let pos = visible
-            .iter()
-            .position(|i| *i == self.selected)
-            .unwrap_or(0)
-            + 1;
+        let stops = self.stops();
+        let pos = self.cursor_in(&stops).unwrap_or(0) + 1;
         let is_draft = self.mailbox.base() == View::Drafts && !self.is_demo();
         let scheduled = self.in_scheduled() && self.open_waiting().is_some();
         let original = self.original_on();
@@ -3555,8 +3632,8 @@ impl Nimbra {
                                             t!("reading-next-thread"),
                                             crate::shortcuts::label("next"),
                                         )
-                                        .when(pos >= visible.len(), |d| d.opacity(0.4))
-                                        .aria_disabled(pos >= visible.len())
+                                        .when(pos >= stops.slots.len(), |d| d.opacity(0.4))
+                                        .aria_disabled(pos >= stops.slots.len())
                                         .on_click(cx.listener(|this, _, _, cx| this.step(1, cx))),
                                 )
                         })
@@ -9100,6 +9177,27 @@ mod a11y_tests;
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_files_name_is_one_the_disk_takes() {
+        use super::storable;
+        let whole = |name: &str, windows| {
+            let (stem, ext) = storable(name, windows);
+            stem + &ext
+        };
+        assert_eq!(whole("Plan.v2.pdf", true), "Plan.v2.pdf");
+        assert_eq!(whole("Offer?.pdf", false), "Offer?.pdf");
+        assert_eq!(whole("Offer? <2>.pdf. ", true), "Offer_ _2_.pdf");
+        for device in ["NUL", "nul.pdf", "Com1.txt", "LPT³", "con .txt"] {
+            assert!(whole(device, true).starts_with('_'), "{device}");
+            assert_eq!(whole(device, false), device);
+        }
+        assert_eq!(whole("COM10.txt", true), "COM10.txt");
+        assert_eq!(whole("Console.txt", true), "Console.txt");
+        let long = whole(&("計".repeat(116) + ".pdf"), false);
+        assert!(long.len() <= 250 && long.ends_with("計.pdf"), "{long}");
+        assert!(whole(&"計".repeat(120), false).len() <= 250);
+    }
+
     use super::*;
 
     #[test]
