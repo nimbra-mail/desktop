@@ -158,6 +158,14 @@ ai-fix-put-back = 元に戻す
 ai-fix-correct = 修正する
 ai-fix-count = { $count }件の修正
 
+# The same, once writing help changed the message any other way (shorter, as asked, translated)
+ai-edit-word = 変更
+ai-edit-previous = 前の変更
+ai-edit-next = 次の変更
+ai-edit-accepted = 変更を承認しました
+ai-edit-none = 変更するところはありません
+ai-edit-count = { $count }件の変更
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = 文章作成サポートはまだ準備されていません。「設定 › AI」でプロバイダとモデルを選んでください。

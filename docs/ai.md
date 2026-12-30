@@ -80,20 +80,25 @@ account: first those to the same person, then those closest to what you asked fo
 so far, in the language of the message you're answering. It also counts a few habits in them
 (how long they are, how they start and end, capitals), which small models follow better than
 examples; Improve and Expand keep your text's own length. With fewer than three emails to
-show, it writes as it does with this off. The card says how many it used ("like 7 of your
-emails"). Haiku follows your habits most of the time; a larger model such as Sonnet does it
-better.
+show, it writes as it does with this off. For Write and Reply, the card says how many it used
+("like 7 of your emails"). Haiku follows your habits most of the time; a larger model such as
+Sonnet does it better.
 
-**Fix grammar** works in the message itself: a light passes over your text while the model
-reads it, then the words it corrected are changed in place and marked. Your bold, italics,
-links and pictures stay. Click a marked word (or use the arrows in the bar) to see what it
-was and put it back; **Original** shows your text as it was; **Accept** (`↵`) keeps the
-corrections and **Reject** (`esc`) takes them all back, as Undo does. You can keep writing or
-send meanwhile: what you see is what goes. Line breaks are never changed.
+**What changes your text works in the message itself**: Improve, Fix grammar, Shorten, Expand,
+the tones, Translate and Ask. A light passes over your text while the model reads it, then only
+what it changed is changed in place and marked: a word, a sentence, or a whole line when most of
+it is new. Your bold, italics, links, lists, tables and pictures stay. Ask can also change the
+formatting ("improve the formatting", "make this a list"): headings, lists, quotes, bold,
+italics and links. A link only ever goes to an address your message or your request already has.
+Click a mark (or use the arrows in the bar) to see what was there and put it back; **Original**
+shows your text as it was; **Accept** (`↵`) keeps the changes and **Reject** (`esc`) takes them
+all back, as Undo does. You can keep writing or send meanwhile: what you see is what goes. Fix
+grammar never changes line breaks. Pictures are never removed, nor a table's rows and columns.
 
-For the others, the answer appears above what you're writing as it's written. **Replace** (or **Insert**)
-puts it in, as one step that Undo takes back; **Try again** asks once more; **Discard**
-throws it away.
+For Write and Reply, the answer appears above what you're writing as it's written. **Replace**
+(or **Insert**) puts it in, as one step that Undo takes back; **Try again** asks once more;
+**Discard** throws it away. In the plain editor, used where there is no web view, the others
+work this way too.
 
 **While reading.**
 

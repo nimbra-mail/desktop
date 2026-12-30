@@ -176,6 +176,17 @@ ai-fix-count = { $count ->
     *[other] { $count } διορθώσεις
 }
 
+# The same, once writing help changed the message any other way (shorter, as asked, translated)
+ai-edit-word = Μια αλλαγή
+ai-edit-previous = Προηγούμενη αλλαγή
+ai-edit-next = Επόμενη αλλαγή
+ai-edit-accepted = Οι αλλαγές έγιναν δεκτές
+ai-edit-none = Δεν υπάρχει κάτι να αλλάξει
+ai-edit-count = { $count ->
+    [one] { $count } αλλαγή
+    *[other] { $count } αλλαγές
+}
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = Η βοήθεια γραφής δεν έχει ρυθμιστεί ακόμα: επιλέξτε πάροχο και μοντέλο στις Ρυθμίσεις › AI.

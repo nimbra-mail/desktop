@@ -166,6 +166,19 @@ ai-fix-count = { $count ->
     *[other] { $count } poprawki
 }
 
+# The same, once writing help changed the message any other way (shorter, as asked, translated)
+ai-edit-word = Zmiana
+ai-edit-previous = Poprzednia zmiana
+ai-edit-next = Następna zmiana
+ai-edit-accepted = Zmiany zaakceptowane
+ai-edit-none = Nie ma nic do zmiany
+ai-edit-count = { $count ->
+    [one] { $count } zmiana
+    [few] { $count } zmiany
+    [many] { $count } zmian
+    *[other] { $count } zmiany
+}
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = Pomoc w pisaniu nie jest jeszcze skonfigurowana: wybierz dostawcę i model w Ustawieniach › AI.

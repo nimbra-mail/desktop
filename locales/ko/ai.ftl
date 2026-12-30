@@ -158,6 +158,14 @@ ai-fix-put-back = 되돌리기
 ai-fix-correct = 수정
 ai-fix-count = 수정 { $count }개
 
+# The same, once writing help changed the message any other way (shorter, as asked, translated)
+ai-edit-word = 변경 사항
+ai-edit-previous = 이전 변경 사항
+ai-edit-next = 다음 변경 사항
+ai-edit-accepted = 변경 사항을 수락했습니다
+ai-edit-none = 변경할 내용이 없습니다
+ai-edit-count = 변경 { $count }개
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = 글쓰기 도우미가 아직 설정되지 않았습니다. 설정 › AI에서 제공자와 모델을 선택하십시오.

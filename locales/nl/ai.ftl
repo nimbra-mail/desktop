@@ -162,6 +162,17 @@ ai-fix-count = { $count ->
     *[other] { $count } correcties
 }
 
+# The same, once writing help changed the message any other way (shorter, as asked, translated)
+ai-edit-word = Een wijziging
+ai-edit-previous = Vorige wijziging
+ai-edit-next = Volgende wijziging
+ai-edit-accepted = Wijzigingen geaccepteerd
+ai-edit-none = Niets te wijzigen
+ai-edit-count = { $count ->
+    [one] { $count } wijziging
+    *[other] { $count } wijzigingen
+}
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = Schrijfhulp is nog niet ingesteld: kies een provider en een model in Instellingen › AI.

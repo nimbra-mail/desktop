@@ -162,6 +162,17 @@ ai-fix-count = { $count ->
     *[other] { $count } rettelser
 }
 
+# The same, once writing help changed the message any other way (shorter, as asked, translated)
+ai-edit-word = En ændring
+ai-edit-previous = Forrige ændring
+ai-edit-next = Næste ændring
+ai-edit-accepted = Ændringer accepteret
+ai-edit-none = Intet at ændre
+ai-edit-count = { $count ->
+    [one] { $count } ændring
+    *[other] { $count } ændringer
+}
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = Skrivehjælp er ikke sat op endnu: vælg en udbyder og en model i Indstillinger › AI.

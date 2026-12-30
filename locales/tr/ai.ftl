@@ -162,6 +162,17 @@ ai-fix-count = { $count ->
     *[other] { $count } düzeltme
 }
 
+# The same, once writing help changed the message any other way (shorter, as asked, translated)
+ai-edit-word = Bir değişiklik
+ai-edit-previous = Önceki değişiklik
+ai-edit-next = Sonraki değişiklik
+ai-edit-accepted = Değişiklikler kabul edildi
+ai-edit-none = Değiştirilecek bir şey yok
+ai-edit-count = { $count ->
+    [one] { $count } değişiklik
+    *[other] { $count } değişiklik
+}
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = Yazma yardımı henüz kurulmadı: Ayarlar › Yapay Zekâ bölümünde bir sağlayıcı ve model seçin.

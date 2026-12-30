@@ -199,6 +199,19 @@ ai-fix-count = { $count ->
     *[other] { $count } oprav
 }
 
+# The same, once writing help changed the message any other way (shorter, as asked, translated)
+ai-edit-word = Změna
+ai-edit-previous = Předchozí změna
+ai-edit-next = Další změna
+ai-edit-accepted = Změny přijaty
+ai-edit-none = Není co měnit
+ai-edit-count = { $count ->
+    [one] { $count } změna
+    [few] { $count } změny
+    [many] { $count } změny
+    *[other] { $count } změn
+}
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = Pomoc s psaním ještě není nastavená: vyber poskytovatele a model v Nastavení › AI.

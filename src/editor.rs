@@ -122,6 +122,8 @@ pub enum EditorEvent {
 pub enum ProofreadAsks {
     /// The text to read: what was selected, or the whole message.
     Read(String),
+    /// The same as lines with their formatting, for what changes more than letters.
+    Lines(Vec<crate::ai::rewrite::Line>),
     Stop,
     Again,
     /// Settings › AI.
@@ -205,6 +207,8 @@ enum Raw {
         k: String,
         #[serde(default)]
         text: String,
+        #[serde(default)]
+        lines: Vec<crate::ai::rewrite::Line>,
     },
 }
 
@@ -293,10 +297,11 @@ fn parse(body: &str) -> Option<EditorEvent> {
         }
         Raw::Paste { s } => EditorEvent::Paste { session: s },
         Raw::Sel { s, text } => EditorEvent::Selection { session: s, text },
-        Raw::Fix { s, k, text } => EditorEvent::Proofread {
+        Raw::Fix { s, k, text, lines } => EditorEvent::Proofread {
             session: s,
             asks: match k.as_str() {
                 "text" => ProofreadAsks::Read(text),
+                "lines" => ProofreadAsks::Lines(lines),
                 "stop" => ProofreadAsks::Stop,
                 "again" => ProofreadAsks::Again,
                 "settings" => ProofreadAsks::Settings,
@@ -453,6 +458,15 @@ fn page(nonce: &str) -> String {
         ("__FIX_CLOSE__", t!("ai-card-close")),
         ("__FIX_BACK__", t!("ai-fix-put-back")),
         ("__FIX_AGAIN__", t!("ai-fix-correct")),
+        // The same bar over a message changed any other way.
+        ("__EDIT_NAME__", t!("ai-card-title")),
+        ("__EDIT_WORD__", t!("ai-edit-word")),
+        ("__EDIT_WORKING__", t!("ai-card-thinking")),
+        ("__EDIT_PREVIOUS__", t!("ai-edit-previous")),
+        ("__EDIT_NEXT__", t!("ai-edit-next")),
+        ("__EDIT_ACCEPTED__", t!("ai-edit-accepted")),
+        ("__EDIT_NONE__", t!("ai-edit-none")),
+        ("__EDIT_AGAIN__", t!("compose-format-redo")),
     ];
     let page = include_str!("editor.html")
         .replace("__NONCE__", nonce)
@@ -706,9 +720,15 @@ mod platform {
 
         /// Starts a proofread in the message: the page answers with the text to read
         /// (`ProofreadAsks::Read`) and waits for one of the next two. `again`: of the same
-        /// text as the last one.
-        pub fn proofread(&self, again: bool) {
-            self.call("proofread", &[again.into()]);
+        /// text as the last one. `rewrite`: any other change, so with the text's formatting
+        /// (`ProofreadAsks::Lines`), and `rewrite_done` in place of `proofread_done`.
+        pub fn proofread(&self, again: bool, rewrite: bool) {
+            self.call("proofread", &[again.into(), rewrite.into()]);
+        }
+
+        /// Makes `edits` in the message, as `proofread_done` does.
+        pub fn rewrite_done(&self, edits: &[crate::ai::rewrite::Edit], counts: Vec<String>) {
+            self.call("rewriteDone", &[serde_json::json!(edits), counts.into()]);
         }
 
         /// Makes a proofread's `changes` in the message, marked and to accept or reject.
@@ -916,7 +936,8 @@ mod platform {
         pub fn pin_selection(&self) {}
         pub fn replace_selection(&self, _: &str) {}
         pub fn replace_body(&self, _: &str) {}
-        pub fn proofread(&self, _: bool) {}
+        pub fn proofread(&self, _: bool, _: bool) {}
+        pub fn rewrite_done(&self, _: &[crate::ai::rewrite::Edit], _: Vec<String>) {}
         pub fn proofread_done(&self, _: &[crate::ai::changes::Change], _: Vec<String>) {}
         pub fn proofread_says(&self, _: &str, _: Vec<(&str, String)>) {}
         pub fn insert_template(&self, _: &str) {}
@@ -1060,9 +1081,15 @@ mod drawn {
 
         /// Starts a proofread in the message: the page answers with the text to read
         /// (`ProofreadAsks::Read`) and waits for one of the next two. `again`: of the same
-        /// text as the last one.
-        pub fn proofread(&self, again: bool) {
-            self.call("proofread", &[again.into()]);
+        /// text as the last one. `rewrite`: any other change, so with the text's formatting
+        /// (`ProofreadAsks::Lines`), and `rewrite_done` in place of `proofread_done`.
+        pub fn proofread(&self, again: bool, rewrite: bool) {
+            self.call("proofread", &[again.into(), rewrite.into()]);
+        }
+
+        /// Makes `edits` in the message, as `proofread_done` does.
+        pub fn rewrite_done(&self, edits: &[crate::ai::rewrite::Edit], counts: Vec<String>) {
+            self.call("rewriteDone", &[serde_json::json!(edits), counts.into()]);
         }
 
         /// Makes a proofread's `changes` in the message, marked and to accept or reject.
@@ -1285,6 +1312,12 @@ mod tests {
             Some(EditorEvent::Proofread { session: 2, asks: ProofreadAsks::Read(text) }) if text == "un chein"
         ));
         assert!(parse(r#"{"t":"fix","s":2,"k":"else"}"#).is_none());
+        let lines = r#"{"t":"fix","s":2,"k":"lines","lines":[{"kind":"h2","solo":true,"sel":[0,2],"runs":[{"t":"Hi","f":1,"a":null}]}]}"#;
+        assert!(matches!(
+            parse(lines),
+            Some(EditorEvent::Proofread { session: 2, asks: ProofreadAsks::Lines(lines) })
+                if lines[0].solo && lines[0].sel == Some((0, 2)) && lines[0].runs[0].t == "Hi"
+        ));
         assert!(matches!(
             parse(r#"{"t":"change","s":3,"html":"<b>x</b>","text":"x"}"#),
             Some(EditorEvent::Content {

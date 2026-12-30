@@ -174,6 +174,17 @@ ai-fix-count = { $count ->
     *[other] { $count } correzioni
 }
 
+# The same, once writing help changed the message any other way (shorter, as asked, translated)
+ai-edit-word = Una modifica
+ai-edit-previous = Modifica precedente
+ai-edit-next = Modifica successiva
+ai-edit-accepted = Modifiche accettate
+ai-edit-none = Niente da modificare
+ai-edit-count = { $count ->
+    [one] { $count } modifica
+    *[other] { $count } modifiche
+}
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = L’aiuto alla scrittura non è ancora configurato: scegli un fornitore e un modello in Impostazioni › IA.

@@ -180,6 +180,19 @@ ai-fix-count = { $count ->
     *[other] { $count } исправления
 }
 
+# The same, once writing help changed the message any other way (shorter, as asked, translated)
+ai-edit-word = Изменение
+ai-edit-previous = Предыдущее изменение
+ai-edit-next = Следующее изменение
+ai-edit-accepted = Изменения приняты
+ai-edit-none = Менять нечего
+ai-edit-count = { $count ->
+    [one] { $count } изменение
+    [few] { $count } изменения
+    [many] { $count } изменений
+    *[other] { $count } изменения
+}
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = Помощь с текстом ещё не настроена: выберите поставщика и модель в разделе «Настройки › ИИ».

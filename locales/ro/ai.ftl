@@ -164,6 +164,18 @@ ai-fix-count = { $count ->
     *[other] { $count } de corecturi
 }
 
+# The same, once writing help changed the message any other way (shorter, as asked, translated)
+ai-edit-word = O modificare
+ai-edit-previous = Modificarea anterioară
+ai-edit-next = Modificarea următoare
+ai-edit-accepted = Modificări acceptate
+ai-edit-none = Nimic de modificat
+ai-edit-count = { $count ->
+    [one] { $count } modificare
+    [few] { $count } modificări
+    *[other] { $count } de modificări
+}
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = Ajutorul la scriere nu este încă configurat: alegeți un furnizor și un model în Setări › AI.

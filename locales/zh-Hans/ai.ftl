@@ -158,6 +158,14 @@ ai-fix-put-back = 还原
 ai-fix-correct = 更正
 ai-fix-count = { $count } 处更正
 
+# The same, once writing help changed the message any other way (shorter, as asked, translated)
+ai-edit-word = 一处修改
+ai-edit-previous = 上一处修改
+ai-edit-next = 下一处修改
+ai-edit-accepted = 已接受修改
+ai-edit-none = 没有需要修改的地方
+ai-edit-count = { $count } 处修改
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = 写作辅助尚未设置：请在“设置 › AI”中选择提供商和模型。

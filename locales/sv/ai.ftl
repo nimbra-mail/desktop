@@ -162,6 +162,17 @@ ai-fix-count = { $count ->
     *[other] { $count } rättelser
 }
 
+# The same, once writing help changed the message any other way (shorter, as asked, translated)
+ai-edit-word = En ändring
+ai-edit-previous = Föregående ändring
+ai-edit-next = Nästa ändring
+ai-edit-accepted = Ändringarna godkändes
+ai-edit-none = Inget att ändra
+ai-edit-count = { $count ->
+    [one] { $count } ändring
+    *[other] { $count } ändringar
+}
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = Skrivhjälpen är inte inställd än: välj en leverantör och en modell i Inställningar › AI.

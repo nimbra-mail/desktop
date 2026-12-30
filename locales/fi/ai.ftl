@@ -176,6 +176,17 @@ ai-fix-count = { $count ->
     *[other] { $count } korjausta
 }
 
+# The same, once writing help changed the message any other way (shorter, as asked, translated)
+ai-edit-word = Muutos
+ai-edit-previous = Edellinen muutos
+ai-edit-next = Seuraava muutos
+ai-edit-accepted = Muutokset hyväksytty
+ai-edit-none = Ei muutettavaa
+ai-edit-count = { $count ->
+    [one] { $count } muutos
+    *[other] { $count } muutosta
+}
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = Kirjoitusapua ei ole vielä otettu käyttöön: valitse palveluntarjoaja ja malli kohdassa Asetukset › Tekoäly.

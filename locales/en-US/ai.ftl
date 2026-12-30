@@ -163,6 +163,17 @@ ai-fix-count = { $count ->
     *[other] { $count } corrections
 }
 
+# The same, once writing help changed the message any other way (shorter, as asked, translated)
+ai-edit-word = A change
+ai-edit-previous = Previous change
+ai-edit-next = Next change
+ai-edit-accepted = Changes accepted
+ai-edit-none = Nothing to change
+ai-edit-count = { $count ->
+    [one] { $count } change
+    *[other] { $count } changes
+}
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = Writing help isn't set up yet: choose a provider and a model in Settings › AI.

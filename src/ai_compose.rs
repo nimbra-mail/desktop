@@ -1,8 +1,9 @@
 //! Writing help in the composer: ⌘J (or the sparkles in the toolbar) opens its menu, and
 //! the answer comes back on a card above the message, as it is written. It works on what is
 //! selected in the message, or on the whole message when nothing is: never the signature or
-//! the quoted message. Nothing goes into the message until Replace (or Insert), as one step
-//! Undo takes back.
+//! the quoted message. What is written anew goes into the message only on Replace (or Insert),
+//! as one step Undo takes back. What changes the text there is done in it, to accept or reject
+//! (`proofread.rs`); without the web editor, that is on the card too.
 //!
 //! The menu is one of the app's pop-up menus (`Menu::Ai`), with pages for the tones and
 //! the languages. What needs words (Write, Ask, another language) asks for them on
@@ -613,7 +614,11 @@ impl Nimbra {
 
     /// Where the user's own emails are, for an answer written like them: those sent from the
     /// message's account. `None` while that is off (Settings › AI).
-    fn voice_source(&self, settings: &ai_settings::Settings, cx: &App) -> Option<voice::Source> {
+    pub(super) fn voice_source(
+        &self,
+        settings: &ai_settings::Settings,
+        cx: &App,
+    ) -> Option<voice::Source> {
         if !settings.voice {
             return None;
         }
@@ -637,13 +642,9 @@ impl Nimbra {
         })
     }
 
-    /// Sends the card's request.
-    fn run_review(&mut self, cx: &mut Context<Self>) {
-        let t = self.theme();
-        let settings = ai_settings::load();
-        let thread = self.reply_thread();
-        let me = self
-            .compose_from()
+    /// The name of who the message is from.
+    pub(super) fn writer(&self) -> String {
+        self.compose_from()
             .and_then(|account| {
                 self.settings
                     .accounts
@@ -651,7 +652,15 @@ impl Nimbra {
                     .find(|a| a.id == account)
                     .map(|a| a.name.clone())
             })
-            .unwrap_or_default();
+            .unwrap_or_default()
+    }
+
+    /// Sends the card's request.
+    fn run_review(&mut self, cx: &mut Context<Self>) {
+        let t = self.theme();
+        let settings = ai_settings::load();
+        let thread = self.reply_thread();
+        let me = self.writer();
         let voice = self.voice_source(&settings, cx);
         let Some(composer) = self.compose.as_mut() else {
             return;
@@ -683,7 +692,7 @@ impl Nimbra {
             ai_settings::change(|s| s.last_language = language);
         }
         // In the message itself, where it can be: the card is for what writes anew.
-        if action == Action::FixGrammar && self.proofread(cx) {
+        if action.needs() == Needs::Text && self.proofread(&action, cx) {
             return;
         }
         let Some(card) = self.compose.as_mut().and_then(|c| c.ai.card.as_mut()) else {
@@ -702,6 +711,7 @@ impl Nimbra {
                 _ => card.input.clone(),
             },
             me,
+            markup: None,
             budget: settings.budget(),
             voice: None,
             offers: card.options.is_empty(),

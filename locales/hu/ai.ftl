@@ -176,6 +176,17 @@ ai-fix-count = { $count ->
     *[other] { $count } javítás
 }
 
+# The same, once writing help changed the message any other way (shorter, as asked, translated)
+ai-edit-word = Módosítás
+ai-edit-previous = Előző módosítás
+ai-edit-next = Következő módosítás
+ai-edit-accepted = Módosítások elfogadva
+ai-edit-none = Nincs mit módosítani
+ai-edit-count = { $count ->
+    [one] { $count } módosítás
+    *[other] { $count } módosítás
+}
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = Az írássegéd még nincs beállítva: válasszon szolgáltatót és modellt itt: Beállítások › MI.

@@ -180,6 +180,19 @@ ai-fix-count = { $count ->
     *[other] { $count } виправлення
 }
 
+# The same, once writing help changed the message any other way (shorter, as asked, translated)
+ai-edit-word = Зміна
+ai-edit-previous = Попередня зміна
+ai-edit-next = Наступна зміна
+ai-edit-accepted = Зміни прийнято
+ai-edit-none = Нічого змінювати
+ai-edit-count = { $count ->
+    [one] { $count } зміна
+    [few] { $count } зміни
+    [many] { $count } змін
+    *[other] { $count } зміни
+}
+
 ## What went wrong (`AiError`)
 
 ai-error-not-set-up = Допомогу з текстом ще не налаштовано: оберіть постачальника й модель у розділі «Параметри › ШІ».
