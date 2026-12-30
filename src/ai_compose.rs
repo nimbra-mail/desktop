@@ -65,23 +65,28 @@ pub(super) enum AiChoice {
     Typed(TranslateFor),
 }
 
-/// The composer menu's items. Reply only when the message answers a conversation.
-pub(super) fn compose_choices(replying: bool) -> Vec<AiChoice> {
+/// The composer menu's items. Reply only when the message answers a conversation. Write is
+/// for an empty message; one already started (`written`) is changed instead, so only one of
+/// the two is ever offered.
+pub(super) fn compose_choices(replying: bool, written: bool) -> Vec<AiChoice> {
     let mut out = Vec::new();
     if replying {
         out.push(AiChoice::Run(Action::Reply {
             intent: String::new(),
         }));
     }
-    out.push(AiChoice::Ask(AskFor::Write));
+    if !written {
+        out.push(AiChoice::Ask(AskFor::Write));
+        return out;
+    }
     out.extend([
+        AiChoice::Ask(AskFor::Ask),
         AiChoice::Run(Action::Improve),
         AiChoice::Run(Action::FixGrammar),
         AiChoice::Run(Action::Shorten),
         AiChoice::Run(Action::Expand),
         AiChoice::Page(AiPage::Tone),
         AiChoice::Page(AiPage::Translate(TranslateFor::Draft)),
-        AiChoice::Ask(AskFor::Ask),
     ]);
     out
 }
@@ -352,13 +357,15 @@ impl Nimbra {
         &mut self,
         page: AiPage,
         t: &Theme,
+        cx: &App,
     ) -> Vec<(&'static str, SharedString, Hsla)> {
         let replying = self
             .compose
             .as_ref()
             .is_some_and(|c| c.dock_on.is_some() || c.reply.is_some());
+        let written = self.compose.as_ref().is_some_and(|c| c.written(cx));
         let choices = match page {
-            AiPage::Compose => compose_choices(replying),
+            AiPage::Compose => compose_choices(replying, written),
             AiPage::Tone => tone_choices(),
             AiPage::Translate(of) => language_choices(&ai_settings::load().last_language, of),
         };
@@ -1378,16 +1385,27 @@ mod tests {
 
     #[test]
     fn reply_only_when_replying() {
-        let new = compose_choices(false);
         let at_once = AiChoice::Run(Action::Reply {
             intent: String::new(),
         });
-        assert!(!new.contains(&at_once));
-        let reply = compose_choices(true);
-        assert_eq!(reply[0], at_once, "it asks for nothing first");
-        assert!(reply.contains(&AiChoice::Run(Action::Improve)));
-        assert!(reply.contains(&AiChoice::Page(AiPage::Tone)));
-        assert!(reply.contains(&AiChoice::Page(AiPage::Translate(TranslateFor::Draft))));
+        for written in [false, true] {
+            assert!(!compose_choices(false, written).contains(&at_once));
+            let reply = compose_choices(true, written);
+            assert_eq!(reply[0], at_once, "it asks for nothing first");
+        }
+    }
+
+    #[test]
+    fn an_empty_message_is_written_and_a_started_one_is_changed() {
+        let write = AiChoice::Ask(AskFor::Write);
+        let change = AiChoice::Ask(AskFor::Ask);
+        assert_eq!(compose_choices(false, false), std::slice::from_ref(&write));
+        let started = compose_choices(false, true);
+        assert_eq!(started[0], change);
+        assert!(!started.contains(&write));
+        assert!(started.contains(&AiChoice::Run(Action::Improve)));
+        assert!(started.contains(&AiChoice::Page(AiPage::Tone)));
+        assert!(started.contains(&AiChoice::Page(AiPage::Translate(TranslateFor::Draft))));
     }
 
     #[test]
@@ -1516,6 +1534,23 @@ mod window_tests {
 
     fn review(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, action: Action) {
         nimbra.update(cx, |nimbra, cx| nimbra.start_review(action, cx));
+    }
+
+    #[test]
+    fn the_menu_follows_what_is_in_the_message() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        write_new(cx, "mira@example.com", "Lunch", "");
+        let first = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
+            nimbra.update(cx, |n, cx| {
+                n.ai_menu_items(AiPage::Compose, &Theme::dark(), cx);
+                n.ai_choices[0].clone()
+            })
+        };
+        assert_eq!(first(&nimbra, cx), AiChoice::Ask(AskFor::Write));
+        nimbra.update(cx, |n, cx| n.close_compose(cx));
+        write_new(cx, "mira@example.com", "Lunch", "hi there");
+        assert_eq!(first(&nimbra, cx), AiChoice::Ask(AskFor::Ask));
     }
 
     #[test]
@@ -1713,7 +1748,7 @@ mod window_tests {
 
         // Picked in the menu, it asks for nothing first.
         nimbra.update(cx, |n, cx| {
-            n.ai_choices = compose_choices(true);
+            n.ai_choices = compose_choices(true, false);
             n.ai_menu_choice(0, cx);
         });
         let done = |state: &ReviewState, _: &str| matches!(state, ReviewState::Done);

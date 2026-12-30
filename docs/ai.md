@@ -62,20 +62,22 @@ program you installed, and that program signs in as you.
 on the whole message when nothing is selected. Your signature and the quoted message are
 left alone.
 
-- **Write** an email, or a reply, from a few words of what you want to say.
+- **Write** an email, or a reply, from a few words of what you want to say. It is there while
+  the message is empty; once you have started, **Change** takes its place, with the rest below.
 - **Reply** to the conversation. It is written at once, with nothing to type first. What only
   you know (a yes or no, a date, a price) is left blank in square brackets, for you to fill in.
   Under it are up to three other directions taken from the email itself ("Yes for Thursday",
   "Another day"): click one and the reply is written again that way; click it once more for the
   first. **What should change?** takes anything else in your words. To say what you want before
   anything is written, use Write.
+- **Change** what you wrote, in your own words: "make this a list", "remove the logo", or
+  "write it again to say no".
 - **Improve**, **Fix grammar**, **Shorten** and **Expand**.
 - **Change the tone**: friendlier, more formal, more direct, more confident.
 - **Translate** into any language.
-- **Ask** for anything else, in your own words.
 
 **Write like me** (Settings › AI, off until you turn it on) makes Write, Reply, Improve,
-Expand and Ask sound like you. Nimbra shows the model up to 10 emails you sent from that
+Expand and Change sound like you. Nimbra shows the model up to 10 emails you sent from that
 account: first those to the same person, then those closest to what you asked for and wrote
 so far, in the language of the message you're answering. It also counts a few habits in them
 (how long they are, how they start and end, capitals), which small models follow better than
@@ -85,16 +87,16 @@ show, it writes as it does with this off. For Write and Reply, the card says how
 Sonnet does it better.
 
 **What changes your text works in the message itself**: Improve, Fix grammar, Shorten, Expand,
-the tones, Translate and Ask. A light passes over your text while the model reads it, then only
+the tones, Translate and Change. A light passes over your text while the model reads it, then only
 what it changed is changed in place and marked: a word, a sentence, or a whole line when most of
-it is new. Your bold, italics, links, lists, tables and pictures stay. Ask can also change the
+it is new. Your bold, italics, links, lists, tables and pictures stay. Change can also work on the
 formatting ("improve the formatting", "make this a list"): headings, lists, quotes, bold,
 italics and links. A link only ever goes to an address your message or your request already has.
 Click a mark (or use the arrows in the bar) to see what was there and put it back; **Original**
 shows your text as it was; **Accept** (`↵`) keeps the changes and **Reject** (`esc`) takes them
 all back, as Undo does. You can keep writing or send meanwhile: what you see is what goes. Fix
 grammar never changes line breaks. A picture or a whole table goes only when you ask for it with
-Ask ("remove the logo"); a table's rows and columns never change.
+Change ("remove the logo"); a table's rows and columns never change.
 
 For Write and Reply, the answer appears above what you're writing as it's written. **Replace**
 (or **Insert**) puts it in, as one step that Undo takes back; **Try again** asks once more;
@@ -155,13 +157,13 @@ editor, so nothing in it can run, load from elsewhere or track who reads it.
 
 Only what the action needs, and only when you ask for it:
 
-- To change text: that text. With Ask, also the description of each picture in it, which is its
+- To change text: that text. With Change, also the description of each picture in it, which is its
   file name unless you wrote another, so that you can say which one you mean; never the picture.
 - To reply, write a reply, or summarize: the conversation's subject, and each message's
   sender name, date and text, newest first up to a limit (smaller for models on this
   computer). Quoted history, addresses, attachments and pictures are left out. Links are
   reduced to the site they go to.
-- With **Write like me** on, to write, reply, improve, expand or ask: also the text of up to
+- With **Write like me** on, to write, reply, improve, expand or change: also the text of up to
   10 emails you sent, 6,000 characters in all, without the addresses they went to, their
   subject, quoted history, signature or links. Email addresses written in them become
   `[email]` and links `[link]`; names written in them stay. Only your account's own copies of

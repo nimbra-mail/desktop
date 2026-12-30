@@ -3069,15 +3069,20 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     },
     // In place of everything written: only the message, never the signature or the quote
     // (they are fields of their own). One step, as above.
+    // Pictures with no words yet stay, under what comes in.
     replaceBody(html) {
       settleFix();
+      const pictures = editor.textContent.trim() === '' && editor.querySelector('img');
       editor.focus();
       const range = document.createRange();
       range.selectNodeContents(editor);
+      if (pictures) range.collapse(true);
       const selection = window.getSelection();
       selection.removeAllRanges();
       selection.addRange(range);
-      document.execCommand('insertHTML', false, String(html));
+      // The line after it is what the browser joins to a picture, not the last words.
+      const after = pictures ? '<div><br></div>' : '';
+      document.execCommand('insertHTML', false, String(html) + after);
       aiRange = null;
       changed();
       state();

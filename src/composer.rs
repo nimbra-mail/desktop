@@ -1049,6 +1049,12 @@ impl Composer {
         }
     }
 
+    /// Whether the message itself has words. The signature and the quoted message don't
+    /// count, nor does a picture alone: writing help has nothing to change there yet.
+    pub(super) fn written(&self, cx: &App) -> bool {
+        !self.typed(cx).trim().is_empty()
+    }
+
     /// The whole message text: the edited lines, the signature after the usual "-- "
     /// line, then the quoted earlier message.
     pub(super) fn body(&self, cx: &App) -> String {
