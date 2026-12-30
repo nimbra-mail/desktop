@@ -297,6 +297,9 @@ mod local_drafts_tests;
 #[path = "mail_safety_tests.rs"]
 mod mail_safety_tests;
 #[cfg(test)]
+#[path = "move_across_tests.rs"]
+mod move_across_tests;
+#[cfg(test)]
 #[path = "no_network_tests.rs"]
 mod no_network_tests;
 #[cfg(test)]
@@ -386,6 +389,8 @@ mod palette;
 #[path = "panes.rs"]
 mod panes;
 
+#[path = "move_across.rs"]
+mod move_across;
 #[path = "pictures.rs"]
 mod pictures;
 #[path = "quick_run.rs"]
@@ -883,6 +888,10 @@ pub(crate) fn error_text(error: &anyhow::Error) -> String {
         t!("errors-busy")
     } else if own::<mail::OtherMailbox>(error).is_some() {
         t!("errors-other-mailbox")
+    } else if own::<mail::NoMessageId>(error).is_some() {
+        t!("errors-no-message-id")
+    } else if own::<mail::NotKept>(error).is_some() {
+        t!("errors-not-kept")
     } else if own::<mail::AllMailHidden>(error).is_some() {
         t!("errors-all-mail-hidden")
     } else if let Some(unavailable) = own::<nimbra_core::delegated::Unavailable>(error) {
@@ -1643,6 +1652,8 @@ pub struct Nimbra {
     screened_changes: HashMap<(String, String), screener::Done>,
     /// The Screener's answer Z takes back.
     undo_answered: Option<screener::Answered>,
+    /// The sender put in an inbox category last, that Z puts back (`put_sender_in`).
+    undo_category: Option<menus::CategoryPut>,
     /// The scheduled message Change time's menu is open for: (account, draft id).
     rescheduling: Option<(String, String)>,
     schedule_watch: bool,
@@ -1986,6 +1997,9 @@ pub struct Nimbra {
     quick_going: Vec<quick_run::UndoQuick>,
     /// Conversations a quick action is saving the attachments of (`quick_save`).
     quick_saving: HashSet<ThreadKey>,
+    /// The conversations being moved into another account (`move_across.rs`): asked again
+    /// meanwhile, they are left to the run before.
+    moving_across: HashSet<ThreadKey>,
     /// Conversations a quick action could not put in their folder, and why: they do not
     /// leave the inbox (`start_steps`).
     unfiled: HashMap<ThreadKey, anyhow::Error>,
@@ -2081,6 +2095,9 @@ pub struct Nimbra {
     note_edits: Vec<note_card::NoteEdit>,
     /// What each item of the open Move to menu does.
     move_targets: Vec<MoveTarget>,
+    /// Move to's last rows, one for each other account that can take the conversations
+    /// (`move_across.rs`), and the index of the first.
+    move_accounts: (usize, Vec<String>),
     /// The quick actions their menu lists, by id (`Menu::Quick`).
     menu_quick: Vec<String>,
     /// A thread to open once it appears in the list (from a clicked notification or a
@@ -2293,8 +2310,11 @@ pub struct Nimbra {
     /// was opened in.
     person_card: Option<person_card::PersonCard>,
     person_serial: u64,
-    /// Where someone's mail is to go, picked on their card and still to be made
-    /// (`sort_person`), and whether one is being made.
+    /// The sender a row's menu or the toolbar's ⋯ can put in a category
+    /// (`Menu::RowCategory`), as it opened.
+    row_category: Option<(menus::Sender, Arc<mail::Client>)>,
+    /// Where someone's mail is to go, picked on their card or in a menu and still to be made
+    /// (`sort_sender`), and whether one is being made.
     person_sorts: Vec<(
         String,
         Arc<mail::Client>,
@@ -2437,6 +2457,12 @@ pub struct Nimbra {
     palette: bool,
     palette_sel: usize,
     palette_mode: palette::PaletteMode,
+    /// The account whose folders the bar lists alone (`PaletteMode::Into`): the one
+    /// conversations of another account were dropped on.
+    palette_into: Option<String>,
+    /// Copy to is lit in the bar instead of Move to: the folder picked gets a copy, and
+    /// only other accounts' folders are listed.
+    palette_copy: bool,
     palette_input: Entity<TextInput>,
     _palette_events: gpui::Subscription,
     /// What the bar lists for the words in it.
@@ -2784,8 +2810,10 @@ impl Nimbra {
                 &palette_input,
                 |this, _, event: &InputEvent, cx| match event {
                     InputEvent::Changed => this.palette_changed(cx),
-                    InputEvent::Down | InputEvent::Tab => this.palette_step(1, cx),
-                    InputEvent::Up | InputEvent::BackTab => this.palette_step(-1, cx),
+                    InputEvent::Down => this.palette_step(1, cx),
+                    InputEvent::Up => this.palette_step(-1, cx),
+                    InputEvent::Tab => this.palette_tab(false, cx),
+                    InputEvent::BackTab => this.palette_tab(true, cx),
                     InputEvent::Enter => this.run_palette(cx),
                     InputEvent::BackspaceAtStart => this.palette_back(cx),
                     InputEvent::Blur => {}
@@ -3031,6 +3059,7 @@ impl Nimbra {
             quick_behind: Vec::new(),
             quick_going: Vec::new(),
             quick_saving: HashSet::new(),
+            moving_across: HashSet::new(),
             unfiled: HashMap::new(),
             undo_message: None,
             undo_discard: None,
@@ -3073,6 +3102,7 @@ impl Nimbra {
             _new_label_subscription: None,
             note_edits: Vec::new(),
             move_targets: Vec::new(),
+            move_accounts: (0, Vec::new()),
             menu_quick: Vec::new(),
             editor: None,
             editor_failed: false,
@@ -3166,6 +3196,8 @@ impl Nimbra {
             screeners_asked: 0,
             screened_changes: HashMap::new(),
             undo_answered: None,
+            undo_category: None,
+            row_category: None,
             rescheduling: None,
             schedule_watch: false,
             details: None,
@@ -3365,6 +3397,8 @@ impl Nimbra {
             palette: false,
             palette_sel: 0,
             palette_mode: palette::PaletteMode::Commands,
+            palette_into: None,
+            palette_copy: false,
             palette_input,
             _palette_events: palette_events,
             palette_rows: Vec::new(),
@@ -3827,6 +3861,13 @@ impl Nimbra {
         // The sample's Spaces: each account's own rows, and its mail arriving.
         if sample_spaces {
             this.start_sample_spaces(cx);
+            // NIMBRA_SCREEN=palette-move: Move to again, for the mail now shown, with the
+            // inbox of the Space's other account. palette-copy: with Copy to clicked.
+            if matches!(screen.as_str(), "palette-move" | "palette-copy") {
+                this.close_palette(cx);
+                this.open_palette(palette::PaletteMode::Move, cx);
+                this.set_palette_copy(screen == "palette-copy", cx);
+            }
             // NIMBRA_SCREEN=settings-space: the page of the Space shown.
             if screen == "settings-space" {
                 this.settings_space = Some(this.settings.active_space_id().to_string());
