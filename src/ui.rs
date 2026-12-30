@@ -197,8 +197,8 @@ pub fn dp(n: f32) -> Rems {
 }
 
 /// A regular window's options: titled, its content under a transparent title bar, with
-/// the traffic lights `traffic_lights` points in from its top left. Each window adds what
-/// is its own (a minimum size, a background) with `..app_window(…)`.
+/// the traffic lights `traffic_lights` points in from its top left, moved by `title_band`.
+/// Each window adds what is its own (a minimum size, a background) with `..app_window(…)`.
 pub fn app_window(
     title: impl Into<SharedString>,
     bounds: gpui::WindowBounds,
@@ -218,6 +218,9 @@ pub fn app_window(
         // Linux: the window's class, which the dock matches to Nimbra's desktop file.
         app_id: cfg!(target_os = "linux").then(|| "com.riangle.nimbra".to_string()),
         window_decorations: crate::csd::requested(),
+        // Moves itself (`title_band` in its root, and its bars), not from AppKit's title
+        // bar, which dragged the window from a press on a button in it too.
+        app_owns_titlebar_drag: cfg!(target_os = "macos"),
         ..Default::default()
     }
 }
@@ -788,6 +791,57 @@ pub fn clicks_end_keyboard_focus() -> impl IntoElement {
     )
     .absolute()
     .size_0()
+}
+
+thread_local! {
+    /// A bar's `app::drag_or_zoom` took this press, so `title_band` leaves it alone (a
+    /// second zoom would undo the first). Cleared as each press in the band begins.
+    pub static TITLE_PRESS_TAKEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// A press in `title_band` that nothing took: the window moves once the pointer does.
+    static BAND_HELD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// On a Mac, in the root of a window that moves itself (`app_owns_titlebar_drag`), under
+/// everything else: the strip along its top, as tall as a top bar, where a press that
+/// nothing took moves the window once the pointer moves, and a double click zooms it.
+/// AppKit no longer drags the window from there, which it did even from a press on a
+/// button (the window moved, then the button clicked); a button keeps its press
+/// (`OwnPress`), so it never reaches this. This keeps the window movable from the parts
+/// of the strip with no bar of their own (a pane waiting for a conversation, an empty
+/// mailbox). Waiting for the pointer to move leaves a click on something under the strip
+/// (a sidebar row scrolled up under it) a click.
+pub fn title_band() -> Option<Div> {
+    cfg!(target_os = "macos").then(|| {
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .right_0()
+            .h(dp(top_bar()))
+            .capture_any_mouse_down(|_, _, _| {
+                TITLE_PRESS_TAKEN.set(false);
+                BAND_HELD.set(false);
+            })
+            .on_mouse_down(gpui::MouseButton::Left, |event, window, cx| {
+                if TITLE_PRESS_TAKEN.get() {
+                    return;
+                }
+                if event.click_count == 2 {
+                    crate::app::drag_or_zoom(event, window, cx);
+                } else {
+                    BAND_HELD.set(true);
+                }
+            })
+            // Only a click: a later press elsewhere, dragged up into the strip (to select
+            // text, say), moves nothing.
+            .capture_any_mouse_up(|_, _, _| BAND_HELD.set(false))
+            .on_mouse_move(|event, window, _| {
+                if BAND_HELD.replace(false) && event.pressed_button == Some(gpui::MouseButton::Left)
+                {
+                    window.start_window_move();
+                }
+            })
+    })
 }
 
 /// Where the keyboard is, on a row or a control with `radius` corners: two points of the

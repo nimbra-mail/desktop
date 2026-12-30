@@ -9442,6 +9442,7 @@ impl Render for ComposeWindow {
         let root = div()
             // Its last pixels at a fractional scale (`ui::backdrop`).
             .children(crate::ui::backdrop(t.raised))
+            .children(crate::ui::title_band())
             .relative()
             .size_full()
             // The pop-up's colour, so it looks the same in a window of its own.

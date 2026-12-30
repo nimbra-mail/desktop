@@ -52,6 +52,8 @@ mod link_window;
 mod list_look;
 mod listing;
 mod logging;
+#[cfg(target_os = "windows")]
+mod webview_drops;
 // Windows' default mail app; its ProgID checks are tested everywhere.
 #[cfg(any(target_os = "windows", test))]
 mod mail_app_windows;

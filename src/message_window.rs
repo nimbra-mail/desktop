@@ -1188,6 +1188,7 @@ impl Render for MessageWindow {
             .role(gpui::Role::Group)
             // Its last pixels at a fractional scale (`ui::backdrop`).
             .children(crate::ui::backdrop(t.surface))
+            .children(crate::ui::title_band())
             .relative()
             .flex()
             .flex_col()

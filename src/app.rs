@@ -1243,6 +1243,7 @@ fn assistant_send_details(t: &Theme, send: &AssistantSend) -> impl IntoElement {
 /// on a Wayland desktop that draws none (GNOME): there the app's frame moves it once the
 /// pointer has gone a little way (`csd`).
 pub(crate) fn drag_or_zoom(event: &gpui::MouseDownEvent, window: &mut Window, _: &mut App) {
+    crate::ui::TITLE_PRESS_TAKEN.set(true);
     if crate::csd::title_press(event, window) || cfg!(target_os = "linux") {
         return;
     }
@@ -7177,6 +7178,7 @@ impl Nimbra {
                 }
                 this.notify_reader(cx);
             }))
+            .children(crate::ui::title_band())
             .child(crate::ui::clicks_end_keyboard_focus())
             .on_action(cx.listener(|this, _: &OpenSidebarRow, _, cx| {
                 if this.space_band_cursor().is_some() && !this.palette {
