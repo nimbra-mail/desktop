@@ -584,6 +584,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   // Copied (or cut) from the message: its formatting goes with it, as it is sent, so not
   // the theme's text colour or page. The formatting the selection sits in (a colour, a
   // font, a link) is wrapped around it.
+  let copiedHere = ''; // The message's HTML copied last: pasted back, it is what the user chose.
   function copied(event) {
     const selection = window.getSelection();
     if (!selection.rangeCount || selection.isCollapsed) return;
@@ -600,7 +601,9 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     const box = document.createElement('div');
     box.appendChild(content);
     event.preventDefault();
-    event.clipboardData.setData('text/html', sendable(box).innerHTML);
+    const html = sendable(box).innerHTML;
+    copiedHere = into === editor ? html : '';
+    event.clipboardData.setData('text/html', html);
     event.clipboardData.setData('text/plain', selection.toString());
     if (event.type === 'cut') {
       document.execCommand('delete');
@@ -3451,7 +3454,8 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   editor.addEventListener('input', keepCaret);
   // Black, white and grey text in a message's paste loses that colour: it came with the page
   // it was copied from, and would be sent as it is, white on the reader's white page. On a
-  // background it stays, and inside a colour, or the text would take that one.
+  // background it stays, and inside a colour, or the text would take that one. So does one
+  // picked here, copied or cut from the message itself (`copiedHere`).
   const plainInk = (box) => {
     const walk = (from, taken) => {
       for (const el of from.children) {
@@ -3484,7 +3488,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     for (const el of box.querySelectorAll('[style]')) {
       if (/^(white|rgb\(255, 255, 255\))$/.test(el.style.backgroundColor)) el.style.removeProperty('background-color');
     }
-    if (!sigPictures) plainInk(box);
+    if (!sigPictures && !(copiedHere && html.includes(copiedHere))) plainInk(box);
     for (const el of box.querySelectorAll('[style=""]')) el.removeAttribute('style');
     const table = Array.from(box.querySelectorAll('table')).pop();
     if (table) {
