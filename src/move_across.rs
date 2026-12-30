@@ -50,7 +50,7 @@ fn take_over(wanted: &Wanted, target: &mail::Client, label: &str) -> anyhow::Res
         )?;
         // Its own state where the account knows it, else what the message and its row say.
         let known = wanted.client.carried(&message.key);
-        let state = known.unwrap_or_else(|| mail::Carried {
+        let state = known.unwrap_or(mail::Carried {
             unread: message.unread,
             starred: wanted.starred,
             received_ms: Some(message.timestamp_ms),
