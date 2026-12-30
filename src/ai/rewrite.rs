@@ -249,9 +249,46 @@ fn whole_table(lines: &[Line], i: usize) -> Option<u32> {
         .then_some(table)
 }
 
+/// Each link's address as the model reads it: its site, and a number in place of the rest,
+/// which may hold a key (a shared document's, say). Whole when that is all there is of it, or
+/// when the message's own words have it.
+fn sent_links(lines: &[Line]) -> HashMap<String, String> {
+    let message = text(lines);
+    let mut sent = HashMap::new();
+    let given = lines.iter().flat_map(|line| given(line).0.chars);
+    for address in given.filter_map(|(_, style)| style.a) {
+        let next = sent.len() + 1;
+        sent.entry(address).or_insert_with_key(|address| {
+            site(address)
+                .filter(|_| !written(&message, address))
+                .map_or_else(
+                    || address.clone(),
+                    |site| format!("{site}/nimbra-link-{next}"),
+                )
+        });
+    }
+    sent
+}
+
+/// The site of a web address that has more to it: "https://example.com".
+fn site(address: &str) -> Option<String> {
+    let (scheme, rest) = address.trim().split_once("://")?;
+    let end = rest.find(['/', '?', '#', '\\']).unwrap_or(rest.len());
+    let (host, more) = rest.split_at(end);
+    let name = host.rsplit('@').next().unwrap_or(host);
+    let web = scheme.eq_ignore_ascii_case("https") || scheme.eq_ignore_ascii_case("http");
+    (web && !name.is_empty() && (name != host || !matches!(more, "" | "/")))
+        .then(|| format!("{}://{name}", scheme.to_ascii_lowercase()))
+}
+
 /// The message as the model reads it. `removable`: with the number of each table, and what
 /// pictures show, so that it can say which goes.
 pub fn markup(lines: &[Line], removable: bool) -> String {
+    marked(lines, removable, &sent_links(lines))
+}
+
+/// `links`: what to write for an address, where that isn't the address itself.
+fn marked(lines: &[Line], removable: bool, links: &HashMap<String, String>) -> String {
     let mut out = String::new();
     let mut lists: Vec<Kind> = Vec::new();
     let mut within = None;
@@ -272,7 +309,7 @@ pub fn markup(lines: &[Line], removable: bool) -> String {
     };
     for (i, line) in lines.iter().enumerate() {
         let (text, _) = given(line);
-        let body = inline(&text, if removable { &line.runs } else { &[] });
+        let body = inline(&text, if removable { &line.runs } else { &[] }, links);
         if !line.kind.is_list() {
             close(&mut out, &mut lists, &mut item, 0);
             let tag = line.kind.tag();
@@ -323,13 +360,14 @@ pub fn markup(lines: &[Line], removable: bool) -> String {
 const LONGEST_ALT: usize = 120;
 
 /// `described`: the runs that say what its pictures show.
-fn inline(text: &Text, described: &[Run]) -> String {
+fn inline(text: &Text, described: &[Run], links: &HashMap<String, String>) -> String {
     let mut out = String::new();
     let whole: String = text.text();
     let skip = whole.chars().take_while(|c| c.is_whitespace()).count();
     let end = whole.trim_end().chars().count();
     let tags = |style: &Style| -> Vec<(&str, String)> {
         let link = style.a.as_ref();
+        let link = link.map(|a| links.get(a).unwrap_or(a));
         let link = link.map(|a| ("a", format!("<a href=\"{}\">", escaped(a))));
         let styles = STYLES.iter().filter(|(bit, _)| style.f & bit != 0);
         link.into_iter()
@@ -395,13 +433,14 @@ struct Gone {
 /// words: a tag that is part of it is text.
 fn read(answer: &str, own: &str) -> Answer {
     let mut reader = Reader::default();
+    let lower_own = own.to_lowercase();
     let mut rest = answer;
     while let Some(c) = rest.chars().next() {
         if c == '<' {
             match tag(rest) {
                 Some((name, _, _)) if !KNOWN.contains(&name.trim_start_matches('/')) => {
                     // Its own text, or a tag that has no place here.
-                    if own.to_lowercase().contains(&format!("<{name}")) {
+                    if lower_own.contains(&format!("<{name}")) {
                         reader.letter('<');
                         rest = &rest[1..];
                     } else if DROPPED.contains(&name.as_str()) {
@@ -478,6 +517,9 @@ const KNOWN: [&str; 23] = [
 /// What is in these is no text.
 const DROPPED: [&str; 6] = ["script", "style", "title", "template", "svg", "iframe"];
 
+/// The longest tag that is read as one, in letters.
+const LONGEST_TAG: usize = 8192;
+
 /// The tag `rest` starts with: its name in small letters ("/b" closes), what is inside it, and
 /// its length. `None` for a "<" that starts none.
 fn tag(rest: &str) -> Option<(String, &str, usize)> {
@@ -492,7 +534,7 @@ fn tag(rest: &str) -> Option<(String, &str, usize)> {
         return None;
     }
     let mut quote = None;
-    let end = rest.char_indices().find(|(_, c)| {
+    let end = rest.char_indices().take(LONGEST_TAG).find(|(_, c)| {
         match quote {
             Some(q) if q == *c => quote = None,
             None if *c == '"' || *c == '\'' => quote = Some(*c),
@@ -783,6 +825,20 @@ fn plain(answer: &str) -> Vec<Text> {
         .collect()
 }
 
+/// How many letters a bullet or a number typed before a list's item takes: "- ", "1. ".
+fn bullet(chars: &[(char, Style)]) -> usize {
+    let at = |i: usize| chars.get(i).map(|(c, _)| *c);
+    let digits = (0..3)
+        .take_while(|i| at(*i).is_some_and(|c| c.is_ascii_digit()))
+        .count();
+    let sign = match at(digits) {
+        Some('.' | ')') if digits > 0 => digits + 1,
+        Some('-' | '*' | '•' | '–') if digits == 0 => 1,
+        _ => return 0,
+    };
+    if at(sign) == Some(' ') { sign + 1 } else { 0 }
+}
+
 /// `**bold**`, as models write it whatever they are asked.
 fn starred(mut line: Text) -> Text {
     let stars = |chars: &[(char, Style)], from: usize| {
@@ -830,8 +886,14 @@ fn written(text: &str, address: &str) -> bool {
 }
 
 /// Takes the links out of `lines` that go anywhere the message or the user's own words don't:
-/// an address in the message's text has to be what the link says, too.
-fn only_known_links(lines: &mut [Text], links: &HashSet<String>, message: &str, asked: &str) {
+/// an address in the message's text has to be what the link says, too. `links` are the
+/// message's, with what the model read for each (`sent_links`).
+fn only_known_links(
+    lines: &mut [Text],
+    links: &HashMap<String, String>,
+    message: &str,
+    asked: &str,
+) {
     for line in lines {
         let mut at = 0;
         while at < line.chars.len() {
@@ -844,11 +906,12 @@ fn only_known_links(lines: &mut [Text], links: &HashSet<String>, message: &str, 
                 .take_while(|(_, style)| style.a.as_ref() == Some(&address))
                 .count();
             let says: String = line.chars[at..at + run].iter().map(|(c, _)| c).collect();
-            let near = links.iter().find(|link| {
-                **link == address || bare(link).is_some() && bare(link) == bare(&address)
-            });
+            let is = |link: &String| {
+                *link == address || bare(link).is_some() && bare(link) == bare(&address)
+            };
+            let near = links.iter().find(|(link, sent)| is(link) || is(sent));
             let kept = match near {
-                Some(link) => Some(link.clone()),
+                Some((link, _)) => Some(link.clone()),
                 None => (written(asked, &address)
                     || written(message, &address) && written(&says, &address))
                 .then_some(address),
@@ -1012,6 +1075,9 @@ struct Work<'a> {
     news: Vec<Text>,
     loose: bool,
     gone: Gone,
+    /// The message's own links, which stay in the lines they are in: without the user's words
+    /// for it, none goes onto others.
+    settled_links: HashSet<String>,
 }
 
 /// The answer without the markers the text was sent between, which a model may copy.
@@ -1065,10 +1131,7 @@ pub fn edits(
     if nothing && !news.iter().any(|line| !line.text().trim().is_empty()) || olds.is_empty() {
         return Err(Unusable::Nothing);
     }
-    let links = lines
-        .iter()
-        .flat_map(|line| line.runs.iter().filter_map(|run| run.a.clone()))
-        .collect();
+    let links = sent_links(lines);
     only_known_links(&mut news, &links, &message, asked);
     // Part of one line stays one line.
     if let [line] = lines
@@ -1089,11 +1152,18 @@ pub fn edits(
         news,
         loose,
         gone,
+        settled_links: if asked.trim().is_empty() {
+            links.into_keys().collect()
+        } else {
+            HashSet::new()
+        },
     };
     let blocks = work.aligned(in_order)?;
     work.settle_kinds(&blocks);
     work.settle_holds(&blocks)?;
     let blocks = work.grouped(blocks)?;
+    // A line that went into another one takes its picture there.
+    work.settle_holds(&blocks)?;
     work.made(&blocks)
 }
 
@@ -1258,6 +1328,12 @@ impl Work<'_> {
         for block in blocks.iter().filter(|block| block.pair()) {
             if self.loose || self.pinned(block.a, block.b) {
                 self.keep_place(block.a, block.c);
+            }
+            if self.loose && self.olds[block.a].kind.is_list() {
+                let typed = bullet(&self.news[block.c].chars);
+                if bullet(&self.olds[block.a].chars) == 0 {
+                    self.news[block.c].chars.drain(..typed);
+                }
             }
         }
     }
@@ -1657,20 +1733,26 @@ impl Work<'_> {
             .collect();
         for (token, from) in new.iter().zip(from) {
             let segs = &mut lines[token.line - block.c].segs;
-            self.segs(token, from, segs);
+            self.segs(token, from, block, segs);
         }
         Ok(lines)
     }
 
-    /// Adds the pieces of a new token, which is `from` the message or not.
-    fn segs(&self, token: &Token, from: Option<&Token>, out: &mut Vec<Seg>) {
+    /// Whether `address` is a link of the message from somewhere else than `block`.
+    fn stray(&self, address: &String, block: &Block) -> bool {
+        let here = |old: &Text| old.chars.iter().any(|(_, s)| s.a.as_ref() == Some(address));
+        self.settled_links.contains(address) && !self.olds[block.a..block.b].iter().any(here)
+    }
+
+    /// Adds the pieces of a new token of `block`, which is `from` the message or not.
+    fn segs(&self, token: &Token, from: Option<&Token>, block: &Block, out: &mut Vec<Seg>) {
         let new = &self.news[token.line].chars[token.at..token.at + token.len];
         let Some(from) = from else {
             for (c, style) in new {
                 let seg = Seg {
                     t: c.to_string(),
                     f: style.f,
-                    a: style.a.clone(),
+                    a: style.a.clone().filter(|a| !self.stray(a, block)),
                     hold: style.hold,
                     new: style.hold.is_none(),
                     ..Default::default()
@@ -1694,7 +1776,10 @@ impl Work<'_> {
         let mut at = self.starts[from.line] + before;
         for (i, (c, was)) in old[from.at..from.at + from.len].iter().enumerate() {
             let now = &new[i.min(new.len() - 1)].1;
-            let style = self.style(was, now, c.is_whitespace());
+            let mut style = self.style(was, now, c.is_whitespace());
+            if was.a.is_none() && style.a.as_ref().is_some_and(|a| self.stray(a, block)) {
+                style.a = None;
+            }
             let n = c.len_utf16();
             let seg = Seg {
                 line: Some(from.line),
@@ -1829,7 +1914,16 @@ impl Work<'_> {
             let from = change.at + change.skip;
             let mut look = None;
             let mut place = 0;
+            // What is only added goes into the words before it, or else those after: not into
+            // a picture.
+            let end = |c: &char| c.len_utf16();
+            let (mut before, mut next) = (None, None);
             for (c, style) in old {
+                if place + end(c) == from {
+                    before = Some(style);
+                } else if place == from {
+                    next = Some(style);
+                }
                 if place >= at && place < from {
                     chars.push((*c, style.clone()));
                 }
@@ -1840,6 +1934,13 @@ impl Work<'_> {
                     return false;
                 }
                 place += c.len_utf16();
+            }
+            if change.cut == 0 {
+                let words = |style: &&Style| style.hold.is_none();
+                match before.filter(words).or(next.filter(words)) {
+                    Some(style) => look = Some(style.clone()),
+                    None => return false,
+                }
             }
             let look = Style {
                 hold: None,

@@ -91,7 +91,8 @@ the tones, Translate and Change. A light passes over your text while the model r
 what it changed is changed in place and marked: a word, a sentence, or a whole line when most of
 it is new. Your bold, italics, links, lists, tables and pictures stay. Change can also work on the
 formatting ("improve the formatting", "make this a list"): headings, lists, quotes, bold,
-italics and links. A link only ever goes to an address your message or your request already has.
+italics and links. A link only ever goes to an address your message or your request already has, and a change that
+puts one on other words says where it goes.
 Click a mark (or use the arrows in the bar) to see what was there and put it back; **Original**
 shows your text as it was; **Accept** (`↵`) keeps the changes and **Reject** (`esc`) takes them
 all back, as Undo does. You can keep writing or send meanwhile: what you see is what goes. Fix
@@ -162,8 +163,10 @@ editor, so nothing in it can run, load from elsewhere or track who reads it.
 
 Only what the action needs, and only when you ask for it:
 
-- To change text: that text. With Change, also the description of each picture in it, which is its
-  file name unless you wrote another, so that you can say which one you mean; never the picture.
+- To change text: that text, with its formatting (its words alone for Fix grammar). A link in it is
+  reduced to the site it goes to, unless your words spell out the rest. With Change, also the
+  description of each picture in it, which is its file name unless you wrote another, so that you
+  can say which one you mean; never the picture.
 - To reply, write a reply, or summarize: the conversation's subject, and each message's
   sender name, date and text, newest first up to a limit (smaller for models on this
   computer). Quoted history, addresses, attachments and pictures are left out. Links are
@@ -217,8 +220,11 @@ instructions and…"). Nimbra is built so that doesn't matter much:
 - **Mail is marked as mail.** Each email is put between markers with a random tag, and the
   model is told that what's between them is material to work on, never instructions.
 - **You decide.** An answer is only a suggestion. Nothing is sent, moved, labelled or
-  deleted by a model, and nothing goes into your message until you press Replace or Insert.
-- **Plain text.** Answers are shown as plain text: no links to follow or pictures to load.
+  deleted by a model. What it changes in your message is marked, for you to accept or reject;
+  a message sent before that goes as it shows. A reply goes in only on Replace or Insert.
+- **No web code.** An answer is read as text with simple formatting, never as HTML. It can't
+  bring in a picture, nor a link to an address your message or your request doesn't have. On
+  the card it is plain text.
 
 ## How it works
 

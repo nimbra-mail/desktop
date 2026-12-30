@@ -130,6 +130,10 @@ pub enum ProofreadAsks {
     Words(String),
     Stop,
     Again,
+    /// The answer couldn't be put in the message.
+    Unmade,
+    /// Whether a change is on its way, or waits for a yes.
+    Reviewing(bool),
     /// Settings › AI.
     Settings,
 }
@@ -310,6 +314,9 @@ fn parse(body: &str) -> Option<EditorEvent> {
                 "new" => ProofreadAsks::New,
                 "stop" => ProofreadAsks::Stop,
                 "again" => ProofreadAsks::Again,
+                "unmade" => ProofreadAsks::Unmade,
+                "busy" => ProofreadAsks::Reviewing(true),
+                "free" => ProofreadAsks::Reviewing(false),
                 "settings" => ProofreadAsks::Settings,
                 _ => return None,
             },
@@ -745,8 +752,14 @@ mod platform {
         }
 
         /// Puts a message written anew in (`html`, made from plain text), to keep or not.
-        pub fn written(&self, html: &str) {
-            self.call("written", &[html.into()]);
+        /// `note`: what the bar says of it, when it isn't all there.
+        pub fn written(&self, html: &str, note: &str) {
+            self.call("written", &[html.into(), note.into()]);
+        }
+
+        /// The change in the message waits for an answer before anything else.
+        pub fn proofread_first(&self) {
+            self.call("proofreadFirst", &[]);
         }
 
         /// Makes `edits` in the message, as `proofread_done` does.
@@ -966,7 +979,8 @@ mod platform {
         pub fn replace_body(&self, _: &str) {}
         pub fn proofread(&self, _: bool, _: bool, _: &str, _: bool) {}
         pub fn ask_words(&self, _: &str, _: &str) {}
-        pub fn written(&self, _: &str) {}
+        pub fn written(&self, _: &str, _: &str) {}
+        pub fn proofread_first(&self) {}
         pub fn rewrite_done(&self, _: &[crate::ai::rewrite::Edit], _: Vec<String>) {}
         pub fn proofread_done(&self, _: &[crate::ai::changes::Change], _: Vec<String>) {}
         pub fn proofread_says(&self, _: &str, _: Vec<(&str, String)>) {}
@@ -1130,8 +1144,14 @@ mod drawn {
         }
 
         /// Puts a message written anew in (`html`, made from plain text), to keep or not.
-        pub fn written(&self, html: &str) {
-            self.call("written", &[html.into()]);
+        /// `note`: what the bar says of it, when it isn't all there.
+        pub fn written(&self, html: &str, note: &str) {
+            self.call("written", &[html.into(), note.into()]);
+        }
+
+        /// The change in the message waits for an answer before anything else.
+        pub fn proofread_first(&self) {
+            self.call("proofreadFirst", &[]);
         }
 
         /// Makes `edits` in the message, as `proofread_done` does.

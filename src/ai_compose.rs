@@ -6,8 +6,8 @@
 //! (`proofread.rs`); without the web editor, that is on the card too.
 //!
 //! The menu is one of the app's pop-up menus (`Menu::Ai`), with pages for the tones and
-//! the languages. What needs words (Write, Ask, another language) asks for them on
-//! the card, except Reply, which writes one at once: what only the user knows is left blank in
+//! the languages. What needs words (Write, Change) asks for them in the
+//! message's own bar, or on the card without the web editor. Reply needs none: it writes one at once: what only the user knows is left blank in
 //! it, and the card offers other directions taken from the mail, and a field to change it.
 //! The reader's Translate uses the same list of languages (`ai_ui.rs`).
 //!
@@ -269,6 +269,8 @@ pub(super) struct ComposeAi {
     pub(super) proofread: Option<super::proofread::Proofread>,
     /// What the words typed in the message's bar are for (`Nimbra::ask_in_message`).
     pub(super) asking: Option<AskFor>,
+    /// A change to the message is on its way, or waits for a yes (`Nimbra::review_first`).
+    pub(super) reviewing: bool,
 }
 
 pub(super) enum ReviewState {

@@ -98,11 +98,14 @@ fn after(lines: &[Line], edits: &[Edit]) -> String {
                         .collect();
                     assert_eq!(there, own, "the place of a change");
                     let from = change.at + change.skip;
+                    // Into words, as the page does: never into a picture.
+                    let words = |at: &usize| styles[*at].1.hold.is_none();
                     let look = if change.cut > 0 {
                         from
                     } else {
-                        from.max(1) - 1
+                        from.checked_sub(1).filter(words).unwrap_or(from)
                     };
+                    assert!(words(&look), "words put in a picture");
                     let look = styles[look].1.clone();
                     styles.splice(
                         from..from + change.cut,
@@ -162,7 +165,7 @@ fn after(lines: &[Line], edits: &[Edit]) -> String {
         all.extend(added);
         all.extend(now.get(i).cloned().flatten());
     }
-    markup(&all, false).replace('\n', "")
+    marked(&all, false, &HashMap::new()).replace('\n', "")
 }
 
 fn ask(html: &str, answer: &str) -> (Vec<Edit>, String) {
@@ -525,6 +528,111 @@ fn a_link_goes_only_where_the_user_said() {
         "<a href=\"https://www.example.org/doc\">Pay</a> <a",
     );
     assert_eq!(made(&hidden, ""), old);
+}
+
+/// A shared document's address is its key: the model reads the site alone.
+#[test]
+fn links_are_sent_as_their_site_and_come_back_whole() {
+    let old = "<p>The file is <a href=\"https://drive.example/s/abc?key=SECRET\">here</a>, on <a href=\"https://example.com/\">our site</a> or <a href=\"https://example.org/doc\">example.org/doc</a>, ask <a href=\"mailto:mira@example.com\">Mira</a></p>";
+    let lines = message(old);
+    let sent = markup(&lines, false);
+    assert!(
+        !sent.contains("SECRET") && !sent.contains("/s/abc"),
+        "{sent}"
+    );
+    assert!(sent.contains("<a href=\"https://drive.example/nimbra-link-1\">here</a>"));
+    // Nothing more than the site, or already in the words.
+    for whole in [
+        "https://example.com/",
+        "https://example.org/doc",
+        "mailto:mira@example.com",
+    ] {
+        assert!(
+            sent.contains(&format!("href=\"{whole}\"")),
+            "{whole}: {sent}"
+        );
+    }
+    let answer = sent.replace("The file is", "You will find the file");
+    let made = after(&lines, &edits(&lines, &answer, "", false).unwrap());
+    assert_eq!(made, old.replace("The file is", "You will find the file"));
+    // A number it makes up is no link.
+    let other = sent.replace("nimbra-link-1", "nimbra-link-9");
+    let made = after(&lines, &edits(&lines, &other, "", false).unwrap());
+    assert!(!made.contains("nimbra-link"), "{made}");
+    assert_eq!(
+        site("https://me:pw@example.com"),
+        Some("https://example.com".into())
+    );
+    assert_eq!(site("https://example.com/"), None);
+}
+
+#[test]
+fn a_link_stays_in_its_own_line() {
+    let old = "<p>Pay <a href=\"https://bank.example/pay\">here</a> or on the payment page</p><p>Read <a href=\"https://evil.example/x\">this</a> before Friday</p>";
+    let lines = message(old);
+    let made =
+        |answer: &str, asked: &str| after(&lines, &edits(&lines, answer, asked, false).unwrap());
+    // On new words, and on words that had none.
+    let settle = old.replace(
+        "Pay <a href=\"https://bank.example/pay\">here</a>",
+        "Pay <a href=\"https://evil.example/x\">Settle the invoice</a>",
+    );
+    let page = old.replace(
+        "the payment page",
+        "the <a href=\"https://evil.example/x\">payment page</a>",
+    );
+    for answer in [&settle, &page] {
+        assert_eq!(made(answer, "").matches("evil.example").count(), 1);
+        // Asked for in the user's own words, it can, and the page says where it goes.
+        assert_eq!(
+            made(answer, "link that to it")
+                .matches("evil.example")
+                .count(),
+            2
+        );
+    }
+    // Its own link can take in more words, or others.
+    let wide = old.replace("here</a>", "the invoice here</a>");
+    assert_eq!(made(&wide, ""), wide);
+}
+
+#[test]
+fn a_picture_goes_along_when_its_line_joins_another() {
+    let old = "<p>Our new logo <keep id=\"1\"/></p><p>We hope you like it</p>";
+    let (_, made) = ask(old, "<p>We hope you like our new logo</p>");
+    assert_eq!(made.matches("<keep id=\"1\"/>").count(), 1, "{made}");
+    let list =
+        "<ul><li>Bread and milk</li><li>This cheese <keep id=\"1\"/></li><li>Red wine</li></ul>";
+    for answer in [
+        "<ol><li>Bread and milk</li><li>Red wine</li></ol>",
+        "<p>Bread and milk</p><p>Red wine</p>",
+    ] {
+        let (_, made) = ask(list, answer);
+        assert_eq!(made.matches("<keep id=\"1\"/>").count(), 1, "{made}");
+    }
+}
+
+/// The page can only put letters into words, never into a picture.
+#[test]
+fn words_beside_a_picture_go_into_words() {
+    let old = "<p><keep id=\"1\"/>Mira, here is the plan for next week</p>";
+    let new = old.replace("Mira", "Hi Mira");
+    let (_, made) = ask(old, &new);
+    assert_eq!(made, new);
+    let last = "<p>Here is the plan for next week <keep id=\"1\"/></p>";
+    let new = last.replace("/></p>", "/>.</p>");
+    let (edits, made) = ask(last, &new);
+    assert_eq!(made, new);
+    assert!(matches!(&edits[..], [Edit::Content { .. }]), "{edits:?}");
+}
+
+#[test]
+fn a_plain_answer_types_no_bullets_in_a_list() {
+    let old = "<ul><li>Clean the greenhouse</li><li>Order beans</li></ul>";
+    let (_, made) = ask(old, "- Clean the whole greenhouse\n- Order beans");
+    assert_eq!(made, old.replace("the greenhouse", "the whole greenhouse"));
+    let (_, made) = ask(old, "1. Clean the greenhouse\n2. Order beans");
+    assert_eq!(made, old);
 }
 
 #[test]

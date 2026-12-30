@@ -45,6 +45,8 @@ enum Ended {
     Changes(Vec<Change>),
     Edits(Vec<Edit>),
     Written(String),
+    /// A new message stopped at the limit: what there is of it.
+    Unfinished(String),
     /// Stopped at the limit (Settings › AI): the rest of the message would read as removed.
     Cut,
     Failed(AiError),
@@ -86,6 +88,21 @@ fn outcome(action: &Action, given: &Given, answer: &str) -> Ended {
         Some(changes) => Ended::Changes(changes),
         None => Ended::Failed(AiError::TooLong),
     }
+}
+
+/// What an answer that stopped at the limit is good for: a new message is still a start.
+fn cut(given: &Given, answer: &str) -> Ended {
+    let answer = prompt::tidy(answer);
+    if matches!(given, Given::New) && !answer.is_empty() {
+        Ended::Unfinished(answer)
+    } else {
+        Ended::Cut
+    }
+}
+
+fn limit_reached() -> gpui::SharedString {
+    let limit = crate::i18n::number(u64::from(ai_settings::load().answer_limit()));
+    t!("ai-limit-reached", limit = limit)
 }
 
 impl Nimbra {
@@ -132,7 +149,30 @@ impl Nimbra {
                     start(editor, true, &action);
                 }
             }
+            ProofreadAsks::Unmade => self.proofread_ended(Ended::Failed(AiError::BadAnswer)),
+            ProofreadAsks::Reviewing(on) => {
+                if let Some(composer) = self.compose.as_mut() {
+                    composer.ai.reviewing = on;
+                }
+            }
             ProofreadAsks::Settings => self.open_ai_settings_from_composer(cx),
+        }
+    }
+
+    /// Whether a change to the message is on its way or waits for a yes, which only this
+    /// editor knows how to take back: the composer stays where it is until then, and its bar
+    /// says so.
+    pub(super) fn review_first(&self) -> bool {
+        let reviewing = self
+            .compose
+            .as_ref()
+            .is_some_and(|c| c.rich && c.ai.reviewing);
+        match &self.editor {
+            Some(editor) if reviewing => {
+                editor.proofread_first();
+                true
+            }
+            _ => false,
         }
     }
 
@@ -245,7 +285,7 @@ impl Nimbra {
                             .spawn(async move { outcome(&action, &given, &answer) });
                         break compared.await;
                     }
-                    Some(Update::Cut) => break Ended::Cut,
+                    Some(Update::Cut) => break cut(&given, &answer),
                     Some(Update::Failed(e)) => break Ended::Failed(e),
                     None => return,
                 }
@@ -286,20 +326,20 @@ impl Nimbra {
                     .collect();
                 editor.rewrite_done(&edits, counts);
             }
-            Ended::Written(text) => editor.written(&crate::editor::text_to_html(&text)),
+            Ended::Written(text) => editor.written(&crate::editor::text_to_html(&text), ""),
+            Ended::Unfinished(text) => {
+                editor.written(&crate::editor::text_to_html(&text), &limit_reached())
+            }
             Ended::Changes(changes) => {
                 let counts = (0..=changes.len())
                     .map(|count| t!("ai-fix-count", count = count).to_string())
                     .collect();
                 editor.proofread_done(&changes, counts);
             }
-            Ended::Cut => {
-                let limit = crate::i18n::number(u64::from(ai_settings::load().answer_limit()));
-                editor.proofread_says(
-                    &t!("ai-limit-reached", limit = limit),
-                    vec![("settings", t!("ai-limit-change").to_string())],
-                );
-            }
+            Ended::Cut => editor.proofread_says(
+                &limit_reached(),
+                vec![("settings", t!("ai-limit-change").to_string())],
+            ),
             Ended::Failed(e) => {
                 let mut buttons = vec![("again", t!("ai-card-again").to_string())];
                 if e.set_up() {
@@ -336,8 +376,43 @@ mod tests {
             outcome(&write, &Given::New, " "),
             Ended::Failed(AiError::BadAnswer)
         );
+        // Stopped at the limit, a new message is a start; a change would lose the rest.
+        assert_eq!(
+            cut(&Given::New, "Hi Mira,\n"),
+            Ended::Unfinished("Hi Mira,".into())
+        );
+        assert_eq!(cut(&Given::New, " "), Ended::Cut);
+        assert_eq!(cut(&Given::Text("un chein".into()), "un"), Ended::Cut);
         // Nothing back never empties the message.
         assert_eq!(fix("un chien", " \n"), Ended::Failed(AiError::BadAnswer));
+    }
+
+    /// Only the user's own words take a picture out.
+    #[test]
+    fn a_shorter_message_keeps_its_pictures() {
+        let run = |t: &str, hold: Option<u32>| rewrite::Run {
+            t: t.into(),
+            hold,
+            ..Default::default()
+        };
+        let line = rewrite::Line {
+            solo: true,
+            runs: vec![run("Our logo ", None), run("\u{fffc}", Some(1))],
+            ..Default::default()
+        };
+        let given = Given::Lines(vec![line]);
+        let answer = "<remove id=\"1\"/>\n<p>Our logo</p>";
+        assert_eq!(
+            outcome(&Action::Shorten, &given, answer),
+            Ended::Edits(Vec::new())
+        );
+        let ask = Action::Ask {
+            instruction: "remove the logo".into(),
+        };
+        assert_eq!(
+            outcome(&ask, &given, answer),
+            Ended::Edits(vec![Edit::Picture { hold: 1 }])
+        );
     }
 
     #[test]

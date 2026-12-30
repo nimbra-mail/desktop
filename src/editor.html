@@ -175,6 +175,10 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
 #fixwas.lines :is(h1, h2, h3) { margin: 0; font-size: inherit; }
 #fixwas.lines img { max-width: 100%; max-height: 60px; height: auto; }
 #fixwas.off { color: var(--rose, var(--dim)); text-decoration: line-through; }
+/* Where its new links go. */
+#fixto { overflow: hidden; text-overflow: ellipsis; max-width: 260px; color: var(--dim); }
+#fixto:empty { display: none; }
+#fixbusy { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #fixsay { display: flex; align-items: center; gap: 8px; padding: 0 8px 0 6px; font-weight: 700; }
 #fixsay.long { font-weight: 400; }
 #fixsay svg { flex: none; width: 16px; height: 16px; color: var(--mint, var(--accent)); }
@@ -242,8 +246,8 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   <button data-align="justifyCenter" title="__ALIGN_CENTER__"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 5H3M17 12H7M19 19H5"/></svg></button>
   <button data-align="justifyRight" title="__ALIGN_RIGHT__"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 5H3M21 12H9M21 19H7"/></svg></button>
 </div>
-<div id="fixpop" role="group" aria-label="__FIX_WORD__"><span id="fixwas"></span><button id="fixswap" data-back="__FIX_BACK__" data-again="__FIX_AGAIN__" data-edit-again="__EDIT_AGAIN__" data-out="__EDIT_OUT__"></button></div>
-<div id="fixbar" role="group" aria-label="__FIX_NAME__" data-name="__FIX_NAME__" data-word="__FIX_WORD__" data-working="__FIX_WORKING__" data-stop="__FIX_STOP__" data-previous="__FIX_PREVIOUS__" data-next="__FIX_NEXT__" data-original="__FIX_ORIGINAL__" data-refuse="__FIX_REFUSE__" data-accept="__FIX_ACCEPT__" data-accepted="__FIX_ACCEPTED__" data-refused="__FIX_REFUSED__" data-none="__FIX_NONE__" data-undo="__FIX_UNDO__" data-close="__FIX_CLOSE__" data-edit-name="__EDIT_NAME__" data-edit-word="__EDIT_WORD__" data-edit-working="__EDIT_WORKING__" data-edit-previous="__EDIT_PREVIOUS__" data-edit-next="__EDIT_NEXT__" data-edit-accepted="__EDIT_ACCEPTED__" data-edit-none="__EDIT_NONE__"><span id="fixsay" role="status"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0zM20 3v4M22 5h-4"/></svg><span></span></span><span id="fixdo" style="display: contents"></span></div>
+<div id="fixpop" role="group" aria-label="__FIX_WORD__"><span id="fixwas"></span><span id="fixto" dir="ltr"></span><button id="fixswap" data-back="__FIX_BACK__" data-again="__FIX_AGAIN__" data-edit-again="__EDIT_AGAIN__" data-out="__EDIT_OUT__"></button></div>
+<div id="fixbar" role="group" aria-label="__FIX_NAME__" data-name="__FIX_NAME__" data-word="__FIX_WORD__" data-working="__FIX_WORKING__" data-stop="__FIX_STOP__" data-previous="__FIX_PREVIOUS__" data-next="__FIX_NEXT__" data-original="__FIX_ORIGINAL__" data-refuse="__FIX_REFUSE__" data-accept="__FIX_ACCEPT__" data-accepted="__FIX_ACCEPTED__" data-refused="__FIX_REFUSED__" data-none="__FIX_NONE__" data-undo="__FIX_UNDO__" data-close="__FIX_CLOSE__" data-edit-name="__EDIT_NAME__" data-edit-word="__EDIT_WORD__" data-edit-working="__EDIT_WORKING__" data-edit-previous="__EDIT_PREVIOUS__" data-edit-next="__EDIT_NEXT__" data-edit-accepted="__EDIT_ACCEPTED__" data-edit-none="__EDIT_NONE__"><span id="fixsay" role="status"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0zM20 3v4M22 5h-4"/></svg><span id="fixbusy"></span><span></span></span><span id="fixdo" style="display: contents"></span></div>
 <div id="linkbar"><input id="url" aria-label="__LINK_PLACEHOLDER__" placeholder="__LINK_PLACEHOLDER__" autocomplete="off" spellcheck="false"></div>
 <div id="altbar"><input id="alt" aria-label="__IMAGE_ALT__" placeholder="__IMAGE_ALT_PLACEHOLDER__" autocomplete="off"></div>
 <script nonce="__NONCE__">
@@ -1330,6 +1334,8 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   editor.addEventListener('mousedown', (event) => {
     if (event.button !== 0 || event.target.tagName !== 'IMG') return;
     event.preventDefault();
+    // Writing help is reading the message: nothing in it moves.
+    if (fix?.at === 'wait') return;
     field = editor;
     editor.focus();
     picked = event.target;
@@ -1439,7 +1445,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     press = null;
     dropCaret.classList.remove('open');
     if (moving) point('');
-    if (!moving || !img.isConnected) return;
+    if (!moving || !img.isConnected || fix?.at === 'wait') return;
     let moved = img;
     if (to) {
       // Put in at its new place, then taken from the old: two steps Undo takes back.
@@ -1490,7 +1496,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   imgbar.addEventListener('mousedown', (event) => event.preventDefault());
   imgbar.addEventListener('click', (event) => {
     const button = event.target.closest('button');
-    if (!button || !picked) return;
+    if (!button || !picked || fix?.at === 'wait') return;
     if (button.dataset.size) {
       beginStep(editor);
       sizeTo(picked, widths(picked)[button.dataset.size]);
@@ -1949,6 +1955,8 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   const fixdo = document.getElementById('fixdo');
   const fixpop = document.getElementById('fixpop');
   const fixwas = document.getElementById('fixwas');
+  const fixto = document.getElementById('fixto');
+  const fixbusy = document.getElementById('fixbusy');
   const fixswap = document.getElementById('fixswap');
   // `at`: 'ask' (for the user's words, in the bar itself), 'wait', 'review', 'original', 'accepted', 'refused' or 'say' (nothing found, or
   // what went wrong).
@@ -1985,11 +1993,13 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     return { text, parts };
   }
   // The parts of text nodes that `length` units from `at` are in; for none, the end of the
-  // letter before (so a comma added takes its word's look), or the next one's start.
+  // letter before (so a comma added takes its word's look), or the next one's start. Never in
+  // a picture, which holds no letters.
   function placesOf(parts, at, length) {
     if (!length) {
-      const before = parts.find((p) => p.at < at && at <= p.at + p.length);
-      const here = before || parts.find((p) => p.at <= at && at <= p.at + p.length);
+      const words = parts.filter((p) => p.node.nodeType === 3);
+      const before = words.find((p) => p.at < at && at <= p.at + p.length);
+      const here = before || words.find((p) => p.at <= at && at <= p.at + p.length);
       return here ? [{ node: here.node, start: here.from + at - here.at, length: 0 }] : [];
     }
     const out = [];
@@ -2001,8 +2011,9 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   }
   const rangeOf = (node, start, end, last = node) => {
     const range = document.createRange();
-    range.setStart(node, start);
-    range.setEnd(last, end);
+    // A picture has no places in it: around it, then.
+    if (node.nodeType === 3) range.setStart(node, start); else range.setStartBefore(node);
+    if (last.nodeType === 3) range.setEnd(last, end); else range.setEndAfter(last);
     return range;
   };
   const plainText = (text) => text.replace(/\s+/g, ' ');
@@ -2035,7 +2046,9 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   }
   // The nodes of a mark that holds lines, as they are now; and their text.
   const shownBy = (mark, on = mark.on) => mark.slots.flatMap((slot) => (on ? slot.news : slot.olds));
-  const textOf = (nodes) => nodes.map((node) => node.textContent).join('\n');
+  // Its pictures too: one the user put in makes the lines their own.
+  const picturesIn = (node) => (node.nodeName === 'IMG' ? 1 : node.nodeType === 1 ? node.querySelectorAll('img').length : 0);
+  const textOf = (nodes) => nodes.map((node) => node.textContent + HOLD.repeat(picturesIn(node))).join('\n');
   const holds = (mark) => mark.slots
     ? mark.slots.every((slot) => editor.contains(slot.anchor)) && shownBy(mark).every((node) => editor.contains(node)) && textOf(shownBy(mark)) === mark.text
     : editor.contains(mark.range.commonAncestorContainer)
@@ -2092,8 +2105,18 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     changed();
     state();
   }
-  function closeFix() {
+  // The app is told while a change is on its way or waits for a yes: only this page can take
+  // it back, so the message stays in it until then.
+  let busy = false;
+  function tellBusy(on) {
+    if (on === busy) return;
+    busy = on;
+    post({ t: 'fix', s: session, k: on ? 'busy' : 'free' });
+  }
+  // `back`: the keyboard goes from the bar to the message.
+  function closeFix(back = true) {
     if (!fix) return;
+    tellBusy(false);
     clearTimeout(fixTimer);
     const inBar = fixbar.contains(document.activeElement) || fixpop.contains(document.activeElement);
     fix = null;
@@ -2104,13 +2127,14 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     fixpop.classList.remove('open');
     marks.className = '';
     marks.replaceChildren();
-    if (inBar) restore();
+    if (inBar && back) restore();
+    else if (inBar) document.activeElement.blur();
   }
   // Leaves the message as the app or a key is about to change it: a proofread still on its
   // way is dropped, and the original shown for a look goes back to the corrected text.
-  function settleFix() {
+  function settleFix(back = true) {
     if (!fix) return;
-    if (fix.at === 'wait') { post({ t: 'fix', s: session, k: 'stop' }); closeFix(); }
+    if (fix.at === 'wait') { post({ t: 'fix', s: session, k: 'stop' }); closeFix(back); }
     else if (fix.at === 'original') showOriginal(false);
   }
   function showOriginal(on) {
@@ -2126,6 +2150,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     // The review and its original have the same bar.
     const same = [fix.at, at].every((a) => a === 'review' || a === 'original');
     fix.at = at;
+    tellBusy(['wait', 'review', 'original'].includes(at));
     fix.since = performance.now();
     const inBar = fixbar.contains(document.activeElement);
     const width = same ? 0 : fixbar.offsetWidth;
@@ -2193,14 +2218,19 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     const reviewing = at === 'review' || at === 'original';
     const words = {
       ask: '', wait: fix.words || said('working'), accepted: said('accepted'), refused: said('refused'), say: fix.say,
-    }[at] ?? (fix.anew ? fixbar.dataset.editName : null) ?? fix.counts[fix.marks.filter((mark) => (at === 'original' ? mark.kept : mark.on)).length];
+    }[at] ?? (fix.anew ? fix.note || fixbar.dataset.editName : null) ?? fix.counts[fix.marks.filter((mark) => (at === 'original' ? mark.kept : mark.on)).length];
     // Said again only when it changes, so a screen reader doesn't repeat it.
     if (fixsay.lastChild.textContent !== words) fixsay.lastChild.textContent = words;
-    fixsay.lastChild.classList.toggle('asked', at === 'wait' && !!fix.words);
+    const asked = at === 'wait' && !!fix.words;
+    fixsay.lastChild.classList.toggle('asked', asked);
+    // The user's own words say nothing of what goes on: that is said instead.
+    fixsay.lastChild.setAttribute('aria-hidden', String(asked));
+    const working = asked ? said('working') : '';
+    if (fixbusy.textContent !== working) fixbusy.textContent = working;
     fixbar.classList.toggle('ask', at === 'ask');
     fixbar.setAttribute('aria-label', said('name'));
     fixpop.setAttribute('aria-label', said('word'));
-    fixsay.classList.toggle('long', at === 'say' && !!fix.buttons.length);
+    fixsay.classList.toggle('long', (at === 'say' && !!fix.buttons.length) || (reviewing && !!fix.note));
     const buttons = at === 'ask' ? [askField(), fixButton('close', 'icon'), Object.assign(fixButton('go', 'main', fix.asks.go), { disabled: !fix.words })]
       : at === 'wait' ? [fixButton('stop')]
       : at === 'accepted' || at === 'refused' ? [fixButton('undo')]
@@ -2277,6 +2307,8 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     // Of what was only added there is nothing to show, nor to put back.
     const added = mark.on && !fixwas.textContent.trim() && !fixwas.querySelector('img');
     if (added) fixwas.replaceChildren();
+    fixto.textContent = mark.on && mark.slots ? newLinks(mark).map((href) => '→ ' + href).join(' ') : '';
+    fixto.title = fixto.textContent;
     fixswap.textContent = added ? fixswap.dataset.out : said(mark.on ? 'back' : 'again', fixswap);
     const { offsetWidth: width, offsetHeight: height } = fixpop;
     // After the first line that was added with room for it, clear of the bar; anything else
@@ -2287,6 +2319,13 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     const top = beside ? (beside.top + beside.bottom - height) / 2 : under.bottom + 6 + height < innerHeight - 60 ? under.bottom + 6 : above - height - 6;
     fixpop.style.left = (beside ? beside.right + 10 : Math.max(8, Math.min(under.left - 4, innerWidth - width - 8))) + 'px';
     fixpop.style.top = Math.max(8, top) + 'px';
+  }
+  // The addresses of the links a mark puts on words that didn't have them.
+  function newLinks(mark) {
+    const links = (nodes) => nodes.flatMap((node) => (node.nodeType !== 1 ? [] : [...(node.nodeName === 'A' ? [node] : []), ...node.querySelectorAll('a[href]')]));
+    const key = (a) => a.getAttribute('href') + '\n' + a.textContent;
+    const had = new Set(links(shownBy(mark, false)).map(key));
+    return [...new Set(links(shownBy(mark, true)).filter((a) => !had.has(key(a))).map((a) => a.getAttribute('href')))];
   }
   function pickMark(i) {
     fix.current = i;
@@ -2432,8 +2471,9 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
       .map(({ node, start, length }) => ({ range: rangeOf(node, start, start + length), cut: node.data.slice(start, start + length) }));
     const wide = placesOf(parts, change.at, change.old.length);
     const [first, last] = [wide[0], wide[wide.length - 1]];
+    const words = (text) => text.replaceAll(HOLD, '');
     return pieces.length && first && {
-      ...change, on: false, pieces,
+      ...change, old: words(change.old), new: words(change.new), on: false, pieces,
       first: change.skip === 0, last: change.skip + change.cut === change.old.length,
       range: rangeOf(first.node, first.start, last.start + last.length, last.node),
     };
@@ -2930,8 +2970,10 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     },
     // A message written anew (`html`, of plain text): in place of the empty one, or over
     // the pictures there are.
-    written(html) {
+    // `note`: what the bar says of it, when it isn't all there.
+    written(html, note = '') {
       if (fix?.at !== 'wait' || !fix.anew) return;
+      fix.note = note;
       const news = Array.from(clean(String(html), true).childNodes);
       const empty = !editor.textContent.trim() && !editor.querySelector('img');
       if (!empty) news.push(blankLine());
@@ -2952,7 +2994,15 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     rewriteDone(edits, counts) {
       if (fix?.at !== 'wait') return;
       fix.counts = counts;
-      fix.marks = makeEdits(edits);
+      // The message is as it was read, or what is to change in it is no longer there.
+      try {
+        if (!fix.lines.every((line) => line.leaves.every(({ node }) => editor.contains(node)))) throw new Error('changed meanwhile');
+        fix.marks = makeEdits(edits);
+      } catch {
+        fix.marks = null;
+        post({ t: 'fix', s: session, k: 'unmade' });
+        return;
+      }
       fixLand();
     },
     // Nothing to change, or what went wrong, with what can be done about it (`[act, label]`).
@@ -2965,9 +3015,17 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
       if (!buttons.length) fixTimer = setTimeout(() => closeFix(), 6000);
     },
     // Something else is asked of writing help: the changes stay as they are, for Undo.
+    // The keyboard goes to what asks it.
     proofreadKeep() {
-      settleFix();
-      closeFix();
+      settleFix(false);
+      closeFix(false);
+    },
+    // The message can't leave this page before the change in it is answered: the bar says so.
+    proofreadFirst() {
+      if (!fix) return post({ t: 'fix', s: session, k: 'free' });
+      fixMain()?.focus({ preventScroll: true });
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      fixbar.animate([{ scale: 1 }, { scale: 1.05 }, { scale: 1 }], { duration: 260, easing: 'ease-out' });
     },
     keys(given) {
       if (given && typeof given === 'object') keys = given;
