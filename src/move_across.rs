@@ -63,13 +63,14 @@ fn take_over(wanted: &Wanted, target: &mail::Client, label: &str) -> anyhow::Res
 impl Nimbra {
     /// The folders of the other accounts the open or picked conversations can go to, a
     /// group for each account under its address: those of the Space shown that are
-    /// connected and can take mail from elsewhere (over IMAP, Gmail's with an app password too, for now). None for
-    /// conversations of several accounts, or in the sample.
+    /// connected and can take mail from elsewhere (over IMAP, Gmail's with an app password
+    /// too, for now). None for conversations of several accounts. The sample has them only
+    /// with its Spaces, and only each account's inbox: it has no folders.
     pub(super) fn across_places(&self) -> Vec<(String, Vec<Across>)> {
         let Some(own) = self.targets_account() else {
             return Vec::new();
         };
-        if self.is_demo() || self.targets().is_empty() {
+        if self.targets().is_empty() {
             return Vec::new();
         }
         self.across_accounts(&own)
@@ -100,8 +101,17 @@ impl Nimbra {
     }
 
     /// The accounts that can take conversations of `own`: the others of the Space shown
-    /// that are connected and keep mail in folders. None in the sample.
+    /// that are connected and keep mail in folders. In the sample with its Spaces, the
+    /// others of the Space shown that are on; none in the sample without them.
     pub(super) fn across_accounts(&self, own: &str) -> Vec<String> {
+        if self.sample_with_spaces() {
+            return self
+                .settings
+                .space_accounts()
+                .filter(|account| account.id != own && !self.settings.is_off(&account.id))
+                .map(|account| account.id.clone())
+                .collect();
+        }
         if self.is_demo() {
             return Vec::new();
         }
@@ -117,6 +127,9 @@ impl Nimbra {
     /// `to.copy` only puts a copy of each there.
     pub(super) fn move_across(&mut self, to: Across, cx: &mut Context<Self>) {
         let address = self.email_of(&to.account).unwrap_or(to.account.clone());
+        if self.sample_with_spaces() {
+            return self.move_across_sample(&to, &address, cx);
+        }
         let Some(target) = self.client_for(Some(&to.account)) else {
             self.notice = Some(t!("across-not-connected", account = address.as_str()));
             return cx.notify();
@@ -230,5 +243,42 @@ impl Nimbra {
             .ok();
         })
         .detach();
+    }
+
+    /// The same in the sample with its Spaces, which has no server: each conversation is
+    /// listed in the other account's inbox too, and but for a copy leaves its own as
+    /// Delete takes it out, with the same Undo.
+    fn move_across_sample(&mut self, to: &Across, address: &str, cx: &mut Context<Self>) {
+        let rows: Vec<usize> = self
+            .targets()
+            .into_iter()
+            .filter(|&row| self.account_of(&self.mails[row]) != to.account)
+            .collect();
+        if rows.is_empty() {
+            return;
+        }
+        for &row in &rows {
+            let mut there = self.mails[row].clone();
+            there.account = Some(to.account.clone());
+            self.mails.push(there);
+            self.done.push(false);
+        }
+        match rows[..] {
+            _ if to.copy => {}
+            [row] => self.remove_thread(row, mail::Change::Trash, cx),
+            _ => {
+                self.targets_for = Some(rows.clone());
+                self.remove_selected(mail::Change::Trash, cx);
+                self.targets_for = None;
+            }
+        }
+        let (folder, account) = (to.name.as_str(), address);
+        let said = match to.copy {
+            true => t!("across-copy-done", folder = folder, account = account),
+            false => t!("across-moved", folder = folder, account = account),
+        };
+        self.notice = Some(said.clone());
+        self.must_show = Some(said);
+        cx.notify();
     }
 }
