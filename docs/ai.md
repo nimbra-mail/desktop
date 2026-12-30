@@ -93,7 +93,8 @@ italics and links. A link only ever goes to an address your message or your requ
 Click a mark (or use the arrows in the bar) to see what was there and put it back; **Original**
 shows your text as it was; **Accept** (`↵`) keeps the changes and **Reject** (`esc`) takes them
 all back, as Undo does. You can keep writing or send meanwhile: what you see is what goes. Fix
-grammar never changes line breaks. Pictures are never removed, nor a table's rows and columns.
+grammar never changes line breaks. A picture or a whole table goes only when you ask for it with
+Ask ("remove the logo"); a table's rows and columns never change.
 
 For Write and Reply, the answer appears above what you're writing as it's written. **Replace**
 (or **Insert**) puts it in, as one step that Undo takes back; **Try again** asks once more;
@@ -154,7 +155,8 @@ editor, so nothing in it can run, load from elsewhere or track who reads it.
 
 Only what the action needs, and only when you ask for it:
 
-- To change text: that text.
+- To change text: that text. With Ask, also the description of each picture in it, which is its
+  file name unless you wrote another, so that you can say which one you mean; never the picture.
 - To reply, write a reply, or summarize: the conversation's subject, and each message's
   sender name, date and text, newest first up to a limit (smaller for models on this
   computer). Quoted history, addresses, attachments and pictures are left out. Links are

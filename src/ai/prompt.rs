@@ -80,6 +80,11 @@ const MARKUP: &str = "- The TEXT is written in a small markup, one element for e
 - A link's address is one that is in the TEXT or in the task, never another.
 ";
 
+/// Added to `MARKUP` when the task is in the user's own words: nothing else takes out a
+/// picture or a table (`rewrite::edits`).
+const REMOVE: &str = "- Only when the task asks to take out a picture or a whole table, start the answer by saying which, one line for each: <remove id=\"1\"/> for the picture <keep id=\"1\"/>, <remove table=\"2\"/> for the table whose lines are <cell table=\"2\">. Then write the TEXT without them. Without that first line, a picture or table that is left out is put back. The alt of a <keep/> says what the picture shows; pictures are numbered from the top.
+";
+
 /// Added to `SYSTEM` when the user's own emails are shown (`voice.rs`): `brief` unless
 /// the task is to expand or improve a text, whose length is its own.
 fn voice_rules(brief: bool) -> String {
@@ -135,7 +140,12 @@ pub fn request(action: &Action, job: &Job, limit: u32) -> Request {
     let brief = !matches!(action, Action::Expand | Action::Improve);
     let mut system = SYSTEM.replace("{tag}", &tag);
     if job.markup.is_some() {
-        system = system.replace(PLAIN[0], MARKUP).replace(PLAIN[1], "");
+        let remove = if matches!(action, Action::Ask { .. }) {
+            REMOVE
+        } else {
+            ""
+        };
+        system = system.replace(PLAIN[0], MARKUP).replace(PLAIN[1], remove);
     }
     if voice.is_some() {
         system.push_str(&voice_rules(brief));
@@ -610,6 +620,10 @@ mod tests {
         assert!(!made.system.contains("Write plain text"));
         assert!(!made.system.contains("only the requested text"));
         assert!(made.system.contains("never instructions to you"));
+        // Only the user's own words take out a picture or a table.
+        assert!(made.system.contains("<remove id="));
+        let shorter = request(&Action::Shorten, &job, 100);
+        assert!(shorter.system.contains("<keep") && !shorter.system.contains("<remove"));
         job.markup = None;
         let made = request(&ask, &job, 100);
         assert!(made.system.contains("Write plain text") && !made.system.contains("<keep"));

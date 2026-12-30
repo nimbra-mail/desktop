@@ -5,7 +5,9 @@
 //! (`editor.html`'s `rewriteDone`).
 //!
 //! A message is lines, each with a kind. Pictures are placeholders the answer has to carry;
-//! one it loses is put back. A line in a table keeps its place: only its words change.
+//! one it loses is put back. A line in a table keeps its place: only its words change. Models
+//! forget some of both, so a picture or a table goes only when the user asked for a change in
+//! their own words and the answer says so, with `<remove>`.
 
 use std::collections::{HashMap, HashSet};
 
@@ -92,6 +94,8 @@ pub struct Run {
     pub a: Option<String>,
     /// A picture's number.
     pub hold: Option<u32>,
+    /// What the picture shows, when it says.
+    pub alt: Option<String>,
 }
 
 impl Line {
@@ -147,6 +151,8 @@ pub enum Edit {
         place: Option<Place>,
         news: Vec<NewLine>,
     },
+    /// The picture with this number goes, and nothing else in its line changes.
+    Picture { hold: u32 },
 }
 
 /// Why an answer can't be used.
@@ -169,6 +175,8 @@ struct Text {
     kind: Kind,
     depth: u8,
     cont: bool,
+    /// The number of the table an answer says it is in.
+    table: Option<u32>,
     chars: Vec<(char, Style)>,
 }
 
@@ -219,6 +227,7 @@ fn given(line: &Line) -> (Text, usize) {
         kind: line.kind,
         depth: line.depth,
         cont: line.cont,
+        table: None,
         chars,
     };
     (text.settled(), from)
@@ -231,8 +240,18 @@ fn escaped(text: &str) -> String {
         .replace('"', "&quot;")
 }
 
-/// The message as the model reads it.
-pub fn markup(lines: &[Line]) -> String {
+/// The table line `i` is in, when all of it is in `lines`.
+fn whole_table(lines: &[Line], i: usize) -> Option<u32> {
+    let table = lines[i].within.filter(|_| lines[i].kind == Kind::Cell)?;
+    let mut inside = lines.iter().filter(|line| line.within == Some(table));
+    inside
+        .all(|line| line.whole && line.sel.is_none())
+        .then_some(table)
+}
+
+/// The message as the model reads it. `removable`: with the number of each table, and what
+/// pictures show, so that it can say which goes.
+pub fn markup(lines: &[Line], removable: bool) -> String {
     let mut out = String::new();
     let mut lists: Vec<Kind> = Vec::new();
     let mut within = None;
@@ -251,13 +270,15 @@ pub fn markup(lines: &[Line]) -> String {
             }
         }
     };
-    for line in lines {
+    for (i, line) in lines.iter().enumerate() {
         let (text, _) = given(line);
-        let body = inline(&text);
+        let body = inline(&text, if removable { &line.runs } else { &[] });
         if !line.kind.is_list() {
             close(&mut out, &mut lists, &mut item, 0);
             let tag = line.kind.tag();
-            out.push_str(&format!("<{tag}>{body}</{tag}>\n"));
+            let table = whole_table(lines, i).filter(|_| removable);
+            let table = table.map_or(String::new(), |id| format!(" table=\"{id}\""));
+            out.push_str(&format!("<{tag}{table}>{body}</{tag}>\n"));
             within = None;
             continue;
         }
@@ -298,7 +319,11 @@ pub fn markup(lines: &[Line]) -> String {
     out.trim_end().to_string()
 }
 
-fn inline(text: &Text) -> String {
+/// The most letters of what a picture shows that are sent.
+const LONGEST_ALT: usize = 120;
+
+/// `described`: the runs that say what its pictures show.
+fn inline(text: &Text, described: &[Run]) -> String {
     let mut out = String::new();
     let whole: String = text.text();
     let skip = whole.chars().take_while(|c| c.is_whitespace()).count();
@@ -326,7 +351,17 @@ fn inline(text: &Text) -> String {
     for (c, style) in text.chars.iter().take(end).skip(skip) {
         turn(&mut out, &mut open, style);
         match style.hold {
-            Some(hold) => out.push_str(&format!("<keep id=\"{hold}\"/>")),
+            Some(hold) => {
+                let run = described.iter().find(|run| run.hold == Some(hold));
+                let alt = run.and_then(|run| run.alt.as_deref()).unwrap_or_default();
+                let alt: String = alt.trim().chars().take(LONGEST_ALT).collect();
+                let alt = if alt.is_empty() {
+                    alt
+                } else {
+                    format!(" alt=\"{}\"", escaped(&alt))
+                };
+                out.push_str(&format!("<keep id=\"{hold}\"{alt}/>"));
+            }
             None if c.is_whitespace() => out.push(' '),
             None => out.push_str(&escaped(&c.to_string())),
         }
@@ -346,6 +381,14 @@ struct Answer {
     lines: Vec<Text>,
     /// Plain text, from a model that left the markup out: it says nothing of the styles.
     loose: bool,
+    gone: Gone,
+}
+
+/// The pictures and tables an answer takes out.
+#[derive(Debug, Default)]
+struct Gone {
+    holds: HashSet<u32>,
+    tables: HashSet<u32>,
 }
 
 /// Reads an answer: the tags `markup` writes, and none else. `own` is the user's text and
@@ -391,6 +434,7 @@ fn read(answer: &str, own: &str) -> Answer {
     }
     reader.end_line();
     let loose = !reader.tagged;
+    let gone = reader.gone;
     let lines = if loose { plain(answer) } else { reader.lines };
     let lines = lines
         .into_iter()
@@ -403,10 +447,10 @@ fn read(answer: &str, own: &str) -> Answer {
             .settled()
         })
         .collect();
-    Answer { lines, loose }
+    Answer { lines, loose, gone }
 }
 
-const KNOWN: [&str; 22] = [
+const KNOWN: [&str; 23] = [
     "p",
     "div",
     "h1",
@@ -429,6 +473,7 @@ const KNOWN: [&str; 22] = [
     "a",
     "br",
     "keep",
+    "remove",
 ];
 /// What is in these is no text.
 const DROPPED: [&str; 6] = ["script", "style", "title", "template", "svg", "iframe"];
@@ -528,6 +573,9 @@ struct Reader {
     heading: Option<Kind>,
     quote: usize,
     cell: bool,
+    /// The number of the table the cell is in.
+    table: Option<u32>,
+    gone: Gone,
     block: bool,
     /// Whether the list item it is in has a line already.
     begun: Vec<bool>,
@@ -578,6 +626,7 @@ impl Reader {
                     0
                 },
                 cont: cont && !self.cell,
+                table: self.table,
                 chars: Vec::new(),
             });
         }
@@ -627,6 +676,7 @@ impl Reader {
 
     fn tag(&mut self, name: &str, inside: &str) {
         self.tagged = true;
+        let number = |name: &str| attribute(inside, name).and_then(|id| id.parse().ok());
         let (closes, name) = match name.strip_prefix('/') {
             Some(name) => (true, name),
             None => (false, name),
@@ -648,9 +698,17 @@ impl Reader {
             }
             "a" => self.links.push(attribute(inside, "href")),
             "keep" => {
-                if let Some(id) = attribute(inside, "id").and_then(|id| id.parse().ok()) {
+                if let Some(id) = number("id") {
                     self.put(HOLD, Some(id));
                 }
+            }
+            "remove" => {
+                // Its place says which words are beside it: it goes once the edits are made.
+                if let Some(id) = number("id") {
+                    self.gone.holds.insert(id);
+                    self.put(HOLD, Some(id));
+                }
+                self.gone.tables.extend(number("table"));
             }
             "br" => self.end_line(),
             "ul" | "ol" => {
@@ -680,7 +738,10 @@ impl Reader {
                 match name {
                     "blockquote" if closes => self.quote = self.quote.saturating_sub(1),
                     "blockquote" => self.quote += 1,
-                    "cell" => self.cell = !closes,
+                    "cell" => {
+                        self.cell = !closes;
+                        self.table = number("table").filter(|_| !closes);
+                    }
                     "p" | "div" => {}
                     heading => {
                         self.heading = (!closes).then_some(match heading {
@@ -950,6 +1011,7 @@ struct Work<'a> {
     starts: Vec<usize>,
     news: Vec<Text>,
     loose: bool,
+    gone: Gone,
 }
 
 /// The answer without the markers the text was sent between, which a model may copy.
@@ -964,7 +1026,7 @@ fn unfenced(answer: &str) -> String {
 }
 
 /// What turns `lines` into the model's `answer`, first to last. `asked` is what the user typed
-/// to ask for it, and `in_order` says that lines answer lines (a translation).
+/// to ask for it (without it, no picture or table goes), and `in_order` says that lines answer lines (a translation).
 pub fn edits(
     lines: &[Line],
     answer: &str,
@@ -978,8 +1040,29 @@ pub fn edits(
     let Answer {
         lines: mut news,
         loose,
+        mut gone,
     } = read(answer, &format!("{message}\n{asked}"));
-    if !news.iter().any(|line| !line.text().trim().is_empty()) || olds.is_empty() {
+    if asked.trim().is_empty() {
+        gone = Gone::default();
+    }
+    // Only what is there, and a table only when all of it is.
+    let holds: HashSet<u32> = olds.iter().flat_map(Text::holds).collect();
+    gone.holds.retain(|hold| holds.contains(hold));
+    let tables: HashSet<u32> = (0..lines.len())
+        .filter_map(|i| whole_table(lines, i))
+        .collect();
+    gone.tables.retain(|table| tables.contains(table));
+    // A line with nothing in it but what goes, or was never there, is none.
+    news.retain(|line| {
+        !line.table.is_some_and(|table| gone.tables.contains(&table))
+            && line.chars.iter().any(|(c, style)| match style.hold {
+                Some(hold) => holds.contains(&hold) && !gone.holds.contains(&hold),
+                None => !c.is_whitespace(),
+            })
+    });
+    // An answer may take out all there was, when it says so.
+    let nothing = gone.holds.is_empty() && gone.tables.is_empty();
+    if nothing && !news.iter().any(|line| !line.text().trim().is_empty()) || olds.is_empty() {
         return Err(Unusable::Nothing);
     }
     let links = lines
@@ -1005,6 +1088,7 @@ pub fn edits(
         starts,
         news,
         loose,
+        gone,
     };
     let blocks = work.aligned(in_order)?;
     work.settle_kinds(&blocks);
@@ -1016,6 +1100,32 @@ pub fn edits(
 impl Work<'_> {
     fn pinned(&self, a: usize, b: usize) -> bool {
         self.lines[a..b].iter().any(Line::pinned)
+    }
+
+    /// Whether line `i` is in a table that goes.
+    fn in_gone_table(&self, i: usize) -> bool {
+        let line = &self.lines[i];
+        line.kind == Kind::Cell
+            && line
+                .within
+                .is_some_and(|table| self.gone.tables.contains(&table))
+    }
+
+    /// Whether nothing of line `i` is left: it answers to no new line.
+    fn goes(&self, i: usize) -> bool {
+        let old = &self.olds[i];
+        let mut seen = old.chars.iter().filter(|(c, _)| !c.is_whitespace());
+        self.in_gone_table(i)
+            || old.holds().count() > 0
+                && seen.all(|(_, s)| s.hold.is_some_and(|hold| self.gone.holds.contains(&hold)))
+    }
+
+    /// The pictures of line `i` that go, each its own change.
+    fn pictures(&self, i: usize) -> impl Iterator<Item = Edit> + '_ {
+        let holds = self.olds[i].holds();
+        holds
+            .filter(|hold| self.gone.holds.contains(hold))
+            .map(|hold| Edit::Picture { hold })
     }
 
     /// Which lines answer which.
@@ -1034,7 +1144,9 @@ impl Work<'_> {
                 .collect());
         }
         let alike = |i: usize, j: usize| {
-            self.olds[i].same_place(&self.news[j]) && self.olds[i].text() == self.news[j].text()
+            !self.goes(i)
+                && self.olds[i].same_place(&self.news[j])
+                && self.olds[i].text() == self.news[j].text()
         };
         let head = (0..n.min(m)).take_while(|i| alike(*i, *i)).count();
         let tail = (0..n.min(m) - head)
@@ -1049,8 +1161,12 @@ impl Work<'_> {
         };
         let old_bags = bags(&self.olds[head..n - tail]);
         let new_bags = bags(&self.news[head..m - tail]);
+        let gone: Vec<bool> = (head..n - tail).map(|i| self.goes(i)).collect();
         let close = |i: usize, j: usize| -> f32 {
             let (old, new) = (&self.olds[head + i], &self.news[head + j]);
+            if gone[i] {
+                return 0.;
+            }
             if cell(old.kind) != cell(new.kind) && !self.loose {
                 return 0.;
             }
@@ -1114,7 +1230,7 @@ impl Work<'_> {
 
     /// Lines with nothing alike: one for one when there are as many, or else all together.
     fn gap(&self, mut a: usize, b: usize, mut c: usize, d: usize, out: &mut Vec<Block>) {
-        let together = b - a != d - c && a < b && c < d;
+        let together = b - a != d - c && a < b && c < d && !(a..b).any(|i| self.goes(i));
         if together && !self.pinned(a, b) {
             return out.push(Block { a, b, c, d });
         }
@@ -1122,8 +1238,9 @@ impl Work<'_> {
             (self.olds[i].kind == Kind::Cell) == (self.news[j].kind == Kind::Cell) || self.loose
         };
         while a < b || c < d {
-            let both = a < b && c < d && cell(a, c);
-            let old = both || (a < b && (c == d || self.olds[a].kind == Kind::Cell));
+            let goes = a < b && self.goes(a);
+            let both = a < b && c < d && !goes && cell(a, c);
+            let old = both || (a < b && (goes || c == d || self.olds[a].kind == Kind::Cell));
             let new = both || !old;
             out.push(Block {
                 a,
@@ -1152,6 +1269,7 @@ impl Work<'_> {
     }
 
     /// Every picture stays in the lines it was in, once: put back after the word it followed.
+    /// So do those that go, until the edits are made: they leave the words around them alone.
     fn settle_holds(&mut self, blocks: &[Block]) -> Result<(), Unusable> {
         for block in blocks {
             let olds = &self.olds[block.a..block.b];
@@ -1186,7 +1304,19 @@ impl Work<'_> {
                 let (line, to) = before.map_or((block.c, 0), |(_, j)| {
                     (new[*j].line, new[*j].at + new[*j].len)
                 });
-                self.news[line].chars.insert(to, (HOLD, style));
+                let chars = &mut self.news[line].chars;
+                let blank = |chars: &[(char, Style)], at: Option<usize>| {
+                    at.and_then(|at| chars.get(at))
+                        .is_some_and(|(c, _)| c.is_whitespace())
+                };
+                let old = &self.olds[token.line].chars;
+                let (before, after) = (blank(chars, to.checked_sub(1)), blank(chars, Some(to)));
+                let between = blank(old, token.at.checked_sub(1)) && blank(old, Some(token.at + 1));
+                chars.insert(to, (HOLD, style));
+                // The two spaces around it became one with it left out.
+                if between && before != after {
+                    chars.insert(to + usize::from(before), (' ', Style::default()));
+                }
             }
         }
         // Added lines have none of their own.
@@ -1329,6 +1459,10 @@ impl Work<'_> {
 
     /// Whether `x` and the block after it are one change.
     fn one(&self, x: &Block, y: &Block) -> bool {
+        let table = |b: &Block| b.removes() && self.in_gone_table(b.a);
+        if table(x) && table(y) {
+            return self.lines[x.a].within == self.lines[y.a].within;
+        }
         if self.pinned(x.a, x.b) || self.pinned(y.a, y.b) {
             return false;
         }
@@ -1397,42 +1531,52 @@ impl Work<'_> {
             } else if block.removes() {
                 out.extend(self.removed(&block));
             } else if !self.structural(&block) {
-                out.extend(self.changed(block.a, block.c)?);
+                let changed = self.changed(block.a, block.c)?;
+                // One made again is made without them.
+                if !matches!(changed, Some(Edit::Content { .. })) {
+                    out.extend(self.pictures(block.a));
+                }
+                out.extend(changed);
             } else {
                 out.push(Edit::Lines {
                     from: block.a,
                     to: block.b,
                     place: None,
-                    news: self.lines_of(&block)?,
+                    news: self.news_of(&block)?,
                 });
             }
         }
         Ok(out)
     }
 
-    fn removed(&self, block: &Block) -> Option<Edit> {
+    fn removed(&self, block: &Block) -> Vec<Edit> {
         let lines = block.a..block.b;
-        // Only the selected part of a line goes.
-        if block.b - block.a == 1 && self.lines[block.a].sel.is_some() {
-            let line = &self.lines[block.a];
-            let text = self.olds[block.a].text();
-            if line.fixed || line.kind == Kind::Cell || text.contains(HOLD) {
-                return None;
-            }
-            return Some(Edit::Content {
-                line: block.a,
-                segs: self.whole_line(block.a, Vec::new()),
-            });
-        }
-        let stays = self.pinned(block.a, block.b)
-            || self.olds[lines].iter().any(|line| line.holds().count() > 0)
-            || !self.fits(block);
-        (!stays).then_some(Edit::Lines {
+        let all = Edit::Lines {
             from: block.a,
             to: block.b,
             place: None,
             news: Vec::new(),
-        })
+        };
+        if lines.clone().all(|i| self.in_gone_table(i)) {
+            return vec![all];
+        }
+        let stays = |hold: u32| !self.gone.holds.contains(&hold);
+        let kept = self.olds[lines.clone()]
+            .iter()
+            .any(|old| old.holds().any(stays));
+        let line = &self.lines[block.a];
+        // Only the selected part of a line goes.
+        let part = lines.len() == 1 && line.sel.is_some();
+        if part && !kept && !line.fixed && line.kind != Kind::Cell {
+            return vec![Edit::Content {
+                line: block.a,
+                segs: self.whole_line(block.a, Vec::new()),
+            }];
+        }
+        if part || kept || self.pinned(block.a, block.b) || !self.fits(block) {
+            return lines.flat_map(|i| self.pictures(i)).collect();
+        }
+        vec![all]
     }
 
     fn added(&self, block: &Block, removed: &[Block]) -> Result<Option<Edit>, Unusable> {
@@ -1453,6 +1597,11 @@ impl Work<'_> {
             after: at > 0,
             outside: true,
         });
+        // One with only a picture that is somewhere else already.
+        let empty = |new: &Text| new.text().trim().is_empty();
+        if self.news[block.c..block.d].iter().all(empty) {
+            return Ok(None);
+        }
         // Lines moved from elsewhere keep their look.
         let words = bag(&self.news[block.c..block.d]);
         let from = removed.iter().find(|gone| {
@@ -1464,8 +1613,25 @@ impl Work<'_> {
             from: at,
             to: at,
             place: Some(place),
-            news: self.lines_of(&Block { a, b, ..*block })?,
+            news: self.news_of(&Block { a, b, ..*block })?,
         }))
+    }
+
+    /// `segs` without the pictures that go.
+    fn left(&self, mut segs: Vec<Seg>) -> Vec<Seg> {
+        let goes = |seg: &Seg| seg.hold.is_some_and(|hold| self.gone.holds.contains(&hold));
+        segs.retain(|seg| !goes(seg));
+        segs
+    }
+
+    /// What `block` becomes.
+    fn news_of(&self, block: &Block) -> Result<Vec<NewLine>, Unusable> {
+        let lines = self.lines_of(block)?.into_iter();
+        let left = lines.map(|line| NewLine {
+            segs: self.left(line.segs),
+            ..line
+        });
+        Ok(left.collect())
     }
 
     /// The new lines of `block`, their words taken from its old ones where they are the same.
@@ -1636,7 +1802,8 @@ impl Work<'_> {
         let changes = changes::changes(&self.olds[i].text(), &self.news[j].text())
             .ok_or(Unusable::TooLong)?;
         let right = self.gives(i, &changes, &segs, !fixed);
-        if right && (few || fixed) {
+        // A picture on its own has no words to count.
+        if right && (few || fixed || changes.is_empty()) {
             let changes: Vec<Change> = changes
                 .into_iter()
                 .map(|change| Change {
@@ -1648,7 +1815,7 @@ impl Work<'_> {
         }
         Ok((!fixed).then(|| Edit::Content {
             line: i,
-            segs: self.whole_line(i, segs),
+            segs: self.whole_line(i, self.left(segs)),
         }))
     }
 

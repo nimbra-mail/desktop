@@ -2455,7 +2455,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
       item = inList ? li : null;
       each.box = laid ? table || null : lists[lists.length - 1] || quote || null;
       if (each.box && !boxes.includes(each.box)) boxes.push(each.box);
-      each.within = each.box ? boxes.indexOf(each.box) : null;
+      each.within = each.box ? boxes.indexOf(each.box) + 1 : null;
       // The largest element that is this line and no other.
       each.solo = home !== editor && owners.get(home) === 1;
       if (each.solo) {
@@ -2518,7 +2518,8 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     solo: line.solo, fixed: line.fixed, sel: line.sel || null,
     runs: line.leaves.map(({ node, at, length }) => ({
       t: line.text.slice(at, at + length), ...lookAt(node),
-      hold: line.text[at] === HOLD ? line.i * 1000 + line.leaves.findIndex((leaf) => leaf.node === node) : null,
+      hold: line.text[at] === HOLD ? fix.pictures.push(node) : null,
+      alt: node.alt || null,
     })),
   });
   // The marks for the app's `edits`: every new node is made before any is put in.
@@ -2526,7 +2527,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     const { lines } = fix;
     return edits.flatMap((edit) => {
       if (edit.op === 'words') return edit.changes.map((change) => wordMark(lines[edit.line].leaves, change)).filter(Boolean);
-      const slots = edit.op === 'content' ? contentSlots(edit) : lineSlots(edit);
+      const slots = edit.op === 'picture' ? pictureSlots(edit) : edit.op === 'content' ? contentSlots(edit) : lineSlots(edit);
       if (!slots.length) return [];
       const mark = { on: false, slots, touched: new Set(slots.flatMap((slot) => slot.touched || [])) };
       mark.text = textOf(shownBy(mark));
@@ -2544,6 +2545,12 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     const touched = [];
     const news = inlineFrom(segs, touched, false);
     return [slotAt((anchor) => nodes[0].before(anchor), nodes, news, touched)];
+  }
+  // A picture alone, with the link that is only around it.
+  function pictureSlots({ hold }) {
+    let node = held(hold);
+    while (node.parentNode.nodeName === 'A' && node.parentNode.childNodes.length === 1) node = node.parentNode;
+    return [slotAt((anchor) => node.before(anchor), [node], [], [])];
   }
   // The nodes of `segs`: their words with the elements they had, less what the answer says
   // itself. New words look like those before them.
@@ -2578,7 +2585,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     }
     return Array.from(out.childNodes);
   }
-  const held = (id) => fix.lines.find((line) => line.i === Math.floor(id / 1000)).leaves[id % 1000].node;
+  const held = (id) => fix.pictures[id - 1];
   const ids = new WeakMap();
   let lastId = 0;
   const idOf = (el) => { if (!ids.has(el)) ids.set(el, ++lastId); return ids.get(el); };
@@ -2628,6 +2635,12 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   // The nodes that are line `i` and nothing else.
   const nodesOf = (line) => (line.solo ? [line.unit] : line.br ? [...line.nodes, line.br] : line.nodes);
   const blankLine = () => { const el = document.createElement('div'); el.append(document.createElement('br')); return el; };
+  // The largest element with nothing else in it than `node`, which would be left empty.
+  function aroundOnly(node) {
+    const alone = (el) => Array.from(el.childNodes).every((child) => child === node || (child.nodeType === 3 && !child.data.trim()));
+    while (node.parentNode !== editor && alone(node.parentNode)) node = node.parentNode;
+    return node;
+  }
   function lineSlots({ from, to, place, news }) {
     const { lines } = fix;
     const olds = lines.slice(from, to);
@@ -2652,7 +2665,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     const boxed = (box) => olds.filter((line) => line.box === box).length === lines.filter((line) => line.box === box).length && !olds.some((line) => line.box === box && line.part);
     olds.forEach((line, k) => {
       if (k > 0) line.blanks.forEach(add);
-      if (line.box && boxed(line.box)) add(line.box);
+      if (line.box && boxed(line.box)) add(!news.length && line.box.nodeName === 'TABLE' ? aroundOnly(line.box) : line.box);
       else nodesOf(line).forEach(add);
     });
     // Lines taken out take the empty one after them, or at the end the one before.
@@ -2795,7 +2808,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
       whole.selectNodeContents(editor);
       if (rewrite) {
         const lines = readLines(part);
-        fix = { at: 'wait', part, lines, marks: null, stages: [], current: -1, boxes: [], counts: [], buttons: [] };
+        fix = { at: 'wait', part, lines, pictures: [], marks: null, stages: [], current: -1, boxes: [], counts: [], buttons: [] };
         fixTo('wait');
         post({ t: 'fix', s: session, k: 'lines', lines: lines.map(asGiven) });
         return;

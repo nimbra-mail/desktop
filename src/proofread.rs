@@ -143,7 +143,7 @@ impl Nimbra {
             },
             Given::Lines(lines) => Job {
                 text: rewrite::text(lines),
-                markup: Some(rewrite::markup(lines)),
+                markup: Some(rewrite::markup(lines, matches!(action, Action::Ask { .. }))),
                 me: self.writer(),
                 budget: settings.budget(),
                 ..Default::default()

@@ -26,6 +26,7 @@ fn message(html: &str) -> Vec<Line> {
                     f: style.f,
                     a: style.a.clone(),
                     hold: style.hold,
+                    alt: None,
                 }),
             }
         }
@@ -69,6 +70,7 @@ fn after(lines: &[Line], edits: &[Edit]) -> String {
                 f: seg.f,
                 a: seg.a.clone(),
                 hold: seg.hold,
+                alt: None,
             })
             .collect()
     };
@@ -78,7 +80,10 @@ fn after(lines: &[Line], edits: &[Edit]) -> String {
         ..line.clone()
     };
     let mut now: Vec<Option<Line>> = lines.iter().map(whole).map(Some).collect();
-    for edit in edits {
+    // Places are in the message as it was, so pictures go last.
+    let picture = |edit: &&Edit| matches!(edit, Edit::Picture { .. });
+    let rest = edits.iter().filter(|edit| !picture(edit));
+    for edit in rest.chain(edits.iter().filter(picture)) {
         match edit {
             Edit::Words { line, changes } => {
                 let mut styles: Vec<(u16, Run)> = Vec::new();
@@ -123,6 +128,10 @@ fn after(lines: &[Line], edits: &[Edit]) -> String {
                     })
                     .collect();
             }
+            Edit::Picture { hold } => now
+                .iter_mut()
+                .flatten()
+                .for_each(|line| line.runs.retain(|run| run.hold != Some(*hold))),
             Edit::Content { line, segs } => now[*line].as_mut().unwrap().runs = runs(segs),
             Edit::Lines {
                 from,
@@ -153,7 +162,7 @@ fn after(lines: &[Line], edits: &[Edit]) -> String {
         all.extend(added);
         all.extend(now.get(i).cloned().flatten());
     }
-    markup(&all).replace('\n', "")
+    markup(&all, false).replace('\n', "")
 }
 
 fn ask(html: &str, answer: &str) -> (Vec<Edit>, String) {
@@ -170,6 +179,7 @@ fn shape(edits: &[Edit]) -> Vec<String> {
         .map(|edit| match edit {
             Edit::Words { line, changes } => format!("words {line} {}", changes.len()),
             Edit::Content { line, .. } => format!("content {line}"),
+            Edit::Picture { hold } => format!("picture {hold}"),
             Edit::Lines { from, to, news, .. } => format!("lines {from}-{to} {}", news.len()),
         })
         .collect()
@@ -335,6 +345,122 @@ fn a_table_keeps_its_cells() {
     }
 }
 
+/// Asked for in the user's own words, as Ask does.
+fn asked(html: &str, answer: &str) -> (Vec<String>, String) {
+    let lines = message(html);
+    let made = edits(&lines, answer, "take it out", false).unwrap();
+    (shape(&made), after(&lines, &made))
+}
+
+#[test]
+fn a_picture_goes_when_the_user_asks_and_the_answer_says_so() {
+    let old = "<p>See <keep id=\"1\"/> the plan</p><p><keep id=\"2\"/></p><p><keep id=\"3\"/></p><p>Bye now</p>";
+    let gone = |id: u32| {
+        old.replace(
+            &format!("<keep id=\"{id}\"/>"),
+            &format!("<remove id=\"{id}\"/>"),
+        )
+    };
+    let (edits, made) = asked(old, &gone(1));
+    assert_eq!(edits, ["picture 1"]);
+    assert_eq!(made, old.replace("<keep id=\"1\"/>", ""));
+    // Alone on its line, the line goes, and the picture beside it stays.
+    let (edits, made) = asked(old, &gone(2));
+    assert_eq!(edits, ["lines 1-2 0"]);
+    assert_eq!(made, old.replace("<p><keep id=\"2\"/></p>", ""));
+    // With other changes in its line, few or many.
+    let (edits, made) = asked(old, &gone(1).replace("plan", "map"));
+    assert_eq!(edits, ["picture 1", "words 0 1"]);
+    assert!(made.contains("the map") && !made.contains("id=\"1\""));
+    let (edits, made) = asked(
+        old,
+        &gone(1).replace("See", "<b>See</b>").replace("p> <", "p><"),
+    );
+    assert_eq!(edits, ["content 0"]);
+    assert!(made.contains("<b>See</b>") && !made.contains("id=\"1\""));
+    let (_, made) = asked(
+        old,
+        "<h2>See <remove id=\"1\"/> the plan</h2><p>Bye now</p>",
+    );
+    assert!(made.starts_with("<h2>See") && !made.contains("id=\"1\""));
+    assert!(made.contains("id=\"2\"") && made.contains("id=\"3\""));
+    // Said first, as models are asked to, whether it is still there after or not.
+    let first = |rest: &str| format!("<remove id=\"1\"/>\n<remove id=\"9\"/>\n{rest}");
+    for rest in [old, &old.replace("<keep id=\"1\"/> ", "")] {
+        let (edits, made) = asked(old, &first(rest));
+        assert_eq!(edits, ["picture 1"], "{rest}");
+        assert_eq!(made, old.replace("<keep id=\"1\"/>", ""));
+    }
+    // One nobody asked to take out stays.
+    assert_eq!(ask(old, &gone(1)).1, old);
+    assert_eq!(ask(old, &gone(2)).1, old);
+    // All there was.
+    let (_, made) = asked("<p><keep id=\"1\"/></p>", "<remove id=\"1\"/>");
+    assert_eq!(made, "");
+}
+
+#[test]
+fn a_table_goes_whole_when_the_user_asks_and_the_answer_says_so() {
+    let old = "<p>Prices</p><cell>Beans</cell><cell>May <keep id=\"4\"/></cell><p>or</p><cell>Beans</cell><cell>June</cell><p>Bye</p>";
+    let lines = message(old);
+    let given = markup(&lines, true);
+    assert!(given.contains("<cell table=\"1\">Beans</cell>"), "{given}");
+    assert!(given.contains("<cell table=\"2\">June</cell>"), "{given}");
+    let first = "<cell table=\"1\">Beans</cell>\n<cell table=\"1\">May <keep id=\"4\"/></cell>";
+    assert!(given.contains(first), "{given}");
+    let answer = given.replace(first, "<remove table=\"1\"/>");
+    let without = "<p>Prices</p><p>or</p><cell>Beans</cell><cell>June</cell><p>Bye</p>";
+    assert_eq!(
+        asked(old, &answer),
+        (vec!["lines 1-3 0".into()], without.into())
+    );
+    // A line in its place is a change of its own.
+    let (shapes, made) = asked(
+        old,
+        &given.replace(first, "<remove table=\"1\"/><p>Ask me for them</p>"),
+    );
+    assert_eq!(shapes.len(), 2, "{shapes:?}");
+    assert_eq!(
+        made,
+        without.replace("<p>or", "<p>Ask me for them</p><p>or")
+    );
+    // Said first, whether it is still there after or not.
+    for rest in [given.clone(), given.replace(first, "")] {
+        let answer = format!("<remove table=\"1\"/>\n{rest}");
+        assert_eq!(
+            asked(old, &answer),
+            (vec!["lines 1-3 0".into()], without.into())
+        );
+    }
+    // Only left out, nobody asked, or not all of it was selected: it stays.
+    assert_eq!(asked(old, &given.replace(first, "")).1, old);
+    assert_eq!(ask(old, &answer).1, old);
+    let mut part = lines.clone();
+    part[1].whole = false;
+    part[2].whole = false;
+    assert!(!markup(&part, true).contains("table=\"1\""));
+    let made = edits(&part, &answer, "take it out", false).unwrap();
+    assert_eq!(after(&part, &made), old);
+    // Only a picture in it.
+    let answer = given.replace("<keep id", "<remove id");
+    let (shapes, made) = asked(old, &answer);
+    assert_eq!(shapes, ["picture 4"]);
+    assert!(made.contains("<cell>May</cell>") && !made.contains("id="));
+}
+
+#[test]
+fn what_a_picture_shows_is_said_only_when_it_can_go() {
+    let mut lines = message("<p>Hi <keep id=\"1\"/></p>");
+    lines[0].runs[1].alt = Some("Our \"logo\" <b>".into());
+    let given = markup(&lines, true);
+    assert_eq!(
+        given,
+        "<p>Hi <keep id=\"1\" alt=\"Our &quot;logo&quot; &lt;b&gt;\"/></p>"
+    );
+    assert_eq!(markup(&lines, false), "<p>Hi <keep id=\"1\"/></p>");
+    assert!(edits(&lines, &given, "x", false).unwrap().is_empty());
+}
+
 #[test]
 fn an_answer_without_markup_keeps_the_styles_there_were() {
     let answer = "Garden day\n\nWe meet on Thursday at the north gate.\n\nClean the greenhouse\nOrder beans\n\nThere will be tea. Bring gloves.";
@@ -405,7 +531,7 @@ fn a_link_goes_only_where_the_user_said() {
 fn part_of_a_line_changes_and_the_rest_of_it_stays() {
     let mut lines = message("<p>We meet on <i>Tuesday</i> at noon</p>");
     lines[0].sel = Some((3, 18));
-    assert_eq!(markup(&lines), "<p>meet on <i>Tuesday</i></p>");
+    assert_eq!(markup(&lines, false), "<p>meet on <i>Tuesday</i></p>");
     let made = |answer: &str| after(&lines, &edits(&lines, answer, "", false).unwrap());
     assert_eq!(
         made("<p>meet on <i>Thursday</i></p>"),
@@ -455,10 +581,13 @@ fn odd_answers_do_no_harm() {
         "<p>x</p <keep id=99999999999999999999/><",
         "&#0;&#x110000;&nope;<!-- c --><?x?>",
         "<cell>a</cell><blockquote><ul><li><h1>x</h1><p>y</p></li></ul></blockquote>",
+        "<remove/><remove id=x table=-1><remove id=0></remove></cell>",
         "👍🏽 <b>é</b>\u{fffc}\u{0}",
     ] {
-        if let Ok(edits) = edits(&lines, answer, "", false) {
-            after(&lines, &edits);
+        for asked in ["", "take it out"] {
+            if let Ok(edits) = edits(&lines, answer, asked, false) {
+                after(&lines, &edits);
+            }
         }
     }
 }
