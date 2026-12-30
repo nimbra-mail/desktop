@@ -3484,7 +3484,7 @@ impl Nimbra {
         if !changed {
             return;
         }
-        let visible = self.visible();
+        let visible = self.own_rows();
         if super::threads::settle_after_done(
             &self.done,
             &mut self.picked,
@@ -9430,6 +9430,7 @@ impl Render for ComposeWindow {
         let root = div()
             // Its last pixels at a fractional scale (`ui::backdrop`).
             .children(crate::ui::backdrop(t.raised))
+            .children(crate::ui::title_band())
             .relative()
             .size_full()
             // The pop-up's colour, so it looks the same in a window of its own.

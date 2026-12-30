@@ -1,6 +1,6 @@
 //! Files: every file attached to the mail kept on this device (`MailStore::files`), newest
 //! first under the list's date headings, narrowed by kind, by sender and by name. A file
-//! opens its conversation at the message it came in, its card outlined; Quick Look and Save
+//! opens its conversation at the message it came in, its card outlined for a moment; Quick Look and Save
 //! work from the row, and several picked files are saved together.
 //!
 //! The list holds files, not conversations: `mails` holds each listed file's conversation

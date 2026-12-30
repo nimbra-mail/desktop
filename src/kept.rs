@@ -104,7 +104,7 @@ pub(super) fn gmail_limit_said(error: &anyhow::Error) -> bool {
 
 /// A JMAP read that could not get a request slot can wait for the next
 /// page or sync attempt. Keep reporting failed edits that were not queued.
-fn retry_read(error: &anyhow::Error) -> bool {
+pub(super) fn retry_read(error: &anyhow::Error) -> bool {
     is_busy(error) || error.is::<mail::Busy>()
 }
 
@@ -490,6 +490,9 @@ fn at_work(fills: &[(String, mailstore::Progress)]) -> usize {
     let works = |p: &mailstore::Progress| p.running && !p.done && p.stalled.is_none();
     fills.iter().filter(|(_, p)| works(p)).count()
 }
+
+/// How often the groups' mail is read again while older mail is downloaded.
+const GROUPS_READ_EVERY: Duration = Duration::from_secs(5);
 
 /// How long a fill is paused, or one of its steps runs, before the log says so.
 const FILL_HELD_SAID: Duration = Duration::from_secs(120);
@@ -905,6 +908,18 @@ impl Nimbra {
         }
         if now != self.fills_drawn {
             self.fills_drawn = now;
+            self.groups_behind = true;
+            cx.notify();
+        }
+        // The groups' mail takes a while to read in a large mailbox: now and then as the
+        // download goes on, and once it is over.
+        let lately = |read: Instant| read.elapsed() < GROUPS_READ_EVERY;
+        if self.groups_behind
+            && (self.downloading().is_none() || !self.groups_filled.is_some_and(lately))
+        {
+            self.groups_behind = false;
+            self.groups_filled = Some(Instant::now());
+            self.groups_due = true;
             cx.notify();
         }
         let at = Instant::now();
@@ -1751,15 +1766,12 @@ impl Nimbra {
                             Some(next) => this.next_pages.insert(view, next),
                             None => this.next_pages.remove(&view),
                         };
-                        let known: HashSet<String> =
-                            this.mails.iter().filter_map(|m| m.id.clone()).collect();
+                        let known = this.loaded_ids();
                         let fresh: Vec<Mail> = rows
                             .into_iter()
                             .filter(|m| m.id.as_ref().is_none_or(|id| !known.contains(id)))
                             .collect();
-                        this.done.extend(std::iter::repeat_n(false, fresh.len()));
-                        this.mails.extend(fresh);
-                        this.cache.insert(this.mailbox, this.listed_light());
+                        this.append_page(fresh, cx);
                     }
                     Err(error) => this.page_failed(view, error, cx),
                 }

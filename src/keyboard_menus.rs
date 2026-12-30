@@ -246,7 +246,10 @@ impl Nimbra {
             // The list is under the Subscriptions page.
             Pane::List if self.subscriptions.is_open() => {}
             Pane::List => {
-                let index = self.selected;
+                let groups = self.sender_groups_in(&self.shown_rows());
+                let lit = (self.group_cursor.as_ref())
+                    .and_then(|lit| groups.iter().find(|g| g.entry == *lit));
+                let index = lit.map_or(self.selected, |group| group.rows[0]);
                 if self.visible().contains(&index) {
                     self.open_row_menu_by_keys(index, window, cx);
                 }

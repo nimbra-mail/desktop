@@ -1,6 +1,7 @@
 //! The reading pane: a thread and its messages, their headers and attachments, the original
 //! HTML view beside the native one, printing and unsubscribing.
 
+use super::attachment_picks::MessageFiles;
 use super::mailbox::BodyFailure;
 use super::reader_keys::AsStop;
 use super::selection::BLOCK_IDS;
@@ -43,16 +44,7 @@ pub(crate) fn save_new(
     bytes: &[u8],
 ) -> anyhow::Result<std::path::PathBuf> {
     use std::io::Write as _;
-    let (stem, ext) = match name.rsplit_once('.') {
-        Some((stem, ext)) if !stem.is_empty() => (stem.to_string(), format!(".{ext}")),
-        _ => (name.to_string(), String::new()),
-    };
-    for n in 1..1000 {
-        let file = if n == 1 {
-            format!("{stem}{ext}")
-        } else {
-            format!("{stem} {n}{ext}")
-        };
+    for file in numbered(name) {
         let path = dir.join(file);
         let mut options = std::fs::OpenOptions::new();
         options.write(true).create_new(true);
@@ -71,6 +63,94 @@ pub(crate) fn save_new(
         return Ok(path);
     }
     anyhow::bail!("too many files with that name in {}", dir.display())
+}
+
+/// "Plan.pdf", then "Plan 2.pdf" and on, as names a disk takes (`storable`).
+fn numbered(name: &str) -> impl Iterator<Item = String> {
+    let (stem, ext) = storable(name, cfg!(target_os = "windows"));
+    (1..1000).map(move |n| match n {
+        1 => format!("{stem}{ext}"),
+        n => format!("{stem} {n}{ext}"),
+    })
+}
+
+/// The name and the extension (with its dot) of a file called `name`, as a disk takes them:
+/// 255 bytes at most, room left for a number, which 120 Chinese characters are over. On
+/// Windows without what it refuses, nor as one of its devices (what is written to `NUL` is
+/// gone).
+fn storable(name: &str, windows: bool) -> (String, String) {
+    let mut name = name.to_string();
+    if windows {
+        name = name.replace(['<', '>', '"', '|', '?', '*'], "_");
+        name.truncate(name.trim_end_matches(['.', ' ']).len());
+        let first = name.split('.').next().unwrap_or_default().trim_end();
+        let upper = first.to_uppercase();
+        let numbered = |device: &str| {
+            let n = upper.strip_prefix(device).unwrap_or_default();
+            n.chars().count() == 1 && n.contains(|c| "123456789¹²³".contains(c))
+        };
+        if ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"].contains(&upper.as_str())
+            || numbered("COM")
+            || numbered("LPT")
+            || name.is_empty()
+        {
+            name.insert(0, '_');
+        }
+    }
+    let cut = |text: &str, most: usize| -> String {
+        let fits = |(at, c): &(usize, char)| at + c.len_utf8() <= most;
+        text.char_indices()
+            .take_while(fits)
+            .map(|(_, c)| c)
+            .collect()
+    };
+    match name.rsplit_once('.') {
+        Some((stem, ext)) if !stem.is_empty() && ext.len() <= 40 => {
+            (cut(stem, 200), format!(".{ext}"))
+        }
+        _ => (cut(&name, 240), String::new()),
+    }
+}
+
+/// `save_new`, unless the same file is in `dir` already, under the name or a numbered one:
+/// whether it is new. On the disk (or the share) for good when this returns, as the mail it
+/// is from may be put away next.
+pub(super) fn save_unless_there(
+    dir: &std::path::Path,
+    name: &str,
+    bytes: &[u8],
+) -> anyhow::Result<bool> {
+    for file in numbered(name) {
+        let path = dir.join(file);
+        let Ok(found) = std::fs::symlink_metadata(&path) else {
+            break;
+        };
+        if found.is_file()
+            && found.len() == bytes.len() as u64
+            && std::fs::read(&path).is_ok_and(|there| there == bytes)
+        {
+            return Ok(false);
+        }
+    }
+    let path = save_new(dir, name, bytes)?;
+    let kept = || -> anyhow::Result<()> {
+        use std::io::ErrorKind::{InvalidInput, Unsupported};
+        let file = std::fs::OpenOptions::new().write(true).open(&path)?;
+        match file.sync_all() {
+            // Some network folders have no such thing.
+            Err(error) if !matches!(error.kind(), InvalidInput | Unsupported) => Err(error)?,
+            _ => {}
+        }
+        // Said as not saved by now (`checking::within`): then it isn't, or it would be there
+        // twice the next time.
+        nimbra_core::quota::go_on()?;
+        Ok(())
+    };
+    if let Err(error) = kept() {
+        std::fs::remove_file(&path).ok();
+        return Err(error);
+    }
+    Ok(true)
 }
 
 /// What an attachment is fetched for.
@@ -905,6 +985,40 @@ fn card_width(att: &mail::Attachment, width: f32, cx: &App) -> f32 {
     (CARD_FIXED + name.max(about)).min(width.min(CARD_MAX)) + 1.
 }
 
+/// The outline and tint of the file chosen in Files, over its card's border and under what
+/// the card holds: they fade out once seen.
+fn file_flash(t: &Theme, att: &mail::Attachment) -> impl IntoElement {
+    // How long it shows, and the part of that before it fades.
+    const SHOWN: Duration = Duration::from_millis(2000);
+    const FULL: f32 = 0.6;
+    div()
+        .absolute()
+        .inset(px(-1.))
+        .rounded(dp(12.))
+        .border_1()
+        .border_color(t.violet)
+        .bg(t.selected)
+        .with_animation(
+            // Its own for each file, so another one chosen flashes too.
+            SharedString::from(format!("file-flash-{}-{}", att.message_id, att.name)),
+            gpui::Animation::new(SHOWN),
+            |d, delta| d.opacity(1. - ((delta - FULL) / (1. - FULL)).max(0.)),
+        )
+}
+
+/// The look of Save all and Select all, after a message's attachments: as tall as the cards,
+/// also on a line of their own (their tile, padding and border).
+pub(super) fn files_button(t: &Theme) -> Div {
+    card(t)
+        .flex()
+        .items_center()
+        .gap(dp(6.))
+        .px(dp(MORE_PAD))
+        .min_h(dp(30. + 12. + 2.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(t.text2)
+}
+
 /// How wide "+N more" is drawn, `says` being its words: its padding and border.
 fn more_width(says: &str, cx: &App) -> f32 {
     2. * MORE_PAD + 2. + text_width_in(says, 13., crate::theme::SANS, FontWeight::MEDIUM, cx) + 1.
@@ -1395,7 +1509,7 @@ impl Nimbra {
         }
         // The conversations beside it in the list: their latest email loaded and laid out,
         // hidden, so that moving to one (J, K, a click) shows it at once.
-        let visible = self.visible();
+        let visible = self.shown_rows();
         if let Some(at) = visible.iter().position(|row| *row == self.selected) {
             let near = [at.checked_sub(1), at.checked_add(1)];
             for row in near.into_iter().flatten().filter_map(|at| visible.get(at)) {
@@ -2387,6 +2501,8 @@ impl Nimbra {
             if down && let Some(row) = self.space_start() {
                 self.show_list(false, cx);
                 self.open_unread(row, cx);
+            } else if down && self.aim_at_group() {
+                cx.notify();
             }
             return;
         }
@@ -3353,12 +3469,8 @@ impl Nimbra {
                 + if self.asks() { 32. } else { 0. };
         // Edit draft leaves no room for Ask in the narrowest pane; its keys still open it.
         let ask_fits = self.mailbox.base() != View::Drafts || pane_w >= list::READER_MIN + 32.;
-        let visible = self.visible();
-        let pos = visible
-            .iter()
-            .position(|i| *i == self.selected)
-            .unwrap_or(0)
-            + 1;
+        let stops = self.stops();
+        let pos = self.cursor_in(&stops).unwrap_or(0) + 1;
         let is_draft = self.mailbox.base() == View::Drafts && !self.is_demo();
         let scheduled = self.in_scheduled() && self.open_waiting().is_some();
         let original = self.original_on();
@@ -3555,8 +3667,8 @@ impl Nimbra {
                                             t!("reading-next-thread"),
                                             crate::shortcuts::label("next"),
                                         )
-                                        .when(pos >= visible.len(), |d| d.opacity(0.4))
-                                        .aria_disabled(pos >= visible.len())
+                                        .when(pos >= stops.slots.len(), |d| d.opacity(0.4))
+                                        .aria_disabled(pos >= stops.slots.len())
                                         .on_click(cx.listener(|this, _, _, cx| this.step(1, cx))),
                                 )
                         })
@@ -5630,16 +5742,18 @@ impl Nimbra {
     }
 
     /// A message's attachments, each with Quick Look and Save, in a row `width` wide (each
-    /// name is cut to fit its card).
-    pub(super) fn attachment_row(
+    /// name is cut to fit its card): the first `shown` of them.
+    fn attachment_row(
         &self,
         t: &Theme,
-        attachments: &[mail::Attachment],
-        base: usize,
+        of: &MessageFiles,
+        shown: usize,
         width: f32,
-        account: Option<&str>,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
+        let (attachments, base) = (&of.files[..shown], of.base);
+        let account = of.account.as_deref();
+        let all_picked = self.picked_attachments(of);
         // The room for a name: the card's widest, or the row's width when that is less,
         // less the card's fixed parts.
         let name_room = width.min(CARD_MAX) - CARD_FIXED;
@@ -5675,13 +5789,17 @@ impl Nimbra {
                     .filter(|s| !s.is_empty())
                     .collect::<Vec<_>>()
                     .join(" · ");
-                // The file chosen in Files: outlined, and brought into view once.
+                // The file chosen in Files: brought into view once, and outlined for a moment
+                // among others (for good, it looked picked).
                 let target = self.file_target(att);
+                let picked = all_picked.contains(&i);
                 card(t)
                     .id(("attachment", base + i))
+                    .group("attachment")
+                    .when(picked, |d| d.bg(t.selected).border_color(t.violet))
                     .when(target, |d| {
                         d.relative()
-                            .border_color(t.violet)
+                            .when(of.many(), |d| d.child(file_flash(t, att)))
                             .when(self.found_scroll.get(), |d| d.child(self.found_mark(0.)))
                     })
                     .role(gpui::Role::ListItem)
@@ -5711,9 +5829,10 @@ impl Nimbra {
                             )
                             .debug_selector(move || format!("attachment-open-{}", base + i))
                             .map(|d| {
-                                let file = (att.clone(), account.map(str::to_string));
+                                let of = of.clone();
                                 let local = crate::eml_files::is_file(&att.message_id);
-                                self.drags_out(d, local, t.dark, move |_| vec![file.clone()], cx)
+                                let files = move |this: &Self| this.attachments_to_drag(&of, i);
+                                self.drags_out(d, local, t.dark, files, cx)
                             })
                             .flex()
                             .flex_1()
@@ -5727,25 +5846,44 @@ impl Nimbra {
                                     .aria_label(att.name.clone())
                                     .cursor_pointer()
                                     .hover(move |s| s.text_color(accent))
-                                    .on_click(cx.listener(move |this, _, window, cx| {
-                                        this.fetch_attachment(
-                                            open.clone(),
-                                            open_from.as_deref(),
-                                            Fetch::Open,
-                                            message_window_of(window),
-                                            cx,
-                                        )
-                                    }))
                             })
-                            .child(file_tile(tint, 30.).child(if opening {
-                                crate::ui::spinning(
-                                    icon("reload", 15., gpui::white()),
-                                    Duration::from_millis(900),
-                                )
-                                .into_any_element()
-                            } else {
-                                icon(glyph, 16., gpui::white()).into_any_element()
-                            }))
+                            // ⌘ (Ctrl) or Shift picks it, as in Files.
+                            .when(opens || of.many(), |d| {
+                                let of = of.clone();
+                                d.on_click(cx.listener(
+                                    move |this, event: &gpui::ClickEvent, window, cx| {
+                                        let keys = event.modifiers();
+                                        if of.many() && (keys.secondary(cx) || keys.shift) {
+                                            this.pick_attachment(&of, i, keys.shift, cx);
+                                        } else if opens {
+                                            this.fetch_attachment(
+                                                open.clone(),
+                                                open_from.as_deref(),
+                                                Fetch::Open,
+                                                message_window_of(window),
+                                                cx,
+                                            )
+                                        }
+                                    },
+                                ))
+                            })
+                            .child({
+                                let tile = file_tile(tint, 30.).child(if opening {
+                                    crate::ui::spinning(
+                                        icon("reload", 15., gpui::white()),
+                                        Duration::from_millis(900),
+                                    )
+                                    .into_any_element()
+                                } else {
+                                    icon(glyph, 16., gpui::white()).into_any_element()
+                                });
+                                if of.many() {
+                                    self.attachment_pick_box(t, of, i, picked, tile, cx)
+                                        .into_any_element()
+                                } else {
+                                    tile.into_any_element()
+                                }
+                            })
                             .child(
                                 div()
                                     .flex_1()
@@ -5893,14 +6031,14 @@ impl Nimbra {
             attachments.len()
         };
         let rest = attachments.len() - shown;
-        let row = self.attachment_row(
-            t,
-            &attachments[..shown],
+        let of = MessageFiles {
+            thread: all.0.clone(),
             base,
-            width,
-            m.account.as_deref(),
-            cx,
-        );
+            account: m.account.clone(),
+            files: attachments.into(),
+        };
+        let picking = !self.picked_attachments(&of).is_empty();
+        let row = self.attachment_row(t, &of, shown, width, cx);
         Some(
             row.pl(dp(indent))
                 .when(rest > 0, |d| {
@@ -5927,8 +6065,9 @@ impl Nimbra {
                     )
                 })
                 .when(save_all.is_some(), |d| {
-                    d.child(self.save_all_card(t, attachments, m.account.as_deref(), base, cx))
-                }),
+                    d.child(self.save_all_card(t, &of, cx))
+                })
+                .when(picking, |d| d.child(self.pick_all_card(t, &of, cx))),
         )
     }
 
@@ -6159,6 +6298,10 @@ impl Nimbra {
                                     // And as it is shown while it is read again.
                                     if let Some(held) = &mut this.held {
                                         held.show_aside(!showing);
+                                    }
+                                    // Out of sight, none of their files stays picked.
+                                    if showing {
+                                        this.picked_attachments.remove(&shows);
                                     }
                                     cx.notify();
                                 },
@@ -7229,14 +7372,25 @@ impl Nimbra {
 
     /// Opens or folds message `k` of a conversation: `earlier[k]` of the thread's copy a
     /// message window reads first (the open mailbox's, else a cached list's), or when the
-    /// app has none, its window's own (`opened_elsewhere`).
-    fn set_open(&mut self, target: &ThreadKey, k: usize, open: bool) {
+    /// app has none, its window's own (`opened_elsewhere`). Folded, its files are picked no
+    /// longer.
+    pub(super) fn set_open(&mut self, target: &ThreadKey, k: usize, open: bool) {
         let Some(m) = self.copies_of(target).next() else {
+            if !open {
+                self.picked_attachments.remove(target);
+            }
             self.opened_elsewhere.insert((target.clone(), k), open);
             return;
         };
+        let mut folding = None;
         if let Some(e) = m.earlier.get_mut(k) {
             e.expanded = open;
+            if !open {
+                folding = (e.header.attachments.first()).map(|att| att.message_id.clone());
+            }
+        }
+        if let Some(message) = folding {
+            self.unpick_folded(target, &message);
         }
         // And as it is shown while it is read again.
         if let Some(mut held) = self.held.take() {
@@ -7262,9 +7416,10 @@ impl Nimbra {
     }
 
     /// Puts a conversation back as it first shows, for when it is opened again: its earlier
-    /// messages folded (the unread ones came open) and its middle hidden.
+    /// messages folded (the unread ones came open), its middle hidden and no file picked.
     pub(super) fn first_look(&mut self, thread: &ThreadKey) {
         self.revealed.remove(thread);
+        self.picked_attachments.remove(thread);
         for m in self.copies_of(thread) {
             m.show_aside(false);
             if m.earlier.iter().any(|e| e.expanded) {
@@ -9100,6 +9255,27 @@ mod a11y_tests;
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_files_name_is_one_the_disk_takes() {
+        use super::storable;
+        let whole = |name: &str, windows| {
+            let (stem, ext) = storable(name, windows);
+            stem + &ext
+        };
+        assert_eq!(whole("Plan.v2.pdf", true), "Plan.v2.pdf");
+        assert_eq!(whole("Offer?.pdf", false), "Offer?.pdf");
+        assert_eq!(whole("Offer? <2>.pdf. ", true), "Offer_ _2_.pdf");
+        for device in ["NUL", "nul.pdf", "Com1.txt", "LPT³", "con .txt"] {
+            assert!(whole(device, true).starts_with('_'), "{device}");
+            assert_eq!(whole(device, false), device);
+        }
+        assert_eq!(whole("COM10.txt", true), "COM10.txt");
+        assert_eq!(whole("Console.txt", true), "Console.txt");
+        let long = whole(&("計".repeat(116) + ".pdf"), false);
+        assert!(long.len() <= 250 && long.ends_with("計.pdf"), "{long}");
+        assert!(whole(&"計".repeat(120), false).len() <= 250);
+    }
+
     use super::*;
 
     #[test]

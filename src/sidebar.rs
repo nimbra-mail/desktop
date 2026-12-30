@@ -469,16 +469,25 @@ impl Nimbra {
             },
             spaces: self.spaces_shown(),
             keeps_tags: !every && self.keeps_tags(&self.account_id),
-            archive_label: (!every)
-                .then(|| {
-                    self.settings
-                        .accounts
-                        .iter()
-                        .find(|a| a.id == self.account_id)
-                })
-                .flatten()
-                .and_then(|a| a.mailboxes.archive.as_deref())
-                .and_then(|id| self.labels.iter().position(|l| l.id == id)),
+            archive_labels: self.archive_labels(every),
+        }
+    }
+
+    /// The labels chosen for Done to file into (`keyboard::Sidebar::archive_labels`), by
+    /// index among the labels shown. Under All inboxes, the names every account that has
+    /// them chose for Archive: one that is also another account's own label stays.
+    fn archive_labels(&self, every: bool) -> Vec<usize> {
+        let archive = |account: &str| {
+            let entry = self.settings.accounts.iter().find(|a| a.id == account)?;
+            entry.mailboxes.archive.clone()
+        };
+        if every {
+            chosen_by_all(&self.every_labels, archive)
+        } else {
+            let id = archive(&self.account_id);
+            (self.labels.iter().position(|l| Some(&l.id) == id.as_ref()))
+                .into_iter()
+                .collect()
         }
     }
 
@@ -3367,6 +3376,22 @@ fn lifted_row(
     crate::glide::lifted(row.into_any_element(), size, NAV_RADIUS, lift, &t)
 }
 
+/// Every account's labels (`listing::labels_by_name`) that each account having them chose
+/// for Archive (`archive`, by account id), by index.
+fn chosen_by_all(
+    labels: &[nimbra_core::listing::NamedLabel],
+    archive: impl Fn(&str) -> Option<String>,
+) -> Vec<usize> {
+    (labels.iter().enumerate())
+        .filter(|(_, label)| {
+            !label.ids.is_empty()
+                && (label.ids.iter())
+                    .all(|(account, id)| archive(account).as_deref() == Some(id.as_str()))
+        })
+        .map(|(index, _)| index)
+        .collect()
+}
+
 /// The list a label drawn in `section` moves in (`glide::slot`): Proton Mail Bridge's labels
 /// move among themselves, the rest among theirs. A shared mailbox's folders keep its order.
 fn label_list(section: &'static str) -> &'static str {
@@ -3843,7 +3868,7 @@ mod window_tests;
 
 #[cfg(test)]
 mod tests {
-    use super::{every_label_unread, fit_by};
+    use super::{chosen_by_all, every_label_unread, fit_by};
     use nimbra_core::listing::NamedLabel;
     use std::collections::HashMap;
 
@@ -3891,6 +3916,29 @@ mod tests {
         assert_eq!(fit_by(name, 10., width), "Health +…");
         assert_eq!(fit_by(name, 20., width), "Health + Fitness/Gr…");
         assert_eq!(fit_by(name, 40., width), name);
+    }
+
+    #[test]
+    fn under_all_inboxes_a_label_is_left_out_only_where_every_account_chose_it_for_archive() {
+        let named = |name: &str, ids: &[(&str, &str)]| NamedLabel {
+            name: name.into(),
+            ids: ids
+                .iter()
+                .map(|(a, l)| (a.to_string(), l.to_string()))
+                .collect(),
+        };
+        let labels = [
+            named("Google Archive", &[("gmail", "Label_7")]),
+            named("Archive", &[("gmail", "Label_9"), ("work", "Archive")]),
+            named("Notes", &[("gmail", "Label_1")]),
+        ];
+        let chosen = |account: &str| match account {
+            "gmail" => Some("Label_7".to_string()),
+            "work" => Some("Archive".to_string()),
+            _ => None,
+        };
+        // "Archive" is the work account's choice but the Gmail account's own label.
+        assert_eq!(chosen_by_all(&labels, chosen), [0]);
     }
 }
 

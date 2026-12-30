@@ -4,7 +4,11 @@
 
 ### New
 
+- **Group mail by sender.** Turn it on in Settings › Appearance and the conversations with one person or service share one row, so a busy sender no longer fills your inbox. Open the row to see them all, with older ones loading as you scroll. Right-click it to mark the whole group as read, mark it done, move it or move it to Trash, with one Undo for all of it. It's off until you turn it on. Thanks, [dvasyliev](https://github.com/dvasyliev).
+- **Pick several attachments to drag or save together.** When a message has two or more, point at an attachment and tick the box its icon turns into, with `⇧`-click for every one up to it, or **Select all**. Drag one of them to take them all, or save just those with **Save 3**. `Esc` lets them go. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Go back and forward with your mouse's side buttons**, through the conversations you had open. With **No split**, back goes to the list and forward opens the conversation again. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Drag attachments out of Nimbra on Windows**, to the desktop or a folder in Explorer, to save them there, as on a Mac and on Linux with Wayland. In Files, those you picked go together. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Save attachments with a quick action.** **Save attachments to**, a new step in Settings › Shortcuts › Quick actions, saves a conversation's files to a folder on your computer or network before the action archives or moves it. If a file can't be saved, that conversation stays where it is and Nimbra names the file. Files already in the folder are never overwritten. Thanks, [kurrat](https://github.com/kurrat).
 
 ### Changed
 
@@ -12,11 +16,17 @@
 
 ### Fixed
 
+- **A deleted label no longer stops new mail.** If a label you had opened in Nimbra was deleted somewhere else, the account could stop checking for new mail when Nimbra had to list its mail again. It now leaves that label out and goes on.
+- **The label you chose for Archive is no longer listed under All inboxes.** Its mail is in Archive, as when one account is open. It still shows when it is also another account's own label. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Back and forward open only conversations you had open.** With nothing open, they could go to the row lit in the list and mark it as read. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Mail that just arrived moves when you change its sender's category.** For up to two minutes it stayed where it was, as if nothing had happened. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- **On a Mac, buttons in the top bar no longer drag the window.** Pressing one and moving the mouse a little moved the whole window before the button clicked. The empty space beside them still moves it, and a double click there still zooms it. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Black text pasted on a dark theme is readable.** Text copied from a web page, a document or an email kept its black or dark grey, which barely showed while you wrote, sometimes in a white box. It now shows in your theme's text color. The email is still sent with the text's own color.
-
 - **`⇧V` works in a conversation's own window.** It switches that window between the reader view and the original formatting, and leaves the main window as it is. A new window opens in the view you were reading in. Thanks, [LiukerSun](https://github.com/LiukerSun).
+- **Writing help reads the text you select line by line.** Paragraphs, headings and list items reached it run together. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **Long color names stay inside their buttons** in Settings › Appearance › Colors, in Czech and other languages. A name that doesn't fit now ends in "…". Thanks, [jvaclavovic](https://github.com/jvaclavovic), for the report.
 - **On Windows, a formatted email scrolls together with its header.** The email ran ahead of the lines around it while you scrolled, long newsletters too. Thanks, [LiukerSun](https://github.com/LiukerSun).
+- **On Windows, drop files on the text of your message.** A file dragged from Explorer or the desktop onto the text showed a no-entry sign. A picture now goes in where you drop it, and any other file is attached. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
 ## [0.1.91] - 2026-12-30
 

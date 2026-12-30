@@ -109,6 +109,7 @@ const SCREENS: &[(&str, Tab)] = &[
     ("settings-accounts-picture", Tab::Accounts),
     ("settings-remove", Tab::Accounts),
     ("settings-smime", Tab::Accounts),
+    ("settings-grouped", Tab::Appearance),
     ("settings-openpgp", Tab::Accounts),
     ("settings-appearance", Tab::Appearance),
     ("settings-reading", Tab::Reading),
@@ -1901,6 +1902,7 @@ impl Render for SettingsWindow {
         let root = div()
             // Its last pixels at a fractional scale (`ui::backdrop`).
             .children(crate::ui::backdrop(t.surface))
+            .children(crate::ui::title_band())
             .key_context("Settings")
             .child(crate::ui::clicks_end_keyboard_focus())
             .on_action(
@@ -5199,6 +5201,28 @@ impl SettingsWindow {
                     }))
             },
         );
+        let grouping = look.group_by_sender;
+        let group_by_sender_row = self.setting_row(
+            t,
+            setting!(
+                Appearance,
+                "group-by-sender",
+                "settings-group-by-sender",
+                "settings-group-by-sender-detail",
+                keywords = ["group", "sender", "bundle"]
+            ),
+            |id| {
+                switch(t, id, grouping)
+                    .stop(self.stops.get(id, cx).round(10.5), t)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.owner.update(cx, |n, cx| {
+                            let mut next = n.look;
+                            next.group_by_sender = !grouping;
+                            n.set_look(next, cx);
+                        });
+                    }))
+            },
+        );
         // The system's text size (Windows' Text size, GNOME's Large Text) times Interface
         // size, or Interface size alone (`display_prefs.rs`). A Mac has no text size to read.
         let display = crate::display_prefs::current();
@@ -5456,7 +5480,7 @@ impl SettingsWindow {
                     .chain(preview_row)
                     .chain([unread_row])
                     .chain(account_colors_row)
-                    .chain([order_row, conversations_row])
+                    .chain([order_row, conversations_row, group_by_sender_row])
                     .collect(),
             ),
             group(

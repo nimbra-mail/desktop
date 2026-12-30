@@ -126,10 +126,10 @@ pub struct Sidebar<'a> {
     /// The account shown keeps tags (IMAP keywords): its Tags section shows with none yet,
     /// to make the first. Never under All inboxes.
     pub keeps_tags: bool,
-    /// The label chosen in Settings for Done to file into (`Mailboxes::archive`), by index:
-    /// its mail is in Done, so it is not listed among the labels unless it is open. Never
-    /// under All inboxes.
-    pub archive_label: Option<usize>,
+    /// The labels chosen in Settings for Done to file into (`Mailboxes::archive`), by index:
+    /// their mail is in Done, so they are not listed among the labels unless open. Under
+    /// All inboxes, by name, where every account with that name chose it.
+    pub archive_labels: Vec<usize>,
 }
 
 /// A label as the sidebar's tree has it (`Sidebar::label_tree`): nested labels ("Finance",
@@ -457,7 +457,8 @@ impl Sidebar<'_> {
             "labels" => (0..self.labels)
                 .filter(|index| !self.is_shared(*index))
                 .filter(|index| {
-                    self.archive_label != Some(*index) || self.mailbox == View::Label(*index)
+                    !self.archive_labels.contains(index)
+                        || self.mailbox.base() == View::Label(*index)
                 })
                 .map(View::Label)
                 .collect(),
@@ -1352,7 +1353,7 @@ mod tests {
             label_shared: Vec::new(),
             spaces: false,
             keeps_tags: false,
-            archive_label: None,
+            archive_labels: Vec::new(),
         }
     }
 
@@ -1361,7 +1362,7 @@ mod tests {
         let one = ids(1);
         let labels = |mailbox| {
             Sidebar {
-                archive_label: Some(1),
+                archive_labels: vec![1],
                 ..sidebar(&one, &[], mailbox)
             }
             .section("labels")
@@ -1371,6 +1372,30 @@ mod tests {
             labels(View::Label(1)),
             [View::Label(0), View::Label(1), View::Label(2)]
         );
+        // Opened under All inboxes, from its chip or the search panel.
+        assert_eq!(
+            labels(View::every(View::Label(1))),
+            [View::Label(0), View::Label(1), View::Label(2)]
+        );
+        assert_eq!(labels(View::ALL_INBOXES), [View::Label(0), View::Label(2)]);
+    }
+
+    #[test]
+    fn labels_under_the_one_chosen_for_done_stay_listed_by_their_whole_names() {
+        let two = ids(2);
+        let names = ["Google Archive", "Google Archive/2025", "Work"].map(String::from);
+        // Done lists the chosen label's mail alone: this row is the way to the others'.
+        for mailbox in [View::Inbox, View::ALL_INBOXES] {
+            let bar = Sidebar {
+                archive_labels: vec![0],
+                label_names: names.to_vec(),
+                ..sidebar(&two, &[], mailbox)
+            };
+            let tree = bar.label_tree();
+            let shown: Vec<(usize, &str)> =
+                tree.iter().map(|l| (l.depth, l.name.as_str())).collect();
+            assert_eq!(shown, [(0, "Google Archive/2025"), (0, "Work")]);
+        }
     }
 
     #[test]
