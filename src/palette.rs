@@ -708,8 +708,8 @@ impl Nimbra {
 
     /// The places the open or picked conversations can move to: those moved to lately
     /// first, then their account's labels (or folders), the inbox and Spam where they
-    /// are not already, and a new one. Only ever their own account's: a move between two
-    /// accounts would be a copy on one server and a delete on another.
+    /// are not already, and a new one. Then the other accounts' folders (`across_rows`),
+    /// last: a name typed for a new folder never takes mail to another account's.
     fn move_rows(&self, query: &str) -> Vec<PaletteRow> {
         let account = self.targets_account();
         // Only those of the shared mailbox they are in, or the account's own (`in_scope`),
@@ -806,8 +806,6 @@ impl Nimbra {
             let all: Vec<PaletteRow> = everywhere.iter().cloned().filter_map(place).collect();
             rows.extend(headed(ranked(all, words), t!("palette-head-move-to")));
         }
-        // Then the other accounts' folders, each account's under its address.
-        rows.extend(self.across_rows(words, false, None));
         if let Some(account) = account.filter(|_| !self.is_demo() && new_label) {
             let folders = self.has_folders(&account);
             rows.push(PaletteRow {
@@ -825,6 +823,8 @@ impl Nimbra {
                 run: PaletteRun::NewLabel,
             });
         }
+        // Then the other accounts' folders, each account's under its address.
+        rows.extend(self.across_rows(words, false, None));
         rows
     }
 
@@ -855,12 +855,7 @@ impl Nimbra {
                     run: PaletteRun::MoveAcross(super::move_across::Across { copy, ..place }),
                 })
                 .collect();
-            let mut across = headed(ranked(across, words), address.clone().into());
-            // Said with the row too: a screen reader does not read the heading.
-            if let Some(first) = across.first_mut() {
-                first.hint = address;
-            }
-            rows.extend(across);
+            rows.extend(headed(ranked(across, words), address.into()));
         }
         rows
     }
@@ -1022,11 +1017,18 @@ impl Nimbra {
             .role(gpui::Role::ListBoxOption)
             .aria_label(row.label.clone())
             .when(listening, |d| {
+                // Another account's folder says whose it is: the first by its heading.
+                let account = match &row.run {
+                    PaletteRun::MoveAcross(to) if row.head.is_none() => {
+                        self.account_address(&to.account)
+                    }
+                    _ => String::new(),
+                };
                 let said = crate::a11y::spoken_join(
                     row.head
                         .iter()
                         .map(|h| h.as_ref())
-                        .chain([row.hint.as_str()]),
+                        .chain([row.hint.as_str(), account.as_str()]),
                 );
                 d.when(!said.is_empty(), |d| d.aria_description(said))
                     .when(!row.key.is_empty(), |d| {
@@ -1272,8 +1274,11 @@ impl Nimbra {
                         if can_copy {
                             hints.push((&["⇥"], &other));
                         }
-                        if moving {
-                            hints.push((&["⌫"], &commands));
+                        let move_to = t!("palette-move-to-badge");
+                        match self.palette_mode {
+                            PaletteMode::Commands => {}
+                            PaletteMode::Move => hints.push((&["⌫"], &commands)),
+                            PaletteMode::Into => hints.push((&["⌫"], &move_to)),
                         }
                         hints.push((&["esc"], &close));
                         super::finder::panel_footer(t, panel_w, &hints, cx)

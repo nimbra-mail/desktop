@@ -140,8 +140,17 @@ palette-count-a11y =
 # folder's name, $account the other account's address, $why what went wrong.
 palette-across-moving = Wird nach { $folder } in { $account } verschoben…
 palette-across-moved = Nach { $folder } in { $account } verschoben. „Rückgängig“ holt nur das Original zurück.
-palette-across-copied = Nach { $folder } in { $account } kopiert. Weil sich die Liste inzwischen geändert hat, wurde das Original nicht verschoben.
+# $n of them stay where they were too: something came or left meanwhile.
+palette-across-copied =
+    { $n ->
+        [one] Nach { $folder } in { $account } kopiert. Inzwischen hat sich etwas geändert, deshalb wurde das Original nicht verschoben.
+       *[other] Nach { $folder } in { $account } kopiert. { $n } davon haben sich inzwischen geändert, deshalb wurden ihre Originale nicht verschoben.
+    }
+# Another mailbox was opened before it was done.
+palette-across-moved-away = Nach { $folder } in { $account } verschoben. Das Original liegt im Papierkorb.
 palette-across-failed = Nicht nach { $account } verschoben, das Original ist unverändert: { $why }
+# After either notice that it failed, when it stopped partway through a conversation.
+palette-across-some-there = Einige der Nachrichten sind bereits in { $account }.
 palette-across-not-connected = { $account } ist nicht verbunden.
 palette-across-copy-badge = Kopieren nach
 palette-across-copy-placeholder =
@@ -159,7 +168,7 @@ palette-across-menu-account = Nach { $account }…
 # A notice: a conversation with an unsent draft is only copied, not moved.
 palette-across-has-draft = Diese Konversation hat einen Entwurf, der nicht gesendet wurde. Sende oder verwirf ihn zuerst, oder kopiere die Konversation.
 # A notice: every message of the conversation is in Trash or Spam.
-palette-across-nothing = Diese Konversation hat keine Nachricht zum Verschieben.
+palette-across-nothing = Diese Konversation hat keine Nachricht zum Verschieben oder Kopieren.
 # A notice: $n conversations went to $account before one failed; $why is what went wrong.
 palette-across-partly =
     { $n ->

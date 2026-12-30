@@ -561,15 +561,26 @@ fn a_conversation_with_an_unsent_draft_is_only_copied() {
 #[test]
 fn a_message_goes_with_its_state() {
     let servers = work_and_home();
-    servers[0].add(Fake::thread("w1", &["INBOX", "UNREAD", "STARRED"], 5_000));
+    let mut row = Fake::thread("w1", &["INBOX", "UNREAD", "STARRED"], 5_000);
+    row.message_ids = vec!["<w1@work.example>".into()];
+    servers[0].add(row);
     let mut app = gpui::TestAppContext::single();
-    let (_one, ids, nimbra, cx) = both_connected(&mut app, &servers);
+    // Whose messages say whether they are unread.
+    let (_one, ids, nimbra, cx) = super::app_tests::launched_dedup(&mut app, &servers);
+    for _ in 0..50 {
+        if nimbra.read_with(cx, |n, _| n.others.contains_key(&ids[1])) {
+            break;
+        }
+        cx.executor().advance_clock(Duration::from_secs(1));
+        cx.run_until_parked();
+    }
     nimbra.update(cx, |n, cx| n.move_across(home_inbox(&ids), cx));
     cx.run_until_parked();
     let imported = servers[1].imported.lock().unwrap().clone();
     assert_eq!(imported.len(), 1);
-    assert!(imported[0].state.starred);
-    assert_eq!(imported[0].state.received_ms, Some(5_000));
+    let state = &imported[0].state;
+    assert!(state.unread && state.starred);
+    assert_eq!(state.received_ms, Some(5_000));
 }
 
 /// From Drafts, Trash and Spam nothing goes to another account: none is offered.
@@ -647,4 +658,257 @@ fn a_screen_reader_gets_move_to_and_copy_to_as_buttons() {
     let tree = A11yTree::of(cx);
     let copies = tree.expect("Button", &t!("palette-across-copy-badge"));
     assert_eq!(copies.selected(), Some(true));
+}
+
+/// The star and date the account itself has for a message go before its row's.
+#[test]
+fn what_the_account_knows_of_a_message_goes_with_it() {
+    let servers = work_and_home();
+    let known = mail::Carried {
+        unread: false,
+        starred: true,
+        received_ms: Some(7_000),
+    };
+    servers[0]
+        .carried
+        .lock()
+        .unwrap()
+        .insert("w1-1".into(), known.clone());
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = both_connected(&mut app, &servers);
+    nimbra.update(cx, |n, cx| n.move_across(home_inbox(&ids), cx));
+    cx.run_until_parked();
+    let imported = servers[1].imported.lock().unwrap().clone();
+    assert_eq!(imported.len(), 1);
+    assert_eq!(imported[0].state, known);
+}
+
+/// The messages of `w1`, each with its original but those in `without`.
+fn messages_of_w1(server: &Fake, messages: &[&str], without: &[&str]) {
+    for (at, id) in (1i64..).zip(messages) {
+        server.add_message("w1", id, &["INBOX"], at * 1_000);
+        let raw = match without.contains(id) {
+            true => "Subject: None\r\n\r\nText\r\n".to_string(),
+            false => format!("Message-ID: <{id}@work.example>\r\n\r\nText {id}\r\n"),
+        };
+        let mut originals = server.originals.lock().unwrap();
+        originals.insert(id.to_string(), raw.into_bytes());
+    }
+}
+
+/// The second message of one conversation fails: it stays whole where it was, and the
+/// notice says some of it is in the other account already.
+#[test]
+fn a_conversation_that_went_in_part_stays_and_the_notice_says_so() {
+    let servers = work_and_home();
+    messages_of_w1(&servers[0], &["first", "second"], &["second"]);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = both_connected(&mut app, &servers);
+    nimbra.update(cx, |n, cx| n.move_across(home_inbox(&ids), cx));
+    cx.run_until_parked();
+    assert_eq!(servers[1].imported.lock().unwrap().len(), 1);
+    assert!(servers[0].asked().is_empty());
+    assert_eq!(rows(&nimbra, cx), ["w1"]);
+    let said = nimbra.read_with(cx, |n, _| n.notice.clone().unwrap().to_string());
+    let some = t!("palette-across-some-there", account = "me@home.example");
+    let why = t!("errors-no-message-id");
+    assert!(said.contains(some.as_ref()), "{said}");
+    assert!(said.contains(why.as_ref()), "{said}");
+}
+
+/// A message that comes while the others go over is nowhere else: the conversation stays,
+/// though the list does not have the new one yet.
+#[test]
+fn a_message_that_comes_meanwhile_keeps_the_conversation() {
+    let servers = work_and_home();
+    messages_of_w1(&servers[0], &["first"], &[]);
+    let work = servers[0].clone();
+    *servers[1].on_import.lock().unwrap() = Some(Box::new(move || {
+        work.add_message("w1", "late", &["INBOX"], 9_000);
+    }));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = both_connected(&mut app, &servers);
+    nimbra.update(cx, |n, cx| n.move_across(home_inbox(&ids), cx));
+    cx.run_until_parked();
+    assert_eq!(servers[1].imported.lock().unwrap().len(), 1);
+    assert!(servers[0].asked().is_empty(), "nothing is trashed");
+    let said = nimbra.read_with(cx, |n, _| n.notice.clone().unwrap().to_string());
+    assert!(said.contains("the original was not moved"), "{said}");
+}
+
+/// Another mailbox opened before it is done: the original still goes to Trash.
+#[test]
+fn another_mailbox_opened_meanwhile_does_not_leave_the_original() {
+    let servers = work_and_home();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = both_connected(&mut app, &servers);
+    nimbra.update(cx, |n, cx| {
+        n.move_across(home_inbox(&ids), cx);
+        n.select_mailbox_now(View::Sent, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(servers[1].imported.lock().unwrap().len(), 1);
+    assert_eq!(
+        servers[0].asked(),
+        [("w1".to_string(), "Trash".to_string())]
+    );
+    let said = nimbra.read_with(cx, |n, _| n.notice.clone().unwrap().to_string());
+    assert!(said.contains("The original is in Trash"), "{said}");
+}
+
+/// Undo after a move takes the original out of Trash; the one put in the other account is
+/// not touched.
+#[test]
+fn undo_brings_the_original_back() {
+    let servers = work_and_home();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = both_connected(&mut app, &servers);
+    nimbra.update(cx, |n, cx| n.move_across(home_inbox(&ids), cx));
+    cx.run_until_parked();
+    assert!(rows(&nimbra, cx).is_empty());
+    nimbra.update(cx, |n, cx| n.undo(cx));
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["w1"]);
+    assert_eq!(servers[0].asked().len(), 2, "to Trash and back");
+    assert_eq!(servers[1].imported.lock().unwrap().len(), 1);
+    assert!(servers[1].asked().is_empty());
+}
+
+/// Two picked in the list and moved: neither stays picked, and the list still draws.
+#[test]
+fn picked_conversations_that_went_are_no_longer_picked() {
+    let servers = work_and_home();
+    servers[0].add(Fake::thread("w2", &["INBOX"], 2_000));
+    let second = b"Message-ID: <w2@work.example>\r\n\r\nText\r\n".to_vec();
+    let mut originals = servers[0].originals.lock().unwrap();
+    originals.insert("w2-1".into(), second);
+    drop(originals);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = both_connected(&mut app, &servers);
+    nimbra.update(cx, |n, cx| {
+        n.picked.extend([0, 1]);
+        n.move_across(home_inbox(&ids), cx);
+        cx.notify();
+    });
+    cx.run_until_parked();
+    super::a11y_tests::redraw(cx);
+    assert_eq!(servers[0].asked().len(), 2);
+    assert!(nimbra.read_with(cx, |n, _| n.picked.is_empty()));
+    assert!(rows(&nimbra, cx).is_empty());
+}
+
+/// With duplicates combined, a row stands for the other account's copy too, which may be
+/// the one just put there: only its own account's goes to Trash.
+#[test]
+fn the_other_accounts_copy_of_a_combined_row_is_never_trashed() {
+    use super::app_tests::{combine_in_all_inboxes, dedup_summary, launched_dedup};
+    let now = chrono::Utc::now().timestamp_millis();
+    let servers = [Fake::new("me@work.example"), Fake::new("me@home.example")];
+    let shared = "<shared@work.example>";
+    servers[0].add(dedup_summary("w1", &["INBOX"], now - 9_000, "Hi", shared));
+    servers[1].add(dedup_summary("h1", &["INBOX"], now - 10_000, "Hi", shared));
+    let raw = format!("Message-ID: {shared}\r\n\r\nHi\r\n").into_bytes();
+    let mut originals = servers[0].originals.lock().unwrap();
+    originals.insert("w1-1".into(), raw.clone());
+    drop(originals);
+    let mut originals = servers[1].originals.lock().unwrap();
+    originals.insert("h1-1".into(), raw);
+    drop(originals);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_dedup(&mut app, &servers);
+    combine_in_all_inboxes(&nimbra, cx);
+    let own = nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.mails.len(), 1);
+        assert_eq!(n.mails[0].duplicates.len(), 1);
+        n.account_of(&n.mails[0]).to_string()
+    });
+    let (from, to) = match own == ids[0] {
+        true => (0, 1),
+        false => (1, 0),
+    };
+    let there = Across {
+        account: ids[to].clone(),
+        label: "INBOX".into(),
+        name: "Inbox".into(),
+        copy: false,
+    };
+    nimbra.update(cx, |n, cx| n.move_across(there, cx));
+    cx.run_until_parked();
+    assert_eq!(servers[to].imported.lock().unwrap().len(), 1);
+    assert_eq!(servers[from].asked().len(), 1);
+    assert_eq!(servers[from].asked()[0].1, "Trash");
+    assert!(servers[to].asked().is_empty(), "{:?}", servers[to].asked());
+}
+
+/// An account that opens the same mailbox is not offered: the message would be found there
+/// as itself, and then trashed.
+#[test]
+fn an_account_on_the_same_mailbox_is_not_offered() {
+    let servers = work_and_home();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = both_connected(&mut app, &servers);
+    nimbra.update(cx, |n, _| {
+        assert_eq!(n.across_accounts(&ids[0]), [ids[1].clone()]);
+        let same = super::app_tests::imap_servers("Me@Work.example");
+        let mut accounts = n.settings.accounts.iter_mut();
+        accounts.find(|a| a.id == ids[1]).unwrap().servers = Some(same);
+        assert!(n.across_accounts(&ids[0]).is_empty());
+    });
+}
+
+/// A name typed for a new folder offers the new folder first, never another account's
+/// folder of that name.
+#[test]
+fn a_new_folder_comes_before_another_accounts() {
+    let servers = work_and_home();
+    let receipts = mail::Label {
+        id: "receipts".into(),
+        name: "Receipts".into(),
+        color: None,
+        proton: None,
+        shared: None,
+        fixed: false,
+        kind: Default::default(),
+    };
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = both_connected(&mut app, &servers);
+    nimbra.update(cx, |n, cx| {
+        n.relisted_elsewhere(&ids[1], vec![receipts], cx);
+        n.open_palette(palette::PaletteMode::Move, cx);
+        n.palette_input
+            .update(cx, |input, cx| input.set("Receipts".into(), usize::MAX, cx));
+        n.palette_changed(cx);
+    });
+    cx.run_until_parked();
+    let runs: Vec<palette::PaletteRun> = nimbra.read_with(cx, |n, _| {
+        n.palette_rows.iter().map(|row| row.run.clone()).collect()
+    });
+    assert_eq!(runs.first(), Some(&palette::PaletteRun::NewLabel));
+    let theirs = Across {
+        label: "receipts".into(),
+        name: "Receipts".into(),
+        ..home_inbox(&ids)
+    };
+    assert!(
+        runs.contains(&palette::PaletteRun::MoveAcross(theirs)),
+        "{runs:?}"
+    );
+}
+
+/// Mail put in the inbox by hand does not wait in the other account's Gatekeeper.
+#[test]
+fn mail_moved_into_an_inbox_passes_its_gatekeeper() {
+    use nimbra_core::screener;
+    let servers = work_and_home();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = both_connected(&mut app, &servers);
+    let store = nimbra
+        .read_with(cx, |n, _| n.store_of(&ids[1]))
+        .expect("its store");
+    screener::set_on(&store, true, 1).unwrap();
+    nimbra.update(cx, |n, cx| n.move_across(home_inbox(&ids), cx));
+    cx.run_until_parked();
+    let row = servers[1].imported.lock().unwrap()[0].row.clone();
+    let passed = screener::load(&store).passed;
+    assert!(passed.contains_key(mail::thread_of_row(&row)), "{passed:?}");
 }

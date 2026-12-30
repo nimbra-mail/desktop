@@ -357,7 +357,14 @@ impl Nimbra {
                 self.act_on(&rows, cx);
                 self.open_palette_into(account, cx);
             } else {
-                self.notice = Some(t!("list-drag-other-account"));
+                let accounts: HashSet<&str> = rows
+                    .iter()
+                    .map(|&i| self.account_of(&self.mails[i]))
+                    .collect();
+                self.notice = Some(match accounts.len() {
+                    0 | 1 => t!("list-drag-other-account"),
+                    _ => t!("actions-menu-one-account"),
+                });
                 cx.notify();
             }
             return;
