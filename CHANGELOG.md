@@ -27,6 +27,7 @@
 - **Long color names stay inside their buttons** in Settings › Appearance › Colors, in Czech and other languages. A name that doesn't fit now ends in "…". Thanks, [jvaclavovic](https://github.com/jvaclavovic), for the report.
 - **On Windows, a formatted email scrolls together with its header.** The email ran ahead of the lines around it while you scrolled, long newsletters too. Thanks, [LiukerSun](https://github.com/LiukerSun).
 - **On Windows, drop files on the text of your message.** A file dragged from Explorer or the desktop onto the text showed a no-entry sign. A picture now goes in where you drop it, and any other file is attached. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **A password copied with a line break at its end no longer gets a space added when you paste it**, which could make the server refuse the sign-in. Thanks, [stickpro](https://github.com/stickpro).
 
 ## [0.1.91] - 2026-12-30
 
