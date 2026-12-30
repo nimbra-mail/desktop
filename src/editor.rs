@@ -1237,6 +1237,21 @@ mod tests {
         assert!(page.contains(&format!("const MAC = {};", cfg!(target_os = "macos"))));
     }
 
+    /// Reads the page's source only: no web view runs in these tests.
+    #[test]
+    fn writing_help_reads_the_selection_line_by_line() {
+        let page = page("abc123");
+        let (_, report) = page
+            .split_once("function reportSelection() {")
+            .expect("the page reports its selection");
+        let (report, _) = report
+            .split_once("document.addEventListener('selectionchange'")
+            .expect("after each change");
+        // A range's own `toString` runs paragraphs, list items and <br> lines together.
+        assert!(report.contains("readText(aiRange).text"));
+        assert!(!report.contains("aiRange.toString()"));
+    }
+
     #[test]
     fn page_colour_is_read() {
         assert_eq!(rgba("rgba(22,21,28,1.000)"), Some((22, 21, 28, 255)));

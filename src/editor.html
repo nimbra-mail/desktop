@@ -2725,7 +2725,9 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     // selection moves somewhere else in the page.
     if (inside) aiRange = range.cloneRange();
     else if (range && [editor, sig, quote].some((f) => f.contains(range.commonAncestorContainer))) aiRange = null;
-    const text = aiRange ? aiRange.toString() : '';
+    // A line for each line, as the model gets the whole message. The end of the last block
+    // is no line of its own.
+    const text = aiRange ? readText(aiRange).text.replace(/\n+$/, '') : '';
     if (text !== aiSent) {
       aiSent = text;
       post({ t: 'sel', s: session, text });
