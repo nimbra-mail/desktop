@@ -4955,7 +4955,13 @@ impl Nimbra {
         category: Option<nimbra_core::sorting::Category>,
         cx: &mut Context<Self>,
     ) {
-        let before = client.chosen_category(&sender.address);
+        // A choice still to be made (`sort_sender`) is where their mail goes already.
+        let waiting = self
+            .person_sorts
+            .iter()
+            .find(|(who, of, _)| *who == sender.address && Arc::ptr_eq(of, &client))
+            .map(|(_, _, to)| *to);
+        let before = waiting.unwrap_or_else(|| client.chosen_category(&sender.address));
         if before == category {
             return;
         }
