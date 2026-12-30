@@ -195,6 +195,42 @@ fn several_conversations_go_at_once() {
     assert!(rows(&nimbra, cx).is_empty());
 }
 
+/// A conversation of several messages: each goes over, oldest first, but not what is in
+/// its Trash nor a draft of it.
+#[test]
+fn every_message_of_a_conversation_goes_but_its_trash_and_drafts() {
+    let servers = work_and_home();
+    let raw =
+        |id: &str| format!("Message-ID: <{id}@work.example>\r\n\r\nText {id}\r\n").into_bytes();
+    for (message, labels, at) in [
+        ("first", ["INBOX"], 1_000),
+        ("second", ["INBOX"], 2_000),
+        ("binned", ["TRASH"], 3_000),
+        ("unsent", ["DRAFT"], 4_000),
+    ] {
+        servers[0].add_message("w1", message, &labels, at);
+        let mut originals = servers[0].originals.lock().unwrap();
+        originals.insert(message.into(), raw(message));
+    }
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = both_connected(&mut app, &servers);
+    assert_eq!(rows(&nimbra, cx), ["w1"]);
+    nimbra.update(cx, |n, cx| n.move_across(home_inbox(&ids), cx));
+    cx.run_until_parked();
+    let raws: Vec<Vec<u8>> = servers[1]
+        .imported
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|one| one.raw.clone())
+        .collect();
+    assert_eq!(raws, [raw("first"), raw("second")]);
+    assert_eq!(
+        servers[0].asked(),
+        [("w1".to_string(), "Trash".to_string())]
+    );
+}
+
 /// An account that is not connected takes nothing: a notice says so, and all stays.
 #[test]
 fn an_account_that_is_not_connected_is_refused() {
@@ -269,4 +305,197 @@ fn the_move_to_menu_ends_with_the_other_account() {
     assert_eq!(mode, palette::PaletteMode::Into);
     assert_eq!(into, Some(ids[1].clone()));
     assert!(servers[1].imported.lock().unwrap().is_empty());
+}
+
+/// The sample with its Spaces (`NIMBRA_DEMO=1 NIMBRA_SPACES=1`), which has no server: on
+/// Work's All inboxes, as it opens.
+fn sample(
+    app: &mut gpui::TestAppContext,
+) -> (
+    super::app_tests::OneApp,
+    Entity<Nimbra>,
+    &mut gpui::VisualTestContext,
+) {
+    let (one, nimbra, cx) = super::app_tests::open(app);
+    nimbra.update(cx, |n, cx| {
+        n.use_sample_spaces();
+        cx.notify();
+    });
+    cx.run_until_parked();
+    (one, nimbra, cx)
+}
+
+/// The sample account that has `subject` listed in the mailbox shown, if any.
+fn sample_listed(
+    nimbra: &Entity<Nimbra>,
+    cx: &mut gpui::VisualTestContext,
+    subject: &str,
+) -> Vec<String> {
+    nimbra.read_with(cx, |n, _| {
+        n.visible()
+            .into_iter()
+            .filter(|&i| n.mails[i].subject == subject)
+            .map(|i| n.account_of(&n.mails[i]).to_string())
+            .collect()
+    })
+}
+
+/// Opens the sample row with `subject` in the mailbox shown.
+fn sample_open(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, subject: &str) {
+    nimbra.update(cx, |n, _| {
+        let row = n
+            .visible()
+            .into_iter()
+            .find(|&i| n.mails[i].subject == subject)
+            .expect("listed");
+        n.picked.clear();
+        n.selected = row;
+    });
+}
+
+fn sample_inbox(account: &str, copy: bool) -> Across {
+    Across {
+        account: account.into(),
+        label: "INBOX".into(),
+        name: "Inbox".into(),
+        copy,
+    }
+}
+
+const ROADMAP: &str = "Q1 roadmap draft";
+
+/// In the sample with its Spaces, a conversation can go to the inbox of the other accounts
+/// of the Space shown, and to no other Space's.
+#[test]
+fn the_sample_offers_the_inbox_of_the_other_account_of_its_space() {
+    use crate::data::sample_accounts::{HELLO, WORK};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = sample(&mut app);
+    nimbra.update(cx, |n, cx| n.switch_account(WORK.to_string(), cx));
+    cx.run_until_parked();
+    sample_open(&nimbra, cx, ROADMAP);
+    let places = nimbra.read_with(cx, |n, _| n.across_places());
+    assert_eq!(
+        places,
+        [(
+            "hello@northwind.studio".to_string(),
+            vec![sample_inbox(HELLO, false)]
+        )]
+    );
+}
+
+/// Without its Spaces the sample is one inbox shared by every account: nowhere to go.
+#[test]
+fn the_sample_without_spaces_offers_no_other_account() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = super::app_tests::open(&mut app);
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.is_demo());
+        assert!(n.across_places().is_empty());
+        assert!(n.across_accounts(&n.account_id).is_empty());
+    });
+}
+
+/// Moved in the sample, from All inboxes: listed in the other account, gone from its own,
+/// and Undo brings back the original while the one moved stays.
+#[test]
+fn a_sample_conversation_moves_to_the_other_account_and_undo_brings_the_original_back() {
+    use crate::data::sample_accounts::{HELLO, WORK};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = sample(&mut app);
+    nimbra.read_with(cx, |n, _| assert_eq!(n.mailbox, View::ALL_INBOXES));
+    assert_eq!(sample_listed(&nimbra, cx, ROADMAP), [WORK]);
+    sample_open(&nimbra, cx, ROADMAP);
+    let unread = nimbra.read_with(cx, |n, _| {
+        (n.inbox_unread_of(WORK), n.inbox_unread_of(HELLO))
+    });
+    nimbra.update(cx, |n, cx| n.move_across(sample_inbox(HELLO, false), cx));
+    cx.run_until_parked();
+    assert_eq!(sample_listed(&nimbra, cx, ROADMAP), [HELLO]);
+    // It was unread, and is so where it went.
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.inbox_unread_of(WORK), unread.0 - 1);
+        assert_eq!(n.inbox_unread_of(HELLO), unread.1 + 1);
+        assert!(n.notice.is_some());
+    });
+    nimbra.update(cx, |n, cx| n.undo(cx));
+    cx.run_until_parked();
+    let mut both = sample_listed(&nimbra, cx, ROADMAP);
+    both.sort();
+    assert_eq!(both, [WORK, HELLO]);
+}
+
+/// Copied in the sample: listed in both accounts.
+#[test]
+fn a_sample_conversation_copied_is_in_both_accounts() {
+    use crate::data::sample_accounts::{HELLO, WORK};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = sample(&mut app);
+    sample_open(&nimbra, cx, ROADMAP);
+    nimbra.update(cx, |n, cx| n.move_across(sample_inbox(HELLO, true), cx));
+    cx.run_until_parked();
+    let mut both = sample_listed(&nimbra, cx, ROADMAP);
+    both.sort();
+    assert_eq!(both, [WORK, HELLO]);
+    // Asked again for the one it is in already: nothing more.
+    let rows = nimbra.read_with(cx, |n, _| n.mails.len());
+    sample_open(&nimbra, cx, "New project enquiry: patient app");
+    nimbra.update(cx, |n, cx| n.move_across(sample_inbox(HELLO, true), cx));
+    assert_eq!(nimbra.read_with(cx, |n, _| n.mails.len()), rows);
+}
+
+/// The whole way in the sample: Move to, Copy to clicked, the other account's inbox picked.
+#[test]
+fn the_samples_bar_copies_into_the_other_account() {
+    use crate::data::sample_accounts::{HELLO, WORK};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = sample(&mut app);
+    nimbra.update(cx, |n, cx| n.switch_account(WORK.to_string(), cx));
+    cx.run_until_parked();
+    sample_open(&nimbra, cx, ROADMAP);
+    nimbra.update(cx, |n, cx| {
+        n.open_palette(palette::PaletteMode::Move, cx);
+        n.set_palette_copy(true, cx);
+    });
+    let runs: Vec<palette::PaletteRun> = nimbra.read_with(cx, |n, _| {
+        n.palette_rows.iter().map(|row| row.run.clone()).collect()
+    });
+    assert_eq!(
+        runs,
+        [palette::PaletteRun::MoveAcross(sample_inbox(HELLO, true))]
+    );
+    nimbra.update(cx, |n, cx| n.run_palette(cx));
+    cx.run_until_parked();
+    assert_eq!(sample_listed(&nimbra, cx, ROADMAP), [WORK]);
+    nimbra.update(cx, |n, cx| n.switch_account(HELLO.to_string(), cx));
+    cx.run_until_parked();
+    assert_eq!(sample_listed(&nimbra, cx, ROADMAP), [HELLO]);
+}
+
+/// Dropped on the other sample account's row: the bar asks for its inbox, and picking it
+/// moves the conversation.
+#[test]
+fn a_sample_drop_on_the_other_accounts_row_moves_it_there() {
+    use crate::data::sample_accounts::{HELLO, WORK};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = sample(&mut app);
+    nimbra.update(cx, |n, cx| n.switch_account(WORK.to_string(), cx));
+    cx.run_until_parked();
+    sample_open(&nimbra, cx, ROADMAP);
+    cx.update(|window, cx| {
+        nimbra.update(cx, |n, cx| {
+            let dragged = n.dragged_threads(n.selected, false).expect("its card");
+            n.drop_threads(&dragged, View::Inbox, Some(HELLO), window, cx)
+        })
+    });
+    cx.run_until_parked();
+    let (open, mode) = nimbra.read_with(cx, |n, _| (n.palette, n.palette_mode));
+    assert!(open);
+    assert_eq!(mode, palette::PaletteMode::Into);
+    nimbra.update(cx, |n, cx| n.run_palette(cx));
+    cx.run_until_parked();
+    assert!(sample_listed(&nimbra, cx, ROADMAP).is_empty());
+    nimbra.update(cx, |n, cx| n.switch_account(HELLO.to_string(), cx));
+    cx.run_until_parked();
+    assert_eq!(sample_listed(&nimbra, cx, ROADMAP), [HELLO]);
 }
