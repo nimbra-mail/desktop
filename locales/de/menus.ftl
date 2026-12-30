@@ -137,7 +137,7 @@ palette-count-a11y =
        *[other] { $n } Treffer
     }
 across-moving = Wird nach { $folder } in { $account } verschoben…
-across-moved = Nach { $folder } in { $account } verschoben. „Rückgängig“ holt das Original aus dem Papierkorb zurück; im anderen Konto bleibt die Nachricht trotzdem erhalten.
+across-moved = Nach { $folder } in { $account } verschoben. „Rückgängig“ holt nur das Original zurück.
 across-copied = Nach { $folder } in { $account } kopiert. Weil sich die Liste inzwischen geändert hat, wurde das Original nicht verschoben.
 across-failed = Nicht nach { $account } verschoben, das Original ist unverändert: { $why }
 across-not-connected = { $account } ist nicht verbunden.
