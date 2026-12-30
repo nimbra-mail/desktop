@@ -49,7 +49,7 @@ On a keyboard without `⌘`, most `⌘` keys also work with `⌃` (`⌃Z`, `⌃F
 | `⌥T` | In the search panel: search Trash and Spam too, or leave them out again |
 | `⇧U` | Show only unread conversations, or all again (the list's **Unread** filter) |
 | `⌘K` | Command palette: run any action, open a mailbox or label, or search, by typing |
-| `⇧V` | Switch between the reader view and the email's original formatting in the reading pane or a separate message window. A new window starts in the view shown for that conversation. |
+| `⇧V` | Switch between the reader view and the email's original formatting in the reading pane or a separate message window. A new window starts in the view shown for that conversation |
 | `⌘J` | Summarize the open thread with writing help (once it is set up in **Settings › AI**); again closes the summary |
 | `⌥⌘J` | Ask about your mail: opens the panel beside it, or closes it (once writing help is set up in **Settings › AI**) |
 | `⇧⌘C` | Copy the address of the open thread's sender (when the newest message is yours, of the person you wrote to) |
