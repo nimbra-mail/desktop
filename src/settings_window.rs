@@ -5835,8 +5835,11 @@ impl SettingsWindow {
                             .bg(crate::theme::c(hexes[i], 1.)),
                     )
                     .child(
+                        // A long name ends in "…"; picked, it is whole over the field below.
                         div()
-                            .whitespace_nowrap()
+                            .flex_1()
+                            .min_w(dp(0.))
+                            .truncate()
                             .text_color(if on { t.text } else { t.text2 })
                             .child(name.clone()),
                     )
