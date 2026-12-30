@@ -4548,7 +4548,14 @@ impl Nimbra {
             }
         }
         let owner = cx.entity();
-        let original = self.settings.original_view;
+        let original = if self
+            .open_mail()
+            .is_some_and(|open| self.thread_key(&open) == self.thread_key(&mail))
+        {
+            self.original
+        } else {
+            self.settings.original_view
+        };
         let offset = self.message_windows.len() as f32 * 24.;
         // Opened after this update: the new window reads the app as it draws.
         cx.defer(move |cx| {
