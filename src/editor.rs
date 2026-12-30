@@ -467,6 +467,7 @@ fn page(nonce: &str) -> String {
         ("__EDIT_ACCEPTED__", t!("ai-edit-accepted")),
         ("__EDIT_NONE__", t!("ai-edit-none")),
         ("__EDIT_AGAIN__", t!("compose-format-redo")),
+        ("__EDIT_OUT__", t!("compose-image-remove")),
     ];
     let page = include_str!("editor.html")
         .replace("__NONCE__", nonce)
@@ -746,6 +747,11 @@ mod platform {
             self.call("proofreadSays", &[text.into(), serde_json::json!(buttons)]);
         }
 
+        /// Ends a proofread with its changes kept, as something else is asked.
+        pub fn proofread_keep(&self) {
+            self.call("proofreadKeep", &[]);
+        }
+
         /// Puts a template's `html` into the message: where its cursor was, or in place of a
         /// message with nothing written. Never into the signature or the quote; one step
         /// Undo takes back.
@@ -940,6 +946,7 @@ mod platform {
         pub fn rewrite_done(&self, _: &[crate::ai::rewrite::Edit], _: Vec<String>) {}
         pub fn proofread_done(&self, _: &[crate::ai::changes::Change], _: Vec<String>) {}
         pub fn proofread_says(&self, _: &str, _: Vec<(&str, String)>) {}
+        pub fn proofread_keep(&self) {}
         pub fn insert_template(&self, _: &str) {}
         pub fn allow_images(&self, _: bool) {}
         pub fn signature_pictures(&self, _: bool) {}
@@ -1105,6 +1112,11 @@ mod drawn {
         /// page asks for then ("again", "settings") and its label.
         pub fn proofread_says(&self, text: &str, buttons: Vec<(&str, String)>) {
             self.call("proofreadSays", &[text.into(), serde_json::json!(buttons)]);
+        }
+
+        /// Ends a proofread with its changes kept, as something else is asked.
+        pub fn proofread_keep(&self) {
+            self.call("proofreadKeep", &[]);
         }
 
         pub fn insert_template(&self, html: &str) {

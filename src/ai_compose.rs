@@ -456,6 +456,11 @@ impl Nimbra {
         let Some(composer) = self.compose.as_mut() else {
             return;
         };
+        // Not a card over the message and its own bar under it at once.
+        let anew = action.as_ref().is_none_or(|a| a.needs() != Needs::Text);
+        if anew && let Some(editor) = self.editor.as_ref().filter(|_| composer.rich) {
+            editor.proofread_keep();
+        }
         let field = match &state {
             ReviewState::Words(what) => {
                 let placeholder = match what {
