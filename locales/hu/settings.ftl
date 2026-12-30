@@ -890,7 +890,6 @@ settings-assistants-fact-provider = Az asszisztens által olvasott leveleket az 
 settings-assistants-fact-send-title = Minden üzenetet Ön hagy jóvá
 settings-assistants-fact-send = Az Ön igenje nélkül a Nimbra semmit sem küld el, és utána még néhány másodpercig visszavonhatja.
 settings-assistants-fact-never-title = Néhány dolog mindig tiltott
-settings-assistants-fact-never = Az asszisztensek soha nem törölhetnek véglegesen levelet, nem módosíthatnak beállításokat, és nem láthatják a bejelentkezési adatait. Szűrőt csak az Ön igenjével adhatnak hozzá vagy törölhetnek.
 settings-assistants-fact-injection-title = A levelek utasításokat hordozhatnak
 settings-assistants-fact-injection = Egy e-mail megpróbálhat utasításokat adni egy asszisztensnek. Minden fióknak csak akkora szintet adjon, amekkorára szüksége van.
 settings-sidebar = Oldalsáv

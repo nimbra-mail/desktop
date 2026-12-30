@@ -875,7 +875,6 @@ settings-assistants-fact-provider = アシスタントが読んだメールは�
 settings-assistants-fact-send-title = すべてのメッセージをあなたが承認します
 settings-assistants-fact-send = Nimbraであなたが承認しない限り、何も送信されません。送信後も数秒間は取り消せます。
 settings-assistants-fact-never-title = 一部の操作はできません
-settings-assistants-fact-never = アシスタントは、メールを完全に削除したり、設定を変更したり、サインイン情報を見たりすることはできません。フィルタの追加や削除も、あなたが承認したときだけです。
 settings-assistants-fact-injection-title = メールに指示が含まれていることがあります
 settings-assistants-fact-injection = メールがアシスタントに指示を与えようとすることがあります。各アカウントには必要なレベルだけを与えてください。
 settings-sidebar = サイドバー

@@ -879,7 +879,6 @@ settings-assistants-fact-provider = 助手读取的邮件将按照该提供商�
 settings-assistants-fact-send-title = 每封邮件都由你批准
 settings-assistants-fact-send = 未经你在 Nimbra 中同意，不会发送任何内容；发送后几秒内你仍可撤销。
 settings-assistants-fact-never-title = 有些操作始终禁止
-settings-assistants-fact-never = 助手永远无法永久删除邮件、更改设置，也无法看到你的登录信息。只有经你同意，它们才能添加或删除过滤器。
 settings-assistants-fact-injection-title = 邮件可能包含指令
 settings-assistants-fact-injection = 电子邮件可能会试图向助手下达指令。只为每个账户授予所需的权限级别。
 settings-sidebar = 边栏

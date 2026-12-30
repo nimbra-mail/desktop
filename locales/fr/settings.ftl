@@ -904,7 +904,6 @@ settings-assistants-fact-provider = Le courrier lu par un assistant est traité 
 settings-assistants-fact-send-title = Vous approuvez chaque message
 settings-assistants-fact-send = Rien n’est envoyé sans votre oui dans Nimbra, et vous pouvez encore annuler pendant quelques secondes après.
 settings-assistants-fact-never-title = Certaines choses restent interdites
-settings-assistants-fact-never = Les assistants ne peuvent jamais supprimer définitivement du courrier, modifier les réglages, ni voir vos identifiants. Ils ne peuvent ajouter ou supprimer un filtre qu’avec votre oui.
 settings-assistants-fact-injection-title = Un message peut contenir des instructions
 settings-assistants-fact-injection = Un e-mail peut tenter de donner des instructions à un assistant. N’accordez à chaque compte que le niveau dont il a besoin.
 settings-sidebar = Barre latérale

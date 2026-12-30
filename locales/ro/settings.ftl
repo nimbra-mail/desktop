@@ -920,7 +920,6 @@ settings-assistants-fact-provider = E-mailurile citite de un asistent sunt trata
 settings-assistants-fact-send-title = Aprobați fiecare mesaj
 settings-assistants-fact-send = Nu se trimite nimic fără acordul dvs. în Nimbra, iar după aceea mai puteți anula câteva secunde.
 settings-assistants-fact-never-title = Unele lucruri rămân interzise
-settings-assistants-fact-never = Asistenții nu pot niciodată să șteargă definitiv e-mailuri, să schimbe setări ori să vă vadă datele de conectare. Pot adăuga sau șterge un filtru doar cu acordul dvs.
 settings-assistants-fact-injection-title = E-mailurile pot conține instrucțiuni
 settings-assistants-fact-injection = Un e-mail poate încerca să dea instrucțiuni unui asistent. Dați fiecărui cont doar nivelul de care are nevoie.
 settings-sidebar = Bara laterală

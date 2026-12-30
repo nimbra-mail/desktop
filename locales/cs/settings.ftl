@@ -988,7 +988,6 @@ settings-assistants-fact-provider = S poštou, kterou asistent čte, se zacház�
 settings-assistants-fact-send-title = Každou zprávu schvaluješ ty
 settings-assistants-fact-send = Bez tvého „ano“ v Nimbře se nic neodešle a ještě pár sekund potom to můžeš vrátit zpět.
 settings-assistants-fact-never-title = Něco zůstává mimo dosah
-settings-assistants-fact-never = Asistenti nikdy nemohou smazat poštu natrvalo, měnit nastavení ani vidět tvé přihlašovací údaje. Filtr mohou přidat nebo smazat jen s tvým souhlasem.
 settings-assistants-fact-injection-title = Pošta může nést pokyny
 settings-assistants-fact-injection = E-mail se může pokusit dát asistentovi pokyny. Dej každému účtu jen takovou úroveň, jakou potřebuje.
 settings-sidebar = Postranní panel

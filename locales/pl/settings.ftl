@@ -943,7 +943,6 @@ settings-assistants-fact-provider = Poczta, którą czyta asystent, jest przetwa
 settings-assistants-fact-send-title = Zatwierdzasz każdą wiadomość
 settings-assistants-fact-send = Nic nie zostanie wysłane bez twojego „tak” w Nimbrze, a przez kilka sekund po wysłaniu nadal możesz to cofnąć.
 settings-assistants-fact-never-title = Niektóre rzeczy pozostają niedostępne
-settings-assistants-fact-never = Asystenci nigdy nie mogą trwale usunąć poczty, zmienić ustawień ani zobaczyć twoich danych logowania. Filtr mogą dodać lub usunąć tylko za twoją zgodą.
 settings-assistants-fact-injection-title = Poczta może zawierać polecenia
 settings-assistants-fact-injection = E-mail może próbować wydawać asystentowi polecenia. Daj każdemu kontu tylko taki poziom, jakiego potrzebuje.
 settings-sidebar = Pasek boczny

@@ -902,7 +902,6 @@ settings-assistants-fact-provider = Τα μηνύματα που διαβάζε�
 settings-assistants-fact-send-title = Εγκρίνετε κάθε μήνυμα
 settings-assistants-fact-send = Τίποτα δεν στέλνεται χωρίς το «ναι» σας στο Nimbra, και μπορείτε ακόμη να το αναιρέσετε για λίγα δευτερόλεπτα μετά.
 settings-assistants-fact-never-title = Ορισμένα πράγματα μένουν εκτός ορίων
-settings-assistants-fact-never = Οι βοηθοί δεν μπορούν ποτέ να διαγράψουν οριστικά μηνύματα, να αλλάξουν ρυθμίσεις, ούτε να δουν τις συνδέσεις σας. Μπορούν να προσθέσουν ή να διαγράψουν ένα φίλτρο μόνο με το «ναι» σας.
 settings-assistants-fact-injection-title = Τα μηνύματα μπορεί να περιέχουν οδηγίες
 settings-assistants-fact-injection = Ένα μήνυμα μπορεί να προσπαθήσει να δώσει οδηγίες σε έναν βοηθό. Δώστε σε κάθε λογαριασμό μόνο το επίπεδο που χρειάζεται.
 settings-sidebar = Πλαϊνή στήλη

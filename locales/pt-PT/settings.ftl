@@ -902,7 +902,6 @@ settings-assistants-fact-provider = O e-mail que um assistente lê é tratado se
 settings-assistants-fact-send-title = Aprova cada mensagem
 settings-assistants-fact-send = Nada é enviado sem o seu sim no Nimbra, e ainda pode desfazer durante alguns segundos depois.
 settings-assistants-fact-never-title = Algumas coisas ficam fora de alcance
-settings-assistants-fact-never = Os assistentes nunca podem eliminar e-mail permanentemente, alterar definições, nem ver os seus inícios de sessão. Só podem adicionar ou eliminar um filtro com o seu sim.
 settings-assistants-fact-injection-title = O e-mail pode trazer instruções
 settings-assistants-fact-injection = Um e-mail pode tentar dar instruções a um assistente. Dê a cada conta apenas o nível de que precisa.
 settings-sidebar = Barra lateral

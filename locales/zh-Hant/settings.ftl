@@ -881,7 +881,6 @@ settings-assistants-fact-provider = 助理讀取的郵件會依該供應商的�
 settings-assistants-fact-send-title = 每封郵件都由你核准
 settings-assistants-fact-send = 未經你在 Nimbra 中同意，不會寄出任何郵件；寄出後的幾秒內你仍可還原。
 settings-assistants-fact-never-title = 有些事永遠不允許
-settings-assistants-fact-never = 助理永遠無法永久刪除郵件、變更設定，也無法看到你的登入資訊。只有經你同意，它們才能加入或刪除篩選器。
 settings-assistants-fact-injection-title = 郵件可能夾帶指令
 settings-assistants-fact-injection = 電子郵件可能會試圖對助理下指令。每個帳號只給予所需的權限等級。
 settings-sidebar = 側邊欄

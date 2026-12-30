@@ -942,7 +942,6 @@ settings-assistants-fact-provider = Пошта, яку читає асистен
 settings-assistants-fact-send-title = Кожен лист схвалюєте ви
 settings-assistants-fact-send = Без вашого «так» у Nimbra нічого не надсилається, і ще кілька секунд після надсилання це можна скасувати.
 settings-assistants-fact-never-title = Дещо залишається під забороною
-settings-assistants-fact-never = Асистенти ніколи не можуть остаточно видаляти пошту, змінювати параметри або бачити ваші дані для входу. Додати чи видалити фільтр вони можуть лише з вашої згоди.
 settings-assistants-fact-injection-title = Пошта може містити інструкції
 settings-assistants-fact-injection = Лист може спробувати дати асистенту інструкції. Надавайте кожному обліковому запису лише той рівень, який йому потрібен.
 settings-sidebar = Бічна панель

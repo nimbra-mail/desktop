@@ -890,7 +890,6 @@ settings-assistants-fact-provider = Bir asistanın okuduğu postalar o sağlayı
 settings-assistants-fact-send-title = Her iletiyi siz onaylarsınız
 settings-assistants-fact-send = Nimbra’da siz “evet” demeden hiçbir şey gönderilmez ve sonrasında birkaç saniye boyunca yine de geri alabilirsiniz.
 settings-assistants-fact-never-title = Bazı şeyler her zaman yasak
-settings-assistants-fact-never = Asistanlar postaları asla kalıcı olarak silemez, ayarları değiştiremez ve oturum açma bilgilerinizi göremez. Yalnızca siz onaylarsanız filtre ekleyebilir veya silebilir.
 settings-assistants-fact-injection-title = Postalar talimat taşıyabilir
 settings-assistants-fact-injection = Bir e-posta, asistana talimat vermeye çalışabilir. Her hesaba yalnızca ihtiyaç duyduğu düzeyi verin.
 settings-sidebar = Kenar çubuğu

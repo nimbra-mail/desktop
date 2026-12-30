@@ -902,7 +902,6 @@ settings-assistants-fact-provider = Avustajan lukemia viestejä käsitellään s
 settings-assistants-fact-send-title = Hyväksyt jokaisen viestin
 settings-assistants-fact-send = Mitään ei lähetetä ilman hyväksyntääsi Nimbrassa, ja voit vielä kumota lähetyksen muutaman sekunnin ajan sen jälkeen.
 settings-assistants-fact-never-title = Osa asioista on aina kielletty
-settings-assistants-fact-never = Avustajat eivät koskaan voi poistaa viestejä pysyvästi, muuttaa asetuksia eivätkä nähdä kirjautumistietojasi. Suodattimen ne voivat lisätä tai poistaa vain hyväksynnälläsi.
 settings-assistants-fact-injection-title = Viestit voivat sisältää ohjeita
 settings-assistants-fact-injection = Sähköposti voi yrittää antaa avustajalle ohjeita. Anna kullekin tilille vain sen tarvitsema taso.
 settings-sidebar = Sivupalkki

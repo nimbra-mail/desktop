@@ -905,7 +905,6 @@ settings-assistants-fact-provider = Posta që lexon një asistent trajtohet sipa
 settings-assistants-fact-send-title = Ju miratoni çdo mesazh
 settings-assistants-fact-send = Asgjë nuk dërgohet pa “po”-në tuaj në Nimbra, dhe mund ta zhbëni edhe për disa sekonda pas dërgimit.
 settings-assistants-fact-never-title = Disa gjëra mbeten të ndaluara
-settings-assistants-fact-never = Asistentët nuk mund të fshijnë kurrë postë përgjithmonë, të ndryshojnë preferencat, apo të shohin kredencialet tuaja të hyrjes. Mund të shtojnë ose të fshijnë një filtër vetëm me miratimin tuaj.
 settings-assistants-fact-injection-title = Posta mund të mbartë udhëzime
 settings-assistants-fact-injection = Një email mund të përpiqet t’i japë udhëzime një asistenti. Jepini çdo llogarie vetëm nivelin që i duhet.
 settings-sidebar = Shiriti anësor

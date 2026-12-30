@@ -902,7 +902,6 @@ settings-assistants-fact-provider = E-mail die een assistent leest, valt onder d
 settings-assistants-fact-send-title = Jij keurt elk bericht goed
 settings-assistants-fact-send = Er wordt niets verstuurd zonder jouw ja in Nimbra, en daarna kun je het nog een paar seconden ongedaan maken.
 settings-assistants-fact-never-title = Sommige dingen blijven verboden terrein
-settings-assistants-fact-never = Assistenten kunnen nooit e-mail definitief verwijderen, instellingen wijzigen of je inloggegevens zien. Ze kunnen een filter alleen met jouw ja toevoegen of verwijderen.
 settings-assistants-fact-injection-title = E-mail kan instructies bevatten
 settings-assistants-fact-injection = Een e-mail kan proberen een assistent instructies te geven. Geef elk account alleen het niveau dat het nodig heeft.
 settings-sidebar = Navigatiekolom

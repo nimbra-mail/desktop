@@ -52,7 +52,7 @@ impl Field {
 }
 
 impl How {
-    fn name(self) -> SharedString {
+    pub(super) fn name(self) -> SharedString {
         match self {
             How::Contains => t!("smart-how-contains"),
             How::ContainsNot => t!("smart-how-contains-not"),
