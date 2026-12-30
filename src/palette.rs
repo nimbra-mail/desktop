@@ -1270,7 +1270,7 @@ impl Nimbra {
                             false => t!("palette-across-copy-badge"),
                         };
                         if can_copy {
-                            hints.push((&["tab"], &other));
+                            hints.push((&["⇥"], &other));
                         }
                         if moving {
                             hints.push((&["⌫"], &commands));

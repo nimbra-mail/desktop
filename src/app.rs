@@ -3850,6 +3850,13 @@ impl Nimbra {
         // The sample's Spaces: each account's own rows, and its mail arriving.
         if sample_spaces {
             this.start_sample_spaces(cx);
+            // NIMBRA_SCREEN=palette-move: Move to again, for the mail now shown, with the
+            // inbox of the Space's other account. palette-copy: with Copy to clicked.
+            if matches!(screen.as_str(), "palette-move" | "palette-copy") {
+                this.close_palette(cx);
+                this.open_palette(palette::PaletteMode::Move, cx);
+                this.set_palette_copy(screen == "palette-copy", cx);
+            }
             // NIMBRA_SCREEN=settings-space: the page of the Space shown.
             if screen == "settings-space" {
                 this.settings_space = Some(this.settings.active_space_id().to_string());
