@@ -1161,6 +1161,12 @@ impl Nimbra {
         self.fail(error, cx);
     }
 
+    /// The search on screen is still being looked for in the kept mail, whether or not the
+    /// servers have answered.
+    pub(super) fn searching_here(&self) -> bool {
+        self.search_here.is_some() && self.mailbox.base() == View::Search
+    }
+
     /// Nothing could be loaded, and nothing is shown: says `why` in the list's place. A search
     /// this computer is still looking for in the kept mail goes on loading: it is said only
     /// once nothing is found there either (`search_kept_first`).
