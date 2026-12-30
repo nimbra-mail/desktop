@@ -397,7 +397,7 @@ mod tests {
         };
         let line = rewrite::Line {
             solo: true,
-            runs: vec![run("Our logo ", None), run("\u{fffc}", Some(1))],
+            runs: vec![run("Our logo", None), run("\u{fffc}", Some(1))],
             ..Default::default()
         };
         let given = Given::Lines(vec![line]);
