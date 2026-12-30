@@ -2287,3 +2287,78 @@ fn a_rows_menu_offers_quick_actions_only_where_they_run() {
     assert!(!offered(cx));
     crate::quick_actions::set_current(Vec::new());
 }
+
+/// Two threads in Newsletters, listed, on an account whose inbox Nimbra sorts.
+fn newsletters(
+    app: &mut gpui::TestAppContext,
+) -> (
+    crate::app::app_tests::OneApp,
+    Arc<Fake>,
+    Entity<Nimbra>,
+    &mut VisualTestContext,
+) {
+    let fake = Fake::new("me@example.com");
+    fake.add(Fake::thread("t1", &["INBOX", "CATEGORY_PROMOTIONS"], 3_000));
+    fake.add(Fake::thread("t2", &["INBOX", "CATEGORY_PROMOTIONS"], 2_000));
+    let (one, nimbra, cx) = signed_in(app, fake.clone());
+    as_gmail_imap(&nimbra, cx);
+    nimbra.update(cx, |n, cx| {
+        let style = nimbra_core::settings::CategoryStyle::Categories;
+        n.settings
+            .inbox_categories
+            .insert(n.account_id.clone(), style);
+        n.select_mailbox(View::Promotions, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["t1", "t2"]);
+    open_the_top(cx);
+    (one, fake, nimbra, cx)
+}
+
+/// t1's sender is put in Notifications, where the server then has it.
+fn to_notifications(fake: &Fake, nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) {
+    for thread in fake.threads.lock().unwrap().iter_mut() {
+        if thread.id == "t1" {
+            thread.labels = vec!["INBOX".into(), "CATEGORY_FORUMS".into()];
+            thread.message_labels = vec![thread.labels.clone()];
+        }
+    }
+    fake.changes.lock().unwrap().threads = vec!["t1".into()];
+    nimbra.update(cx, |n, cx| {
+        n.selected = n
+            .mails
+            .iter()
+            .position(|m| m.id.as_deref() == Some("t1"))
+            .unwrap();
+        n.choose_category(0, Some(nimbra_core::sorting::Category::Forums), cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(fake.chosen.lock().unwrap().len(), 1);
+}
+
+/// Put back by Undo, and its sender put in Notifications before the list was read again.
+#[test]
+fn a_thread_just_put_back_by_undo_goes_where_its_sender_is_put() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = newsletters(&mut app);
+    cx.simulate_keystrokes("e");
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["t2"]);
+    nimbra.update(cx, |n, cx| n.undo(cx));
+    to_notifications(&fake, &nimbra, cx);
+    assert_eq!(rows(&nimbra, cx), ["t2"]);
+}
+
+/// Just arrived, and its sender put in Notifications.
+#[test]
+fn a_thread_that_just_arrived_goes_where_its_sender_is_put() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = newsletters(&mut app);
+    nimbra.update(cx, |n, cx| {
+        let account = n.account_id.clone();
+        let mail = n.mails[0].clone();
+        n.arrived(&account, vec![mail], cx)
+    });
+    to_notifications(&fake, &nimbra, cx);
+    assert_eq!(rows(&nimbra, cx), ["t2"]);
+}

@@ -989,9 +989,11 @@ impl Nimbra {
                 this.person_sorting = next.is_some();
                 next
             }) {
-                cx.background_spawn(async move { client.choose_category(&address, category) })
+                let (sender, sorts) = (address.clone(), client.clone());
+                cx.background_spawn(async move { sorts.choose_category(&sender, category) })
                     .await;
-                this.update(cx, |this, cx| this.reload(cx)).ok();
+                this.update(cx, |this, cx| this.sender_sorted(&address, &client, cx))
+                    .ok();
             }
         })
         .detach();

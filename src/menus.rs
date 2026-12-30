@@ -4849,11 +4849,38 @@ impl Nimbra {
             return;
         };
         cx.spawn(async move |this, cx| {
-            cx.background_spawn(async move { client.choose_category(&address, category) })
+            let (sender, sorts) = (address.clone(), client.clone());
+            cx.background_spawn(async move { sorts.choose_category(&sender, category) })
                 .await;
-            this.update(cx, |this, cx| this.reload(cx)).ok();
+            this.update(cx, |this, cx| this.sender_sorted(&address, &client, cx))
+                .ok();
         })
         .detach();
+    }
+
+    /// The sender at `address` was put in a category, on `client`: their mail is listed
+    /// again where it goes now, the open mailbox and the counts checked.
+    pub(super) fn sender_sorted(
+        &mut self,
+        address: &str,
+        client: &Arc<mail::Client>,
+        cx: &mut Context<Self>,
+    ) {
+        let accounts: Vec<String> = self
+            .settings
+            .accounts
+            .iter()
+            .filter(|a| {
+                self.client_for(Some(&a.id))
+                    .is_some_and(|of| Arc::ptr_eq(&of, client))
+            })
+            .map(|a| a.id.clone())
+            .collect();
+        for account in accounts {
+            self.pending
+                .sorted_anew(&account, address, &super::mailbox::SPLIT_TABS);
+        }
+        self.reload(cx);
     }
 
     /// Whether the latest message of the thread in that row is your own: a reply to it is
