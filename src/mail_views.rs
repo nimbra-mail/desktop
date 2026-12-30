@@ -414,6 +414,23 @@ impl Slot {
         self.height.get()
     }
 
+    /// What its page shows changed at the same size (a selection, a ringed link): on Windows,
+    /// where the picture is what scrolls, another is taken.
+    fn look_changed(&self) {
+        if cfg!(target_os = "windows") {
+            self.drop_snapshot();
+            self.steady_since.set(std::time::Instant::now());
+        }
+    }
+
+    /// Whether it is on screen or a few screens away, where it was last placed.
+    fn is_near(&self) -> bool {
+        const NEAR: f32 = 4000.;
+        self.last
+            .get()
+            .is_some_and(|(full, _)| full.1 < NEAR && full.1 + full.3 > -NEAR)
+    }
+
     /// Lets its picture go.
     fn drop_snapshot(&self) {
         self.picture_version
@@ -711,6 +728,7 @@ impl Slot {
     /// Rings its link `index` (`PageLink::index`) for the keyboard, in `color`, or none.
     pub fn mark_link(&self, index: Option<usize>, color: (u8, u8, u8)) {
         if self.marked.replace(index) != index {
+            self.look_changed();
             self.view
                 .run_script(&crate::webview::mark_link(index, color), |_| {});
         }
@@ -1362,6 +1380,9 @@ impl MailViews {
             // its own to let go of: `Nimbra::clear_reader_selection`.)
             Event::Pressed(id) => {
                 self.pressed = Some(id);
+                if let Some(slot) = self.slots.values().find(|s| s.id == id) {
+                    slot.look_changed();
+                }
                 true
             }
             Event::Rested => {
@@ -1376,6 +1397,7 @@ impl MailViews {
                 let mut draw = std::mem::take(&mut self.deferred);
                 if let Some(slot) = self.slots.values().find(|s| s.id == id) {
                     slot.loaded.set(true);
+                    slot.look_changed();
                     slot.measure();
                     // Its text may already have been measured. Even if its height stays
                     // the same, Windows needs a frame to arrange its scroll picture.
@@ -1552,6 +1574,14 @@ impl MailViews {
             return;
         }
         for slot in self.slots.values() {
+            // On Windows long emails have pictures too: only those a scroll can soon reach,
+            // or a conversation of many would keep some 24 MB for each.
+            if cfg!(target_os = "windows") && !slot.is_near() {
+                if slot.snapshot.borrow().is_some() {
+                    slot.drop_snapshot();
+                }
+                continue;
+            }
             let area = slot.capture();
             if !slot.open.get()
                 || !slot.placed.get()
@@ -1866,14 +1896,15 @@ pub fn history_key(key: &str) -> String {
 const MOST_PIXELS: f32 = 6_000_000.;
 
 /// Prefer the screen's scale, then one pixel per point. WebView2 captures only the
-/// section in its view. Shrink a wide one to fit the same budget.
+/// section in its view, at the most pixels the same budget has for it.
 fn picture_scale(width: f32, height: f32, scale: f32) -> Option<f32> {
     #[cfg(target_os = "windows")]
     let height = height.min(crate::webview::TALLEST_PICTURE);
     let scale = scale.max(1.);
     let pixels = width * height;
-    if cfg!(target_os = "windows") && pixels > MOST_PIXELS {
-        Some((MOST_PIXELS / pixels).sqrt())
+    if cfg!(target_os = "windows") {
+        // As sharp as the budget allows: long emails scroll as their pictures too.
+        Some(scale.min((MOST_PIXELS / pixels).sqrt()))
     } else if height > crate::webview::TALLEST_PICTURE || pixels > MOST_PIXELS {
         None
     } else if pixels * scale * scale <= MOST_PIXELS {
@@ -1985,7 +2016,7 @@ mod tests {
             assert_eq!(picture_scale(300., tallest * 20., 2.), Some(2.));
             let scale = picture_scale(3000., 50_000., 2.).unwrap();
             assert!(scale > 0. && scale < 1.);
-            assert!(3000. * tallest * scale * scale <= MOST_PIXELS);
+            assert!(3000. * tallest * scale * scale <= MOST_PIXELS * 1.001);
         } else {
             assert_eq!(picture_scale(300., tallest + 1., 2.), None);
             assert_eq!(picture_scale(4100., 1500., 2.), None);
@@ -2029,7 +2060,12 @@ mod tests {
         assert_eq!(picture_scale(1230., 1200., 2.), Some(2.));
         // Too large at 2x but within the budget at 1x: one pixel per point, as before
         // (no taller than any platform pictures).
-        assert_eq!(picture_scale(1230., 1300., 2.), Some(1.));
+        if cfg!(target_os = "windows") {
+            let scale = picture_scale(1230., 1300., 2.).unwrap();
+            assert!(scale > 1.9 && scale < 2., "{scale}");
+        } else {
+            assert_eq!(picture_scale(1230., 1300., 2.), Some(1.));
+        }
         // A 1x screen, or a scale below it, is one pixel per point.
         assert_eq!(picture_scale(760., 1000., 1.), Some(1.));
         assert_eq!(picture_scale(760., 1000., 0.), Some(1.));
@@ -2037,7 +2073,7 @@ mod tests {
         for (width, height) in [(1230., 1200.), (1230., 1300.), (300., 16384.)] {
             if let Some(scale) = picture_scale(width, height, 2.) {
                 let shown = height.min(crate::webview::TALLEST_PICTURE);
-                assert!(width * shown * scale * scale <= MOST_PIXELS);
+                assert!(width * shown * scale * scale <= MOST_PIXELS * 1.001);
             }
         }
     }

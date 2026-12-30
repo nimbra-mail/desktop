@@ -8651,6 +8651,10 @@ pub(super) fn email_frame(
                         if drawing && !ready {
                             window.request_animation_frame();
                         }
+                        #[cfg(target_os = "windows")]
+                        // One coming on screen has nothing there yet to blink: its picture
+                        // stands in from the first frame.
+                        let ready = ready || (drawing && !slot.view.showing());
                         let aside = moving && ready;
                         // Under a message opening or folding: where the next frame has it.
                         let ahead = below
