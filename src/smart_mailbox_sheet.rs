@@ -629,24 +629,55 @@ impl Nimbra {
         self.smart_changed(cx);
     }
 
-    /// The sheet, on the smart mailbox `id` or a new one.
+    /// What a new smart mailbox starts from: the mail from whoever sent the selected
+    /// conversation (or, for one of the user's own, from whom it went to), under their name.
+    /// With none selected, a line to fill in.
+    fn new_smart(&self) -> SmartMailbox {
+        let sender = self.targets().first().and_then(|&row| {
+            let address = self.sender_address_at(row)?;
+            let mail = &self.mails[row];
+            let theirs = mail.sender_address.trim().eq_ignore_ascii_case(&address);
+            let name = Some(mail.sender.trim())
+                .filter(|name| theirs && !name.is_empty())
+                .unwrap_or(&address)
+                .to_string();
+            Some((name, address))
+        });
+        let (name, condition) = match sender {
+            Some((name, address)) => {
+                let from = Condition {
+                    value: address,
+                    ..Condition::blank(Field::From)
+                };
+                (name, from)
+            }
+            None => (String::new(), Condition::blank(Field::Recipient)),
+        };
+        SmartMailbox {
+            id: String::new(),
+            name,
+            any: false,
+            conditions: vec![condition],
+            trash: false,
+            sent: false,
+        }
+    }
+
+    /// The sheet, on the smart mailbox `id` or a new one (`new_smart`).
     pub(super) fn open_smart_sheet(&mut self, id: Option<String>, cx: &mut Context<Self>) {
         let mailbox = id
             .and_then(|id| smart_mailboxes::all().into_iter().find(|m| m.id == id))
-            .unwrap_or_else(|| SmartMailbox {
-                id: String::new(),
-                name: String::new(),
-                any: false,
-                conditions: vec![Condition::blank(Field::Recipient)],
-                trash: false,
-                sent: false,
-            });
+            .unwrap_or_else(|| self.new_smart());
         let t = self.theme();
         let name = cx.new(|cx| {
             let mut input = TextInput::translated(cx, || t!("smart-name-hint"), t.faint, t.violet);
             input.set_label(t!("smart-name"));
             input.fit_text();
             input.set(mailbox.name.clone(), usize::MAX, cx);
+            if mailbox.id.is_empty() {
+                // A name proposed: typing takes its place.
+                input.select_all_text(cx);
+            }
             input
         });
         let events = smart_input_events(&name, cx);
