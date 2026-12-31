@@ -67,6 +67,8 @@ pub(super) mod settings_ai;
 mod settings_signature_ai;
 #[path = "settings_signature_picture.rs"]
 mod settings_signature_picture;
+#[path = "settings_smart.rs"]
+mod settings_smart;
 #[path = "settings_templates.rs"]
 mod settings_templates;
 
@@ -122,6 +124,7 @@ const SCREENS: &[(&str, Tab)] = &[
     ("settings-privacy", Tab::Privacy),
     ("settings-filters", Tab::Filters),
     ("settings-filter-edit", Tab::Filters),
+    ("settings-smart", Tab::SmartMailboxes),
     ("settings-assistants", Tab::Assistants),
     ("settings-assistants-files", Tab::Assistants),
     ("settings-ai", Tab::Ai),
@@ -191,10 +194,11 @@ pub(super) enum Tab {
     About,
     Diagnostics,
     Filters,
+    SmartMailboxes,
 }
 
 impl Tab {
-    const ALL: [Tab; 14] = [
+    const ALL: [Tab; 15] = [
         Tab::General,
         Tab::Accounts,
         Tab::Appearance,
@@ -209,11 +213,12 @@ impl Tab {
         Tab::About,
         Tab::Diagnostics,
         Tab::Filters,
+        Tab::SmartMailboxes,
     ];
 
     /// The order the sections are drawn (and ↑ ↓ and the page keys go) in: Spaces after
     /// Accounts. ⌘1 to ⌘9 go by `ALL`, so they keep the sections they had.
-    const DRAWN: [Tab; 14] = [
+    const DRAWN: [Tab; 15] = [
         Tab::General,
         Tab::Accounts,
         Tab::Spaces,
@@ -221,6 +226,7 @@ impl Tab {
         Tab::Reading,
         Tab::Composing,
         Tab::Filters,
+        Tab::SmartMailboxes,
         Tab::Notifications,
         Tab::Privacy,
         Tab::Assistants,
@@ -251,6 +257,7 @@ impl Tab {
             Tab::About => "settings-tab-about",
             Tab::Diagnostics => "settings-tab-diagnostics",
             Tab::Filters => "settings-tab-filters",
+            Tab::SmartMailboxes => "settings-tab-smart",
         }
     }
 
@@ -270,6 +277,7 @@ impl Tab {
             Tab::About => "sparkles",
             Tab::Diagnostics => "pulse",
             Tab::Filters => "funnel",
+            Tab::SmartMailboxes => "inbox",
         }
     }
 }
@@ -499,6 +507,8 @@ pub(super) struct SettingsWindow {
     /// Filters: each account's filters, the filter being made or edited (its page, with
     /// Back), and the editor's fields (`settings_filters`).
     filters: settings_filters::FiltersPane,
+    /// Settings › Smart mailboxes (`settings_smart.rs`).
+    smart: settings_smart::SmartPane,
     /// Assistants MCP shows every assistant's activity (with Back) instead of itself.
     activity_page: bool,
     /// Diagnostics: what the page shows and the report made from it, made when the section
@@ -781,6 +791,9 @@ impl SettingsWindow {
             this.owner.update(cx, |owner, cx| {
                 if owner.rule_sheet_in_settings() {
                     owner.close_rule_sheet(cx);
+                }
+                if owner.smart_sheet_in_settings() {
+                    owner.close_smart_sheet(cx);
                 }
             });
             if this.record.is_some() {
@@ -1067,6 +1080,7 @@ impl SettingsWindow {
             quick: None,
             quick_delete: None,
             filters,
+            smart: Default::default(),
             activity_page: false,
             _activation: None,
             titled_in: crate::i18n::language(),
@@ -1788,6 +1802,7 @@ impl Render for SettingsWindow {
             }));
         }
         self.follow_color_rules(cx);
+        self.follow_smart_sheet(cx);
         if let Some(focus) = self.pending_focus.take() {
             window.focus(&focus, cx);
         }
@@ -1854,6 +1869,7 @@ impl Render for SettingsWindow {
             Tab::About => self.about(&t, cx),
             Tab::Diagnostics => self.diagnostics(&t, cx),
             Tab::Filters => self.filters(&t, cx),
+            Tab::SmartMailboxes => self.smart_mailboxes(&t, cx),
         };
         let hover = t.hover;
         // A page under the section: the back link's label and the page's title.
@@ -1889,6 +1905,8 @@ impl Render for SettingsWindow {
             .or_else(|| self.space_delete_dialog(&t, cx))
             .or_else(|| self.quick_delete_dialog(&t, cx))
             .or_else(|| self.filter_delete_dialog(&t, cx))
+            .or_else(|| self.smart_delete_dialog(&t, cx))
+            .or_else(|| self.smart_sheet_view(&t, cx))
             .or_else(|| self.mailbox_dialog(&t, cx))
             .or_else(|| self.space_sheet_view(&t, cx))
             .or_else(|| self.color_rule_delete_dialog(&t, cx))
@@ -1957,7 +1975,7 @@ impl Render for SettingsWindow {
             // Escape goes back from a page, as its back link does, and closes the window
             // from a section, as ⌘W does.
             .on_action(cx.listener(|this, _: &Dismiss, window, cx| {
-                if this.close_over_color_rules(cx) {
+                if this.close_over_color_rules(cx) || this.close_smart_sheet(cx) {
                     return;
                 }
                 // Naming a template: Escape keeps its old name.
@@ -3748,6 +3766,8 @@ impl SettingsWindow {
             // Its own keys go through it: these had left it.
             self.owner
                 .update(cx, |n, cx| n.rule_sheet_keys_back(window, cx));
+        } else if self.owner.read(cx).smart_sheet_in_settings() {
+            self.owner.update(cx, |n, cx| n.smart_keys_back(window, cx));
         } else if self.dialog_open() {
             let [cancel, confirm] = &self.dialog_buttons;
             let next = if cancel.is_focused(window) {
@@ -3776,6 +3796,7 @@ impl SettingsWindow {
             || self.color_rules.asks()
             || self.quick_delete.is_some()
             || self.filters.deleting.is_some()
+            || self.smart.asks()
             || self.confirm_mailbox.is_some()
             || self.confirm_reset_shortcuts
             || self.confirm_import.is_some()
