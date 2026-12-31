@@ -244,12 +244,19 @@ impl Nimbra {
     /// The user's yes. A smart mailbox is the server's to keep; a setting is changed here, as
     /// Settings would.
     pub(super) fn set_up_for_assistant(&mut self, asked: &AssistantSetup, cx: &mut Context<Self>) {
-        if !asked.answer.wanted(asked.until) {
+        // What it may do can have changed while the question was open.
+        let allowed = crate::mcp::setup::may_set_up(&asked.client);
+        if !allowed || !asked.answer.wanted(asked.until) {
             return;
         }
         match &asked.what {
             Setup::Setting { knob, to, .. } => self.turn_knob(*knob, *to, cx),
-            Setup::Settings(changes) => self.change_settings_for_assistant(changes, cx),
+            Setup::Settings(changes) => {
+                // Not done is no yes to the assistant.
+                if !self.change_settings_for_assistant(changes, cx) {
+                    return;
+                }
+            }
             _ => {}
         }
         asked.answer.give(true);

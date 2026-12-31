@@ -907,6 +907,7 @@ settings-assistants-did-change-smart = { $name } ba om å endre en smart postbok
 settings-assistants-did-delete-smart = { $name } ba om å slette en smart postboks
 settings-assistants-did-settings = { $name } så på innstillingene dine
 settings-assistants-did-change-setting = { $name } ba om å endre en innstilling
+settings-assistants-did-change-settings = { $name } ba om å endre innstillingene dine
 settings-assistants-no-activity = Ingenting ennå.
 settings-assistants-was-refused = Avvist
 settings-assistants-failed = Mislyktes
@@ -1096,8 +1097,8 @@ settings-quick-actions-detail = Flere trinn med én tast, som å merke som lest,
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Lag en mal ved å skrive en melding og velge Lagre som mal i Maler-menyen. Oppdater en mal ved å lagre den nye versjonen med samme navn.
-settings-templates-rename = Gi nytt navn
+settings-templates-new = Ny mal
+settings-templates-edit = Rediger mal
 settings-templates-delete = Slett mal
 settings-templates-deleted = «{ $name }» slettet
 settings-templates-undo = Angre

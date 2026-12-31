@@ -895,6 +895,7 @@ settings-assistants-did-change-smart = { $name } egy intelligens postafiók mód
 settings-assistants-did-delete-smart = { $name } egy intelligens postafiók törlését kérte
 settings-assistants-did-settings = { $name } megnézte a beállításait
 settings-assistants-did-change-setting = { $name } egy beállítás módosítását kérte
+settings-assistants-did-change-settings = { $name } a beállításai módosítását kérte
 settings-assistants-no-activity = Még semmi.
 settings-assistants-was-refused = Elutasítva
 settings-assistants-failed = Sikertelen
@@ -1100,8 +1101,8 @@ settings-quick-actions-detail = Több lépés egyetlen billentyűvel, például 
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Sablon létrehozásához írjon egy üzenetet, és a Sablonok menüben válassza a Mentés sablonként lehetőséget. Frissítéshez mentse az új változatot ugyanazzal a névvel.
-settings-templates-rename = Átnevezés
+settings-templates-new = Új sablon
+settings-templates-edit = Sablon szerkesztése
 settings-templates-delete = Sablon törlése
 settings-templates-deleted = „{ $name }” törölve
 settings-templates-undo = Visszavonás

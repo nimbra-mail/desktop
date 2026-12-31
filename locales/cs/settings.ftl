@@ -993,6 +993,7 @@ settings-assistants-did-change-smart = { $name }: žádost o změnu dynamické s
 settings-assistants-did-delete-smart = { $name }: žádost o smazání dynamické schránky
 settings-assistants-did-settings = { $name }: prohlédnuto tvé nastavení
 settings-assistants-did-change-setting = { $name }: žádost o změnu nastavení
+settings-assistants-did-change-settings = { $name }: žádost o změnu tvého nastavení
 settings-assistants-no-activity = Zatím nic.
 settings-assistants-was-refused = Odmítnuto
 settings-assistants-failed = Selhalo
@@ -1214,8 +1215,8 @@ settings-quick-actions-detail = Několik kroků jednou klávesou, třeba označi
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Šablonu vytvoříš tak, že napíšeš zprávu a v nabídce Šablony zvolíš Uložit jako šablonu. Chceš-li ji změnit, ulož novou verzi pod stejným názvem.
-settings-templates-rename = Přejmenovat
+settings-templates-new = Nová šablona
+settings-templates-edit = Upravit šablonu
 settings-templates-delete = Smazat šablonu
 settings-templates-deleted = „{ $name }“ smazána
 settings-templates-undo = Zpět

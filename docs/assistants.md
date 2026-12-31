@@ -100,14 +100,34 @@ Ask for it in words: "make a smart mailbox with everything sent to news@example.
 the dark theme and mark mail read by hand". Nimbra shows you each change, and only your yes
 makes it. If you don't answer within five minutes, nothing changes.
 
-An assistant can read your settings as JSON and ask to change several at once: the theme and its
-colours, how the list and the sidebar look, how mail reads and is marked read, how replies are
-written, swipes, and keyboard shortcuts. You see every change, what it is now and what it would be,
-and one yes makes them all. A value Nimbra can't use is refused before you are asked. If you
-keep [your settings in a file](guide.md#the-settings-file), the change is written there too.
+An assistant can also read your settings as JSON and ask to change several at once
+(`change_settings_json`). You see every change, what it is now and what it would be, and one yes
+makes them all; a no, closing the question or five minutes without an answer changes nothing. What
+the assistant may do is checked again when you say yes. A value Nimbra can't use is refused before
+you are asked. If you keep [your settings in a file](guide.md#the-settings-file), the change is
+written there too.
 
-The rest are yours alone: accounts, signatures, remote pictures, the undo delay, the attachment
-reminder, notifications, updates, AI and what assistants may do.
+What an assistant can read there and ask to change:
+
+- The theme, its colors and your own custom ones, darkened emails, contrast, the interface size,
+  the text size, scrollbars, the language, and on a Mac the app icon.
+- The list: density, separation, reading pane, starred first, account colors, unread mail standing
+  out, two-line preview, notes under rows and their color, the same email shown once, grouping by
+  sender, and Inbox Zero.
+- The sidebar: whether it is hidden, which of the standard mailboxes it hides, its section titles
+  and the Space switcher.
+- Reading and writing: when mail is marked read, message order, the subject on its own line,
+  formatted or plain emails, where attachments show, what Space does, quoting in replies, marking
+  done after an answer, and writing in a window of its own.
+- How often mail is checked, and the count on the app icon.
+- Swipes and keyboard shortcuts. A key another action has moves, and you are shown both; a key one
+  of your quick actions has is refused.
+
+What it can't read there or change, as it guards you or could name people, accounts, servers or
+folders: accounts, Spaces, signatures, templates, filters, notes, color rules, quick actions,
+remote pictures and the senders you load them from, senders' pictures, the undo delay, the
+attachment reminder, notifications, updates, the tray, where files are saved, how much mail is
+kept, AI, and what assistants may do. Smart mailboxes have [tools](#the-tools) of their own.
 
 Smart mailboxes and settings belong to no account: reading them needs an account at Read, and
 changing them one at Triage. A smart mailbox that names an account assistants can't see is

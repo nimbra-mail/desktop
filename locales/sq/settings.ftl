@@ -910,6 +910,7 @@ settings-assistants-did-change-smart = { $name } kërkoi të ndryshojë një kut
 settings-assistants-did-delete-smart = { $name } kërkoi të fshijë një kuti inteligjente
 settings-assistants-did-settings = { $name } pa preferencat tuaja
 settings-assistants-did-change-setting = { $name } kërkoi të ndryshojë një preferencë
+settings-assistants-did-change-settings = { $name } kërkoi të ndryshojë preferencat tuaja
 settings-assistants-no-activity = Ende asgjë.
 settings-assistants-was-refused = U refuzua
 settings-assistants-failed = Dështoi
@@ -1099,8 +1100,8 @@ settings-quick-actions-detail = Disa hapa me një tast, si shënimi si të lexua
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Për të krijuar një shabllon, shkruani një mesazh dhe zgjidhni Ruaje si shabllon te menyja Shabllonet. Për ta përditësuar, ruajeni versionin e ri me të njëjtin emër.
-settings-templates-rename = Riemërtoje
+settings-templates-new = Shabllon i ri
+settings-templates-edit = Përpunoje shabllonin
 settings-templates-delete = Fshije shabllonin
 settings-templates-deleted = “{ $name }” u fshi
 settings-templates-undo = Zhbëje

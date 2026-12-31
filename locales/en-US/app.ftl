@@ -161,6 +161,10 @@ app-assistant-settings-change = { $from } → { $to }
 app-assistant-settings-none = None
 # A keyboard shortcut an assistant would change. $action is what it does ("Archive").
 app-assistant-settings-shortcut = Shortcut: { $action }
+# Two settings an assistant would change, each On or Off or a list: the sidebar out of the way
+# until the pointer is at the window's edge, and the mailboxes it doesn't show.
+app-assistant-settings-hide-sidebar = Hide sidebar
+app-assistant-settings-hidden-mailboxes = Hidden mailboxes
 app-full-access-title = One more permission
 app-full-access-body = Deleting permanently needs Google’s full mail access, which Nimbra does not ask for until it is needed. Google opens in your browser to allow it; nothing is deleted until you do.
 app-full-access-continue = Continue in browser

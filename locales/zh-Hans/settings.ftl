@@ -884,6 +884,7 @@ settings-assistants-did-change-smart = { $name } 请求更改智能邮箱
 settings-assistants-did-delete-smart = { $name } 请求删除智能邮箱
 settings-assistants-did-settings = { $name } 查看了你的设置
 settings-assistants-did-change-setting = { $name } 请求更改设置
+settings-assistants-did-change-settings = { $name } 请求更改你的多项设置
 settings-assistants-no-activity = 暂无记录。
 settings-assistants-was-refused = 已拒绝
 settings-assistants-failed = 失败
@@ -1069,8 +1070,8 @@ settings-quick-actions-detail = 用一个按键完成多个步骤，例如标记
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = 要创建模板，请写好邮件，然后在“模板”菜单中选择“存为模板”。要更新模板，请以相同名称保存新版本。
-settings-templates-rename = 重命名
+settings-templates-new = 新建模板
+settings-templates-edit = 编辑模板
 settings-templates-delete = 删除模板
 settings-templates-deleted = 已删除“{ $name }”
 settings-templates-undo = 撤销

@@ -944,6 +944,7 @@ settings-assistants-did-change-smart = { $name }: запрос на измене
 settings-assistants-did-delete-smart = { $name }: запрос на удаление смарт-ящика
 settings-assistants-did-settings = { $name }: просмотр ваших настроек
 settings-assistants-did-change-setting = { $name }: запрос на изменение настройки
+settings-assistants-did-change-settings = { $name }: запрос на изменение ваших настроек
 settings-assistants-no-activity = Пока ничего.
 settings-assistants-was-refused = Отказано
 settings-assistants-failed = Ошибка
@@ -1157,8 +1158,8 @@ settings-quick-actions-detail = Несколько шагов одной кла�
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Чтобы создать шаблон, напишите письмо и выберите «Сохранить как шаблон» в меню «Шаблоны». Чтобы обновить шаблон, сохраните новую версию под тем же названием.
-settings-templates-rename = Переименовать
+settings-templates-new = Новый шаблон
+settings-templates-edit = Изменить шаблон
 settings-templates-delete = Удалить шаблон
 settings-templates-deleted = «{ $name }» удалён
 settings-templates-undo = Отменить

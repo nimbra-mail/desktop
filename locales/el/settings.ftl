@@ -907,6 +907,7 @@ settings-assistants-did-change-smart = Το { $name } ζήτησε να αλλά
 settings-assistants-did-delete-smart = Το { $name } ζήτησε να διαγραφεί ένα έξυπνο γραμματοκιβώτιο
 settings-assistants-did-settings = Το { $name } είδε τις ρυθμίσεις σας
 settings-assistants-did-change-setting = Το { $name } ζήτησε να αλλάξει μια ρύθμιση
+settings-assistants-did-change-settings = Το { $name } ζήτησε να αλλάξει τις ρυθμίσεις σας
 settings-assistants-no-activity = Τίποτα ακόμη.
 settings-assistants-was-refused = Απορρίφθηκε
 settings-assistants-failed = Απέτυχε
@@ -1112,8 +1113,8 @@ settings-quick-actions-detail = Πολλά βήματα με ένα πλήκτρ
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Για να δημιουργήσετε πρότυπο, γράψτε ένα μήνυμα και επιλέξτε Αποθήκευση ως πρότυπο από το μενού Πρότυπα. Για να ενημερώσετε ένα, αποθηκεύστε τη νέα έκδοση με το ίδιο όνομα.
-settings-templates-rename = Μετονομασία
+settings-templates-new = Νέο πρότυπο
+settings-templates-edit = Επεξεργασία προτύπου
 settings-templates-delete = Διαγραφή προτύπου
 settings-templates-deleted = Το «{ $name }» διαγράφηκε
 settings-templates-undo = Αναίρεση

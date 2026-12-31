@@ -907,6 +907,7 @@ settings-assistants-did-change-smart = { $name } pidió cambiar un buzón inteli
 settings-assistants-did-delete-smart = { $name } pidió eliminar un buzón inteligente
 settings-assistants-did-settings = { $name } consultó tus ajustes
 settings-assistants-did-change-setting = { $name } pidió cambiar un ajuste
+settings-assistants-did-change-settings = { $name } pidió cambiar tus ajustes
 settings-assistants-no-activity = Nada todavía.
 settings-assistants-was-refused = Rechazado
 settings-assistants-failed = Falló
@@ -1096,8 +1097,8 @@ settings-quick-actions-detail = Varios pasos con una tecla, como marcar como le�
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Para crear una plantilla, escribe un mensaje y elige Guardar como plantilla en el menú Plantillas. Para actualizarla, guarda la nueva versión con el mismo nombre.
-settings-templates-rename = Cambiar nombre
+settings-templates-new = Nueva plantilla
+settings-templates-edit = Editar plantilla
 settings-templates-delete = Eliminar plantilla
 settings-templates-deleted = «{ $name }» eliminada
 settings-templates-undo = Deshacer

@@ -567,12 +567,13 @@ impl Tools {
             .settings)
     }
 
-    /// Shows the user `what`: only their yes is Ok. Asked again of what is allowed now: these
-    /// are no account's, so nothing else looks at the levels.
+    /// Shows the user `what`: only their yes is Ok. Asked again of what is allowed now, and
+    /// by the app once the yes comes: these are no account's, so nothing else looks at the
+    /// levels.
     pub(super) async fn ask_to(&self, what: Setup) -> Result<(), String> {
-        let highest = super::access::loaded().unwrap_or_default().highest();
-        if highest < Level::Triage {
-            return Err("Nimbra doesn't allow this: the user can change it in Nimbra › Settings › Assistants MCP".into());
+        const NOT_ALLOWED: &str = "Nimbra doesn't allow this: the user can change it in Nimbra › Settings › Assistants MCP";
+        if !may_set_up(&self.client) {
+            return Err(NOT_ALLOWED.into());
         }
         let (answer, answered) = futures::channel::oneshot::channel();
         let asked = SetupAsked {
@@ -581,8 +582,19 @@ impl Tools {
             until: std::time::Instant::now() + super::SEND_WAIT,
             answer,
         };
-        ask_setup(asked, answered).await
+        let answer = ask_setup(asked, answered).await;
+        answer.map_err(|why| match may_set_up(&self.client) {
+            true => why,
+            false => NOT_ALLOWED.into(),
+        })
     }
+}
+
+/// Whether this assistant may ask to set Nimbra up now: the user allows it, and some account
+/// lets assistants sort its mail.
+pub(crate) fn may_set_up(client: &str) -> bool {
+    let access = super::access::loaded().unwrap_or_default();
+    access.allowed(client) == Some(true) && access.highest() >= Level::Triage
 }
 
 #[cfg(test)]

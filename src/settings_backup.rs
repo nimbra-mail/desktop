@@ -126,8 +126,8 @@ impl Nimbra {
         }
     }
 
-    /// The settings that are no one account's, as a backup's bytes (`settings_file`): no
-    /// account, and nothing that names who writes to them.
+    /// The settings that are no one account's, as a backup's bytes: what the settings file
+    /// holds, and what it leaves out of them (`settings_file::LEFT_OUT`).
     pub(in crate::app) fn preferences_file(&self) -> anyhow::Result<Vec<u8>> {
         preferences_of(self.settings.clone(), self.app_part_now())
     }
@@ -146,7 +146,14 @@ impl Nimbra {
         let away = self.shown_away();
         let mut next = self.settings.clone();
         backup.apply(&mut next);
+        // The engine brings the size here to its own steps too, when the file has none.
+        if backup.preferences.interface_zoom.is_none() {
+            next.interface_zoom = self.settings.interface_zoom;
+        }
         // Those that do more than keep a value go through their own setters first.
+        if next.language != self.settings.language {
+            self.set_language(next.language.clone(), cx);
+        }
         self.set_theme(next.theme, cx);
         self.replace_colors(next.theme_colors, next.custom_colors.clone(), cx);
         self.set_interface_zoom(next.interface_zoom, cx);
@@ -166,7 +173,13 @@ impl Nimbra {
             })
             .map(|a| a.id.clone())
             .collect();
+        let hides = next.sidebar_auto_hide;
+        // Changed by the file: hidden or back at once, not from the next launch.
+        let slides = hides != self.settings.sidebar_auto_hide && hides == self.sidebar_open;
         self.settings = next;
+        if slides {
+            self.slide_sidebar(cx);
+        }
         self.save_settings(cx);
         // Each account's window, the backup's for those without one of their own.
         self.apply_keep_mail(cx);

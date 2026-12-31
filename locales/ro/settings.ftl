@@ -925,6 +925,7 @@ settings-assistants-did-change-smart = { $name } a cerut modificarea unei căsu�
 settings-assistants-did-delete-smart = { $name } a cerut ștergerea unei căsuțe poștale inteligente
 settings-assistants-did-settings = { $name } a consultat setările
 settings-assistants-did-change-setting = { $name } a cerut modificarea unei setări
+settings-assistants-did-change-settings = { $name } a cerut modificarea setărilor dvs.
 settings-assistants-no-activity = Nimic încă.
 settings-assistants-was-refused = Refuzat
 settings-assistants-failed = Eșuat
@@ -1118,8 +1119,8 @@ settings-quick-actions-detail = Mai mulți pași cu o singură tastă, cum ar fi
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Pentru a crea un șablon, scrieți un mesaj și alegeți Salvați ca șablon din meniul Șabloane. Pentru a-l actualiza, salvați noua versiune cu același nume.
-settings-templates-rename = Redenumiți
+settings-templates-new = Șablon nou
+settings-templates-edit = Editați șablonul
 settings-templates-delete = Ștergeți șablonul
 settings-templates-deleted = „{ $name }” a fost șters
 settings-templates-undo = Anulați

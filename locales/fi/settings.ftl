@@ -907,6 +907,7 @@ settings-assistants-did-change-smart = { $name } pyysi muuttamaan älykästä po
 settings-assistants-did-delete-smart = { $name } pyysi poistamaan älykkään postilaatikon
 settings-assistants-did-settings = { $name } katsoi asetuksiasi
 settings-assistants-did-change-setting = { $name } pyysi muuttamaan asetusta
+settings-assistants-did-change-settings = { $name } pyysi muuttamaan asetuksiasi
 settings-assistants-no-activity = Ei vielä mitään.
 settings-assistants-was-refused = Estetty
 settings-assistants-failed = Epäonnistui
@@ -1112,8 +1113,8 @@ settings-quick-actions-detail = Useita vaiheita yhdellä näppäimellä, kuten m
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Luo mallipohja kirjoittamalla viesti ja valitsemalla Mallipohjat-valikosta Tallenna mallipohjaksi. Päivitä mallipohja tallentamalla uusi versio samalla nimellä.
-settings-templates-rename = Nimeä uudelleen
+settings-templates-new = Uusi mallipohja
+settings-templates-edit = Muokkaa mallipohjaa
 settings-templates-delete = Poista mallipohja
 settings-templates-deleted = ”{ $name }” poistettu
 settings-templates-undo = Kumoa

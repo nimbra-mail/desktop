@@ -909,6 +909,7 @@ settings-assistants-did-change-smart = { $name } a demandé la modification d’
 settings-assistants-did-delete-smart = { $name } a demandé la suppression d’une boîte aux lettres intelligente
 settings-assistants-did-settings = { $name } a consulté vos réglages
 settings-assistants-did-change-setting = { $name } a demandé la modification d’un réglage
+settings-assistants-did-change-settings = { $name } a demandé la modification de vos réglages
 settings-assistants-no-activity = Rien pour l’instant.
 settings-assistants-was-refused = Refusé
 settings-assistants-failed = Échec
@@ -1098,8 +1099,8 @@ settings-quick-actions-detail = Plusieurs étapes avec une seule touche, comme m
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Pour créer un modèle, écrivez un message et choisissez Enregistrer comme modèle dans le menu Modèles. Pour le mettre à jour, enregistrez la nouvelle version sous le même nom.
-settings-templates-rename = Renommer
+settings-templates-new = Nouveau modèle
+settings-templates-edit = Modifier le modèle
 settings-templates-delete = Supprimer le modèle
 settings-templates-deleted = « { $name } » supprimé
 settings-templates-undo = Annuler

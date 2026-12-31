@@ -880,6 +880,7 @@ settings-assistants-did-change-smart = { $name }에서 스마트 메일함 변�
 settings-assistants-did-delete-smart = { $name }에서 스마트 메일함 삭제를 요청했습니다
 settings-assistants-did-settings = { $name }에서 설정을 확인했습니다
 settings-assistants-did-change-setting = { $name }에서 설정 변경을 요청했습니다
+settings-assistants-did-change-settings = { $name }에서 사용자의 설정 변경을 요청했습니다
 settings-assistants-no-activity = 아직 없습니다.
 settings-assistants-was-refused = 거부됨
 settings-assistants-failed = 실패
@@ -1065,8 +1066,8 @@ settings-quick-actions-detail = 읽음으로 표시, 라벨 추가, 이동 같�
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = 템플릿을 만들려면 메시지를 쓴 다음 템플릿 메뉴에서 템플릿으로 저장을 선택하세요. 업데이트하려면 새 버전을 같은 이름으로 저장하세요.
-settings-templates-rename = 이름 변경
+settings-templates-new = 새 템플릿
+settings-templates-edit = 템플릿 편집
 settings-templates-delete = 템플릿 삭제
 settings-templates-deleted = “{ $name }” 삭제됨
 settings-templates-undo = 실행 취소

@@ -51,8 +51,9 @@ pub struct SettingsJsonOut {
 pub struct ChangeSettingsIn {
     /// Only the settings to change, where read_settings_json has them, such as
     /// {"preferences": {"theme": "dark"}, "app": {"list": {"density": "compact"}}}. What is
-    /// left out stays. A key given to an action is taken from the one that has it. A shortcut
-    /// set to null has Nimbra's own keys again.
+    /// left out stays. A key given to an action is taken from the one that has it, but never
+    /// from a quick action. A shortcut set to null has Nimbra's own keys again, and
+    /// preferences.language set to null follows the system; nothing else can be null.
     pub settings: Map<String, Value>,
 }
 
@@ -95,7 +96,7 @@ async fn ask_settings(change: Option<Value>) -> Result<SettingsNow, String> {
 #[tool_router(router = settings_json_router, vis = "pub(super)")]
 impl Tools {
     #[tool(
-        description = "Nimbra's settings as JSON: appearance, reading, writing, the list, the sidebar, swipes and keyboard shortcuts. Read it before change_settings_json. What guards the user (remote pictures, undo send, notifications, AI, accounts) isn't in it, and is theirs to change in Nimbra › Settings.",
+        description = "Nimbra's settings as JSON: appearance, reading, writing, the list, the sidebar, swipes and keyboard shortcuts. Read it before change_settings_json. What guards the user or names people, accounts or folders (remote pictures, undo send, notifications, AI, accounts, quick actions) isn't in it, and is theirs to change in Nimbra › Settings.",
         annotations(read_only_hint = true, open_world_hint = false)
     )]
     async fn read_settings_json(&self) -> Result<Json<SettingsJsonOut>, String> {

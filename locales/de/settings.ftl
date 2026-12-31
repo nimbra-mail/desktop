@@ -907,6 +907,7 @@ settings-assistants-did-change-smart = { $name } hat gebeten, ein intelligentes 
 settings-assistants-did-delete-smart = { $name } hat gebeten, ein intelligentes Postfach zu löschen
 settings-assistants-did-settings = { $name } hat deine Einstellungen angesehen
 settings-assistants-did-change-setting = { $name } hat gebeten, eine Einstellung zu ändern
+settings-assistants-did-change-settings = { $name } hat gebeten, deine Einstellungen zu ändern
 settings-assistants-no-activity = Noch nichts.
 settings-assistants-was-refused = Abgelehnt
 settings-assistants-failed = Fehlgeschlagen
@@ -1096,8 +1097,8 @@ settings-quick-actions-detail = Mehrere Schritte mit einer Taste, etwa als geles
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Schreib eine Nachricht und wähle im Menü Vorlagen „Als Vorlage speichern“, um eine Vorlage zu erstellen. Zum Aktualisieren speicherst du die neue Version unter demselben Namen.
-settings-templates-rename = Umbenennen
+settings-templates-new = Neue Vorlage
+settings-templates-edit = Vorlage bearbeiten
 settings-templates-delete = Vorlage löschen
 settings-templates-deleted = „{ $name }“ gelöscht
 settings-templates-undo = Rückgängig

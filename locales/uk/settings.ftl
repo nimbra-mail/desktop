@@ -947,6 +947,7 @@ settings-assistants-did-change-smart = { $name }: запит на зміненн
 settings-assistants-did-delete-smart = { $name }: запит на видалення динамічної скриньки
 settings-assistants-did-settings = { $name }: перегляд ваших параметрів
 settings-assistants-did-change-setting = { $name }: запит на змінення параметра
+settings-assistants-did-change-settings = { $name }: запит на змінення ваших параметрів
 settings-assistants-no-activity = Поки нічого.
 settings-assistants-was-refused = Відмовлено
 settings-assistants-failed = Помилка
@@ -1160,8 +1161,8 @@ settings-quick-actions-detail = Кілька кроків однією клав�
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Щоб створити шаблон, напишіть лист і виберіть «Зберегти як шаблон» у меню «Шаблони». Щоб оновити шаблон, збережіть нову версію під тією самою назвою.
-settings-templates-rename = Перейменувати
+settings-templates-new = Новий шаблон
+settings-templates-edit = Редагувати шаблон
 settings-templates-delete = Видалити шаблон
 settings-templates-deleted = «{ $name }» видалено
 settings-templates-undo = Скасувати

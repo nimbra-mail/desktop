@@ -907,6 +907,7 @@ settings-assistants-did-change-smart = { $name } bad om att ändra en smart brev
 settings-assistants-did-delete-smart = { $name } bad om att radera en smart brevlåda
 settings-assistants-did-settings = { $name } tittade på dina inställningar
 settings-assistants-did-change-setting = { $name } bad om att ändra en inställning
+settings-assistants-did-change-settings = { $name } bad om att ändra dina inställningar
 settings-assistants-no-activity = Inget än.
 settings-assistants-was-refused = Nekad
 settings-assistants-failed = Misslyckades
@@ -1096,8 +1097,8 @@ settings-quick-actions-detail = Flera steg med en tangent, som att markera som l
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Skapa en mall genom att skriva ett meddelande och välja Spara som mall i menyn Mallar. Uppdatera en mall genom att spara den nya versionen med samma namn.
-settings-templates-rename = Byt namn
+settings-templates-new = Ny mall
+settings-templates-edit = Redigera mall
 settings-templates-delete = Radera mall
 settings-templates-deleted = ”{ $name }” raderad
 settings-templates-undo = Ångra

@@ -948,6 +948,7 @@ settings-assistants-did-change-smart = { $name }: poproszono o zmianę inteligen
 settings-assistants-did-delete-smart = { $name }: poproszono o usunięcie inteligentnej skrzynki
 settings-assistants-did-settings = { $name }: przejrzano twoje ustawienia
 settings-assistants-did-change-setting = { $name }: poproszono o zmianę ustawienia
+settings-assistants-did-change-settings = { $name }: poproszono o zmianę twoich ustawień
 settings-assistants-no-activity = Na razie nic.
 settings-assistants-was-refused = Odmówiono
 settings-assistants-failed = Nie powiodło się
@@ -1145,8 +1146,8 @@ settings-quick-actions-detail = Kilka kroków jednym klawiszem, na przykład ozn
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Aby utworzyć szablon, napisz wiadomość i wybierz Zapisz jako szablon z menu Szablony. Aby go zaktualizować, zapisz nową wersję pod tą samą nazwą.
-settings-templates-rename = Zmień nazwę
+settings-templates-new = Nowy szablon
+settings-templates-edit = Edytuj szablon
 settings-templates-delete = Usuń szablon
 settings-templates-deleted = Usunięto „{ $name }”
 settings-templates-undo = Cofnij
