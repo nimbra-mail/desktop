@@ -604,6 +604,85 @@ fn a_template_goes_after_what_the_open_reply_says() {
     assert_eq!(body(&nimbra, cx), "Hi Sam,\n\nHere are our rates.");
 }
 
+/// Picks the first template of the menu T opens, "On it".
+fn reply_with_the_first(n: &mut Nimbra, cx: &mut Context<Nimbra>) {
+    let t = n.theme();
+    n.template_items(Menu::ReplyWith, &t, cx);
+    n.reply_with(0, cx);
+}
+
+#[test]
+fn a_reply_started_with_a_template_has_its_variables_filled_in() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = answering(&mut app);
+    nimbra.update(cx, |n, cx| {
+        n.settings.templates[0].html =
+            "<div>Hi {{to_first_name|there}} ({{to_email}}), {{to_name}} owes {{amount}}</div>"
+                .into();
+        reply_with_the_first(n, cx);
+    });
+    cx.run_until_parked();
+    // The sender's name is not known, and the amount is the user's own to fill in.
+    assert_eq!(
+        body(&nimbra, cx),
+        "Hi there (a@example.com), {{to_name}} owes {{amount}}"
+    );
+    let said = t!("template-variables-missing", names = "{{to_name}}");
+    assert_eq!(nimbra.read_with(cx, |n, _| n.notice.clone()), Some(said));
+}
+
+#[test]
+fn a_template_whose_answer_could_not_open_is_not_the_next_messages() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = answering(&mut app);
+    nimbra.update(cx, |n, cx| {
+        // Its message is still on its way.
+        let row = n.selected;
+        let thread = n.thread_key(&n.mails[row]);
+        n.mails[row].loaded = false;
+        reply_with_the_first(n, cx);
+        assert!(n.compose.is_none() && n.answer_on_load.is_some());
+        // It comes while the command bar is open.
+        n.mails[row].loaded = true;
+        n.palette = true;
+        n.answer_waiting(&thread, cx);
+        assert!(n.compose.is_none() && n.answer_on_load.is_none());
+        n.palette = false;
+        n.open_compose(ComposeKind::New, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(body(&nimbra, cx), "");
+}
+
+#[test]
+fn a_template_put_into_an_open_answer_leaves_it_to_the_same_people() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = answering(&mut app);
+    nimbra.update(cx, |n, _| {
+        let row = n.selected;
+        n.mails[row].header.cc = vec![mail::Person {
+            name: String::new(),
+            address: "bo@example.com".into(),
+        }];
+    });
+    for kind in [ComposeKind::ReplyAll, ComposeKind::Forward] {
+        nimbra.update(cx, |n, cx| {
+            n.open_compose(kind, cx);
+            let composer = n.compose.as_mut().expect("an answer");
+            composer.chips[0].push("cy@example.com".into());
+            let before = composer.chips.clone();
+            reply_with_the_first(n, cx);
+            let composer = n.compose.as_ref().expect("the same answer");
+            assert!(composer.answer_kind() == Some(kind));
+            assert_eq!(composer.chips, before);
+        });
+        cx.run_until_parked();
+        assert_eq!(body(&nimbra, cx), "Thank you, I am on it.");
+        nimbra.update(cx, |n, cx| n.discard_compose(cx));
+        cx.run_until_parked();
+    }
+}
+
 #[test]
 fn answering_offers_no_saving_and_says_when_there_is_none() {
     let mut app = gpui::TestAppContext::single();

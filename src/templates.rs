@@ -226,19 +226,17 @@ impl Nimbra {
         }
     }
 
-    /// The answer just opened starts with the template it was asked for with; one already
-    /// being written has it put in, as from the composer's menu.
+    /// The answer just opened starts with the template it was asked for with, its variables
+    /// filled in; one already being written has it put in, as from the composer's menu.
     pub(super) fn start_with_template(&mut self, cx: &mut Context<Self>) {
         let Some(id) = self.answer_with.take() else {
             return;
         };
         let written = self.compose.as_ref().is_some_and(|c| c.body_written(cx));
-        let Some(html) = (self.settings.template(&id))
-            .map(|template| template.html.clone())
-            .filter(|_| !written)
-        else {
+        let Some(template) = self.settings.template(&id).filter(|_| !written) else {
             return self.insert_template(&id, cx);
         };
+        let (_, html, missing) = self.filled_template("", &template.html, cx);
         let text = nimbra_core::signature::to_text(&html);
         // The editor may still be starting: it opens with it.
         if let Some(composer) = self.compose.as_mut().filter(|c| c.rich) {
@@ -249,7 +247,16 @@ impl Nimbra {
         }
         // In the plain fields too, as a draft's is: the editor may turn out not to start.
         self.replace_plain_lines(&text, cx);
+        self.say_missing(missing);
         cx.notify();
+    }
+
+    /// Names the variables a template put into the message had nothing to say for.
+    fn say_missing(&mut self, missing: Vec<String>) {
+        if !missing.is_empty() {
+            let names = template_variables::typed(missing);
+            self.notice = Some(t!("template-variables-missing", names = names));
+        }
     }
 
     /// The Templates menu, above the composer's button (`at`: the button's top left, in
@@ -346,10 +353,7 @@ impl Nimbra {
             self.back_to_message(cx);
         }
         self.composer_changed(cx);
-        if !missing.is_empty() {
-            let names = template_variables::typed(missing);
-            self.notice = Some(t!("template-variables-missing", names = names));
-        }
+        self.say_missing(missing);
         cx.notify();
     }
 

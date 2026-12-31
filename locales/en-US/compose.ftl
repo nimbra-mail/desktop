@@ -229,7 +229,7 @@ compose-templates = Templates
 compose-templates-search = Search templates
 compose-templates-none = No saved templates
 # Said when T (Reply with a template) is pressed with none saved.
-compose-templates-none-yet = No templates yet. To make one, write a message, press Templates and choose Save as template.
+compose-templates-none-yet = No templates yet. Make one with “New template” in Settings › Composing, or with “Save as template” while you write a message.
 compose-templates-save = Save as template…
 compose-templates-manage = Manage templates…
 compose-templates-save-title = Save as template
