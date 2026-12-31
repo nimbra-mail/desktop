@@ -812,6 +812,7 @@ fn gmail_over_imap_has_labels_and_a_row_keeps_its_place_with_one() {
         assert!(!n.shows_folders());
         assert!(!n.has_folders(&account));
         assert!(!n.only_folders(&account));
+        assert!(!n.rows_keep_tags(&[0]));
     });
     let menu = right_click(&nimbra, cx, 0);
     choose_row(&nimbra, cx, menu, RowAction::Label);
@@ -1555,6 +1556,32 @@ fn move_labels(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) -> Vec<Strin
     })
 }
 
+/// A shared mailbox's spam is not labelled `SPAM`, but with that mailbox's own Spam folder.
+#[test]
+fn nothing_is_fetched_for_a_picture_in_a_shared_mailboxs_spam() {
+    let fake = with_a_shared_mailbox();
+    fake.add(Fake::thread("s3", &[mail::SHARED, "S3"], 2_000));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    let shows = |n: &Nimbra, m: &Mail| n.shows_file_pictures(m, &m.header);
+    let folder = |n: &Nimbra, id: &str| {
+        let at = n.labels.iter().position(|l| l.id == id);
+        View::Label(at.expect("the shared folder in the sidebar"))
+    };
+    nimbra.update(cx, |n, cx| n.select_mailbox(folder(n, "S3"), cx));
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["s3"]);
+    let spam = nimbra.read_with(cx, |n, _| n.mails[0].clone());
+    assert!(!nimbra.read_with(cx, |n, _| shows(n, &spam)));
+    // Nor in a window of its own, the main one showing that mailbox's Inbox.
+    open_shared_inbox(&nimbra, cx);
+    assert_eq!(rows(&nimbra, cx), ["s1"]);
+    nimbra.read_with(cx, |n, _| {
+        assert!(!shows(n, &spam));
+        assert!(shows(n, &n.mails[0]));
+    });
+}
+
 #[test]
 fn e_in_a_shared_inbox_archives_within_that_mailbox() {
     let fake = with_a_shared_mailbox();
@@ -2192,6 +2219,21 @@ fn on_an_imap_account_with_tags_label_lists_its_tags_and_move_to_its_folders() {
     pick(&nimbra, cx, &[0, 1]);
     let menu = toolbar(&nimbra, cx, Menu::Labels);
     assert_eq!(names(&nimbra, cx), ["Travel"]);
+    // Tags by that name, not labels.
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.targets_keep_tags() && n.rows_keep_tags(&[0, 1]));
+    });
+    assert_eq!(Menu::Labels.a11y_name(true), t!("reading-add-tag"));
+    // On a Mac the menu's window draws as it opens, while the app is still being changed.
+    cx.update(|window, cx| {
+        nimbra.update(cx, |n, cx| {
+            if let Some((popup, ..)) = n.menu_inline.clone() {
+                popup.update(cx, |popup, cx| {
+                    drop(popup.render(window, cx));
+                });
+            }
+        })
+    });
     keys(menu, cx, "down enter");
     let tagged = ["relabel +[\"k74726176656c\"] -[]"];
     assert_eq!(asked_of(&fake, "w1"), tagged);

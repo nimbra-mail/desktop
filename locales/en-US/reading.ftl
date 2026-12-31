@@ -14,6 +14,7 @@ reading-word-unread = Unread
 reading-word-move = Move
 reading-remove-star = Remove star
 reading-add-label = Add a label
+reading-add-tag = Add a tag
 reading-move-to = Move to
 reading-move-to-trash = Move to trash
 # In Drafts, the trash button deletes the draft.
@@ -126,6 +127,7 @@ reading-saved-to-downloads = { $folder } isn't there, so it was saved to Downloa
 ## The conversation
 
 reading-remove-label = Remove label
+reading-remove-tag = Remove tag
 reading-in-trash-own-server = In Trash. Your mail server may delete it after a while.
 reading-in-trash-gmail = In Trash. Gmail deletes it for good after 30 days.
 reading-restore = Restore

@@ -88,6 +88,8 @@ mod outgoing;
 mod attachment_picks;
 #[path = "attachments_out.rs"]
 mod attachments_out;
+#[path = "file_pictures.rs"]
+mod file_pictures;
 #[path = "files_view.rs"]
 mod files_view;
 #[path = "layout_presets.rs"]
@@ -671,11 +673,12 @@ enum Ask {
     GrantFullAccess(Granted),
     /// Empty Trash or Spam for good, in these accounts (every account's under All inboxes).
     EmptyBin(mail::Bin, Vec<String>),
-    /// Delete a label (id, name); the mail stays.
-    DeleteLabel(String, String),
+    /// Delete a label (it, and its name as shown). Kept whole, as it was when asked: the
+    /// sheet says what happens to its mail, also once the labels are listed anew.
+    DeleteLabel(mail::Label, String),
     /// Delete a label of every account's (under All inboxes) from the accounts picked:
-    /// its name, and by account its id and whether it is picked.
-    DeleteEveryLabel(String, Vec<(String, String, bool)>),
+    /// its name, and by account the label there and whether it is picked.
+    DeleteEveryLabel(String, Vec<(String, mail::Label, bool)>),
     /// Let an assistant (named) use Nimbra (`mcp`): the server waits for the answer. Closing
     /// the sheet any other way drops it, which the server takes as a no for now.
     AllowAssistant(String, Answer<bool>),
@@ -1822,6 +1825,8 @@ pub struct Nimbra {
     invites: HashMap<(String, String), Option<Vec<crate::invite::Event>>>,
     /// Where saved attachments go (Settings › General, `saving.rs`).
     save_to: crate::saving::SaveTo,
+    /// What the attached files look like, in their cards.
+    file_pictures: file_pictures::FilePictures,
     /// The settings as a file someone edits, once they asked for it.
     settings_file: settings_file::SettingsFile,
     /// The message window at the bottom (floats above the email, which is a native view)
@@ -3066,6 +3071,7 @@ impl Nimbra {
             dragging_files: None,
             invites: HashMap::new(),
             save_to: crate::saving::load(),
+            file_pictures: Default::default(),
             settings_file: Default::default(),
             notice_window: None,
             suggest_window: None,
@@ -4090,8 +4096,16 @@ impl Nimbra {
             this.confirm = Some(Ask::DeleteEveryLabel(
                 "Design".into(),
                 vec![
-                    ("mira@northwind.studio".into(), "Label_1".into(), true),
-                    ("mira.kovac@gmail.com".into(), "Label_2".into(), false),
+                    (
+                        "mira@northwind.studio".into(),
+                        mail::Label::new("Label_1", "Design"),
+                        true,
+                    ),
+                    (
+                        "mira.kovac@gmail.com".into(),
+                        mail::Label::new("Label_2", "Design"),
+                        false,
+                    ),
                 ],
             ));
         }
@@ -4382,22 +4396,15 @@ impl Nimbra {
         !self.settings.conversations && can_list_messages(view)
     }
 
-    /// What deleting the account shown's label `id` does to its mail, and the button that
+    /// What deleting the account shown's `label` does to its mail, and the button that
     /// deletes it.
-    pub(super) fn delete_label_words(&self, id: &str) -> (SharedString, SharedString) {
+    pub(super) fn delete_label_words(&self, label: &mail::Label) -> (SharedString, SharedString) {
         // One of Proton Mail Bridge's labels, or an IMAP tag: the mail it is on stays
         // in its folders.
-        let tag = self
-            .labels
-            .iter()
-            .position(|l| l.id == id)
-            .is_some_and(|index| self.is_tag_view(View::Label(index)));
-        let imap_tag = self.labels.iter().any(|l| l.id == id && l.is_tag());
+        let tag = crate::keyboard::is_tag(label);
+        let imap_tag = label.is_tag();
         // One of its folders: Proton keeps the mail in it, in All Mail.
-        let proton_folder = self
-            .labels
-            .iter()
-            .any(|l| l.id == id && l.proton == Some(crate::keyboard::Proton::Folders));
+        let proton_folder = label.proton == Some(crate::keyboard::Proton::Folders);
         (
             if imap_tag {
                 t!("app-delete-tag-body")
@@ -4477,8 +4484,8 @@ impl Nimbra {
                     t!("app-empty-bin", bin = bin),
                 )
             }
-            Some(Ask::DeleteLabel(id, name)) => {
-                let (body, yes) = self.delete_label_words(id);
+            Some(Ask::DeleteLabel(label, name)) => {
+                let (body, yes) = self.delete_label_words(label);
                 (
                     t!("app-delete-label-title", name = short(name, 30)),
                     body,
@@ -4488,7 +4495,11 @@ impl Nimbra {
             Some(Ask::DeleteEveryLabel(name, accounts)) => (
                 t!("app-delete-label-title", name = short(name, 30)),
                 t!("app-delete-every-label-body", n = accounts.len()),
-                if self.shows_folders() {
+                if accounts.iter().all(|(_, label, _)| label.is_tag()) {
+                    t!("app-delete-tag")
+                } else if self.shows_folders()
+                    && !(accounts.iter()).all(|(_, label, _)| crate::keyboard::is_tag(label))
+                {
                     t!("app-delete-folder")
                 } else {
                     t!("app-delete-label")
@@ -4743,11 +4754,11 @@ impl Nimbra {
             Some(Ask::GrantFullAccess(granted)) => self.grant_full_access(granted, cx),
             Some(Ask::DeleteSpace(id)) => self.delete_space(&id, cx),
             Some(Ask::EmptyBin(bin, accounts)) => self.empty_bin(bin, accounts, cx),
-            Some(Ask::DeleteLabel(id, _)) => self.delete_label(id, cx),
+            Some(Ask::DeleteLabel(label, _)) => self.delete_label(label.id, cx),
             Some(Ask::DeleteEveryLabel(_, accounts)) => {
-                for (account, id, on) in accounts {
+                for (account, label, on) in accounts {
                     if on {
-                        self.delete_label_in(account, id, cx);
+                        self.delete_label_in(account, label.id, cx);
                     }
                 }
             }
@@ -7092,6 +7103,7 @@ impl Nimbra {
         self.last_frame = Some(now);
         self.roll_day(cx);
         self.pictures.drain_dropped(window);
+        self.file_pictures.drain_dropped(window);
         self.with_held(|this| this.sync_html_view(window, cx));
         self.mail_views.settle_link(window, cx);
         // An email kept for a return goes with its account.
