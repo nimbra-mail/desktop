@@ -133,6 +133,11 @@ const TITLES: &[(&str, &str, &str)] = &[
     ("app.list.hide_row_notes", "settings-row-notes", ""),
     ("app.list.keep_read", "settings-keep-read", ""),
     ("app.list.landing", "settings-landing", "settings-landing-"),
+    (
+        "app.list.list_height",
+        "app-assistant-settings-list-height",
+        "",
+    ),
     ("app.list.names", "settings-mailbox-names", ""),
     ("app.list.no_split", "settings-pane-no-split", ""),
     ("app.list.note_color", "settings-note-color", ""),
@@ -832,8 +837,14 @@ pub(super) mod tests {
             if !choices.is_empty() {
                 let said = format!("{choices}{}", value.as_str().unwrap());
                 assert!(lookup_in(Language::English, &said).is_some(), "{said}");
-            } else if !["preferences.language", "app.list.note_color"].contains(path) {
-                assert!(!value.is_null(), "{path}");
+            } else {
+                // Null until chosen.
+                let unset = [
+                    "preferences.language",
+                    "app.list.list_height",
+                    "app.list.note_color",
+                ];
+                assert!(!value.is_null() || unset.contains(path), "{path}");
             }
         }
         // And none is told by its name in the file.
