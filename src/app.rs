@@ -445,6 +445,7 @@ actions!(
         AddLabel,
         /// N: the open conversation's note, to write or change (`note_card.rs`).
         AddNote,
+        ReplyWith,
         Dismiss,
         Confirm,
         ToggleTheme,
@@ -1771,6 +1772,8 @@ pub struct Nimbra {
     read_on_load: Option<ThreadKey>,
     /// A reply or forward asked for before its message was here (`awaits_text`).
     answer_on_load: Option<composer::AnswerOnLoad>,
+    /// The template the answer about to open starts with (`templates::reply_with`).
+    answer_with: Option<String>,
     /// Attachments being downloaded (by message and attachment id, `reading::attachment_key`:
     /// another message has attachments of the same ids), with what for, and the ones just
     /// saved. Shown on the attachment itself, not as a message at the bottom (which would
@@ -2483,6 +2486,9 @@ pub struct Nimbra {
     /// Why the picture last chosen for an account (its id) was not taken, shown under it in
     /// Settings › Accounts.
     picture_error: Option<(String, SharedString)>,
+    /// The accounts whose company site is being asked for its icon (`use_site_icon`), each
+    /// with what its request watches: taken out, what the site answers is not kept.
+    asking_site_icon: HashMap<String, Arc<()>>,
     /// What an action on an account (its id) in Settings › Accounts goes on to do elsewhere.
     account_hint: Option<(String, SharedString)>,
     /// A short message shown at the bottom of the window (errors, hints).
@@ -3018,6 +3024,7 @@ impl Nimbra {
             kept_unread: None,
             read_on_load: None,
             answer_on_load: None,
+            answer_with: None,
             attachment_busy: HashMap::new(),
             attachment_saved: HashMap::new(),
             unsubscribing: HashMap::new(),
@@ -3431,6 +3438,7 @@ impl Nimbra {
             panes: None,
             chosen_photos: HashSet::new(),
             picture_error: None,
+            asking_site_icon: HashMap::new(),
             account_hint: None,
             notice: None,
             done: vec![zero; mails.len()],
@@ -7632,6 +7640,12 @@ impl Nimbra {
             .on_action(cx.listener(|this, _: &ForwardMessage, _, cx| {
                 if this.aim(cx) {
                     this.open_compose(ComposeKind::Forward, cx)
+                }
+            }))
+            // T: the templates, to answer with one.
+            .on_action(cx.listener(|this, _: &ReplyWith, window, cx| {
+                if !this.palette && this.aim(cx) {
+                    this.pick_answer(None, window, cx);
                 }
             }))
             .on_action(cx.listener(|this, _: &MenuToggleSidebar, _, cx| this.toggle_sidebar(cx)))
