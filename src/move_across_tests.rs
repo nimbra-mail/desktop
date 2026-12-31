@@ -856,6 +856,40 @@ fn an_account_on_the_same_mailbox_is_not_offered() {
     });
 }
 
+/// Whatever the other account signs in with, it is offered: with Google, over JMAP, or
+/// with its own servers.
+#[test]
+fn an_account_of_every_kind_is_offered() {
+    use nimbra_core::accounts::Kind;
+    let servers = work_and_home();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = both_connected(&mut app, &servers);
+    nimbra.update(cx, |n, _| {
+        let kind = |n: &Nimbra| n.kind_of(&ids[1]).unwrap();
+        let home = |n: &mut Nimbra, change: &dyn Fn(&mut nimbra_core::settings::AccountRef)| {
+            let mut accounts = n.settings.accounts.iter_mut();
+            change(accounts.find(|a| a.id == ids[1]).unwrap());
+        };
+        home(n, &|a| {
+            a.servers = Some(super::app_tests::imap_servers("me@home.example"))
+        });
+        assert_eq!(kind(n), Kind::Imap);
+        assert_eq!(n.across_accounts(&ids[0]), [ids[1].clone()]);
+        home(n, &|a| a.servers = None);
+        assert_eq!(kind(n), Kind::Gmail);
+        assert_eq!(n.across_accounts(&ids[0]), [ids[1].clone()]);
+        home(n, &|a| {
+            a.jmap = Some(crate::jmap::Server {
+                login: None,
+                session_url: "https://mail.home.example/jmap/session".into(),
+                username: "me@home.example".into(),
+            })
+        });
+        assert_eq!(kind(n), Kind::Jmap);
+        assert_eq!(n.across_accounts(&ids[0]), [ids[1].clone()]);
+    });
+}
+
 /// A name typed for a new folder offers the new folder first, never another account's
 /// folder of that name.
 #[test]
