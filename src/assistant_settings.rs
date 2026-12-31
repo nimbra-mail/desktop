@@ -60,6 +60,10 @@ const OFFERED: [(&str, &[&str]); 2] = [
     ),
 ];
 
+/// How tall the list was dragged over the reading pane, among the list's settings: the user's
+/// own, set by hand and nowhere in Settings.
+const LIST_HEIGHT: &str = "list_height";
+
 /// What Settings calls each setting, and the start of what it calls its values where they are
 /// a choice. One missing here is told by its name in the file.
 const TITLES: &[(&str, &str, &str)] = &[
@@ -125,20 +129,12 @@ const TITLES: &[(&str, &str, &str)] = &[
     ("app.display.interface_size", "settings-interface-size", ""),
     ("app.list.account_colors", "settings-account-colors", ""),
     ("app.list.below", "settings-pane-below", ""),
-    ("app.list.checkboxes", "settings-checkboxes", ""),
-    ("app.list.column_titles", "settings-column-titles", ""),
     ("app.list.deduplicate_mail", "settings-deduplicate-mail", ""),
     ("app.list.density", "settings-density", "settings-density-"),
     ("app.list.group_by_sender", "settings-group-by-sender", ""),
     ("app.list.hide_row_notes", "settings-row-notes", ""),
     ("app.list.keep_read", "settings-keep-read", ""),
     ("app.list.landing", "settings-landing", "settings-landing-"),
-    (
-        "app.list.list_height",
-        "app-assistant-settings-list-height",
-        "",
-    ),
-    ("app.list.names", "settings-mailbox-names", ""),
     ("app.list.no_split", "settings-pane-no-split", ""),
     ("app.list.note_color", "settings-note-color", ""),
     (
@@ -149,6 +145,9 @@ const TITLES: &[(&str, &str, &str)] = &[
     ("app.list.starred_first", "settings-inbox-starred-first", ""),
     ("app.list.two_line_preview", "settings-two-line-preview", ""),
     ("app.list.unread_stand_out", "settings-unread-stand-out", ""),
+    ("app.list.checkboxes", "settings-checkboxes", ""),
+    ("app.list.column_titles", "settings-column-titles", ""),
+    ("app.list.names", "settings-mailbox-names", ""),
     ("app.list.worded_buttons", "settings-worded-buttons", ""),
     (
         "app.list.zero",
@@ -242,6 +241,9 @@ fn offered(all: &Value) -> Value {
     if let Some(Value::Array(hidden)) = offered[PREFERENCES].get_mut("sidebar_hidden") {
         hidden.retain(|name| mailbox(name).is_some());
     }
+    if let Some(Value::Object(list)) = offered[APP].get_mut("list") {
+        list.remove(LIST_HEIGHT);
+    }
     offered
 }
 
@@ -260,6 +262,14 @@ fn out_of_reach(change: &Value) -> Option<String> {
         if let Some(name) = settings.keys().find(|name| !names.contains(&name.as_str())) {
             return Some(format!(
                 "{part}.{name} is not a setting assistants may change (read_settings_json has them)"
+            ));
+        }
+        if settings
+            .get("list")
+            .is_some_and(|list| list.get(LIST_HEIGHT).is_some())
+        {
+            return Some(format!(
+                "{part}.list.{LIST_HEIGHT} is not a setting assistants may change"
             ));
         }
     }
@@ -555,8 +565,8 @@ impl SettingChange {
             return format!("{custom} › {side} › {title}").into();
         }
         match self.titles() {
-            // One of two choices in Settings, a switch in the file.
-            Some((_, title @ "settings-pane-no-split", _)) => format!(
+            // Choices of one row in Settings, each a switch in the file.
+            Some((_, title @ ("settings-pane-below" | "settings-pane-no-split"), _)) => format!(
                 "{} › {}",
                 t!("settings-reading-pane"),
                 crate::i18n::lookup(title, None)
@@ -741,6 +751,11 @@ pub(super) mod tests {
         for own in ["ai", "saving", "tray", "quick_actions", "smart_mailboxes"] {
             assert!(told.settings[APP].get(own).is_none(), "{own}");
         }
+        // Nor the height the list was dragged to.
+        assert!(told.settings[APP]["list"].get(LIST_HEIGHT).is_none());
+        let height = json!({"app": {"list": {LIST_HEIGHT: 300}}});
+        let refused = nimbra.read_with(cx, |n, _| n.settings_for_assistant(Some(&height)).err());
+        assert!(refused.unwrap().contains(LIST_HEIGHT));
     }
 
     #[test]
@@ -824,6 +839,8 @@ pub(super) mod tests {
         assert!(note.ends_with(" → #6e5cf6"), "{note}");
         let size = told("app.display.interface_size", json!(100), json!(125));
         assert!(size.ends_with(": 100% → 125%"), "{size}");
+        let below = told("app.list.below", json!(false), json!(true));
+        assert_eq!(below, "Reading Pane › Below list: Off → On");
         // Each is a setting it may change, with words for its values now.
         let mut app = gpui::TestAppContext::single();
         let (_one, nimbra, cx) = launched(&mut app);
@@ -837,14 +854,8 @@ pub(super) mod tests {
             if !choices.is_empty() {
                 let said = format!("{choices}{}", value.as_str().unwrap());
                 assert!(lookup_in(Language::English, &said).is_some(), "{said}");
-            } else {
-                // Null until chosen.
-                let unset = [
-                    "preferences.language",
-                    "app.list.list_height",
-                    "app.list.note_color",
-                ];
-                assert!(!value.is_null() || unset.contains(path), "{path}");
+            } else if !["preferences.language", "app.list.note_color"].contains(path) {
+                assert!(!value.is_null(), "{path}");
             }
         }
         // And none is told by its name in the file.

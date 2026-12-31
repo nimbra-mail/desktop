@@ -171,8 +171,6 @@ app-assistant-settings-shortcut = Shortcut: { $action }
 # until the pointer is at the window's edge, and the mailboxes it doesn't show.
 app-assistant-settings-hide-sidebar = Hide sidebar
 app-assistant-settings-hidden-mailboxes = Hidden mailboxes
-# Another: how tall the list is over the reading pane below it.
-app-assistant-settings-list-height = List height
 app-full-access-title = One more permission
 app-full-access-body = Deleting permanently needs Google’s full mail access, which Nimbra does not ask for until it is needed. Google opens in your browser to allow it; nothing is deleted until you do.
 app-full-access-continue = Continue in browser
