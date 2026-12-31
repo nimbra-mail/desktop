@@ -142,7 +142,10 @@ fn mailbox_parts(mailbox: &SmartMailbox) -> Vec<(SharedString, String)> {
             words.push(c.how.name().to_string());
         }
         if c.has_value() {
-            words.push(c.value.clone());
+            words.push(match c.field.chosen() {
+                true => smart_mailbox_sheet::chosen_name(c.field, &c.value).into(),
+                false => c.value.clone(),
+            });
         }
         if c.field == crate::smart_mailboxes::Field::Received && c.has_value() {
             words.push(t!("smart-days").to_string());

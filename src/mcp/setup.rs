@@ -293,6 +293,14 @@ fn checked(id: String, input: SmartIn, accounts: &[String]) -> Result<SmartMailb
         if condition.has_value() {
             condition.value = tidy(&asked.value)?;
         }
+        // As the sheet keeps it, so it is found in its list.
+        if matches!(condition.field, Field::InMailbox | Field::NotInMailbox)
+            && let Some(place) = smart_mailboxes::PLACES
+                .iter()
+                .find(|place| place.eq_ignore_ascii_case(&condition.value))
+        {
+            condition.value = place.to_string();
+        }
         if !condition.ready() {
             return Err(format!(
                 "the condition on {} needs a value (a number of days from 1 to 3650 for received)",
@@ -598,12 +606,14 @@ mod tests {
             {"field": "recipient", "value": " emailings@\u{200B}example.com "},
             {"field": "unread", "how": "is", "value": "ignored"},
             {"field": "account", "value": "Me@example.com"},
+            {"field": "in_mailbox", "value": "inbox"},
         ]))
         .unwrap();
         assert!(mailbox.any && mailbox.ready());
         assert_eq!(mailbox.conditions[0].how, How::Contains);
         assert_eq!(mailbox.conditions[0].value, "emailings@example.com");
         assert_eq!(mailbox.conditions[1], Condition::blank(Field::Unread));
+        assert_eq!(mailbox.conditions[3].value, "Inbox");
     }
 
     #[test]
