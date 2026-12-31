@@ -141,8 +141,7 @@ fn unchanged(wanted: &Wanted, there: &[String]) -> bool {
 impl Nimbra {
     /// The folders of the other accounts the open or picked conversations can go to, a
     /// group for each account under its address: those of the Space shown that are
-    /// connected and can take mail from elsewhere (over IMAP, Gmail's with an app password
-    /// too, or JMAP, for now). None for conversations of several accounts. The sample has them only
+    /// connected and can take mail from elsewhere (`takes_mail`). None for conversations of several accounts. The sample has them only
     /// with its Spaces, and only each account's inbox: it has no folders.
     pub(super) fn across_places(&self) -> Vec<(String, Vec<Across>)> {
         let Some(own) = self.targets_account() else {

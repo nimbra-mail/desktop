@@ -326,10 +326,10 @@ impl Nimbra {
         )
     }
 
-    /// The account can take mail from another account (`Provider::import_message`): one
-    /// read over IMAP (Microsoft's and Gmail's with an app password too) or JMAP.
+    /// The account can take mail from another account (`Provider::import_message`): every
+    /// kind there is, over IMAP (Microsoft's too), JMAP and Gmail's own sign-in.
     pub(super) fn takes_mail(&self, id: &str) -> bool {
-        self.over_imap(id) || matches!(self.kind_of(id), Some(AccountKind::Jmap))
+        self.kind_of(id).is_some()
     }
 
     /// The account is listed and is not Gmail's API (IMAP, Microsoft or JMAP): it connects
