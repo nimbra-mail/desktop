@@ -145,6 +145,38 @@ fn the_pages_of_all_inboxes_grow_too() {
     assert_eq!(listed.len(), 900, "none twice");
 }
 
+/// The scroll bar's thumb held at the bottom goes all the way down a list, each page
+/// followed as it lands, with the pointer still.
+#[test]
+fn the_scroll_bar_held_at_the_bottom_reaches_the_end() {
+    struct Bars;
+    impl Drop for Bars {
+        fn drop(&mut self) {
+            crate::scrollbars::set_shown(false);
+        }
+    }
+    let fake = inbox_of("me@example.com", "t", 900);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    downloaded(&nimbra, cx);
+    let _bars = Bars;
+    crate::scrollbars::set_shown(true);
+    cx.update(|window, _| window.refresh());
+    cx.run_until_parked();
+    let list = nimbra.read_with(cx, |nimbra, _| nimbra.list_scroll.bounds());
+    let at = |y: gpui::Pixels| gpui::point(list.right() - px(7.), y);
+    let left = gpui::MouseButton::Left;
+    cx.simulate_mouse_down(at(list.top() + px(10.)), left, gpui::Modifiers::none());
+    cx.simulate_mouse_move(at(list.bottom()), left, gpui::Modifiers::none());
+    super::app_tests::frames(cx, 60);
+    assert_eq!(rows(&nimbra, cx).len(), 900, "all of it listed");
+    nimbra.read_with(cx, |nimbra, _| {
+        let scroll = &nimbra.list_scroll;
+        assert_eq!(scroll.offset().y, -scroll.max_offset().y, "at its end");
+    });
+    cx.simulate_mouse_up(at(list.bottom()), left, gpui::Modifiers::none());
+}
+
 #[test]
 fn a_check_keeps_a_long_list_as_far_as_it_was_scrolled() {
     let fake = inbox_of("me@example.com", "t", 900);
