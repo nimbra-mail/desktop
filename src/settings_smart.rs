@@ -1,12 +1,14 @@
-//! Settings › Smart mailboxes: the ones the user has, to change or delete, and a new one.
-//! Setting one up is in the sheet the sidebar opens too (`smart_mailbox_sheet.rs`), here over
-//! this window.
+//! Settings › Smart mailboxes: the ones the user has, to change or delete, a new one, and
+//! Apple Mail's brought over. Setting one up is in the sheet the sidebar opens too
+//! (`smart_mailbox_sheet.rs`), here over this window.
 
 use super::*;
 use crate::app::smart_mailbox_sheet::condition_words;
+use crate::smart_import::{self, Found};
 use crate::smart_mailboxes::{self, SmartMailbox};
 
 const NEW: &str = "smart-new";
+const IMPORT: &str = "smart-import";
 
 #[derive(Default)]
 pub(super) struct SmartPane {
@@ -14,6 +16,7 @@ pub(super) struct SmartPane {
     deleting: Option<SmartMailbox>,
     /// The sheet is open over this window, or was at the last frame.
     sheet: bool,
+    imported: Option<Imported>,
 }
 
 impl SmartPane {
@@ -21,6 +24,13 @@ impl SmartPane {
     pub(super) fn asks(&self) -> bool {
         self.sheet || self.deleting.is_some()
     }
+}
+
+/// What the last import did, said in its row.
+struct Imported {
+    said: SharedString,
+    /// The ids of those it brought, for Undo.
+    added: Vec<String>,
 }
 
 /// What it takes, in a line.
@@ -38,7 +48,7 @@ fn conditions_line(mailbox: &SmartMailbox) -> SharedString {
 impl SettingsWindow {
     pub(super) fn smart_mailboxes(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let new = t!("smart-new");
-        let first = row(
+        let mut first = vec![row(
             t,
             &setting!(
                 SmartMailboxes,
@@ -61,7 +71,10 @@ impl SettingsWindow {
                 .stop(self.stops.get(NEW, cx), t)
                 .press_soft()
                 .on_click(cx.listener(|this, _, _, cx| this.set_up_smart(None, NEW.into(), cx))),
-        );
+        )];
+        if cfg!(target_os = "macos") {
+            first.push(self.smart_import_row(t, cx));
+        }
         let all = smart_mailboxes::all();
         let list = if all.is_empty() {
             vec![note_row(
@@ -74,7 +87,7 @@ impl SettingsWindow {
                 .map(|(i, mailbox)| self.smart_row(t, i, mailbox, cx))
                 .collect()
         };
-        vec![group(t, None, vec![first]), group(t, None, list)]
+        vec![group(t, None, first), group(t, None, list)]
     }
 
     fn smart_row(
@@ -121,6 +134,7 @@ impl SettingsWindow {
         self.pending_focus = Some(name);
         self.dialog_return = Some(self.stops.handle(from, cx));
         self.smart.sheet = true;
+        self.smart.imported = None;
         cx.notify();
     }
 
@@ -181,6 +195,132 @@ impl SettingsWindow {
             },
             cx,
         ))
+    }
+
+    /// Import from Apple Mail…, saying what the last one did, with Undo.
+    fn smart_import_row(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        let import = t!("smart-import");
+        let imported = self.smart.imported.as_ref();
+        let detail = imported.map_or_else(|| t!("smart-import-what"), |done| done.said.clone());
+        let undo = imported.is_some_and(|done| !done.added.is_empty());
+        let undo = undo.then(|| {
+            let undo = t!("actions-menu-undo");
+            button(t, ButtonKind::Ghost, &undo, None)
+                .id("smart-import-undo")
+                .a11y_button(undo)
+                .stop(self.stops.get("smart-import-undo", cx), t)
+                .press_soft()
+                .on_click(cx.listener(|this, _, _, cx| this.undo_smart_import(cx)))
+        });
+        let choose = t!("smart-import-choose");
+        let buttons = div().flex().gap(dp(8.)).children(undo).child(
+            button(t, ButtonKind::Secondary, &choose, None)
+                .id(IMPORT)
+                .a11y_button(import)
+                .stop(self.stops.get(IMPORT, cx), t)
+                .press_soft()
+                .on_click(cx.listener(|this, _, _, cx| this.import_smart(cx))),
+        );
+        row(
+            t,
+            &setting!(
+                SmartMailboxes,
+                "smart-import",
+                "smart-import",
+                "smart-import-what",
+                keywords = ["migrate", "move", "macos"],
+                available = |_| cfg!(target_os = "macos")
+            )
+            .label(),
+            &detail,
+            buttons,
+        )
+    }
+
+    /// Apple Mail's smart mailboxes, from where Mail keeps them, or from the file the user
+    /// chooses when that can't be read.
+    fn import_smart(&mut self, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            let here = cx.background_spawn(async { smart_import::found_here() });
+            if let Some(found) = here.await {
+                this.update(cx, |this, cx| this.smart_found(Some(found), cx))
+                    .ok();
+                return;
+            }
+            let picked = cx.update(|cx| {
+                cx.prompt_for_paths(gpui::PathPromptOptions {
+                    files: true,
+                    directories: false,
+                    multiple: false,
+                    prompt: Some(t!("smart-import-prompt")),
+                })
+            });
+            let path = match crate::picker::answer(picked.await) {
+                Ok(paths) => paths.and_then(|paths| paths.into_iter().next()),
+                Err(said) => {
+                    this.update(cx, |this, cx| this.smart_imported(said, Vec::new(), cx))
+                        .ok();
+                    return;
+                }
+            };
+            let Some(path) = path else {
+                return;
+            };
+            let found = cx
+                .background_spawn(async move { smart_import::read(&path) })
+                .await;
+            this.update(cx, |this, cx| this.smart_found(found, cx)).ok();
+        })
+        .detach();
+    }
+
+    /// Adds those found that are not here yet and says so; None for a file that was not
+    /// Mail's.
+    fn smart_found(&mut self, found: Option<Found>, cx: &mut Context<Self>) {
+        let Some(found) = found else {
+            return self.smart_imported(t!("smart-import-unreadable"), Vec::new(), cx);
+        };
+        let first = smart_mailboxes::new_id();
+        let mut added = Vec::new();
+        smart_mailboxes::change(|list| {
+            for (n, mut mailbox) in found.mailboxes.into_iter().enumerate() {
+                let here = list.iter().any(|kept| {
+                    mailbox.id.clone_from(&kept.id);
+                    mailbox == *kept
+                });
+                if !here {
+                    mailbox.id = format!("{first}-{n}");
+                    added.push(mailbox.id.clone());
+                    list.push(mailbox);
+                }
+            }
+        });
+        self.owner.update(cx, |n, cx| n.smart_changed(cx));
+        let mut said = if added.is_empty() {
+            t!("smart-import-none")
+        } else {
+            t!("smart-imported", n = added.len())
+        };
+        if !found.left_out.is_empty() {
+            let names = found.left_out.join(", ");
+            said = format!("{said} {}", t!("smart-import-left-out", names = names)).into();
+        }
+        self.smart_imported(said, added, cx);
+    }
+
+    fn smart_imported(&mut self, said: SharedString, added: Vec<String>, cx: &mut Context<Self>) {
+        self.smart.imported = Some(Imported { said, added });
+        cx.notify();
+    }
+
+    fn undo_smart_import(&mut self, cx: &mut Context<Self>) {
+        if let Some(Imported { added, .. }) = self.smart.imported.take() {
+            smart_mailboxes::change(|list| list.retain(|m| !added.contains(&m.id)));
+            self.owner.update(cx, |n, cx| n.smart_changed(cx));
+        }
+        // Its own button is gone.
+        self.pending_focus = Some(self.stops.handle(IMPORT, cx));
+        cx.notify();
     }
 }
 

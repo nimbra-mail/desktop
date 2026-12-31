@@ -40,6 +40,22 @@ settings-smart-any = Any of: { $conditions }
 settings-smart-all = All of: { $conditions }
 settings-smart-delete-detail = The mail it lists stays where it is.
 
+## Settings › Smart mailboxes: bringing over Apple Mail's
+
+smart-import = Import from Apple Mail
+smart-import-what = Brings over the smart mailboxes you have in Mail on this Mac.
+smart-import-choose = Import…
+# The button of the window a file is chosen in.
+smart-import-prompt = Import
+smart-imported = { $n ->
+    [one] Imported a smart mailbox from Apple Mail.
+   *[other] Imported { $n } smart mailboxes from Apple Mail.
+}
+smart-import-none = Apple Mail has no smart mailbox that isn’t here already.
+# After either of the above. $names: some mailboxes' names, one after the other.
+smart-import-left-out = Left out, for a condition Nimbra doesn’t have: { $names }.
+smart-import-unreadable = That file doesn’t hold Apple Mail’s smart mailboxes. Choose SyncedSmartMailboxes.plist.
+
 ## What a condition looks at
 
 smart-field-message = Entire message
