@@ -6500,8 +6500,8 @@ impl SettingsWindow {
             available = |n| n.settings.on_accounts().count() > 1,
         );
         let combined = n.look.deduplicate_mail;
-        let keep_read = n.look.keep_read;
         let duplicates_shown = duplicates.is_available(n);
+        let keep_read = n.look.keep_read;
         let mark_label = setting!(
             Reading,
             "mark",
