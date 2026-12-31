@@ -609,7 +609,7 @@ impl Nimbra {
                     let Some(mailbox) = all.find(|m| m.id == *id) else {
                         continue;
                     };
-                    ("settings", mailbox.name, String::new())
+                    ("funnel", mailbox.name, String::new())
                 }
                 SidebarRow::Account(id) => (
                     "users",

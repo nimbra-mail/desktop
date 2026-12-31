@@ -2015,7 +2015,7 @@ impl Nimbra {
                 let of = SidebarRow::Smart(mailbox.id.clone());
                 let name: SharedString = mailbox.name.into();
                 let id = mailbox.id;
-                let row = nav(t, "settings", &name, count, open, None)
+                let row = nav(t, "funnel", &name, count, open, None)
                     .when(unread > 0, bold)
                     .id(("sidebar-smart", at))
                     .map(|d| tree_item(d, name, 2, open, said))

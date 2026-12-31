@@ -11,6 +11,7 @@
 - **Save attachments with a quick action.** **Save attachments to**, a new step in Settings › Shortcuts › Quick actions, saves a conversation's files to a folder on your computer or network before the action archives or moves it. If a file can't be saved, that conversation stays where it is and Nimbra names the file. Files already in the folder are never overwritten. Thanks, [kurrat](https://github.com/kurrat).
 - **Move or copy a conversation to another account.** **Move to** (`V`) now lists the folders of your other accounts in the same Space, and you can drag a conversation onto an account in the sidebar to pick one of its folders. Every message is put there first, with its date, star and read state, and only then does the original go to Trash. **Copy to** (`Tab` in Move to) leaves the original where it is. It works between accounts connected over IMAP, Microsoft's and Gmail's with an app password included. Thanks, [kurrat](https://github.com/kurrat).
 - **Choose a sender's category from the list.** Right-click a conversation and choose **Always show in** to send all of a sender's mail to People, Notifications or Newsletters, or back to Automatic, without opening it. A note says where their mail goes now, with Undo. It is in the toolbar's ⋯ menu too, for the open conversation, and in a message's. On Gmail, where the mail moves on the server too, there is no Undo. Thanks, [corentinclichy](https://github.com/corentinclichy).
+- **Smart mailboxes.** Keep a search in the sidebar under a name of your own: pick conditions, like who an email is from or to, its subject, date or attachments, and whether all or any of them have to match. The mail stays where it is, in your inbox too. Press **+** beside **Mailbox** in the sidebar to make one, and right-click it to change or delete it. Your settings backup includes them. Thanks, [sb4m](https://github.com/sb4m).
 
 ### Changed
 
@@ -35,6 +36,7 @@
 - **Writing help keeps a picture you put in first.** With only a picture in the message, Write and Reply took it out. The text now goes above it. Thanks, [corentinclichy](https://github.com/corentinclichy).
 - **The sidebar's section titles no longer flash as you scroll.** With nothing more to scroll, **Accounts**, **Mailbox** and **Labels** jumped to the top for a moment, over the search field and the first rows. Thanks, [janvier-s](https://github.com/janvier-s), for the report.
 - **Tables stay tables when you paste them** into a message, from a web page, an email or a spreadsheet. Their cells ran together in one line. The signature editor still takes in only the text. Thanks, [1RB](https://github.com/1RB), and [janvier-s](https://github.com/janvier-s) for the report.
+- **An open tooltip no longer keeps the window redrawing.** On a Mac and on Windows, the window behind it was drawn again about 12 times a second, even with nothing changing. Thanks, [MDrueke](https://github.com/MDrueke), for the report.
 
 ## [0.1.91] - 2026-12-30
 

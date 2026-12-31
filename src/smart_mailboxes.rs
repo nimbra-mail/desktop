@@ -215,6 +215,15 @@ impl Condition {
         }
     }
 
+    /// Whether a search can name its mailbox: `in:Archive` or `in:Starred` is read as
+    /// something else, not as a mailbox of that name.
+    fn nameable(&self) -> bool {
+        let query = Query {
+            groups: vec![Group(vec![term(What::In(place(&self.value)))])],
+        };
+        Query::parse(&query.to_string()).is_ok_and(|read| read == query)
+    }
+
     /// The searches that together find what it takes (each all of its terms), and maybe more.
     fn searches(&self) -> Vec<Vec<Term>> {
         let words = self.words();
@@ -245,10 +254,12 @@ impl Condition {
             }
             // No search says which account: everything, settled row by row.
             Field::Account => vec![Vec::new()],
+            // Nor names every mailbox.
             Field::Flagged => vec![vec![term(What::Is(Flag::Starred))]],
             Field::Unflagged => vec![vec![not(What::Is(Flag::Starred))]],
             Field::Read => vec![vec![term(What::Is(Flag::Read))]],
             Field::Unread => vec![vec![term(What::Is(Flag::Unread))]],
+            Field::InMailbox | Field::NotInMailbox if !self.nameable() => vec![Vec::new()],
             Field::InMailbox => vec![vec![term(What::In(place(&self.value)))]],
             Field::NotInMailbox => vec![vec![not(What::In(place(&self.value)))]],
             Field::Attachments => vec![vec![term(What::Attachment)]],
@@ -747,6 +758,32 @@ mod tests {
         mailbox.conditions = vec![condition(Field::Account, How::Is, "me@example.com")];
         mailbox.trash = false;
         assert_eq!(mailbox.search(), "in:anywhere -in:trash -in:spam");
+    }
+
+    #[test]
+    fn a_mailbox_no_search_can_name_is_settled_on_the_row() {
+        for name in ["Archive", "Starred", "Important"] {
+            let mailbox = mailbox(false, vec![condition(Field::InMailbox, How::Is, name)]);
+            assert_eq!(mailbox.search(), "in:anywhere -in:trash -in:spam", "{name}");
+            let takes = |labels: &[&str]| {
+                let mut row = row("ana@example.com", "b@example.com", "c@example.com");
+                row.labels = labels.iter().map(|l| l.to_string()).collect();
+                let about = About {
+                    account: "me@example.com",
+                    own: &[],
+                    state: State::of(&row),
+                    label: &|asked| (asked == name).then(|| "Label_1".into()),
+                };
+                mailbox.takes(&row, &about)
+            };
+            assert_eq!(takes(&["Label_1"]), Some(true), "{name}");
+            assert_eq!(takes(&["INBOX"]), Some(false), "{name}");
+        }
+        let work = mailbox(
+            false,
+            vec![condition(Field::InMailbox, How::Is, "Work stuff")],
+        );
+        assert_eq!(work.search(), "in:\"Work stuff\" -in:trash -in:spam");
     }
 
     #[test]

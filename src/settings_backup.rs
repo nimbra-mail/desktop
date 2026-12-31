@@ -1115,6 +1115,21 @@ mod tests {
     }
 
     #[test]
+    fn smart_mailboxes_go_out_and_come_back_and_damaged_ones_leave_those_here() {
+        let samples = crate::smart_mailboxes::samples();
+        let part = AppPart {
+            smart_mailboxes: Some(samples.clone()),
+            ..Default::default()
+        };
+        let mut app = app_values(&part).unwrap();
+        assert_eq!(app_part(&app).smart_mailboxes, Some(samples));
+        app.insert(SMART_MAILBOXES.into(), serde_json::json!("nonsense"));
+        assert_eq!(app_part(&app).smart_mailboxes, None);
+        app.remove(SMART_MAILBOXES);
+        assert_eq!(app_part(&app).smart_mailboxes, None);
+    }
+
+    #[test]
     fn a_backup_with_no_or_damaged_color_rules_leaves_those_here() {
         let mut app = app_values(&every_part()).unwrap();
         assert!(app_part(&app).color_rules.is_some());
