@@ -27,6 +27,8 @@ pub(super) enum MoreAction {
     AiTranslate,
     /// The conversation's note, to write or change (`note_card.rs`).
     Note,
+    /// On the Reply later pile, or off it (`reply_later_run.rs`).
+    ReplyLater,
     /// The inbox categories for the sender of its latest message (`Menu::RowCategory`).
     Category,
 }
@@ -136,6 +138,8 @@ pub(super) enum RowAction {
     /// The thread's note, to write or change (whether it has one), in the reader
     /// (`note_card.rs`).
     Note(bool),
+    /// On the Reply later pile, or off it (whether it is on).
+    ReplyLater(bool),
     OpenInGmail,
     /// The link to the conversation's latest email (`message_links`).
     CopyLink,
@@ -173,6 +177,8 @@ impl RowAction {
             RowAction::Color => ("palette", t!("shortcuts-action-color-mail")),
             RowAction::Note(false) => ("sticky-note", t!("notes-add")),
             RowAction::Note(true) => ("sticky-note", t!("notes-edit")),
+            RowAction::ReplyLater(false) => ("reply", t!("reply-later-title")),
+            RowAction::ReplyLater(true) => ("reply", t!("reply-later-remove")),
             RowAction::OpenInGmail => ("link", t!("actions-menu-open-in-gmail")),
             RowAction::CopyLink => ("link", t!("actions-menu-copy-nimbra-link")),
             RowAction::Find(related) => (related_icon(related), t!("actions-menu-find-subject")),
@@ -204,6 +210,7 @@ impl RowAction {
             RowAction::Label => "label",
             RowAction::Color => "color-mail",
             RowAction::Note(_) => "note",
+            RowAction::ReplyLater(_) => "reply-later",
             RowAction::Find(super::finder::Related::From) => "find-from",
             RowAction::Find(super::finder::Related::With) => "find-with",
             RowAction::Find(super::finder::Related::Subject) => "find-subject",
@@ -3670,6 +3677,10 @@ impl Nimbra {
                 if !many && self.can_color_mail(index) {
                     actions.push(RowAction::Color);
                 }
+                if !self.in_drafts() && !self.in_scheduled() {
+                    let on = mails.iter().all(|m| self.is_later(m));
+                    actions.push(RowAction::ReplyLater(on));
+                }
                 if !many {
                     let noted = self.note_of(&self.mails[index]).is_some();
                     actions.push(RowAction::Note(noted));
@@ -4664,6 +4675,14 @@ impl Nimbra {
         if !draft && self.sent_last(self.selected) {
             items.push(remind_item());
         }
+        if !draft && let Some(mail) = self.mails.get(self.selected) {
+            let label = if self.is_later(mail) {
+                t!("reply-later-remove")
+            } else {
+                t!("reply-later-title")
+            };
+            items.push((MoreAction::ReplyLater, "reply", label));
+        }
         // Its note, in a card under the subject (`note_card.rs`).
         if let Some(mail) = self.mails.get(self.selected) {
             let label = if self.note_of(mail).is_some() {
@@ -5348,6 +5367,7 @@ impl Nimbra {
                     }
                 }
                 Some(MoreAction::Remind) => self.open_remind_menu(cx),
+                Some(MoreAction::ReplyLater) => self.toggle_later_of(&[self.selected], cx),
                 Some(MoreAction::Category) => {
                     self.row_category = self.row_category_of(self.selected);
                     if self.row_category.is_some() {
@@ -5696,6 +5716,7 @@ impl Nimbra {
             RowAction::Done | RowAction::MoveToInbox => self.mark_done(cx),
             RowAction::Trash | RowAction::DeleteForever | RowAction::DiscardDraft => self.trash(cx),
             RowAction::ReportSpam => self.remove_selected(mail::Change::Spam, cx),
+            RowAction::ReplyLater(_) => self.toggle_later(cx),
             // Offered for one thread only; the pickers open from `menu_choice`.
             RowAction::OpenInGmail
             | RowAction::CopyLink
@@ -5750,6 +5771,7 @@ impl Nimbra {
             RowAction::Find(related) => self.find_related(row, related, cx),
             RowAction::Color => self.color_mail(row, Some(self.menu_at), cx),
             RowAction::Note(_) => self.edit_note(row, cx),
+            RowAction::ReplyLater(_) => self.toggle_later_of(&[row], cx),
             // Opened from `menu_choice`.
             RowAction::MoveTo | RowAction::Label | RowAction::Category | RowAction::Quick => {}
         }

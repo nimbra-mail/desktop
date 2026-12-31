@@ -2967,6 +2967,9 @@ impl Nimbra {
             self.load_files(cx);
             return;
         }
+        if self.list_later_kept(cx) {
+            return;
+        }
         if self.mailbox.base() == View::Search && self.search_kept_only(cx) {
             return;
         }
@@ -3026,12 +3029,12 @@ impl Nimbra {
         cx.spawn(async move |this, cx| {
             let result = within_unless(cx.background_executor(), stop, move || {
                 let mut page = crate::checking::interactive_if(interactive, || {
-                    if let Some((account, asks @ crate::notes::Asks::Only(_))) = &notes {
+                    if let Some((account, asks)) = notes.as_ref().filter(|(_, asks)| asks.alone()) {
                         let (email, history_id) = client.profile()?;
                         return anyhow::Ok(listing::FirstPage {
                             email,
                             history_id,
-                            threads: crate::notes::found(&*client, account, asks),
+                            threads: crate::notes::found_alone(&*client, account, asks)?,
                             labels: None,
                             counts: HashMap::new(),
                             next_page: None,
@@ -3380,15 +3383,16 @@ impl Nimbra {
                             .as_deref()
                             .filter(|_| view.base() == View::Search)
                             .map_or(crate::notes::Asks::Nothing, crate::notes::Asks::of);
-                        let noted = || {
-                            crate::notes::found(&*client, &account, &asks)
-                                .into_iter()
+                        let own = |found: Vec<mail::Summary>| {
+                            (found.into_iter())
                                 .map(|summary| listing::of_account::<Mail>(summary, &account))
                         };
+                        let noted = || own(crate::notes::found(&*client, &account, &asks));
                         let kept_mail = db.clone();
                         let (mut part, refills) = match db {
-                            _ if matches!(asks, crate::notes::Asks::Only(_)) => {
-                                ((noted().collect(), None, 0), false)
+                            _ if asks.alone() => {
+                                let found = crate::notes::found_alone(&*client, &account, &asks)?;
+                                ((own(found).collect(), None, 0), false)
                             }
                             // Kept: the account's feed applied, then its kept rows.
                             Some(db)

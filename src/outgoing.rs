@@ -1258,6 +1258,9 @@ impl Nimbra {
             // Not one to send again with a keystroke, or no room to show it.
             (NotSent::Reopened | NotSent::ToDrafts, parked) => {
                 self.sends.retain(|j| !Arc::ptr_eq(j, &job));
+                if let Some(serial) = serial {
+                    self.later_unanswered(serial, cx);
+                }
                 if let Some(at) = parked {
                     self.parked.remove(at);
                 }
@@ -1873,12 +1876,16 @@ impl Nimbra {
         }
         composer.suggest = None;
         composer.after_save = Some(After::Schedule(at));
+        let answered = self.later_answered(&composer);
         let (serial, saving) = (composer.serial, composer.saving);
         self.parked.push((Parked::Closing, composer));
         if !saving {
             self.save_composer(serial, true, cx);
         }
         self.pending_focus = Some(self.focus.clone());
+        if let Some(answered) = answered {
+            self.later_next(answered, cx);
+        }
         cx.notify();
     }
 
@@ -2175,6 +2182,7 @@ impl Nimbra {
         };
         self.composer_gone(cx);
         self.show_on_its_way(&composer, false, cx);
+        let answered = self.later_answered(&composer);
         self.sends.push(job.clone());
         // Kept as sent, it is not kept for Drafts too (`local_drafts.rs`).
         let local = composer.local_job.clone();
@@ -2203,6 +2211,9 @@ impl Nimbra {
             self.offer_undo_for(t!("sending-sending"), Some((serial, hold)), cx);
             self.update_sending_toast(serial, |toast| toast.send_now = true, cx);
             self.finish_parked_later(serial, hold, cx);
+        }
+        if let Some(answered) = answered {
+            self.later_next(answered, cx);
         }
         cx.notify();
     }

@@ -208,6 +208,8 @@ use list::*;
 
 #[path = "note_card.rs"]
 mod note_card;
+#[path = "reply_later_run.rs"]
+mod reply_later_run;
 
 #[path = "person_card.rs"]
 mod person_card;
@@ -226,6 +228,9 @@ mod assistant_settings;
 mod assistant_setup;
 #[path = "assistant_suggest.rs"]
 mod assistant_suggest;
+#[cfg(test)]
+#[path = "reply_later_tests.rs"]
+mod reply_later_tests;
 #[path = "row_tints.rs"]
 mod row_tints;
 #[path = "smart_mailbox_sheet.rs"]
@@ -467,6 +472,8 @@ actions!(
         AddLabel,
         /// N: the open conversation's note, to write or change (`note_card.rs`).
         AddNote,
+        /// On the Reply later pile, or off it (`reply_later_run.rs`).
+        ReplyLater,
         ReplyWith,
         Dismiss,
         Confirm,
@@ -1384,6 +1391,8 @@ pub struct Nimbra {
     smart_sheet: Option<smart_mailbox_sheet::SmartSheet>,
     /// The smart mailbox last opened, and the search it was opened with (`smart_shown`).
     smart_open: Option<(crate::smart_mailboxes::SmartMailbox, String)>,
+    /// The Reply later pile, as this window lists and answers it (`reply_later_run.rs`).
+    later: reply_later_run::Later,
     /// What it said of each row listed, asked again each time the list is worked out.
     smart_judged: std::cell::RefCell<smart_mailbox_sheet::Judged>,
     /// How many unread each has, by id, and the count of them under way.
@@ -3240,6 +3249,7 @@ impl Nimbra {
             rule_sheet: None,
             smart_sheet: None,
             smart_open: None,
+            later: Default::default(),
             smart_counts: HashMap::new(),
             smart_judged: Default::default(),
             smart_counting: Default::default(),
@@ -4175,6 +4185,8 @@ impl Nimbra {
         }
         this.watch_news(cx);
         cx.background_spawn(async { crate::notes::load() }).detach();
+        cx.background_spawn(async { crate::reply_later::load() })
+            .detach();
         cx.background_spawn(async { crate::color_rules_kept::load() })
             .detach();
         cx.background_spawn(async { crate::smart_mailboxes::load() })
@@ -4374,6 +4386,7 @@ impl Nimbra {
             View::Trash => t!("app-view-trash"),
             View::Search => match self.smart_shown() {
                 Some(mailbox) => mailbox.name.clone().into(),
+                None if self.later_shown() => t!("reply-later-title"),
                 None => t!("app-view-search"),
             },
             View::Label(_) => self.label_title(view, self.label_holders(false)),
@@ -5670,12 +5683,12 @@ impl Nimbra {
             (true, View::Search) if self.smart_shown().is_some() => {
                 !self.done[i] && self.smart_takes(&self.mails[i])
             }
+            (true, View::Search) if self.later_shown() => {
+                !self.done[i] && self.is_later(&self.mails[i])
+            }
             (true, View::Search) => {
                 let asks = crate::notes::Asks::of(demo_query);
-                let found = match asks {
-                    crate::notes::Asks::Only(_) => false,
-                    _ => finder::sample_found(&self.mails[i], demo_query),
-                };
+                let found = !asks.alone() && finder::sample_found(&self.mails[i], demo_query);
                 !self.done[i] && (found || self.note_found(&self.mails[i], &asks))
             }
             (true, View::Drafts) => self.mails[i].is_sample_draft(),
@@ -5686,6 +5699,7 @@ impl Nimbra {
                 // (`unread_held`), and with `keep_read` all those read there (`read_here`).
                 !self.done[i]
                     && self.smart_takes(&self.mails[i])
+                    && self.later_takes(&self.mails[i])
                     && (!self.unread_only
                         || self.mails[i].unread
                         || self.read_here(&self.mails[i])
@@ -7636,6 +7650,11 @@ impl Nimbra {
             .on_action(cx.listener(|this, _: &AddNote, _, cx| {
                 if !this.palette && this.aim(cx) {
                     this.edit_open_note(cx);
+                }
+            }))
+            .on_action(cx.listener(|this, _: &ReplyLater, _, cx| {
+                if !this.palette && this.aim(cx) {
+                    this.toggle_later(cx);
                 }
             }))
             .on_action(cx.listener(|this, _: &AddLabel, window, cx| {

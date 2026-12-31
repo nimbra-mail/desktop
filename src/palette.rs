@@ -617,6 +617,9 @@ impl Nimbra {
                     };
                     ("funnel", mailbox.name, String::new())
                 }
+                SidebarRow::ReplyLater => {
+                    ("reply", t!("reply-later-title").to_string(), String::new())
+                }
                 SidebarRow::Account(id) => (
                     "users",
                     self.account_address(id),

@@ -1406,6 +1406,7 @@ impl Nimbra {
         // keeps first. Counted at the default size, 7.4pt a character, as the extras are.
         let chip = |label: &SharedString| label.chars().count() + 6;
         let attached = Attached::of(m);
+        let later = self.marks_later(m);
         let clip_w = if attached.any() && (text.one_line || self.list_wide()) {
             pill_chars(attached, text.char_w()) as f32 * text.char_w()
         } else {
@@ -1414,6 +1415,7 @@ impl Nimbra {
         let taken = 13
             + if m.thread.is_some() { 3 } else { 0 }
             + if m.starred { 3 } else { 0 }
+            + if later { 3 } else { 0 }
             + tag.as_ref().map_or(0, |(label, _)| chip(label))
             + place
                 .as_ref()
@@ -1495,6 +1497,7 @@ impl Nimbra {
         // characters of the row's text.
         let extras =
             13 + tag_chars + if m.thread.is_some() { 3 } else { 0 } + if m.starred { 3 } else { 0 };
+        let extras = extras + if later { 3 } else { 0 };
         // On one line it is in the sender's column, whose names give way to it.
         let draft_chars = draft.as_ref().map_or(0, |word| word.chars().count() + 6);
         let extras = extras + if text.one_line { 0 } else { draft_chars };
@@ -1902,6 +1905,16 @@ impl Nimbra {
                             // level with the name's letters.
                             .when(m.starred, |d| {
                                 d.child(icon(crate::flags::icon("star-fill"), 13., t.amber))
+                            })
+                            // On the Reply later pile.
+                            .when(later, |d| {
+                                d.child(
+                                    div()
+                                        .id(("row-later", i))
+                                        .flex_none()
+                                        .tooltip(tip(t.dark, t!("reply-later-title"), ""))
+                                        .child(icon("reply", 13., t.text2)),
+                                )
                             })
                             // Half a point up: measured, its box and letters sat a third of a
                             // point below the name's middle, and its lowercase looked lower.
@@ -2518,6 +2531,7 @@ impl Nimbra {
             // header's line (`LoadingLine`).
             .child(self.checking_line.view(t, "checking-mail"))
             .children(self.search_heading(t, cx))
+            .children(self.later_heading(t, cx))
             .children(self.manage_subscriptions(t, cx))
             .children(self.group_heading(t, shown.len(), cx))
             .children(
@@ -3207,7 +3221,7 @@ impl Nimbra {
     /// A search's own line above its results: what was searched for (the search field in
     /// the sidebar cuts a long one), and how many results there are in all.
     fn search_heading(&self, t: &Theme, cx: &mut Context<Self>) -> Option<Div> {
-        if self.mailbox.base() != View::Search || self.smart_shown().is_some() {
+        if self.mailbox.base() != View::Search || self.named_list() {
             return None;
         }
         // A filter for new mail like what was found (Settings › Filters), in the account
@@ -3340,7 +3354,13 @@ impl Nimbra {
             View::ALL_INBOXES => !self.all_inboxes_whole,
             view => self.next_pages.contains_key(&view),
         };
-        let (tile, title, line) = if search {
+        let (tile, title, line) = if self.later_shown() {
+            (
+                "reply",
+                t!("reply-later-empty-title"),
+                t!("reply-later-empty-line"),
+            )
+        } else if search {
             (
                 "search",
                 t!("list-empty-search-title"),
@@ -5099,6 +5119,9 @@ impl Nimbra {
         }
         if m.starred {
             parts.push(t!("list-row-starred-a11y").to_string());
+        }
+        if self.marks_later(m) {
+            parts.push(t!("reply-later-title").to_string());
         }
         let (sender, more) = self.row_names(m);
         let sender = match more

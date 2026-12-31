@@ -4861,6 +4861,7 @@ impl Nimbra {
         self.parked_due.remove(&serial);
         // Open again, it is not shown in its conversation as sent or kept.
         self.drop_on_its_way(serial, cx);
+        self.later_unanswered(serial, cx);
         // Taken back, perhaps to fill in what Send anyway let through: Send asks again.
         self.parked[pos].1.sent_unfilled.clear();
         // Back in the message window it was discarded in, while that is still open.
