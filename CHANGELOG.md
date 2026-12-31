@@ -5,6 +5,7 @@
 ### Fixed
 
 - **Moving mail from one folder to another takes it out of the first.** Move to, a drag onto the sidebar or a quick action added the new folder but left the conversation in the open one too, on most IMAP accounts. It now leaves the open folder, or the open label on Gmail and Fastmail as in Gmail itself, and Undo puts it back. Tags stay on. Thanks, [hubertciebiada](https://github.com/hubertciebiada).
+- **Clicking a notification on Omarchy brings Nimbra to the front.** The email opened, but Nimbra's window stayed where it was, on another workspace or behind other windows.
 
 ## [0.1.93] - 2026-12-31
 
