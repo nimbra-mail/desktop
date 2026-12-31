@@ -67,6 +67,8 @@ pub(super) mod settings_ai;
 mod settings_signature_ai;
 #[path = "settings_signature_picture.rs"]
 mod settings_signature_picture;
+#[path = "settings_smart.rs"]
+mod settings_smart;
 #[path = "settings_templates.rs"]
 mod settings_templates;
 
@@ -122,6 +124,7 @@ const SCREENS: &[(&str, Tab)] = &[
     ("settings-privacy", Tab::Privacy),
     ("settings-filters", Tab::Filters),
     ("settings-filter-edit", Tab::Filters),
+    ("settings-smart", Tab::SmartMailboxes),
     ("settings-assistants", Tab::Assistants),
     ("settings-assistants-files", Tab::Assistants),
     ("settings-ai", Tab::Ai),
@@ -200,10 +203,11 @@ pub(super) enum Tab {
     About,
     Diagnostics,
     Filters,
+    SmartMailboxes,
 }
 
 impl Tab {
-    const ALL: [Tab; 14] = [
+    const ALL: [Tab; 15] = [
         Tab::General,
         Tab::Accounts,
         Tab::Appearance,
@@ -218,11 +222,12 @@ impl Tab {
         Tab::About,
         Tab::Diagnostics,
         Tab::Filters,
+        Tab::SmartMailboxes,
     ];
 
     /// The order the sections are drawn (and ↑ ↓ and the page keys go) in: Spaces after
     /// Accounts. ⌘1 to ⌘9 go by `ALL`, so they keep the sections they had.
-    const DRAWN: [Tab; 14] = [
+    const DRAWN: [Tab; 15] = [
         Tab::General,
         Tab::Accounts,
         Tab::Spaces,
@@ -230,6 +235,7 @@ impl Tab {
         Tab::Reading,
         Tab::Composing,
         Tab::Filters,
+        Tab::SmartMailboxes,
         Tab::Notifications,
         Tab::Privacy,
         Tab::Assistants,
@@ -260,6 +266,7 @@ impl Tab {
             Tab::About => "settings-tab-about",
             Tab::Diagnostics => "settings-tab-diagnostics",
             Tab::Filters => "settings-tab-filters",
+            Tab::SmartMailboxes => "settings-tab-smart",
         }
     }
 
@@ -279,6 +286,7 @@ impl Tab {
             Tab::About => "sparkles",
             Tab::Diagnostics => "pulse",
             Tab::Filters => "funnel",
+            Tab::SmartMailboxes => "inbox",
         }
     }
 }
@@ -509,6 +517,8 @@ pub(super) struct SettingsWindow {
     /// Filters: each account's filters, the filter being made or edited (its page, with
     /// Back), and the editor's fields (`settings_filters`).
     filters: settings_filters::FiltersPane,
+    /// Settings › Smart mailboxes (`settings_smart.rs`).
+    smart: settings_smart::SmartPane,
     /// Assistants MCP shows every assistant's activity (with Back) instead of itself.
     activity_page: bool,
     /// Diagnostics: what the page shows and the report made from it, made when the section
@@ -641,16 +651,20 @@ fn is_gmail(account: &crate::settings::AccountRef) -> bool {
     account.kind() == AccountKind::Gmail || account.servers.as_ref().is_some_and(|s| s.is_gmail())
 }
 
-/// The first enabled account that isn't Gmail, the current one first: the account whose
-/// page has Trash, Spam, Sent and Drafts.
-fn folder_account_index(n: &Nimbra) -> Option<usize> {
+/// The first enabled account that `fits`, the current one first.
+fn first_account(n: &Nimbra, fits: impl Fn(&crate::settings::AccountRef) -> bool) -> Option<usize> {
     n.settings
         .accounts
         .iter()
         .enumerate()
-        .filter(|(_, a)| !n.settings.off_accounts.contains(&a.id) && !is_gmail(a))
+        .filter(|(_, a)| !n.settings.off_accounts.contains(&a.id) && fits(a))
         .min_by_key(|(_, a)| a.id != n.account_id)
         .map(|(index, _)| index)
+}
+
+/// The account whose page has Trash, Spam, Sent and Drafts: one that isn't Gmail.
+fn folder_account_index(n: &Nimbra) -> Option<usize> {
+    first_account(n, |a| !is_gmail(a))
 }
 
 /// Search's way to the account whose page has a folder-only mailbox behavior.
@@ -660,6 +674,20 @@ fn folder_account_target(n: &Nimbra) -> gpui::ElementId {
 
 fn has_folder_account(n: &Nimbra) -> bool {
     folder_account_index(n).is_some()
+}
+
+/// The account whose page offers its site's icon: one at a company's own domain.
+fn site_account_index(n: &Nimbra) -> Option<usize> {
+    first_account(n, |a| super::accounts::site_of(&a.email).is_some())
+}
+
+/// Search's way to the account whose page offers its site's icon.
+fn site_account_target(n: &Nimbra) -> gpui::ElementId {
+    ("edit-account", site_account_index(n).unwrap_or(0)).into()
+}
+
+fn has_site_account(n: &Nimbra) -> bool {
+    site_account_index(n).is_some()
 }
 
 /// With Spaces on and at least one Space: the Spaces groups under Notifications.
@@ -792,6 +820,9 @@ impl SettingsWindow {
             this.owner.update(cx, |owner, cx| {
                 if owner.rule_sheet_in_settings() {
                     owner.close_rule_sheet(cx);
+                }
+                if owner.smart_sheet_in_settings() {
+                    owner.close_smart_sheet(cx);
                 }
             });
             if this.record.is_some() {
@@ -1078,6 +1109,7 @@ impl SettingsWindow {
             quick: None,
             quick_delete: None,
             filters,
+            smart: Default::default(),
             activity_page: false,
             _activation: None,
             titled_in: crate::i18n::language(),
@@ -1792,14 +1824,18 @@ impl Render for SettingsWindow {
                     crate::notify::refresh_settings();
                     this.read_mail_app(cx);
                     this.came_forward(cx);
+                    this.owner.update(cx, |n, cx| n.read_settings_file(cx));
                 } else {
                     // Gone to the back while a key was being typed: the app's keys were let
                     // go for it (`start_record`), and the window in front needs them.
                     this.end_record(cx);
+                    this.owner
+                        .update(cx, |n, cx| n.write_settings_file(false, cx));
                 }
             }));
         }
         self.follow_color_rules(cx);
+        self.follow_smart_sheet(cx);
         self.follow_template(cx);
         if let Some(focus) = self.pending_focus.take() {
             window.focus(&focus, cx);
@@ -1870,6 +1906,7 @@ impl Render for SettingsWindow {
             Tab::About => self.about(&t, cx),
             Tab::Diagnostics => self.diagnostics(&t, cx),
             Tab::Filters => self.filters(&t, cx),
+            Tab::SmartMailboxes => self.smart_mailboxes(&t, cx),
         };
         let hover = t.hover;
         // A page under the section: the back link's label and the page's title.
@@ -1913,6 +1950,8 @@ impl Render for SettingsWindow {
             .or_else(|| self.space_delete_dialog(&t, cx))
             .or_else(|| self.quick_delete_dialog(&t, cx))
             .or_else(|| self.filter_delete_dialog(&t, cx))
+            .or_else(|| self.smart_delete_dialog(&t, cx))
+            .or_else(|| self.smart_sheet_view(&t, cx))
             .or_else(|| self.mailbox_dialog(&t, cx))
             .or_else(|| self.space_sheet_view(&t, cx))
             .or_else(|| self.color_rule_delete_dialog(&t, cx))
@@ -1981,7 +2020,7 @@ impl Render for SettingsWindow {
             // Escape goes back from a page, as its back link does, and closes the window
             // from a section, as ⌘W does.
             .on_action(cx.listener(|this, _: &Dismiss, window, cx| {
-                if this.close_over_color_rules(cx) {
+                if this.close_over_color_rules(cx) || this.close_smart_sheet(cx) {
                     return;
                 }
                 // From the search field, or with a query still behind the page (after a
@@ -3767,6 +3806,8 @@ impl SettingsWindow {
             // Its own keys go through it: these had left it.
             self.owner
                 .update(cx, |n, cx| n.rule_sheet_keys_back(window, cx));
+        } else if self.owner.read(cx).smart_sheet_in_settings() {
+            self.owner.update(cx, |n, cx| n.smart_keys_back(window, cx));
         } else if self.dialog_open() {
             let [cancel, confirm] = &self.dialog_buttons;
             let next = if cancel.is_focused(window) {
@@ -3795,6 +3836,7 @@ impl SettingsWindow {
             || self.color_rules.asks()
             || self.quick_delete.is_some()
             || self.filters.deleting.is_some()
+            || self.smart.asks()
             || self.confirm_mailbox.is_some()
             || self.confirm_reset_shortcuts
             || self.confirm_import.is_some()
@@ -7459,6 +7501,87 @@ impl SettingsWindow {
             }))
     }
 
+    /// An account's picture on its page, with the button that takes its company site's icon:
+    /// none for an address at a mail provider everyone uses, whose icon says nothing.
+    fn site_icon_row(
+        &mut self,
+        t: &Theme,
+        account: &crate::settings::AccountRef,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let site = super::accounts::site_of(&account.email)?;
+        let title = setting!(
+            Accounts,
+            "account-site-icon",
+            "settings-account-picture",
+            keywords = [
+                "logo",
+                "favicon",
+                "website icon",
+                "company",
+                "domain",
+                "avatar"
+            ],
+            target_id = site_account_target,
+            available = has_site_account
+        )
+        .label();
+        let owner = self.owner.read(cx);
+        let asking = owner.asks_site_icon(&account.id);
+        let error = owner
+            .picture_error
+            .as_ref()
+            .filter(|(id, _)| *id == account.id)
+            .map(|(_, error)| error.clone());
+        let face = super::menus::account_face(
+            &crate::data::account_initials(account),
+            &account.email,
+            owner.photos.get(&account.id),
+            28.,
+        );
+        let detail = t!("settings-account-site-icon-detail", site = site.as_str());
+        let label = t!("settings-account-site-icon");
+        let id = account.id.clone();
+        let use_icon = button(t, ButtonKind::Secondary, &label, None)
+            .id("account-site-icon")
+            .a11y_button(label.clone())
+            .in_row(&title, &detail)
+            .stop(self.stops.get("account-site-icon", cx), t)
+            .press_soft()
+            .when(asking, |d| d.aria_disabled(true).opacity(0.6))
+            .on_click(cx.listener(move |this, _, _, cx| {
+                let id = id.clone();
+                this.owner.update(cx, |n, cx| n.use_site_icon(id, cx));
+                cx.notify();
+            }));
+        let controls = div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(dp(12.))
+            .child(face)
+            .child(use_icon);
+        let row = row(t, &title, &detail, controls);
+        Some(match error {
+            // Why there is no icon, said as it shows.
+            Some(why) => div()
+                .flex()
+                .flex_col()
+                .child(row)
+                .child(
+                    div().px(dp(16.)).pb(dp(12.)).child(
+                        meta(why.clone(), t.error)
+                            .id("account-site-icon-error")
+                            .role(Role::Alert)
+                            .aria_live(gpui::Live::Assertive)
+                            .aria_label(why),
+                    ),
+                )
+                .into_any_element(),
+            None => row,
+        })
+    }
+
     /// Accounts › an account (its pencil): what it is called in the sidebar, its colour,
     /// and signing in again (or, for its own servers, changing them).
     fn account_page(
@@ -7572,6 +7695,7 @@ impl SettingsWindow {
                 },
             ),
         );
+        let picture_row = self.site_icon_row(t, &account, cx);
         // Signing in again: the provider's sign-in, its servers and password, or a token.
         let (provider, provider_name) = provider_of(&account);
         let microsoft = provider == Provider::Microsoft && account.oauth.is_some();
@@ -7633,8 +7757,9 @@ impl SettingsWindow {
         // A password IMAP account: Check for JMAP, and Switch to JMAP once found.
         let mut sign_in = vec![sign_in_row];
         sign_in.extend(self.jmap_row(t, &account, cx));
-        let mut first = vec![
-            name_row,
+        let mut first = vec![name_row];
+        first.extend(picture_row);
+        first.extend([
             color_row,
             face_row,
             row(
@@ -7644,7 +7769,7 @@ impl SettingsWindow {
                 self.mute_switch(t, account.id.clone(), 0, cx)
                     .spoken(t!("settings-mute-new-mail"), ""),
             ),
-        ];
+        ]);
         first.push(row(
             t,
             &setting!(

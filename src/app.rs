@@ -294,6 +294,9 @@ mod first_sync_tests;
 #[path = "flow_tests.rs"]
 pub(crate) mod flow_tests;
 #[cfg(test)]
+#[path = "forgot_tests.rs"]
+mod forgot_tests;
+#[cfg(test)]
 #[path = "group_actions_tests.rs"]
 mod group_actions_tests;
 #[cfg(test)]
@@ -414,6 +417,8 @@ mod quick_save;
 #[path = "row_people.rs"]
 mod row_people;
 
+#[path = "settings_file.rs"]
+mod settings_file;
 #[path = "shortcuts_sheet.rs"]
 mod shortcuts_sheet;
 use shortcuts_sheet::ShortcutsSheet;
@@ -448,6 +453,7 @@ actions!(
         AddLabel,
         /// N: the open conversation's note, to write or change (`note_card.rs`).
         AddNote,
+        ReplyWith,
         Dismiss,
         Confirm,
         ToggleTheme,
@@ -1774,6 +1780,8 @@ pub struct Nimbra {
     read_on_load: Option<ThreadKey>,
     /// A reply or forward asked for before its message was here (`awaits_text`).
     answer_on_load: Option<composer::AnswerOnLoad>,
+    /// The template the answer about to open starts with (`templates::reply_with`).
+    answer_with: Option<String>,
     /// Attachments being downloaded (by message and attachment id, `reading::attachment_key`:
     /// another message has attachments of the same ids), with what for, and the ones just
     /// saved. Shown on the attachment itself, not as a message at the bottom (which would
@@ -1796,6 +1804,8 @@ pub struct Nimbra {
     invites: HashMap<(String, String), Option<Vec<crate::invite::Event>>>,
     /// Where saved attachments go (Settings › General, `saving.rs`).
     save_to: crate::saving::SaveTo,
+    /// The settings as a file someone edits, once they asked for it.
+    settings_file: settings_file::SettingsFile,
     /// The message window at the bottom (floats above the email, which is a native view)
     /// and the message it shows.
     notice_window: Option<menus::Floating<NoticeToast>>,
@@ -2486,6 +2496,9 @@ pub struct Nimbra {
     /// Why the picture last chosen for an account (its id) was not taken, shown under it in
     /// Settings › Accounts.
     picture_error: Option<(String, SharedString)>,
+    /// The accounts whose company site is being asked for its icon (`use_site_icon`), each
+    /// with what its request watches: taken out, what the site answers is not kept.
+    asking_site_icon: HashMap<String, Arc<()>>,
     /// What an action on an account (its id) in Settings › Accounts goes on to do elsewhere.
     account_hint: Option<(String, SharedString)>,
     /// A short message shown at the bottom of the window (errors, hints).
@@ -3021,6 +3034,7 @@ impl Nimbra {
             kept_unread: None,
             read_on_load: None,
             answer_on_load: None,
+            answer_with: None,
             attachment_busy: HashMap::new(),
             attachment_saved: HashMap::new(),
             unsubscribing: HashMap::new(),
@@ -3029,6 +3043,7 @@ impl Nimbra {
             dragging_files: None,
             invites: HashMap::new(),
             save_to: crate::saving::load(),
+            settings_file: Default::default(),
             notice_window: None,
             suggest_window: None,
             contacts_scans: HashSet::new(),
@@ -3434,6 +3449,7 @@ impl Nimbra {
             panes: None,
             chosen_photos: HashSet::new(),
             picture_error: None,
+            asking_site_icon: HashMap::new(),
             account_hint: None,
             notice: None,
             done: vec![zero; mails.len()],
@@ -4100,6 +4116,7 @@ impl Nimbra {
         // Every way out: ⌘Q, the Dock, logging out.
         cx.on_app_quit(|this, cx| {
             this.finish_before_quit(cx);
+            this.write_settings_file(true, cx);
             // A new version waiting takes this one's place once it has quit.
             if this.update_ready.is_some() && crate::update::enabled() {
                 crate::update::install_on_quit(this.restart_for_update);
@@ -4107,6 +4124,7 @@ impl Nimbra {
             async {}
         })
         .detach();
+        this.read_settings_file(cx);
         this.watch_for_updates(cx);
         this.greet_new_version(cx);
         // A portable copy whose folders could not be kept to this user (a FAT or exFAT
@@ -4221,7 +4239,7 @@ impl Nimbra {
             || self.new_label.is_some()
             || self.space_sheet_here()
             || self.rule_sheet_here()
-            || self.smart_sheet.is_some()
+            || self.smart_sheet_here()
             || self.news.is_some()
             || self.raw_source_over_main()
     }
@@ -6880,6 +6898,9 @@ impl Nimbra {
                     // have been sent or deleted there.
                     this.recheck_drafts(cx);
                     this.question_takes_keys(cx);
+                    this.read_settings_file(cx);
+                } else {
+                    this.write_settings_file(false, cx);
                 }
             }));
             // After the first frame: nothing of it waits on the Keychain or Contacts.
@@ -7644,6 +7665,12 @@ impl Nimbra {
                     this.open_compose(ComposeKind::Forward, cx)
                 }
             }))
+            // T: the templates, to answer with one.
+            .on_action(cx.listener(|this, _: &ReplyWith, window, cx| {
+                if !this.palette && this.aim(cx) {
+                    this.pick_answer(None, window, cx);
+                }
+            }))
             .on_action(cx.listener(|this, _: &MenuToggleSidebar, _, cx| this.toggle_sidebar(cx)))
             .on_action(cx.listener(|this, _: &MenuSearch, _, cx| this.focus_search(cx)))
             .on_action(cx.listener(|this, _: &MenuCommandPalette, _, cx| {
@@ -7688,7 +7715,7 @@ impl Nimbra {
                     this.close_account_sheet(cx);
                 } else if this.rule_sheet_here() {
                     this.dismiss_rule_sheet(cx);
-                } else if this.smart_sheet.is_some() {
+                } else if this.smart_sheet_here() {
                     this.close_smart_sheet(cx);
                 } else if this.dismiss_notice(cx) {
                     // The notice at the bottom, before the panes (`menus::notices`).
@@ -8090,7 +8117,7 @@ impl Nimbra {
             .when(self.rule_sheet_here(), |d| {
                 d.child(self.rule_sheet_view(&t, cx))
             })
-            .when(self.smart_sheet.is_some(), |d| {
+            .when(self.smart_sheet_here(), |d| {
                 d.child(self.smart_sheet_view(&t, cx))
             })
             .when(self.space_menu.is_some(), |d| {
