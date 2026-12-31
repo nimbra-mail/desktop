@@ -128,6 +128,26 @@ fn escape_closes_the_bar_and_the_keys_go_back_to_the_mail() {
     assert_eq!(nimbra.read_with(cx, |n, _| n.selected), open);
 }
 
+/// One letter looked for in a very long message: the first ones are marked, and the count
+/// says there are more, as for an email in its own formatting.
+#[test]
+fn only_so_many_are_marked_in_a_long_message() {
+    use crate::webview::MOST_FINDS;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = conversation(&mut app);
+    let long = "zebra ".repeat(MOST_FINDS - 1);
+    nimbra.update(cx, |n, cx| {
+        let m = &mut n.mails[n.selected];
+        m.body = rich::from_html(&format!("<p>{long}</p><p>zebra zebra</p><p>zebra</p>")).into();
+        cx.notify();
+    });
+    types(cx, "zebra");
+    let more = |at: usize| t!("reading-find-count-more", at = at, total = MOST_FINDS).to_string();
+    assert_eq!(said(cx), more(1));
+    stroke(cx, "shift-enter");
+    assert_eq!(said(cx), more(MOST_FINDS), "the last one marked");
+}
+
 #[test]
 fn words_are_found_in_any_case_and_across_a_line_break() {
     use super::find_bar::finds;

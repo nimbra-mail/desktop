@@ -1515,6 +1515,29 @@ pub(super) struct NoticeToast {
     pub(super) live: bool,
 }
 
+/// Stops the time of the notice in `slot` while the pointer is over `pill`. It stops as the
+/// pointer moves there, never on `on_hover` alone: a window keeps the last place the pointer
+/// had in it, so drawn again once it left (a small pop-up is left between two moves), the
+/// pill counted as under it again, and stayed for good.
+fn held_under_pointer(
+    pill: gpui::Stateful<Div>,
+    slot: Slot,
+    owner: gpui::WeakEntity<Nimbra>,
+) -> gpui::Stateful<Div> {
+    let left = owner.clone();
+    pill.on_mouse_move(move |_, _, cx| {
+        owner
+            .update(cx, |owner, cx| owner.notice_hovered(slot, true, cx))
+            .ok();
+    })
+    .on_hover(move |over, _, cx| {
+        if !*over {
+            left.update(cx, |owner, cx| owner.notice_hovered(slot, false, cx))
+                .ok();
+        }
+    })
+}
+
 impl Render for NoticeToast {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Every window draws at the interface zoom.
@@ -1522,7 +1545,6 @@ impl Render for NoticeToast {
         use crate::a11y::Accessible as _;
         let t = Theme::of(crate::theme::shown_dark());
         let owner = self.owner.clone();
-        let hover_owner = self.owner.clone();
         let slot = if self.over {
             Slot::OverWindow
         } else {
@@ -1547,14 +1569,8 @@ impl Render for NoticeToast {
                         |d, live| d.aria_live(live),
                     )
                     // Its time stands still while the pointer is over it (`notices`).
-                    .on_hover(move |hovered, _, cx| {
-                        let on = *hovered;
-                        if standing {
-                            return;
-                        }
-                        hover_owner
-                            .update(cx, |owner, cx| owner.notice_hovered(slot, on, cx))
-                            .ok();
+                    .when(!standing, |d| {
+                        held_under_pointer(d, slot, self.owner.clone())
                     })
                     .flex()
                     .items_center()
@@ -1691,7 +1707,6 @@ impl Render for UndoToast {
         let shows_undo = self.job.is_none() || self.can_undo;
         // A thread action's stands still under the pointer (`notices`); a message's bar
         // counts down to its sending, and an action's stays while it runs.
-        let hover_owner = self.owner.clone();
         let holds = self.countdown.is_none() && self.job.is_none();
         // What it says, for a screen reader: politely as it comes, but not each step of
         // an action's progress.
@@ -1724,12 +1739,7 @@ impl Render for UndoToast {
                     .aria_label(said)
                     .when(live, |d| d.aria_live(gpui::Live::Polite))
                     .when(holds, |d| {
-                        d.on_hover(move |hovered, _, cx| {
-                            let on = *hovered;
-                            hover_owner
-                                .update(cx, |owner, cx| owner.notice_hovered(Slot::Undo, on, cx))
-                                .ok();
-                        })
+                        held_under_pointer(d, Slot::Undo, self.owner.clone())
                     })
                     .when(closable, |d| {
                         d.on_click(move |_, _, cx| {
@@ -6623,7 +6633,7 @@ pub(super) fn signature_name(name: &str) -> SharedString {
 /// Where what drops from a button ending at `bottom` starts, `height` tall and `gap` from
 /// it, in the room from `start` to `end`: under it, over it with no room there, and as low
 /// as it goes where there is room for neither.
-fn drop_top(
+pub(super) fn drop_top(
     bottom: f32,
     button_height: f32,
     gap: f32,
@@ -6642,8 +6652,9 @@ fn drop_top(
 }
 
 /// From where to where a menu or a person's card may be in `window`, down it: all of it, or
-/// for one in a window of its own the screen, which the main window can hang below.
-fn menu_room(window: &Window, cx: &App) -> (f32, f32) {
+/// for one in a window of its own the screen, which the main window can hang below. On Linux
+/// the Text size card, always a window of its own, keeps to `window` as the menus do.
+pub(super) fn menu_room(window: &Window, cx: &App) -> (f32, f32) {
     let screen = (!drawn_in_window())
         .then(|| crate::popup::display_of(window, cx))
         .flatten()

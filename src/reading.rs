@@ -2771,29 +2771,18 @@ impl Nimbra {
             let finding = self.finding.borrow().clone();
             let at = finding.as_ref().and_then(|f| f.in_block(id));
             let highlights = match &finding {
-                Some(f) => super::find_bar::finds(&block.text, &f.words)
-                    .into_iter()
-                    .fold(highlights, |lit, range| {
-                        let strength = if at.as_ref() == Some(&range) { 1. } else { 0.4 };
-                        super::selection::with_selection(
-                            lit,
-                            Some(range),
-                            t.amber.opacity(strength),
-                        )
-                    }),
-                None => highlights,
-            };
-            // On the solid amber, ink that reads on it in either theme.
-            let highlights = match &at {
-                Some(at) => highlights
-                    .into_iter()
-                    .map(|(range, mut style)| {
-                        if at.start <= range.start && range.end <= at.end {
+                Some(f) => {
+                    let found = f.marked_in(id, &block.text);
+                    super::selection::with_found(highlights, &found, |range, mut style| {
+                        let here = at.as_ref() == Some(range);
+                        style.background_color = Some(t.amber.opacity(if here { 1. } else { 0.4 }));
+                        // On the solid amber, ink that reads on it in either theme.
+                        if here {
                             style.color = Some(c(0x111111, 1.));
                         }
-                        (range, style)
+                        style
                     })
-                    .collect(),
+                }
                 None => highlights,
             };
             // The selection (see `selection.rs`), over the spans.

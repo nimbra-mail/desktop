@@ -12,6 +12,7 @@ use super::reading::{Conversation, hidden, stack_order};
 use super::selection::BLOCK_IDS;
 use super::*;
 use crate::input::InputEvent;
+use crate::webview::MOST_FINDS;
 
 /// The bar, while it is open.
 pub(super) struct FindBar {
@@ -40,7 +41,7 @@ impl gpui::EventEmitter<FindEvent> for FindBar {}
 #[derive(Clone, Copy, Default, PartialEq)]
 struct Seen {
     total: usize,
-    /// An email has more than are marked in it (`webview::MOST_FINDS`).
+    /// A message has more than are marked in it (`MOST_FINDS`).
     more: bool,
     /// Folded text has the words too.
     folded: bool,
@@ -59,6 +60,9 @@ enum At {
 pub(super) struct Finding {
     pub(super) words: String,
     at: Option<At>,
+    /// The last one marked in the text of each message that has more (`MOST_FINDS`): its
+    /// block's id, and where it starts.
+    ends: Vec<(usize, usize)>,
     bring: Rc<Cell<bool>>,
     scroll: gpui::ScrollHandle,
 }
@@ -86,6 +90,16 @@ impl Finding {
             Some(At::Text(of, range)) if *of == id => Some(range.clone()),
             _ => None,
         }
+    }
+
+    /// Those marked in block `id`, whose text is `text`.
+    pub(super) fn marked_in(&self, id: usize, text: &str) -> Vec<Range<usize>> {
+        let mut found = finds(text, &self.words);
+        let end = (self.ends.iter()).find(|(last, _)| last / BLOCK_IDS == id / BLOCK_IDS);
+        if let Some(end) = end {
+            found.retain(|range| (id, range.start) <= *end);
+        }
+        found
     }
 
     /// Brings the find at `spot` a third down the pane, if it is out of view.
@@ -405,6 +419,7 @@ impl Nimbra {
         let hidden = hidden(m, self.revealed.contains(&self.thread_key(m)));
         let mut found = Vec::new();
         let mut seen = Seen::default();
+        let mut ends = Vec::new();
         // An email has yet to answer: what was found stays said, rather than a wrong count.
         let mut asked = false;
         for index in stack_order(m.earlier.len(), self.settings.newest_first) {
@@ -431,22 +446,34 @@ impl Nimbra {
                 let start = (!self.whole_shown.contains(&key))
                     .then(|| self.text_cuts.start(&key, blocks))
                     .flatten();
+                let (mut marked, mut last, mut more) = (0, (0, 0), false);
                 for (i, range) in texts.iter() {
                     let shows = match &start {
                         Some(start) => start.get(*i).is_some_and(|b| range.end <= b.text.len()),
                         None => cut.is_none_or(|cut| *i < cut),
                     };
-                    if shows {
-                        found.push(At::Text(index * BLOCK_IDS + i, range.clone()));
-                    } else {
+                    if !shows {
                         seen.folded = true;
+                    } else if marked < MOST_FINDS {
+                        let id = index * BLOCK_IDS + i;
+                        found.push(At::Text(id, range.clone()));
+                        marked += 1;
+                        last = (id, range.start);
+                    } else {
+                        more = true;
                     }
+                }
+                if more {
+                    seen.more = true;
+                    ends.push(last);
                 }
                 continue;
             };
             let mut page = |key: String, slot: &crate::mail_views::Slot| match slot.finds(&words) {
+                // It shows no page, and may never answer.
+                _ if slot.failed() => {}
                 Some(count) => {
-                    seen.more |= count >= crate::webview::MOST_FINDS;
+                    seen.more |= count >= MOST_FINDS;
                     found.extend((0..count).map(|nth| At::Page(key.clone(), nth)));
                 }
                 None => asked = true,
@@ -471,6 +498,7 @@ impl Nimbra {
         Some(Rc::new(Finding {
             words,
             at: (!asked).then(|| found.into_iter().nth(at)).flatten(),
+            ends,
             bring: bar.bring.clone(),
             scroll: conv.to_latest.0.clone(),
         }))
@@ -513,5 +541,28 @@ impl Nimbra {
                 self.set_open(&target, k, true);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn those_past_the_last_marked_are_not_lit() {
+        let finding = Finding {
+            words: "zebra".into(),
+            at: None,
+            // The second of the latest message's second block.
+            ends: vec![(1, 6)],
+            bring: Rc::default(),
+            scroll: gpui::ScrollHandle::new(),
+        };
+        let text = "zebra zebra zebra";
+        assert_eq!(finding.marked_in(0, text).len(), 3);
+        assert_eq!(finding.marked_in(1, text), vec![0..5, 6..11]);
+        assert!(finding.marked_in(2, text).is_empty());
+        // An earlier message has its own.
+        assert_eq!(finding.marked_in(BLOCK_IDS + 2, text).len(), 3);
     }
 }
