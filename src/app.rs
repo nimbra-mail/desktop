@@ -316,6 +316,9 @@ mod open_group_tests;
 #[path = "openpgp_keys_tests.rs"]
 mod openpgp_keys_tests;
 #[cfg(test)]
+#[path = "pane_below_tests.rs"]
+mod pane_below_tests;
+#[cfg(test)]
 #[path = "person_card_tests.rs"]
 mod person_card_tests;
 #[cfg(test)]
@@ -4681,7 +4684,7 @@ impl Nimbra {
 
     /// Where the reading pane starts right now (following a sidebar or list slide), and
     /// where it will start once the slide ends.
-    fn pane_layout(&self) -> (f32, f32) {
+    pub(super) fn pane_layout(&self) -> (f32, f32) {
         self.pane_layout_at(0.)
     }
 
@@ -4701,13 +4704,11 @@ impl Nimbra {
             }
         };
         let side_now = part(self.sidebar_open, self.sidebar_toggled, self.side_w());
-        let list_now = part(self.list_open, self.list_toggled, self.list_shown());
+        // Over the reading pane, the list takes none of its width.
+        let list = if self.below() { 0. } else { self.list_shown() };
+        let list_now = part(self.list_open, self.list_toggled, list);
         let end = if self.sidebar_open { self.side_w() } else { 0. }
-            + if self.list_open {
-                self.list_shown()
-            } else {
-                0.
-            };
+            + if self.list_open { list } else { 0. };
         (side_now + list_now, end)
     }
 
@@ -5106,6 +5107,15 @@ impl Nimbra {
         self.save_settings(cx);
     }
 
+    /// Keeps the list as large as it was dragged, for the next launch.
+    fn keep_list_size(&mut self, cx: &mut Context<Self>) {
+        if self.below() {
+            self.set_look(self.look, cx);
+        } else {
+            self.keep_list_width(cx);
+        }
+    }
+
     /// Keeps the list's width as it was dragged to, for the next launch.
     pub(super) fn keep_list_width(&mut self, cx: &mut Context<Self>) {
         if self.settings.list_width != self.list_width {
@@ -5114,10 +5124,10 @@ impl Nimbra {
         }
     }
 
-    /// Settings › Appearance: the list beside the reading pane or no split, and how dense
-    /// its rows are. Switching between the two shows the list.
+    /// Settings › Appearance: the list beside the reading pane, over it or no split, and how
+    /// dense its rows are. Switching between them shows the list.
     pub(super) fn set_look(&mut self, look: crate::list_look::ListLook, cx: &mut Context<Self>) {
-        if look.no_split != self.look.no_split {
+        if (look.no_split, look.below) != (self.look.no_split, self.look.below) {
             self.reset_list();
         }
         self.look = look;
@@ -7774,7 +7784,13 @@ impl Nimbra {
                 };
                 if event.pressed_button != Some(MouseButton::Left) {
                     this.list_grab = None;
-                    this.keep_list_width(cx);
+                    this.keep_list_size(cx);
+                    return;
+                }
+                if this.below() {
+                    let height = width + from_screen(event.position.y) - start;
+                    this.drag_list_height(Some(height));
+                    cx.notify();
                     return;
                 }
                 this.list_width =
@@ -7785,7 +7801,7 @@ impl Nimbra {
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
                     if this.list_grab.take().is_some() {
-                        this.keep_list_width(cx);
+                        this.keep_list_size(cx);
                     }
                 }),
             )
@@ -7827,8 +7843,26 @@ impl Nimbra {
                 }
                 Status::Demo | Status::Ready if empty => d.child(self.empty_mailbox(&t, cx)),
                 Status::Demo | Status::Ready => {
-                    d.children(self.list_slot(&panes.list))
-                        .when(!self.list_fills(), |d| {
+                    let list = self.list_slot(&panes.list);
+                    if self.below() {
+                        d.child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .flex_1()
+                                .min_w(dp(0.))
+                                .h_full()
+                                .children(list)
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_h(dp(0.))
+                                        .w_full()
+                                        .child(panes::embed(&panes.reader)),
+                                ),
+                        )
+                    } else {
+                        d.children(list).when(!self.list_fills(), |d| {
                             d.child(
                                 div()
                                     .flex_1()
@@ -7837,6 +7871,7 @@ impl Nimbra {
                                     .child(panes::embed(&panes.reader)),
                             )
                         })
+                    }
                 }
                 Status::Loading if self.waiting_for_keychain() => {
                     d.child(self.status_screen(&t, cx))
