@@ -404,6 +404,9 @@ fn a_mailbox_is_chosen_by_its_name_here_and_kept_by_one_name_everywhere() {
     cx.run_until_parked();
     // To the value, past the name, any or all and the condition's field: its list, then two down.
     cx.simulate_keystrokes("tab tab tab enter");
+    // A field opens its list as the key comes up.
+    let keystroke = gpui::Keystroke::parse("enter").expect("a key");
+    cx.simulate_event(gpui::KeyUpEvent { keystroke });
     cx.run_until_parked();
     let tree = A11yTree::of(cx);
     for name in [
