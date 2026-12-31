@@ -78,6 +78,7 @@ mod pending;
 mod picker;
 mod place;
 mod popup;
+mod primary;
 mod print;
 #[cfg(target_os = "linux")]
 mod print_linux;

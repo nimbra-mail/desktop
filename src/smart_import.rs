@@ -24,19 +24,30 @@ pub struct Found {
     pub left_out: Vec<String>,
 }
 
-/// Mail's own list where it can be read, else the one iCloud keeps in step between Macs.
-/// Blocking (disk).
-pub fn found_here() -> Option<Found> {
+/// Mail's own list where it can be read, else the one iCloud keeps in step between Macs, and
+/// whether it is that copy, which can be behind. Blocking (disk).
+pub fn found_here() -> Option<(Found, bool)> {
     // Never the Mail of whoever runs the tests.
     if cfg!(test) {
         return None;
     }
     let library = PathBuf::from(std::env::var_os("HOME")?).join("Library");
-    let own = newest_version(&library.join("Mail")).map(|dir| dir.join("MailData"));
+    files(&library)
+        .into_iter()
+        .find_map(|(file, copy)| Some((read(&file)?, copy)))
+}
+
+/// Where the list can be, first the one to prefer, and whether each is iCloud's copy. The
+/// copy is in `MailData` as Mail's own is, or straight in the version's folder.
+fn files(library: &Path) -> Vec<(PathBuf, bool)> {
+    let own = newest_version(&library.join("Mail"));
     let synced = newest_version(&library.join("Mobile Documents/com~apple~mail/Data"));
-    own.into_iter()
-        .chain(synced)
-        .find_map(|dir| read(&dir.join(FILE)))
+    let own = own.map(|dir| (dir.join("MailData").join(FILE), false));
+    let synced = synced
+        .into_iter()
+        .flat_map(|dir| [dir.join("MailData").join(FILE), dir.join(FILE)])
+        .map(|file| (file, true));
+    own.into_iter().chain(synced).collect()
 }
 
 /// Mail starts a folder at each change of its format (`V10`): the latest one.
@@ -318,6 +329,28 @@ mod tests {
         let found = found(json!([folder]));
         assert_eq!(found.mailboxes[0].name, "One");
         assert!(found.left_out.is_empty());
+    }
+
+    #[test]
+    fn it_is_looked_for_in_mails_folder_then_in_both_places_of_the_copy() {
+        let library =
+            std::env::temp_dir().join(format!("nimbra-smart-import-{}", std::process::id()));
+        let synced = library.join("Mobile Documents/com~apple~mail/Data");
+        std::fs::create_dir_all(synced.join("V4")).unwrap();
+        let copies = [
+            (synced.join("V4/MailData").join(FILE), true),
+            (synced.join("V4").join(FILE), true),
+        ];
+        assert_eq!(files(&library), copies);
+        // The latest version, by number.
+        for version in ["V9", "V10", "MailData"] {
+            std::fs::create_dir_all(library.join("Mail").join(version)).unwrap();
+        }
+        let own = (library.join("Mail/V10/MailData").join(FILE), false);
+        let all = files(&library);
+        std::fs::remove_dir_all(&library).unwrap();
+        assert_eq!(all[0], own);
+        assert_eq!(all[1..], copies);
     }
 
     #[test]

@@ -16,6 +16,8 @@ pub(super) struct SmartPane {
     deleting: Option<SmartMailbox>,
     /// The sheet is open over this window, or was at the last frame.
     sheet: bool,
+    /// The window Mail's file is chosen in is open.
+    choosing: bool,
     imported: Option<Imported>,
 }
 
@@ -27,10 +29,13 @@ impl SmartPane {
 }
 
 /// What the last import did, said in its row.
+#[derive(Default)]
 struct Imported {
     said: SharedString,
-    /// The ids of those it brought, for Undo.
-    added: Vec<String>,
+    /// Those it brought, for Undo.
+    added: Vec<SmartMailbox>,
+    /// They came from iCloud's copy: Mail's own file can still be chosen.
+    copy: bool,
 }
 
 /// What it takes, in a line.
@@ -201,7 +206,7 @@ impl SettingsWindow {
     fn smart_import_row(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
         let import = t!("smart-import");
         let imported = self.smart.imported.as_ref();
-        let detail = imported.map_or_else(|| t!("smart-import-what"), |done| done.said.clone());
+        let detail = self.smart_import_detail();
         let undo = imported.is_some_and(|done| !done.added.is_empty());
         let undo = undo.then(|| {
             let undo = t!("actions-menu-undo");
@@ -212,15 +217,29 @@ impl SettingsWindow {
                 .press_soft()
                 .on_click(cx.listener(|this, _, _, cx| this.undo_smart_import(cx)))
         });
-        let choose = t!("smart-import-choose");
-        let buttons = div().flex().gap(dp(8.)).children(undo).child(
-            button(t, ButtonKind::Secondary, &choose, None)
-                .id(IMPORT)
-                .a11y_button(import)
-                .stop(self.stops.get(IMPORT, cx), t)
+        let file = imported.is_some_and(|done| done.copy).then(|| {
+            let file = t!("smart-import-file");
+            button(t, ButtonKind::Secondary, &file, None)
+                .id("smart-import-file")
+                .a11y_button(file)
+                .stop(self.stops.get("smart-import-file", cx), t)
                 .press_soft()
-                .on_click(cx.listener(|this, _, _, cx| this.import_smart(cx))),
-        );
+                .on_click(cx.listener(|this, _, _, cx| this.choose_smart_file(cx)))
+        });
+        let choose = t!("smart-import-choose");
+        let buttons = div()
+            .flex()
+            .gap(dp(8.))
+            .children(undo)
+            .children(file)
+            .child(
+                button(t, ButtonKind::Secondary, &choose, None)
+                    .id(IMPORT)
+                    .a11y_button(import)
+                    .stop(self.stops.get(IMPORT, cx), t)
+                    .press_soft()
+                    .on_click(cx.listener(|this, _, _, cx| this.import_smart(cx))),
+            );
         row(
             t,
             &setting!(
@@ -237,52 +256,87 @@ impl SettingsWindow {
         )
     }
 
+    /// The import row's words: which file to choose while it is asked for, else what the last
+    /// import did.
+    fn smart_import_detail(&self) -> SharedString {
+        if self.smart.choosing {
+            return t!("smart-import-which");
+        }
+        match &self.smart.imported {
+            Some(done) => done.said.clone(),
+            None => t!("smart-import-what"),
+        }
+    }
+
     /// Apple Mail's smart mailboxes, from where Mail keeps them, or from the file the user
     /// chooses when that can't be read.
     fn import_smart(&mut self, cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             let here = cx.background_spawn(async { smart_import::found_here() });
-            if let Some(found) = here.await {
-                this.update(cx, |this, cx| this.smart_found(Some(found), cx))
-                    .ok();
-                return;
-            }
-            let picked = cx.update(|cx| {
-                cx.prompt_for_paths(gpui::PathPromptOptions {
-                    files: true,
-                    directories: false,
-                    multiple: false,
-                    prompt: Some(t!("smart-import-prompt")),
-                })
-            });
-            let path = match crate::picker::answer(picked.await) {
-                Ok(paths) => paths.and_then(|paths| paths.into_iter().next()),
-                Err(said) => {
-                    this.update(cx, |this, cx| this.smart_imported(said, Vec::new(), cx))
-                        .ok();
-                    return;
-                }
-            };
-            let Some(path) = path else {
-                return;
-            };
-            let found = cx
-                .background_spawn(async move { smart_import::read(&path) })
-                .await;
-            this.update(cx, |this, cx| this.smart_found(found, cx)).ok();
+            let here = here.await;
+            this.update(cx, |this, cx| match here {
+                Some((found, copy)) => this.smart_found(found, copy, cx),
+                None => this.choose_smart_file(cx),
+            })
+            .ok();
         })
         .detach();
     }
 
-    /// Adds those found that are not here yet and says so; None for a file that was not
-    /// Mail's.
-    fn smart_found(&mut self, found: Option<Found>, cx: &mut Context<Self>) {
-        let Some(found) = found else {
-            return self.smart_imported(t!("smart-import-unreadable"), Vec::new(), cx);
-        };
+    /// The same from Mail's file, which the user chooses; the row says which it is.
+    fn choose_smart_file(&mut self, cx: &mut Context<Self>) {
+        if self.smart.choosing {
+            return;
+        }
+        self.smart.choosing = true;
+        cx.notify();
+        let picked = cx.prompt_for_paths(gpui::PathPromptOptions {
+            files: true,
+            directories: false,
+            multiple: false,
+            prompt: Some(t!("smart-import-prompt")),
+        });
+        cx.spawn(async move |this, cx| {
+            let picked = crate::picker::answer(picked.await);
+            let found = match picked {
+                Ok(paths) => match paths.and_then(|paths| paths.into_iter().next()) {
+                    Some(path) => {
+                        let read = cx.background_spawn(async move { smart_import::read(&path) });
+                        Some(read.await.ok_or_else(|| t!("smart-import-unreadable")))
+                    }
+                    None => None,
+                },
+                Err(said) => Some(Err(said)),
+            };
+            this.update(cx, |this, cx| {
+                this.smart.choosing = false;
+                match found {
+                    Some(Ok(found)) => this.smart_found(found, false, cx),
+                    Some(Err(said)) => this.smart_import_failed(said, cx),
+                    None => cx.notify(),
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Adds those found that are not here yet and says so. Mail's own list takes the place of
+    /// what iCloud's `copy` had brought just before.
+    fn smart_found(&mut self, found: Found, copy: bool, cx: &mut Context<Self>) {
+        let before = self.smart.imported.take().filter(|done| done.copy);
+        if before.is_some() && !copy {
+            // Choose file… goes, and may have the keys.
+            self.pending_focus = Some(self.stops.handle(IMPORT, cx));
+        }
+        let mut brought = before.map(|done| done.added).unwrap_or_default();
         let first = smart_mailboxes::new_id();
         let mut added = Vec::new();
         smart_mailboxes::change(|list| {
+            if !copy {
+                list.retain(|kept| !brought.contains(kept));
+                brought.clear();
+            }
             for (n, mut mailbox) in found.mailboxes.into_iter().enumerate() {
                 let here = list.iter().any(|kept| {
                     mailbox.id.clone_from(&kept.id);
@@ -290,7 +344,7 @@ impl SettingsWindow {
                 });
                 if !here {
                     mailbox.id = format!("{first}-{n}");
-                    added.push(mailbox.id.clone());
+                    added.push(mailbox.clone());
                     list.push(mailbox);
                 }
             }
@@ -305,17 +359,28 @@ impl SettingsWindow {
             let names = found.left_out.join(", ");
             said = format!("{said} {}", t!("smart-import-left-out", names = names)).into();
         }
-        self.smart_imported(said, added, cx);
+        if copy {
+            said = format!("{said} {}", t!("smart-import-copy")).into();
+        }
+        brought.append(&mut added);
+        self.smart.imported = Some(Imported {
+            said,
+            added: brought,
+            copy,
+        });
+        cx.notify();
     }
 
-    fn smart_imported(&mut self, said: SharedString, added: Vec<String>, cx: &mut Context<Self>) {
-        self.smart.imported = Some(Imported { said, added });
+    /// Says why nothing came from the file; what an import before it brought can still be
+    /// undone.
+    fn smart_import_failed(&mut self, said: SharedString, cx: &mut Context<Self>) {
+        self.smart.imported.get_or_insert_default().said = said;
         cx.notify();
     }
 
     fn undo_smart_import(&mut self, cx: &mut Context<Self>) {
         if let Some(Imported { added, .. }) = self.smart.imported.take() {
-            smart_mailboxes::change(|list| list.retain(|m| !added.contains(&m.id)));
+            smart_mailboxes::change(|list| list.retain(|kept| !added.contains(kept)));
             self.owner.update(cx, |n, cx| n.smart_changed(cx));
         }
         // Its own button is gone.
