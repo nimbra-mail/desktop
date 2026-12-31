@@ -10,10 +10,10 @@ use crate::smart_mailboxes::{self, Condition, Field, How, SmartMailbox};
 use gpui::VisualTestContext;
 use nimbra_core::testing::Fake;
 
-struct Smart;
+pub(super) struct Smart;
 
 impl Smart {
-    fn new(list: Vec<SmartMailbox>) -> Self {
+    pub(super) fn new(list: Vec<SmartMailbox>) -> Self {
         smart_mailboxes::show_sample(list);
         Smart
     }
@@ -42,7 +42,7 @@ fn server() -> Arc<Fake> {
     fake
 }
 
-fn danas() -> SmartMailbox {
+pub(super) fn danas() -> SmartMailbox {
     SmartMailbox {
         id: "dana".into(),
         name: "Dana's".into(),
@@ -169,6 +169,20 @@ fn a_new_one_starts_with_the_sender_of_the_selected_mail() {
     assert_eq!(all[0].name, "Raj");
     assert_eq!(all[0].conditions, [from("raj@example.com")]);
     assert_eq!(listed(&nimbra, cx), ["t2"]);
+}
+
+#[test]
+fn a_new_one_in_settings_starts_blank_whatever_is_selected() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server()]);
+    let _smart = Smart::new(Vec::new());
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.selected = nimbra.visible()[0];
+        nimbra.open_smart_sheet_in_settings(None, cx);
+    });
+    let made = nimbra.read_with(cx, |nimbra, cx| nimbra.smart_sheet_mailbox(cx));
+    assert_eq!(made.name, "");
+    assert_eq!(made.conditions, [Condition::blank(Field::Recipient)]);
 }
 
 #[test]
