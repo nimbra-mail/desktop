@@ -305,6 +305,7 @@ settings-inbox-default = Standard
 settings-inbox-starred-first = Stjernemarkerede først
 settings-reading-pane = Læserude
 settings-pane-right = Til højre for listen
+settings-pane-below = Under listen
 settings-pane-no-split = Ingen opdeling
 settings-density = Tæthed
 settings-density-default = Standard
@@ -1096,8 +1097,8 @@ settings-quick-actions-detail = Flere trin med én tast, f.eks. marker som læst
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Opret en skabelon ved at skrive en besked og vælge Gem som skabelon i menuen Skabeloner. Gem den nye version under samme navn for at opdatere en.
-settings-templates-rename = Omdøb
+settings-templates-new = Ny skabelon
+settings-templates-edit = Rediger skabelon
 settings-templates-delete = Slet skabelon
 settings-templates-deleted = “{ $name }” slettet
 settings-templates-undo = Fortryd

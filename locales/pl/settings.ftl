@@ -321,6 +321,7 @@ settings-inbox-default = Domyślny
 settings-inbox-starred-first = Najpierw z gwiazdką
 settings-reading-pane = Panel odczytu
 settings-pane-right = Obok listy
+settings-pane-below = Pod listą
 settings-pane-no-split = Bez podziału
 settings-density = Gęstość
 settings-density-default = Domyślna
@@ -1145,8 +1146,8 @@ settings-quick-actions-detail = Kilka kroków jednym klawiszem, na przykład ozn
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Aby utworzyć szablon, napisz wiadomość i wybierz Zapisz jako szablon z menu Szablony. Aby go zaktualizować, zapisz nową wersję pod tą samą nazwą.
-settings-templates-rename = Zmień nazwę
+settings-templates-new = Nowy szablon
+settings-templates-edit = Edytuj szablon
 settings-templates-delete = Usuń szablon
 settings-templates-deleted = Usunięto „{ $name }”
 settings-templates-undo = Cofnij

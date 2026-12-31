@@ -918,6 +918,38 @@ impl Nimbra {
         (self.pane_layout().1, top)
     }
 
+    /// The line between the list and the reading pane under it: drag it to size them,
+    /// double-click it for the first height. Drawn after both panes, so it hears a press
+    /// before the row or the toolbar under it and keeps it from them. It hides neither from
+    /// the pointer, whose moves the window's own listeners follow.
+    pub(super) fn list_height_handle(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .id("list-resize")
+            .absolute()
+            .left_0()
+            .right_0()
+            .top(dp(self.list_h() - 4.))
+            .h(dp(7.))
+            .cursor(gpui::CursorStyle::ResizeUpDown)
+            .hover(|s| s.bg(gpui::white().opacity(0.06)))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
+                    cx.stop_propagation();
+                    // With Swipe with the mouse on, the row under it heard the press first.
+                    this.swiping.forget_press();
+                    // Twice: back to its first height.
+                    if event.click_count == 2 {
+                        this.list_grab = None;
+                        this.drag_list_height(None);
+                        this.set_look(this.look, cx);
+                    } else {
+                        this.list_grab = Some((from_screen(event.position.y), this.list_h()));
+                    }
+                }),
+            )
+    }
+
     /// Dragged to `height` over the reading pane; None for its first height.
     pub(super) fn drag_list_height(&mut self, height: Option<f32>) {
         self.look.list_height = height;
@@ -2262,33 +2294,8 @@ impl Nimbra {
             // Drag the right edge to resize the list; double-click it to hide the list.
             // The line is the reading pane's: across the window, the edge or the Ask panel
             // is beside it, which has its own.
-            .when(self.below(), |d| {
-                d.border_b_1().child(
-                    div()
-                        .id("list-resize")
-                        .absolute()
-                        .left_0()
-                        .right_0()
-                        .bottom(dp(-3.))
-                        .h(dp(7.))
-                        .cursor(gpui::CursorStyle::ResizeUpDown)
-                        .hover(|s| s.bg(gpui::white().opacity(0.06)))
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
-                                // Twice: back to its first height.
-                                if event.click_count == 2 {
-                                    this.list_grab = None;
-                                    this.drag_list_height(None);
-                                    this.set_look(this.look, cx);
-                                } else {
-                                    this.list_grab =
-                                        Some((from_screen(event.position.y), this.list_h()));
-                                }
-                            }),
-                        ),
-                )
-            })
+            // Over it, the line between the two is `list_height_handle`.
+            .when(self.below(), |d| d.border_b_1())
             .when(!self.list_fills() && !self.below(), |d| {
                 d.border_r_1().child(
                     div()
@@ -2959,6 +2966,9 @@ impl Nimbra {
         // Each note under its row (`note_card.rs`).
         let note_h = super::note_card::noted_h(&self.row_text()) - SLOT_GAP;
         crate::notes::read(|notes| {
+            if notes.is_empty() {
+                return None;
+            }
             let mut with = Vec::with_capacity(slots.len());
             for &slot in &slots {
                 with.push(slot);
@@ -2970,8 +2980,9 @@ impl Nimbra {
                     }
                 }
             }
-            with
+            Some(with)
         })
+        .flatten()
         .unwrap_or(slots)
     }
 

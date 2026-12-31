@@ -291,6 +291,7 @@ settings-inbox-default = 預設
 settings-inbox-starred-first = 已加星號優先
 settings-reading-pane = 閱讀窗格
 settings-pane-right = 列表右側
+settings-pane-below = 列表下方
 settings-pane-no-split = 不分割
 settings-density = 密度
 settings-density-default = 預設
@@ -1071,8 +1072,8 @@ settings-quick-actions-detail = 用一個按鍵完成多個步驟，例如標示
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = 要建立範本，請寫好郵件，然後在「範本」選單中選擇「儲存為範本」。要更新範本，請以相同名稱儲存新版本。
-settings-templates-rename = 重新命名
+settings-templates-new = 新增範本
+settings-templates-edit = 編輯範本
 settings-templates-delete = 刪除範本
 settings-templates-deleted = 已刪除「{ $name }」
 settings-templates-undo = 復原

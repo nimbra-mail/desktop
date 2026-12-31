@@ -305,6 +305,7 @@ settings-inbox-default = Standard
 settings-inbox-starred-first = Markierte zuerst
 settings-reading-pane = Lesebereich
 settings-pane-right = Rechts der Liste
+settings-pane-below = Unter der Liste
 settings-pane-no-split = Keine Teilung
 settings-density = Dichte
 settings-density-default = Standard
@@ -1096,8 +1097,8 @@ settings-quick-actions-detail = Mehrere Schritte mit einer Taste, etwa als geles
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Schreib eine Nachricht und wähle im Menü Vorlagen „Als Vorlage speichern“, um eine Vorlage zu erstellen. Zum Aktualisieren speicherst du die neue Version unter demselben Namen.
-settings-templates-rename = Umbenennen
+settings-templates-new = Neue Vorlage
+settings-templates-edit = Vorlage bearbeiten
 settings-templates-delete = Vorlage löschen
 settings-templates-deleted = „{ $name }“ gelöscht
 settings-templates-undo = Rückgängig

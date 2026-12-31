@@ -293,6 +293,7 @@ settings-inbox-default = Alapértelmezett
 settings-inbox-starred-first = Csillagozottak elöl
 settings-reading-pane = Olvasóablak
 settings-pane-right = A listától jobbra
+settings-pane-below = A lista alatt
 settings-pane-no-split = Nincs felosztás
 settings-density = Sűrűség
 settings-density-default = Alapértelmezett
@@ -1100,8 +1101,8 @@ settings-quick-actions-detail = Több lépés egyetlen billentyűvel, például 
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Sablon létrehozásához írjon egy üzenetet, és a Sablonok menüben válassza a Mentés sablonként lehetőséget. Frissítéshez mentse az új változatot ugyanazzal a névvel.
-settings-templates-rename = Átnevezés
+settings-templates-new = Új sablon
+settings-templates-edit = Sablon szerkesztése
 settings-templates-delete = Sablon törlése
 settings-templates-deleted = „{ $name }” törölve
 settings-templates-undo = Visszavonás

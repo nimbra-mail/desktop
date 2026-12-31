@@ -321,6 +321,7 @@ settings-inbox-default = Стандартный
 settings-inbox-starred-first = Сначала помеченные
 settings-reading-pane = Область чтения
 settings-pane-right = Справа от списка
+settings-pane-below = Под списком
 settings-pane-no-split = Без разделения
 settings-density = Плотность
 settings-density-default = Стандартная
@@ -1157,8 +1158,8 @@ settings-quick-actions-detail = Несколько шагов одной кла�
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Чтобы создать шаблон, напишите письмо и выберите «Сохранить как шаблон» в меню «Шаблоны». Чтобы обновить шаблон, сохраните новую версию под тем же названием.
-settings-templates-rename = Переименовать
+settings-templates-new = Новый шаблон
+settings-templates-edit = Изменить шаблон
 settings-templates-delete = Удалить шаблон
 settings-templates-deleted = «{ $name }» удалён
 settings-templates-undo = Отменить

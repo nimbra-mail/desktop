@@ -321,6 +321,7 @@ settings-inbox-default = Стандартний
 settings-inbox-starred-first = Спершу із зірочкою
 settings-reading-pane = Панель читання
 settings-pane-right = Праворуч від списку
+settings-pane-below = Під списком
 settings-pane-no-split = Без поділу
 settings-density = Щільність
 settings-density-default = Стандартна
@@ -1160,8 +1161,8 @@ settings-quick-actions-detail = Кілька кроків однією клав�
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Щоб створити шаблон, напишіть лист і виберіть «Зберегти як шаблон» у меню «Шаблони». Щоб оновити шаблон, збережіть нову версію під тією самою назвою.
-settings-templates-rename = Перейменувати
+settings-templates-new = Новий шаблон
+settings-templates-edit = Редагувати шаблон
 settings-templates-delete = Видалити шаблон
 settings-templates-deleted = «{ $name }» видалено
 settings-templates-undo = Скасувати

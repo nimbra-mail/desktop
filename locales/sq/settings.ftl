@@ -308,6 +308,7 @@ settings-inbox-default = E parazgjedhur
 settings-inbox-starred-first = Të preferuarat në krye
 settings-reading-pane = Paneli i leximit
 settings-pane-right = Djathtas listës
+settings-pane-below = Poshtë listës
 settings-pane-no-split = Pa ndarje
 settings-density = Dendësia
 settings-density-default = E parazgjedhur
@@ -1099,8 +1100,8 @@ settings-quick-actions-detail = Disa hapa me një tast, si shënimi si të lexua
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Për të krijuar një shabllon, shkruani një mesazh dhe zgjidhni Ruaje si shabllon te menyja Shabllonet. Për ta përditësuar, ruajeni versionin e ri me të njëjtin emër.
-settings-templates-rename = Riemërtoje
+settings-templates-new = Shabllon i ri
+settings-templates-edit = Përpunoje shabllonin
 settings-templates-delete = Fshije shabllonin
 settings-templates-deleted = “{ $name }” u fshi
 settings-templates-undo = Zhbëje

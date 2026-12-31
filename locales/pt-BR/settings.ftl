@@ -305,6 +305,7 @@ settings-inbox-default = Padrão
 settings-inbox-starred-first = Com estrela primeiro
 settings-reading-pane = Painel de leitura
 settings-pane-right = À direita da lista
+settings-pane-below = Abaixo da lista
 settings-pane-no-split = Sem divisão
 settings-density = Densidade
 settings-density-default = Padrão
@@ -1100,8 +1101,8 @@ settings-quick-actions-detail = Várias etapas com uma tecla, como marcar como l
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Para criar um modelo, escreva uma mensagem e escolha Salvar como modelo no menu Modelos. Para atualizar, salve a nova versão com o mesmo nome.
-settings-templates-rename = Renomear
+settings-templates-new = Novo modelo
+settings-templates-edit = Editar modelo
 settings-templates-delete = Excluir modelo
 settings-templates-deleted = “{ $name }” excluído
 settings-templates-undo = Desfazer

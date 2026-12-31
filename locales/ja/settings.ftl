@@ -288,6 +288,7 @@ settings-inbox-default = デフォルト
 settings-inbox-starred-first = スター付きを先頭に
 settings-reading-pane = 閲覧ウインドウ
 settings-pane-right = リストの右
+settings-pane-below = リストの下
 settings-pane-no-split = 分割しない
 settings-density = 表示密度
 settings-density-default = デフォルト
@@ -1065,8 +1066,8 @@ settings-quick-actions-detail = 既読にする、ラベルを付ける、移動
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = テンプレートを作るには、メッセージを書いて「テンプレート」メニューから「テンプレートとして保存」を選びます。更新するには、新しい内容を同じ名前で保存します。
-settings-templates-rename = 名前を変更
+settings-templates-new = 新規テンプレート
+settings-templates-edit = テンプレートを編集
 settings-templates-delete = テンプレートを削除
 settings-templates-deleted = 「{ $name }」を削除しました
 settings-templates-undo = 取り消す
