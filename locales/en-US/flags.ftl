@@ -1,5 +1,5 @@
-# The flag in place of the star, with the mailbox names of Apple Mail or Outlook
-# (Settings › Appearance › Mailbox names). Use the words those apps have in your language.
+# The flag in place of the star, as in Apple Mail and Outlook
+# (Settings › Appearance › Star or flag). Use the words those apps have in your language.
 # Each stands where the star's own message would.
 
 # The action, on buttons, in menus and in Settings.

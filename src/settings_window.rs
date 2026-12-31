@@ -4,13 +4,13 @@
 use std::time::Instant;
 
 use super::PhotoAnswer;
-use super::looks_like::Layout;
+use super::layout_presets::Layout;
 use super::settings_keys::{
     FocusNext, FocusPrev, FocusSearch, IntoPage, Keyed, ListChoose, ListDown, ListUp, MoveDown,
     MoveUp, OptionNext, OptionPrev, PageNext, PagePrev, ShowPage, Stops,
 };
 use super::*;
-use crate::list_look::{Density, Landing, ListLook, MailboxNames, Separation, ZeroLook};
+use crate::list_look::{Density, Landing, ListLook, MailboxNames, Mark, Separation, ZeroLook};
 use crate::settings::{
     BadgeCount, CategoryStyle, MarkRead, NotificationAction, NotifyAbout, TextSize, ThemeChoice,
 };
@@ -623,7 +623,7 @@ pub(super) struct SettingsWindow {
     /// a dialog: `reset_to` is the preset the keys go back to.
     confirm_reset_shortcuts: bool,
     reset_to: crate::shortcuts::Preset,
-    /// The app to look like, chosen over settings changed by hand: a dialog asks first.
+    /// The layout preset chosen over settings changed by hand: a dialog asks first.
     confirm_layout: Option<crate::shortcuts::Preset>,
     _activation: Option<gpui::Subscription>,
     _subscriptions: Vec<gpui::Subscription>,
@@ -5220,6 +5220,34 @@ impl SettingsWindow {
             cx,
             |look| look.worded_buttons = !look.worded_buttons,
         );
+        let mark_setting = setting!(
+            Appearance,
+            "mark",
+            "settings-mark",
+            "settings-mark-detail",
+            keywords = [
+                "star",
+                "flag",
+                "starred",
+                "flagged",
+                "outlook",
+                "apple mail"
+            ]
+        );
+        let mark_row = self.setting_row(t, mark_setting, |id| {
+            self.choice_with(
+                t,
+                id,
+                &mark_setting.label(),
+                &[
+                    t!("settings-mark-star").as_ref(),
+                    t!("settings-mark-flag").as_ref(),
+                ],
+                Mark::ALL.iter().position(|m| *m == look.mark).unwrap_or(0),
+                cx,
+                pick_look(|look, i| look.mark = Mark::ALL[i]),
+            )
+        });
         let unread_row = self.look_toggle(
             t,
             setting!(
@@ -5438,7 +5466,7 @@ impl SettingsWindow {
         let row_buttons = self.row_buttons(t, cx);
         let pictures = self.profile_pictures(t, cx);
         let color_rules = self.color_rules_row(t, cx);
-        let looks_like = self.looks_like(t, cx);
+        let presets = self.layout_presets(t, cx);
         // Only the Mac's Dock takes another icon from a running app: Windows' shortcuts and a
         // Linux desktop's dock read the installed program's own.
         let icons = cfg!(target_os = "macos").then(|| {
@@ -5459,7 +5487,6 @@ impl SettingsWindow {
             )
         });
         [
-            looks_like,
             group(
                 t,
                 Some(
@@ -5542,6 +5569,7 @@ impl SettingsWindow {
                 ),
                 vec![inbox_tiles],
             ),
+            presets,
             group(
                 t,
                 Some(
@@ -5591,7 +5619,7 @@ impl SettingsWindow {
                     .into_iter()
                     .chain(preview_row)
                     .chain(columns_row)
-                    .chain([checkboxes_row, worded_row, unread_row])
+                    .chain([checkboxes_row, worded_row, mark_row, unread_row])
                     .chain(account_colors_row)
                     .chain([order_row, conversations_row, group_by_sender_row])
                     .collect(),
@@ -11006,21 +11034,21 @@ impl SettingsWindow {
         )
     }
 
-    /// First in Settings › Appearance: the mail app the window is laid out like
-    /// (`looks_like.rs`), as pictures. Chosen over settings changed by hand, it asks first.
-    fn looks_like(&mut self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+    /// Settings › Appearance › Presets, over the settings they set: layouts to start from
+    /// (`layout_presets.rs`), as pictures. Chosen over settings changed by hand, it asks first.
+    fn layout_presets(&mut self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
         let setting = setting!(
             Appearance,
-            "looks-like",
-            "settings-looks-like",
-            "settings-looks-like-detail",
-            keywords = ["layout", "interface", "outlook", "gmail", "apple mail"],
-            target_id = |_| ("looks-like", 0usize).into()
+            "layout-preset",
+            "settings-presets",
+            "settings-presets-detail",
+            keywords = ["layout", "looks like", "outlook", "gmail", "apple mail"],
+            target_id = |_| ("layout-preset", 0usize).into()
         );
         let owner = self.owner.read(cx);
         let look = owner.look;
         let (base, changed) = Layout::now(owner).nearest();
-        let offered = Preset::offered();
+        let offered = Layout::PRESETS;
         let pictures = offered
             .iter()
             .map(|app| {
@@ -11035,16 +11063,16 @@ impl SettingsWindow {
             offered.iter().position(|app| *app == base).unwrap_or(0),
             cx,
             move |this, i, cx| {
-                let Some(&app) = Preset::offered().get(i) else {
+                let Some(&app) = Layout::PRESETS.get(i) else {
                     return;
                 };
                 let (base, changed) = Layout::now(this.owner.read(cx)).nearest();
                 if changed == 0 && app != base {
-                    this.owner.update(cx, |n, cx| n.look_like(app, cx));
+                    this.owner.update(cx, |n, cx| n.use_layout(app, cx));
                     cx.notify();
                 } else if changed > 0 {
                     this.confirm_layout = Some(app);
-                    this.dialog_return = Some(this.stops.handle(("looks-like", i), cx));
+                    this.dialog_return = Some(this.stops.handle(("layout-preset", i), cx));
                     this.pending_focus = Some(this.dialog_focus.clone());
                     cx.notify();
                 }
@@ -11052,7 +11080,7 @@ impl SettingsWindow {
         );
         let said = match changed {
             0 => setting.detail(),
-            n => t!("settings-looks-like-changed", n = n, preset = base.name()),
+            n => t!("settings-presets-changed", n = n, preset = base.name()),
         };
         let words = div()
             .px(dp(16.))
@@ -11080,15 +11108,15 @@ impl SettingsWindow {
         Some(self.question_dialog(
             t,
             Question {
-                id: "looks-like-asks",
-                title: t!("settings-looks-like-title", preset = app.name()),
+                id: "layout-preset-asks",
+                title: t!("settings-presets-title", preset = app.name()),
                 detail: Some(t!(
-                    "settings-looks-like-asks",
+                    "settings-presets-asks",
                     n = changed,
                     preset = app.name()
                 )),
                 warnings: Vec::new(),
-                confirm: t!("settings-looks-like-confirm", preset = app.name()),
+                confirm: t!("settings-presets-confirm", preset = app.name()),
                 on_cancel: Self::cancel_layout,
                 on_confirm: Self::take_layout,
             },
@@ -11106,7 +11134,7 @@ impl SettingsWindow {
         let app = self.confirm_layout.take();
         self.dialog_closed();
         if let Some(app) = app {
-            self.owner.update(cx, |n, cx| n.look_like(app, cx));
+            self.owner.update(cx, |n, cx| n.use_layout(app, cx));
         }
         cx.notify();
     }

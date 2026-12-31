@@ -108,6 +108,20 @@ impl MailboxNames {
     }
 }
 
+/// The mark on an email to come back to: Nimbra's star, or a flag as in Apple Mail and
+/// Outlook (`flags`). Mail servers have one mark for both.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Mark {
+    #[default]
+    Star,
+    Flag,
+}
+
+impl Mark {
+    pub const ALL: [Mark; 2] = [Mark::Star, Mark::Flag];
+}
+
 impl ZeroLook {
     pub const ALL: [ZeroLook; 2] = [ZeroLook::Daylight, ZeroLook::Classic];
 }
@@ -157,6 +171,7 @@ pub struct ListLook {
     /// Each row's checkbox in its picture's place, not only under the pointer.
     pub checkboxes: bool,
     pub names: MailboxNames,
+    pub mark: Mark,
 }
 
 impl ListLook {

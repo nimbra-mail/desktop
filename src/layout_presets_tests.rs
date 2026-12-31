@@ -1,11 +1,11 @@
-//! Nimbra laid out like another mail app (`looks_like.rs`), and the pieces of a layout that
-//! are settings of their own: words on the toolbar, column titles, checkboxes and names.
+//! The layout presets (`layout_presets.rs`), and the pieces of a layout that are settings of
+//! their own: words on the toolbar, column titles, checkboxes, names, and star or flag.
 
 use super::a11y_tests::{A11yTree, press, redraw, screen_reader_on};
 use super::app_tests::{OneApp, launched_with, open_the_top};
-use super::looks_like::Layout;
+use super::layout_presets::Layout;
 use super::*;
-use crate::list_look::{Density, ListLook, MailboxNames};
+use crate::list_look::{Density, ListLook, MailboxNames, Mark};
 use crate::shortcuts::Preset;
 use nimbra_core::settings::ThemeColors;
 
@@ -22,8 +22,8 @@ fn launched(
     (one, nimbra, cx)
 }
 
-fn look_like(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, app: Preset) {
-    nimbra.update(cx, |n, cx| n.look_like(app, cx));
+fn use_layout(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, app: Preset) {
+    nimbra.update(cx, |n, cx| n.use_layout(app, cx));
     redraw(cx);
 }
 
@@ -40,11 +40,11 @@ fn nimbra_starts_as_itself_and_each_app_is_its_own_layout() {
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = launched(&mut app);
     assert_eq!(nearest(&nimbra, cx), (Preset::Nimbra, 0));
-    for app in Preset::offered() {
-        look_like(&nimbra, cx, *app);
-        assert_eq!(nearest(&nimbra, cx), (*app, 0));
+    for app in Layout::PRESETS {
+        use_layout(&nimbra, cx, app);
+        assert_eq!(nearest(&nimbra, cx), (app, 0));
     }
-    look_like(&nimbra, cx, Preset::Nimbra);
+    use_layout(&nimbra, cx, Preset::Nimbra);
     assert_eq!(nearest(&nimbra, cx), (Preset::Nimbra, 0));
 }
 
@@ -60,7 +60,7 @@ fn a_layout_leaves_the_rest_of_the_list_alone_and_can_be_changed_after() {
         };
         n.set_look(look, cx);
     });
-    look_like(&nimbra, cx, Preset::Outlook);
+    use_layout(&nimbra, cx, Preset::Outlook);
     assert!(nimbra.read_with(cx, |n, _| n.look.starred_first && n.look.keep_read));
     nimbra.update(cx, |n, cx| {
         let look = ListLook {
@@ -73,18 +73,41 @@ fn a_layout_leaves_the_rest_of_the_list_alone_and_can_be_changed_after() {
 }
 
 #[test]
-fn the_colors_follow_unless_others_were_chosen() {
+fn a_preset_leaves_the_colors_alone() {
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = launched(&mut app);
-    let colors =
-        |cx: &mut gpui::VisualTestContext| nimbra.read_with(cx, |n, _| n.settings.theme_colors);
-    look_like(&nimbra, cx, Preset::Outlook);
-    assert_eq!(colors(cx), ThemeColors::One);
-    look_like(&nimbra, cx, Preset::Nimbra);
-    assert_eq!(colors(cx), ThemeColors::Nimbra);
-    nimbra.update(cx, |n, cx| n.set_theme_colors(ThemeColors::Nord, cx));
-    look_like(&nimbra, cx, Preset::Gmail);
-    assert_eq!(colors(cx), ThemeColors::Nord);
+    for colors in [ThemeColors::Nimbra, ThemeColors::Nord] {
+        nimbra.update(cx, |n, cx| n.set_theme_colors(colors, cx));
+        for app in Layout::PRESETS {
+            use_layout(&nimbra, cx, app);
+            assert_eq!(nimbra.read_with(cx, |n, _| n.settings.theme_colors), colors);
+        }
+    }
+}
+
+#[test]
+fn the_flag_and_the_mailbox_names_are_chosen_apart() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched(&mut app);
+    let mut titles = |names: MailboxNames, mark: Mark| {
+        nimbra.update(cx, |n, cx| {
+            let look = ListLook {
+                names,
+                mark,
+                ..n.look
+            };
+            n.set_look(look, cx);
+            [View::Starred, View::Trash].map(|view| n.title(view).to_string())
+        })
+    };
+    assert_eq!(
+        titles(MailboxNames::Nimbra, Mark::Flag),
+        ["Flagged", "Trash"]
+    );
+    assert_eq!(
+        titles(MailboxNames::Outlook, Mark::Star),
+        ["Starred", "Deleted Items"]
+    );
 }
 
 #[test]
@@ -96,7 +119,7 @@ fn outlook_has_words_and_answers_on_the_toolbar_and_columns_over_the_list() {
     redraw(cx);
     assert!(!shows(cx, "toolbar-reply"));
     assert!(cx.debug_bounds("column-titles").is_none());
-    look_like(&nimbra, cx, Preset::Outlook);
+    use_layout(&nimbra, cx, Preset::Outlook);
     open_the_top(cx);
     redraw(cx);
     assert!(cx.debug_bounds("column-titles").is_some());
@@ -113,7 +136,7 @@ fn outlook_has_words_and_answers_on_the_toolbar_and_columns_over_the_list() {
 fn the_toolbar_drops_its_words_where_there_is_no_room() {
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = launched(&mut app);
-    look_like(&nimbra, cx, Preset::Outlook);
+    use_layout(&nimbra, cx, Preset::Outlook);
     let words = |cx: &mut gpui::VisualTestContext, pane: f32| {
         nimbra.read_with(cx, |n, cx| {
             let words = n.toolbar_words(pane, cx);
@@ -145,7 +168,7 @@ fn the_toolbar_drops_its_words_where_there_is_no_room() {
 fn only_rows_of_one_line_have_column_titles() {
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = launched(&mut app);
-    look_like(&nimbra, cx, Preset::Outlook);
+    use_layout(&nimbra, cx, Preset::Outlook);
     assert!(cx.debug_bounds("column-titles").is_some());
     nimbra.update(cx, |n, cx| {
         let look = ListLook {
@@ -180,12 +203,12 @@ fn the_mailboxes_take_the_names_chosen() {
 }
 
 #[test]
-fn the_star_is_a_flag_with_apple_mails_and_outlooks_names() {
+fn the_star_is_a_flag_in_apple_mails_and_outlooks_presets() {
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = launched(&mut app);
     // The toolbar's button, the mailbox, the row menu's item with its icon, and the shortcut.
     let mut said = |app: Preset| {
-        look_like(&nimbra, cx, app);
+        use_layout(&nimbra, cx, app);
         open_the_top(cx);
         redraw(cx);
         let button = A11yTree::of(cx)
@@ -226,7 +249,7 @@ fn a_flag_is_the_servers_star_both_ways() {
     ));
     let (_one, _ids, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
     screen_reader_on(cx);
-    look_like(&nimbra, cx, Preset::Outlook);
+    use_layout(&nimbra, cx, Preset::Outlook);
     let starred = nimbra.read_with(cx, |n, _| {
         n.mails.iter().map(|m| m.starred).collect::<Vec<_>>()
     });

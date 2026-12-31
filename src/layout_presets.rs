@@ -1,13 +1,11 @@
-//! Nimbra laid out like another mail app (Settings › Appearance › Looks like): the
-//! reading pane, the list, the toolbar and the mailboxes' names set together to what that
-//! app has. Each stays a setting of its own, to change after, and nothing of
-//! Nimbra's is taken away.
+//! Layouts to start from (Settings › Appearance › Presets), Nimbra's own and three close to
+//! other mail apps': the reading pane, the list, the toolbar and the mailboxes' names set
+//! together. Each stays a setting of its own, to change after. The colours are left alone.
 
 use gpui::Context;
-use nimbra_core::settings::ThemeColors;
 
 use super::Nimbra;
-use crate::list_look::{Density, ListLook, MailboxNames, Separation};
+use crate::list_look::{Density, ListLook, MailboxNames, Mark, Separation};
 use crate::shortcuts::Preset;
 
 /// The settings an app's layout is made of.
@@ -22,6 +20,7 @@ pub(super) struct Layout {
     column_titles: bool,
     checkboxes: bool,
     names: MailboxNames,
+    mark: Mark,
     conversations: bool,
     newest_first: bool,
     subject_own_line: bool,
@@ -29,6 +28,14 @@ pub(super) struct Layout {
 }
 
 impl Layout {
+    /// On every system, Apple Mail's too, unlike its keys (`Preset::offered`).
+    pub(super) const PRESETS: [Preset; 4] = [
+        Preset::Nimbra,
+        Preset::Gmail,
+        Preset::AppleMail,
+        Preset::Outlook,
+    ];
+
     pub(super) fn of(app: Preset) -> Layout {
         let nimbra = Layout {
             pane: (false, false),
@@ -39,6 +46,7 @@ impl Layout {
             column_titles: false,
             checkboxes: false,
             names: MailboxNames::Nimbra,
+            mark: Mark::Star,
             conversations: true,
             newest_first: false,
             subject_own_line: true,
@@ -59,6 +67,7 @@ impl Layout {
                 separation: Separation::Lines,
                 two_line_preview: true,
                 names: MailboxNames::AppleMail,
+                mark: Mark::Flag,
                 compose_in_window: true,
                 ..nimbra
             },
@@ -70,6 +79,7 @@ impl Layout {
                 worded_buttons: true,
                 column_titles: true,
                 names: MailboxNames::Outlook,
+                mark: Mark::Flag,
                 conversations: false,
                 newest_first: true,
                 ..nimbra
@@ -87,6 +97,7 @@ impl Layout {
             column_titles: n.look.column_titles,
             checkboxes: n.look.checkboxes,
             names: n.look.names,
+            mark: n.look.mark,
             conversations: n.settings.conversations,
             newest_first: n.settings.newest_first,
             subject_own_line: n.settings.subject_own_line,
@@ -106,8 +117,33 @@ impl Layout {
             column_titles: self.column_titles,
             checkboxes: self.checkboxes,
             names: self.names,
+            mark: self.mark,
             ..look
         }
+    }
+
+    /// Its settings where the settings file has them (`settings_file`), as an assistant asks
+    /// to change them.
+    pub(super) fn as_settings(self) -> serde_json::Value {
+        serde_json::json!({
+            "preferences": {
+                "compose_in_window": self.compose_in_window,
+                "newest_first": self.newest_first,
+                "subject_own_line": self.subject_own_line,
+            },
+            "app": {"conversations": self.conversations, "list": {
+                "below": self.pane.0,
+                "checkboxes": self.checkboxes,
+                "column_titles": self.column_titles,
+                "density": self.density,
+                "mark": self.mark,
+                "names": self.names,
+                "no_split": self.pane.1,
+                "separation": self.separation,
+                "two_line_preview": self.two_line_preview,
+                "worded_buttons": self.worded_buttons,
+            }},
+        })
     }
 
     /// How many of its settings are not `other`'s.
@@ -121,6 +157,7 @@ impl Layout {
             self.column_titles != other.column_titles,
             self.checkboxes != other.checkboxes,
             self.names != other.names,
+            self.mark != other.mark,
             self.conversations != other.conversations,
             self.newest_first != other.newest_first,
             self.subject_own_line != other.subject_own_line,
@@ -133,30 +170,18 @@ impl Layout {
 
     /// The app this is closest to, and how many settings were changed from its.
     pub(super) fn nearest(self) -> (Preset, usize) {
-        Preset::offered()
-            .iter()
-            .map(|app| (*app, self.differences(Layout::of(*app))))
+        Self::PRESETS
+            .into_iter()
+            .map(|app| (app, self.differences(Layout::of(app))))
             .min_by_key(|(_, changed)| *changed)
             .unwrap_or((Preset::Nimbra, 0))
     }
 }
 
-/// The colours that go with an app's layout: a blue in place of Nimbra's violet.
-fn colors(app: Preset) -> ThemeColors {
-    match app {
-        Preset::Nimbra => ThemeColors::Nimbra,
-        Preset::Gmail | Preset::AppleMail | Preset::Outlook => ThemeColors::One,
-    }
-}
-
 impl Nimbra {
-    /// Lays the app out like `app`. The colours follow unless others were chosen.
-    pub(super) fn look_like(&mut self, app: Preset, cx: &mut Context<Self>) {
-        let (was, _) = Layout::now(self).nearest();
+    /// Lays the app out as `app`'s preset.
+    pub(super) fn use_layout(&mut self, app: Preset, cx: &mut Context<Self>) {
         let layout = Layout::of(app);
-        if self.settings.theme_colors == colors(was) {
-            self.set_theme_colors(colors(app), cx);
-        }
         self.settings.newest_first = layout.newest_first;
         self.settings.subject_own_line = layout.subject_own_line;
         self.settings.compose_in_window = layout.compose_in_window;

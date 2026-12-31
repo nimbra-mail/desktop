@@ -4034,7 +4034,7 @@ fn a_new_template_never_replaces_another() {
 }
 
 #[test]
-fn looking_like_another_app_asks_first_over_settings_changed_by_hand() {
+fn a_layout_preset_asks_first_over_settings_changed_by_hand() {
     use crate::shortcuts::Preset;
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
@@ -4048,10 +4048,15 @@ fn looking_like_another_app_asks_first_over_settings_changed_by_hand() {
     cx.run_until_parked();
     let nearest =
         |cx: &mut VisualTestContext| nimbra.read_with(cx, |n, _| Layout::now(n).nearest());
-    let place = |app: Preset| Preset::offered().iter().position(|a| *a == app).unwrap();
+    let place = |app: Preset| Layout::PRESETS.iter().position(|a| *a == app).unwrap();
     let asks = |cx: &mut VisualTestContext| settings.read_with(cx, |s, _| s.confirm_layout);
     // Nothing changed by hand: at once.
-    press(settings, cx, ("looks-like", place(Preset::Gmail)), "enter");
+    press(
+        settings,
+        cx,
+        ("layout-preset", place(Preset::Gmail)),
+        "enter",
+    );
     assert_eq!(asks(cx).unwrap(), None);
     assert_eq!(nearest(cx), (Preset::Gmail, 0));
     nimbra.update(cx, |n, cx| {
@@ -4065,7 +4070,7 @@ fn looking_like_another_app_asks_first_over_settings_changed_by_hand() {
     press(
         settings,
         cx,
-        ("looks-like", place(Preset::Outlook)),
+        ("layout-preset", place(Preset::Outlook)),
         "enter",
     );
     assert_eq!(asks(cx).unwrap(), Some(Preset::Outlook));
@@ -4076,7 +4081,7 @@ fn looking_like_another_app_asks_first_over_settings_changed_by_hand() {
     press(
         settings,
         cx,
-        ("looks-like", place(Preset::Outlook)),
+        ("layout-preset", place(Preset::Outlook)),
         "enter",
     );
     settings.update(cx, |s, _, cx| s.take_layout(cx)).unwrap();

@@ -1,22 +1,22 @@
-//! The mark on an email to come back to: Nimbra's star, or a flag with the mailbox names of
-//! Apple Mail or Outlook (`list_look::MailboxNames`), which call it so. Only how it is drawn
-//! and what it is called: mail servers have one mark for both (IMAP's `\Flagged`), so an
+//! The mark on an email to come back to: Nimbra's star, or a flag as Apple Mail and Outlook
+//! have (Settings › Appearance › Star or flag, `list_look::Mark`). Only how it is drawn and
+//! what it is called: mail servers have one mark for both (IMAP's `\Flagged`), so an
 //! email flagged in those apps is starred in Nimbra and the other way round.
 
 use std::cell::Cell;
 
 use gpui::App;
 
-use crate::list_look::MailboxNames;
+use crate::list_look::Mark;
 
 thread_local! {
     /// Set where everything is drawn, the main thread.
     static FLAGS: Cell<bool> = const { Cell::new(false) };
 }
 
-/// Takes the mark the mailbox names chosen go with, and has the menu bar say it.
-pub fn follow(names: MailboxNames, cx: &mut App) {
-    let on = names != MailboxNames::Nimbra;
+/// Takes the mark chosen, and has the menu bar say it.
+pub fn follow(mark: Mark, cx: &mut App) {
+    let on = mark == Mark::Flag;
     if FLAGS.replace(on) != on {
         cx.defer(crate::apply_shortcuts);
     }
@@ -86,8 +86,8 @@ mod tests {
     use super::*;
     use crate::i18n::{Language, lookup_in};
 
-    /// A Space's icon, a star whatever the mark is.
-    const NOT_THE_MARK: &[&str] = &["spaces-icon-star"];
+    /// A Space's icon and the choice between the two, a star whatever the mark is.
+    const NOT_THE_MARK: &[&str] = &["spaces-icon-star", "settings-mark-star"];
 
     #[test]
     fn every_message_that_says_star_has_one_that_says_flag() {
