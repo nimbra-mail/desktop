@@ -240,6 +240,31 @@ fn decode_avatar(bytes: &[u8]) -> Option<Arc<gpui::RenderImage>> {
     if picture.width() > PIXELS || picture.height() > PIXELS {
         picture = picture.thumbnail(PIXELS, PIXELS);
     }
+    Some(drawn(picture))
+}
+
+/// What an attached file looks like: a square of its picture, `side` pixels, cut from its
+/// middle, or from its top where a page's title is. `None` for one that can't be read or is
+/// past `limits`. Off the main thread: a large one takes a moment.
+pub(super) fn square(bytes: &[u8], side: u32, from_top: bool) -> Option<Arc<gpui::RenderImage>> {
+    let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .ok()?;
+    reader.limits(limits());
+    let picture = turned(reader.into_decoder().ok()?)?;
+    let (width, height) = (picture.width(), picture.height());
+    let least = width.min(height).max(1);
+    let top = if from_top {
+        0
+    } else {
+        (height - least.min(height)) / 2
+    };
+    let cut = picture.crop_imm((width - least.min(width)) / 2, top, least, least);
+    Some(drawn(cut.thumbnail_exact(side, side)))
+}
+
+/// As GPUI draws it: laid onto white where it is see-through, in BGRA.
+fn drawn(picture: image::DynamicImage) -> Arc<gpui::RenderImage> {
     let has_alpha = picture.color().has_alpha();
     let mut pixels = picture.into_rgba8();
     if has_alpha {
@@ -258,9 +283,7 @@ fn decode_avatar(bytes: &[u8]) -> Option<Arc<gpui::RenderImage>> {
     for pixel in pixels.as_chunks_mut::<4>().0 {
         pixel.swap(0, 2);
     }
-    Some(Arc::new(gpui::RenderImage::new([image::Frame::new(
-        pixels,
-    )])))
+    Arc::new(gpui::RenderImage::new([image::Frame::new(pixels)]))
 }
 
 /// A picture with see-through parts laid onto white, as a PNG with none: a logo drawn for a

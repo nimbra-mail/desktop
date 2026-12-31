@@ -88,6 +88,8 @@ mod outgoing;
 mod attachment_picks;
 #[path = "attachments_out.rs"]
 mod attachments_out;
+#[path = "file_pictures.rs"]
+mod file_pictures;
 #[path = "files_view.rs"]
 mod files_view;
 #[path = "new_senders.rs"]
@@ -1786,6 +1788,8 @@ pub struct Nimbra {
     invites: HashMap<(String, String), Option<Vec<crate::invite::Event>>>,
     /// Where saved attachments go (Settings › General, `saving.rs`).
     save_to: crate::saving::SaveTo,
+    /// What the attached files look like, in their cards.
+    file_pictures: file_pictures::FilePictures,
     /// The message window at the bottom (floats above the email, which is a native view)
     /// and the message it shows.
     notice_window: Option<menus::Floating<NoticeToast>>,
@@ -3014,6 +3018,7 @@ impl Nimbra {
             dragging_files: None,
             invites: HashMap::new(),
             save_to: crate::saving::load(),
+            file_pictures: Default::default(),
             notice_window: None,
             suggest_window: None,
             contacts_scans: HashSet::new(),
@@ -7002,6 +7007,7 @@ impl Nimbra {
         self.last_frame = Some(now);
         self.roll_day(cx);
         self.pictures.drain_dropped(window);
+        self.file_pictures.drain_dropped(window);
         self.with_held(|this| this.sync_html_view(window, cx));
         self.mail_views.settle_link(window, cx);
         // An email kept for a return goes with its account.
