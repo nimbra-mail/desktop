@@ -2476,6 +2476,8 @@ pub struct Nimbra {
     /// Why the picture last chosen for an account (its id) was not taken, shown under it in
     /// Settings › Accounts.
     picture_error: Option<(String, SharedString)>,
+    /// The accounts whose company site is being asked for its icon (`use_site_icon`).
+    asking_site_icon: HashSet<String>,
     /// What an action on an account (its id) in Settings › Accounts goes on to do elsewhere.
     account_hint: Option<(String, SharedString)>,
     /// A short message shown at the bottom of the window (errors, hints).
@@ -3419,6 +3421,7 @@ impl Nimbra {
             panes: None,
             chosen_photos: HashSet::new(),
             picture_error: None,
+            asking_site_icon: HashSet::new(),
             account_hint: None,
             notice: None,
             done: vec![zero; mails.len()],

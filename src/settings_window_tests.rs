@@ -1360,6 +1360,133 @@ fn account_page(
     settings
 }
 
+/// A company site for `use_site_icon`: its icon, none, or no answer; and what was asked.
+struct Site {
+    icon: std::sync::Mutex<Result<Option<Vec<u8>>, ()>>,
+    asked: std::sync::Mutex<Vec<(Vec<nimbra_core::avatars::Source>, String)>>,
+}
+
+impl crate::app::pictures::Lookup for Site {
+    fn stored(
+        &self,
+        _: &[nimbra_core::avatars::Source],
+        _: &nimbra_core::avatars::AvatarRequest,
+    ) -> Option<nimbra_core::avatars::Picture> {
+        None
+    }
+
+    fn fetch(
+        &self,
+        sources: &[nimbra_core::avatars::Source],
+        request: &nimbra_core::avatars::AvatarRequest,
+    ) -> anyhow::Result<Option<nimbra_core::avatars::Picture>> {
+        let asked = (sources.to_vec(), request.address.clone());
+        self.asked.lock().unwrap().push(asked);
+        let icon = self.icon.lock().unwrap().clone();
+        let icon = icon.map_err(|()| anyhow::anyhow!("offline"))?;
+        Ok(icon.map(|bytes| nimbra_core::avatars::Picture {
+            bytes,
+            kind: nimbra_core::rich::ImageKind::Png,
+            source: nimbra_core::avatars::Source::Website,
+        }))
+    }
+
+    fn clear(&self) {}
+}
+
+#[test]
+fn an_account_takes_its_company_sites_icon_only_once_asked() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@mail.shop.com", "w1")]);
+    let site = std::sync::Arc::new(Site {
+        icon: std::sync::Mutex::new(Err(())),
+        asked: Default::default(),
+    });
+    let id = nimbra.update(cx, |n, _| {
+        n.pictures = crate::app::pictures::Pictures::new(site.clone(), None);
+        n.account_id.clone()
+    });
+    let settings = account_page(&nimbra, cx);
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    let press = |scx: &mut VisualTestContext| {
+        settings
+            .update(scx, |s, window, cx| {
+                s.stops.handle("account-site-icon", cx).focus(window, cx);
+            })
+            .unwrap();
+        settle(scx, 1);
+        keys(settings, scx, "enter");
+        release(settings, scx, "enter");
+        settle(scx, 3);
+    };
+    settle(&mut scx, 2);
+    let asked = || {
+        let asked = site.asked.lock().unwrap().clone();
+        let website = nimbra_core::avatars::Source::Website;
+        asked.iter().filter(|(from, _)| *from == [website]).count()
+    };
+    assert_eq!(asked(), 0, "opening the page asks nothing");
+
+    // No answer, then no icon: each is said, naming the site, and the button works again.
+    press(&mut scx);
+    let said = |scx: &mut VisualTestContext| {
+        nimbra.read_with(scx, |n, _| {
+            assert!(!n.asks_site_icon(&id));
+            assert!(!n.chosen_photos.contains(&id));
+            n.picture_error.clone().expect("said").1.to_string()
+        })
+    };
+    assert_eq!(
+        said(&mut scx),
+        t!("accounts-site-not-reached", site = "shop.com")
+    );
+    *site.icon.lock().unwrap() = Ok(None);
+    press(&mut scx);
+    assert_eq!(
+        said(&mut scx),
+        t!("accounts-site-no-icon", site = "shop.com")
+    );
+
+    // A see-through icon: kept as the account's own picture, laid onto white.
+    let mut icon = Vec::new();
+    image::DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(64, 64, image::Rgba([0; 4])))
+        .write_to(
+            &mut std::io::Cursor::new(&mut icon),
+            image::ImageFormat::Png,
+        )
+        .unwrap();
+    *site.icon.lock().unwrap() = Ok(Some(icon));
+    press(&mut scx);
+    assert_eq!(asked(), 3);
+    let store = nimbra.read_with(&scx, |n, _| {
+        assert!(n.picture_error.is_none());
+        assert!(n.chosen_photos.contains(&id) && n.photos.contains_key(&id));
+        n.store_of(&id).expect("a store")
+    });
+    let (_, kept) = nimbra_core::accounts::chosen_photo(&store).expect("kept");
+    let kept = image::load_from_memory(&kept).unwrap().to_rgba8();
+    assert_eq!(kept.get_pixel(5, 5).0, [255; 4]);
+}
+
+#[test]
+fn only_an_address_at_a_companys_domain_has_a_site() {
+    use crate::app::accounts::site_of;
+    assert_eq!(site_of("me@shop.com").as_deref(), Some("shop.com"));
+    assert_eq!(
+        site_of(" Me@Mail.Shop.co.uk ").as_deref(),
+        Some("shop.co.uk")
+    );
+    for none in [
+        "me@gmail.com",
+        "me@hotmail.fr",
+        "me@icloud.com",
+        "me",
+        "me@localhost",
+    ] {
+        assert_eq!(site_of(none), None, "{none}");
+    }
+}
+
 /// `address` typed in Shared mailboxes, and Return.
 fn add_shared(settings: WindowHandle<SettingsWindow>, cx: &mut VisualTestContext, address: &str) {
     let address = address.to_string();
