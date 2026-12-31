@@ -335,6 +335,14 @@ settings-inbox-zero-daylight = Sun and moon
 settings-inbox-zero-classic = Classic
 # Settings › Appearance: which buttons a conversation's row in the list shows under the pointer.
 settings-row-buttons = Buttons on a conversation, up to four
+settings-worded-buttons = Words on the toolbar’s buttons
+settings-worded-buttons-detail = Where there is room, with Reply, Reply all and Forward among them.
+settings-column-titles = Column titles
+settings-column-titles-detail = From, Subject and Received over the list.
+settings-checkboxes = Always show checkboxes
+settings-checkboxes-detail = In the place of senders’ pictures, not only under the pointer.
+settings-mailbox-names = Mailbox names
+settings-mailbox-names-detail = What Sent, Done, Spam and Trash are called. Nothing moves on the server.
 settings-row-button-done = Mark done
 settings-row-button-snooze = Snooze
 settings-row-button-remind = Remind me if no reply
@@ -348,6 +356,23 @@ settings-conversations = Group messages into conversations
 settings-conversations-detail = Replies sit together in one row. Off, the list shows each email on its own.
 settings-group-by-sender = Group mail by sender
 settings-group-by-sender-detail = Conversations with one person or service share one row.
+# Settings › Appearance: which mail app the window is laid out like. { $preset } is its name:
+# Nimbra, Gmail, Apple Mail or Outlook.
+settings-looks-like = Looks like
+settings-looks-like-detail = Sets the reading pane, the list, the toolbar and the mailbox names together. Each can be changed after, and everything Nimbra has stays.
+settings-looks-like-changed =
+    { $n ->
+        [one] One setting changed from { $preset }’s
+       *[other] { $n } settings changed from { $preset }’s
+    }
+# The dialog before taking another app's layout over settings changed by hand.
+settings-looks-like-title = Look like { $preset }?
+settings-looks-like-confirm = Look like { $preset }
+settings-looks-like-asks =
+    { $n ->
+        [one] The one setting you changed is set as in { $preset } too.
+       *[other] The { $n } settings you changed are set as in { $preset } too.
+    }
 settings-deduplicate-mail = Combine duplicate emails
 settings-deduplicate-mail-detail = When the same email reaches several of your accounts, All inboxes shows it as one row and you’re alerted once. What you do to it applies to every copy.
 settings-pictures = Profile Pictures

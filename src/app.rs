@@ -90,6 +90,8 @@ mod attachment_picks;
 mod attachments_out;
 #[path = "files_view.rs"]
 mod files_view;
+#[path = "looks_like.rs"]
+mod looks_like;
 #[path = "new_senders.rs"]
 mod new_senders;
 #[path = "scheduled_view.rs"]
@@ -307,6 +309,9 @@ mod kept_rows_tests;
 #[cfg(test)]
 #[path = "local_drafts_tests.rs"]
 mod local_drafts_tests;
+#[cfg(test)]
+#[path = "looks_like_tests.rs"]
+mod looks_like_tests;
 #[cfg(test)]
 #[path = "mail_safety_tests.rs"]
 mod mail_safety_tests;
@@ -4303,6 +4308,9 @@ impl Nimbra {
     }
 
     fn title(&self, view: View) -> SharedString {
+        if let Some(name) = self.look.names.called(view) {
+            return name;
+        }
         match view {
             View::ALL_INBOXES => t!("app-view-all-inboxes"),
             // Every account's: named as each account's is, a label by its shared name.

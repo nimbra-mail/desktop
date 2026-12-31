@@ -2411,11 +2411,14 @@ impl Nimbra {
                                             let filed = mail.tag.is_some() || first.is_some();
                                             let tint = |index| self.label_tint(t, account, index);
                                             d.children(
-                                                super::list::mailbox_of(&mail.labels, filed).map(
-                                                    |(icon_name, name)| {
-                                                        super::list::place_chip(t, icon_name, &name)
-                                                    },
-                                                ),
+                                                super::list::mailbox_of(
+                                                    &mail.labels,
+                                                    filed,
+                                                    self.look.names,
+                                                )
+                                                .map(|(icon_name, name)| {
+                                                    super::list::place_chip(t, icon_name, &name)
+                                                }),
                                             )
                                             .children(
                                                 super::list::row_tag(

@@ -4,15 +4,17 @@
 use std::time::Instant;
 
 use super::PhotoAnswer;
+use super::looks_like::Layout;
 use super::settings_keys::{
     FocusNext, FocusPrev, FocusSearch, IntoPage, Keyed, ListChoose, ListDown, ListUp, MoveDown,
     MoveUp, OptionNext, OptionPrev, PageNext, PagePrev, ShowPage, Stops,
 };
 use super::*;
-use crate::list_look::{Density, Landing, ListLook, Separation, ZeroLook};
+use crate::list_look::{Density, Landing, ListLook, MailboxNames, Separation, ZeroLook};
 use crate::settings::{
     BadgeCount, CategoryStyle, MarkRead, NotificationAction, NotifyAbout, TextSize, ThemeChoice,
 };
+use crate::shortcuts::Preset;
 use crate::theme::Colors;
 use gpui::Role;
 use settings_metadata::{SettingMeta, setting};
@@ -621,6 +623,8 @@ pub(super) struct SettingsWindow {
     /// a dialog: `reset_to` is the preset the keys go back to.
     confirm_reset_shortcuts: bool,
     reset_to: crate::shortcuts::Preset,
+    /// The app to look like, chosen over settings changed by hand: a dialog asks first.
+    confirm_layout: Option<crate::shortcuts::Preset>,
     _activation: Option<gpui::Subscription>,
     _subscriptions: Vec<gpui::Subscription>,
 }
@@ -1074,6 +1078,7 @@ impl SettingsWindow {
                 true
             },
             reset_to: crate::shortcuts::Preset::Nimbra,
+            confirm_layout: None,
             blocked: None,
             blocked_reading: false,
             usage: None,
@@ -1958,6 +1963,7 @@ impl Render for SettingsWindow {
             .or_else(|| self.rule_sheet_view(&t, cx))
             .or_else(|| self.color_rule_menu(&t, cx))
             .or_else(|| self.reset_shortcuts_dialog(&t, cx))
+            .or_else(|| self.layout_dialog(&t, cx))
             .or_else(|| self.clear_log_dialog(&t, cx))
             .or_else(|| self.import_dialog(&t, cx));
         let sidebar_focus = self.sidebar_focus.clone();
@@ -3839,6 +3845,7 @@ impl SettingsWindow {
             || self.smart.asks()
             || self.confirm_mailbox.is_some()
             || self.confirm_reset_shortcuts
+            || self.confirm_layout.is_some()
             || self.confirm_import.is_some()
             || self.confirm_clear_log
     }
@@ -5173,6 +5180,46 @@ impl SettingsWindow {
                 |look| look.two_line_preview = !look.two_line_preview,
             )
         });
+        // Only rows of one line have columns.
+        let columns = setting!(
+            Appearance,
+            "column-titles",
+            "settings-column-titles",
+            "settings-column-titles-detail",
+            keywords = ["columns", "from", "subject", "received", "outlook"],
+            available = |n| n.look.across() && n.look.density != Density::Default,
+        );
+        let columns_row = columns.is_available(self.owner.read(cx)).then(|| {
+            self.look_toggle(t, columns, look.column_titles, cx, |look| {
+                look.column_titles = !look.column_titles
+            })
+        });
+        let checkboxes_row = self.look_toggle(
+            t,
+            setting!(
+                Appearance,
+                "checkboxes",
+                "settings-checkboxes",
+                "settings-checkboxes-detail",
+                keywords = ["select", "pick", "gmail"]
+            ),
+            look.checkboxes,
+            cx,
+            |look| look.checkboxes = !look.checkboxes,
+        );
+        let worded_row = self.look_toggle(
+            t,
+            setting!(
+                Appearance,
+                "worded-buttons",
+                "settings-worded-buttons",
+                "settings-worded-buttons-detail",
+                keywords = ["toolbar", "labels", "text", "ribbon", "outlook"]
+            ),
+            look.worded_buttons,
+            cx,
+            |look| look.worded_buttons = !look.worded_buttons,
+        );
         let unread_row = self.look_toggle(
             t,
             setting!(
@@ -5391,6 +5438,7 @@ impl SettingsWindow {
         let row_buttons = self.row_buttons(t, cx);
         let pictures = self.profile_pictures(t, cx);
         let color_rules = self.color_rules_row(t, cx);
+        let looks_like = self.looks_like(t, cx);
         // Only the Mac's Dock takes another icon from a running app: Windows' shortcuts and a
         // Linux desktop's dock read the installed program's own.
         let icons = cfg!(target_os = "macos").then(|| {
@@ -5411,6 +5459,7 @@ impl SettingsWindow {
             )
         });
         [
+            looks_like,
             group(
                 t,
                 Some(
@@ -5541,7 +5590,8 @@ impl SettingsWindow {
                 lines_row
                     .into_iter()
                     .chain(preview_row)
-                    .chain([unread_row])
+                    .chain(columns_row)
+                    .chain([checkboxes_row, worded_row, unread_row])
                     .chain(account_colors_row)
                     .chain([order_row, conversations_row, group_by_sender_row])
                     .collect(),
@@ -5701,6 +5751,34 @@ impl SettingsWindow {
                 crate::sidebar_prefs::save(prefs);
             },
         );
+        let names = self.owner.read(cx).look.names;
+        let names_setting = setting!(
+            Appearance,
+            "mailbox-names",
+            "settings-mailbox-names",
+            "settings-mailbox-names-detail",
+            keywords = ["deleted items", "junk", "sent items", "outlook"]
+        );
+        let apps = [Preset::Nimbra, Preset::AppleMail, Preset::Outlook];
+        let names_row = self.setting_row(t, names_setting, |id| {
+            self.choice_with(
+                t,
+                id,
+                &names_setting.label(),
+                &apps.map(Preset::name),
+                MailboxNames::ALL
+                    .iter()
+                    .position(|n| *n == names)
+                    .unwrap_or(0),
+                cx,
+                |this, i, cx| {
+                    this.owner.update(cx, |n, cx| {
+                        let names = MailboxNames::ALL[i];
+                        n.set_look(ListLook { names, ..n.look }, cx);
+                    });
+                },
+            )
+        });
         let titles_switch = self.toggle(
             t,
             setting!(
@@ -5731,7 +5809,7 @@ impl SettingsWindow {
                 group(t, None, rows),
                 cx,
             ),
-            group(t, None, vec![titles_switch, row_switch]),
+            group(t, None, vec![names_row, titles_switch, row_switch]),
         ]
     }
 
@@ -10809,7 +10887,6 @@ impl SettingsWindow {
         if !self.confirm_reset_shortcuts {
             return None;
         }
-        use crate::shortcuts::Preset;
         let to = self.reset_to;
         let (base, changed) = Preset::nearest(&crate::shortcuts::current());
         // Back to the keys started from, or over to another preset's.
@@ -10871,7 +10948,6 @@ impl SettingsWindow {
     /// The preset row at the top of Shortcuts: the keys to start from. Chosen over keys
     /// changed by hand, it asks first (`reset_shortcuts_dialog`).
     fn preset_row(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
-        use crate::shortcuts::Preset;
         let (base, changed) = Preset::nearest(&crate::shortcuts::current());
         let offered = Preset::offered();
         let names: Vec<&str> = offered.iter().map(|p| p.name()).collect();
@@ -10928,6 +11004,111 @@ impl SettingsWindow {
                 },
             ),
         )
+    }
+
+    /// First in Settings › Appearance: the mail app the window is laid out like
+    /// (`looks_like.rs`), as pictures. Chosen over settings changed by hand, it asks first.
+    fn looks_like(&mut self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        let setting = setting!(
+            Appearance,
+            "looks-like",
+            "settings-looks-like",
+            "settings-looks-like-detail",
+            keywords = ["layout", "interface", "outlook", "gmail", "apple mail"],
+            target_id = |_| ("looks-like", 0usize).into()
+        );
+        let owner = self.owner.read(cx);
+        let look = owner.look;
+        let (base, changed) = Layout::now(owner).nearest();
+        let offered = Preset::offered();
+        let pictures = offered
+            .iter()
+            .map(|app| {
+                let picture = window_picture(t, Layout::of(*app).look(look));
+                (SharedString::from(app.name()), picture)
+            })
+            .collect();
+        let tiles = self.picture_tiles(
+            t,
+            setting.id,
+            pictures,
+            offered.iter().position(|app| *app == base).unwrap_or(0),
+            cx,
+            move |this, i, cx| {
+                let Some(&app) = Preset::offered().get(i) else {
+                    return;
+                };
+                let (base, changed) = Layout::now(this.owner.read(cx)).nearest();
+                if changed == 0 && app != base {
+                    this.owner.update(cx, |n, cx| n.look_like(app, cx));
+                    cx.notify();
+                } else if changed > 0 {
+                    this.confirm_layout = Some(app);
+                    this.dialog_return = Some(this.stops.handle(("looks-like", i), cx));
+                    this.pending_focus = Some(this.dialog_focus.clone());
+                    cx.notify();
+                }
+            },
+        );
+        let said = match changed {
+            0 => setting.detail(),
+            n => t!("settings-looks-like-changed", n = n, preset = base.name()),
+        };
+        let words = div()
+            .px(dp(16.))
+            .pb(dp(14.))
+            .mt(dp(-6.))
+            .child(meta(said, t.text3))
+            .into_any_element();
+        group(
+            t,
+            Some(&setting.label()),
+            vec![
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(tiles)
+                    .child(words)
+                    .into_any_element(),
+            ],
+        )
+    }
+
+    fn layout_dialog(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let app = self.confirm_layout?;
+        let (_, changed) = Layout::now(self.owner.read(cx)).nearest();
+        Some(self.question_dialog(
+            t,
+            Question {
+                id: "looks-like-asks",
+                title: t!("settings-looks-like-title", preset = app.name()),
+                detail: Some(t!(
+                    "settings-looks-like-asks",
+                    n = changed,
+                    preset = app.name()
+                )),
+                warnings: Vec::new(),
+                confirm: t!("settings-looks-like-confirm", preset = app.name()),
+                on_cancel: Self::cancel_layout,
+                on_confirm: Self::take_layout,
+            },
+            cx,
+        ))
+    }
+
+    fn cancel_layout(&mut self, cx: &mut Context<Self>) {
+        self.confirm_layout = None;
+        self.dialog_closed();
+        cx.notify();
+    }
+
+    fn take_layout(&mut self, cx: &mut Context<Self>) {
+        let app = self.confirm_layout.take();
+        self.dialog_closed();
+        if let Some(app) = app {
+            self.owner.update(cx, |n, cx| n.look_like(app, cx));
+        }
+        cx.notify();
     }
 
     fn notifications(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -12841,8 +13022,6 @@ fn window_picture(t: &Theme, look: ListLook) -> Div {
         no_split,
         below,
         density,
-        separation,
-        starred_first,
         ..
     } = look;
     // Beside the reading pane rows stay stacked, only closer together (`RowText`).
@@ -12853,7 +13032,7 @@ fn window_picture(t: &Theme, look: ListLook) -> Div {
         Density::Comfortable => (2, 4.),
         Density::Compact => (2, 2.),
     };
-    let list = list_picture(t, lines, pad, separation, starred_first);
+    let list = list_picture(t, lines, pad, look);
     let content = if no_split {
         list
     } else {
@@ -12903,15 +13082,15 @@ fn window_picture(t: &Theme, look: ListLook) -> Div {
 }
 
 /// Rows of the message list in a picture: `lines` of text each (one: the subject beside
-/// the sender), `pad` above and below, set apart as `separation` says. Starred first, two
+/// the sender), `pad` above and below, set apart and marked as `look` says. Starred first, two
 /// starred rows go above the rest, each part under its section's title.
-fn list_picture(
-    t: &Theme,
-    lines: usize,
-    pad: f32,
-    separation: Separation,
-    starred_first: bool,
-) -> Div {
+fn list_picture(t: &Theme, lines: usize, pad: f32, look: ListLook) -> Div {
+    let ListLook {
+        separation,
+        starred_first,
+        checkboxes,
+        ..
+    } = look;
     // `n`: how many rows are above it.
     let row = |n: usize, starred: bool| {
         let text = if lines == 1 {
@@ -12956,13 +13135,13 @@ fn list_picture(
                     )
                 },
             )
-            .child(
-                div()
-                    .flex_none()
-                    .size(dp(6.))
-                    .rounded_full()
-                    .bg(t.border_strong),
-            )
+            .child(div().flex_none().size(dp(6.)).map(|d| {
+                if checkboxes {
+                    d.rounded(dp(1.5)).border_1().border_color(t.text3)
+                } else {
+                    d.rounded_full().bg(t.border_strong)
+                }
+            }))
             .child(text)
             .when(starred, |d| d.child(icon("star", 7., t.amber)))
     };
@@ -12979,7 +13158,21 @@ fn list_picture(
                 d.child(div().flex_1().h(dp(1.5)).bg(t.border_strong))
             })
     };
-    let list = div().flex().flex_col().overflow_hidden();
+    // The titles of its columns, where rows of one line make them.
+    let titles = (look.column_titles && lines == 1).then(|| {
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap(dp(5.))
+            .pl(dp(18.))
+            .pr(dp(7.))
+            .h(dp(9.))
+            .border_b_1()
+            .border_color(t.border_strong)
+            .children([16., 22.].map(|w| bar(t.text3).w(dp(w)).h(dp(2.))))
+    });
+    let list = div().flex().flex_col().overflow_hidden().children(titles);
     if starred_first {
         list.child(title())
             .children((0..2).map(|n| row(n, true)))

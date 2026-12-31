@@ -1,0 +1,180 @@
+//! Nimbra laid out like another mail app (`looks_like.rs`), and the pieces of a layout that
+//! are settings of their own: words on the toolbar, column titles, checkboxes and names.
+
+use super::a11y_tests::{A11yTree, press, redraw, screen_reader_on};
+use super::app_tests::{OneApp, launched_with, open_the_top};
+use super::looks_like::Layout;
+use super::*;
+use crate::list_look::{Density, ListLook, MailboxNames};
+use crate::shortcuts::Preset;
+use nimbra_core::settings::ThemeColors;
+
+fn launched(
+    app: &mut gpui::TestAppContext,
+) -> (OneApp, Entity<Nimbra>, &mut gpui::VisualTestContext) {
+    let fake = nimbra_core::testing::Fake::new("me@example.com");
+    for (id, at) in [("t1", 3_000), ("t2", 2_000), ("t3", 1_000)] {
+        fake.add(nimbra_core::testing::Fake::thread(id, &["INBOX"], at));
+    }
+    let (one, _ids, nimbra, cx) = launched_with(app, &[fake]);
+    screen_reader_on(cx);
+    redraw(cx);
+    (one, nimbra, cx)
+}
+
+fn look_like(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, app: Preset) {
+    nimbra.update(cx, |n, cx| n.look_like(app, cx));
+    redraw(cx);
+}
+
+fn nearest(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> (Preset, usize) {
+    nimbra.read_with(cx, |n, _| Layout::now(n).nearest())
+}
+
+fn shows(cx: &mut gpui::VisualTestContext, id: &str) -> bool {
+    A11yTree::of(cx).by_element_id(id).is_some()
+}
+
+#[test]
+fn nimbra_starts_as_itself_and_each_app_is_its_own_layout() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched(&mut app);
+    assert_eq!(nearest(&nimbra, cx), (Preset::Nimbra, 0));
+    for app in Preset::offered() {
+        look_like(&nimbra, cx, *app);
+        assert_eq!(nearest(&nimbra, cx), (*app, 0));
+    }
+    look_like(&nimbra, cx, Preset::Nimbra);
+    assert_eq!(nearest(&nimbra, cx), (Preset::Nimbra, 0));
+}
+
+#[test]
+fn a_layout_leaves_the_rest_of_the_list_alone_and_can_be_changed_after() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched(&mut app);
+    nimbra.update(cx, |n, cx| {
+        let look = ListLook {
+            starred_first: true,
+            keep_read: true,
+            ..n.look
+        };
+        n.set_look(look, cx);
+    });
+    look_like(&nimbra, cx, Preset::Outlook);
+    assert!(nimbra.read_with(cx, |n, _| n.look.starred_first && n.look.keep_read));
+    nimbra.update(cx, |n, cx| {
+        let look = ListLook {
+            checkboxes: true,
+            ..n.look
+        };
+        n.set_look(look, cx);
+    });
+    assert_eq!(nearest(&nimbra, cx), (Preset::Outlook, 1));
+}
+
+#[test]
+fn the_colors_follow_unless_others_were_chosen() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched(&mut app);
+    let colors =
+        |cx: &mut gpui::VisualTestContext| nimbra.read_with(cx, |n, _| n.settings.theme_colors);
+    look_like(&nimbra, cx, Preset::Outlook);
+    assert_eq!(colors(cx), ThemeColors::One);
+    look_like(&nimbra, cx, Preset::Nimbra);
+    assert_eq!(colors(cx), ThemeColors::Nimbra);
+    nimbra.update(cx, |n, cx| n.set_theme_colors(ThemeColors::Nord, cx));
+    look_like(&nimbra, cx, Preset::Gmail);
+    assert_eq!(colors(cx), ThemeColors::Nord);
+}
+
+#[test]
+fn outlook_has_words_and_answers_on_the_toolbar_and_columns_over_the_list() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched(&mut app);
+    cx.simulate_resize(gpui::size(px(1400.), px(900.)));
+    open_the_top(cx);
+    redraw(cx);
+    assert!(!shows(cx, "toolbar-reply"));
+    assert!(cx.debug_bounds("column-titles").is_none());
+    look_like(&nimbra, cx, Preset::Outlook);
+    open_the_top(cx);
+    redraw(cx);
+    assert!(cx.debug_bounds("column-titles").is_some());
+    assert!(shows(cx, "toolbar-reply-all") && shows(cx, "toolbar-forward"));
+    let reply = A11yTree::of(cx)
+        .by_element_id("toolbar-reply")
+        .expect("Reply on the toolbar");
+    press(cx, &reply);
+    redraw(cx);
+    assert!(nimbra.read_with(cx, |n, _| n.compose.is_some()));
+}
+
+#[test]
+fn the_toolbar_drops_its_words_where_there_is_no_room() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched(&mut app);
+    look_like(&nimbra, cx, Preset::Outlook);
+    let words = |cx: &mut gpui::VisualTestContext, pane: f32| {
+        nimbra.read_with(cx, |n, cx| {
+            let words = n.toolbar_words(pane, cx);
+            (words.first, words.answers, words.last)
+        })
+    };
+    assert_eq!(words(cx, 2_000.), (true, true, true));
+    assert_eq!(words(cx, 200.), (false, false, false));
+    // The words on the right go first, then the answers, then Done's.
+    let mut seen = vec![(true, true, true)];
+    for pane in (200..2_000).rev().step_by(10) {
+        let now = words(cx, pane as f32);
+        if seen.last() != Some(&now) {
+            seen.push(now);
+        }
+    }
+    assert_eq!(
+        seen,
+        [
+            (true, true, true),
+            (true, true, false),
+            (true, false, false),
+            (false, false, false),
+        ]
+    );
+}
+
+#[test]
+fn only_rows_of_one_line_have_column_titles() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched(&mut app);
+    look_like(&nimbra, cx, Preset::Outlook);
+    assert!(cx.debug_bounds("column-titles").is_some());
+    nimbra.update(cx, |n, cx| {
+        let look = ListLook {
+            density: Density::Default,
+            ..n.look
+        };
+        n.set_look(look, cx);
+    });
+    redraw(cx);
+    assert!(cx.debug_bounds("column-titles").is_none());
+}
+
+#[test]
+fn the_mailboxes_take_the_names_chosen() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched(&mut app);
+    let views = [View::Sent, View::Done, View::Spam, View::Trash, View::Inbox];
+    let mut named = |names: MailboxNames| {
+        nimbra.update(cx, |n, cx| {
+            n.set_look(ListLook { names, ..n.look }, cx);
+            views.map(|view| n.title(view).to_string())
+        })
+    };
+    let own = named(MailboxNames::Nimbra);
+    assert_eq!(
+        named(MailboxNames::Outlook)[..4],
+        ["Sent Items", "Archive", "Junk Email", "Deleted Items"]
+    );
+    let apple = named(MailboxNames::AppleMail);
+    assert_eq!(apple[1..3], ["Archive", "Junk"]);
+    assert_eq!((&apple[0], &apple[3..]), (&own[0], &own[3..]));
+}
