@@ -350,11 +350,20 @@ impl Condition {
 /// The most searches a mailbox is split in to be counted.
 const MOST_SEARCHES: usize = 48;
 
+/// Added to a mailbox's search for its unread alone.
+pub const UNREAD: &str = " is:unread";
+
 impl SmartMailbox {
     pub fn ready(&self) -> bool {
         !self.name.trim().is_empty()
             && !self.conditions.is_empty()
             && self.conditions.iter().all(Condition::ready)
+    }
+
+    /// Whether its search is one the engine takes, its unread ones alone too: past so many
+    /// conditions or characters it is refused, and the mailbox could not open.
+    pub fn fits(&self) -> bool {
+        Query::parse(&(self.search() + UNREAD)).is_ok()
     }
 
     /// Whether it can take mail of the account with this address: the others need not be asked.

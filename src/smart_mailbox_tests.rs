@@ -208,6 +208,31 @@ fn a_new_one_from_mail_the_user_sent_is_about_whom_it_went_to() {
 }
 
 #[test]
+fn one_too_long_to_open_is_not_saved() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server()]);
+    let _smart = Smart::new(vec![danas()]);
+    screen_reader_on(cx);
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.open_smart_sheet(Some("dana".into()), cx)
+    });
+    cx.run_until_parked();
+    let tree = A11yTree::of(cx);
+    assert!(!tree.expect("Button", &t!("smart-save")).disabled());
+    assert!(tree.find("Status", &t!("smart-too-long")).is_none());
+
+    cx.simulate_keystrokes("tab tab tab tab");
+    cx.simulate_input(&"x".repeat(nimbra_core::query::MAX_LEN));
+    cx.run_until_parked();
+    let tree = A11yTree::of(cx);
+    tree.expect("Status", &t!("smart-too-long"));
+    assert!(tree.expect("Button", &t!("smart-save")).disabled());
+    cx.simulate_keystrokes("enter");
+    cx.run_until_parked();
+    assert_eq!(smart_mailboxes::all(), [danas()]);
+}
+
+#[test]
 fn escape_leaves_the_sheet_and_keeps_nothing() {
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx) = launched_with(&mut app, &[server()]);
