@@ -2191,6 +2191,8 @@ impl Nimbra {
                 // Why no server answered, if none did meanwhile.
                 let unanswered = match &this.search_here {
                     Some((of, _)) if *of == check => {
+                        // No longer looking (`searching_here`), whatever was found.
+                        cx.notify();
                         this.search_here.take().and_then(|(_, why)| why)
                     }
                     _ => None,
