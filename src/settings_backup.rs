@@ -95,7 +95,15 @@ impl Nimbra {
         &self,
         filters: &HashMap<String, Vec<Filter>>,
     ) -> anyhow::Result<Vec<u8>> {
-        let app = app_values(&AppPart {
+        let app = app_values(&self.app_part_now())?;
+        backup::export_with(&self.settings, app, |id| {
+            filters.get(id).cloned().unwrap_or_default()
+        })
+    }
+
+    /// The app's part of the settings, as they are.
+    fn app_part_now(&self) -> AppPart {
+        AppPart {
             shortcuts: Some(crate::shortcuts::current()),
             quick_actions: Some(crate::quick_actions::current()),
             swipes: Some(self.swipes),
@@ -115,10 +123,22 @@ impl Nimbra {
                 prefs: crate::display_prefs::current(),
                 interface_size: Some(crate::ui::interface_size(self.settings.interface_zoom)),
             }),
+        }
+    }
+
+    /// The settings that are no one account's, as a backup's bytes (`settings_file`): no
+    /// account, and nothing that names who writes to them.
+    pub(in crate::app) fn preferences_file(&self) -> anyhow::Result<Vec<u8>> {
+        let app = app_values(&AppPart {
+            notes: None,
+            color_rules: None,
+            ..self.app_part_now()
         })?;
-        backup::export_with(&self.settings, app, |id| {
-            filters.get(id).cloned().unwrap_or_default()
-        })
+        let mut settings = self.settings.clone();
+        settings.accounts.clear();
+        settings.spaces.clear();
+        settings.templates.clear();
+        backup::export_with(&settings, app, |_| Vec::new())
     }
 
     /// Puts a backup in place, and in effect at once.
@@ -303,10 +323,30 @@ impl SettingsWindow {
                         .size_0(),
                 )
             });
+        let file = self.setting_row(
+            t,
+            setting!(
+                General,
+                "settings-file",
+                "settings-file-title",
+                "settings-file-detail",
+                keywords = ["json", "preferences", "edit", "dotfiles", "configuration"]
+            ),
+            |id| {
+                button(t, ButtonKind::Secondary, &t!("settings-file-open"), None)
+                    .id(id)
+                    .a11y_button(t!("settings-file-open"))
+                    .stop(self.stops.get(id, cx), t)
+                    .press_soft()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.owner.update(cx, |n, cx| n.open_settings_file(cx));
+                    }))
+            },
+        );
         group(
             t,
             Some(&t!("settings-backup")),
-            vec![stacked_row(t, &title, &detail, buttons)],
+            vec![stacked_row(t, &title, &detail, buttons), file],
         )
     }
 
