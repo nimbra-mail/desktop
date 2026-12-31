@@ -3416,7 +3416,7 @@ impl Nimbra {
         })
         .child(
             button(
-                if starred { "star-fill" } else { "star" },
+                crate::flags::icon(if starred { "star-fill" } else { "star" }),
                 t!("reading-star"),
             )
             .id("star")

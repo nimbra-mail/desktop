@@ -3491,6 +3491,7 @@ impl Nimbra {
                 let mut look = crate::list_look::load();
                 // NIMBRA_SCREEN=grouped and its like show the sample grouped.
                 look.group_by_sender |= screen.contains("grouped");
+                crate::flags::follow(look.names, cx);
                 look
             },
             group_cursor: None,
@@ -5196,6 +5197,7 @@ impl Nimbra {
             self.reset_list();
         }
         self.look = look;
+        crate::flags::follow(look.names, cx);
         cx.background_spawn(async move { crate::list_look::save(look) })
             .detach();
         cx.notify();

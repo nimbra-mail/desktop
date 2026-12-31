@@ -809,7 +809,7 @@ impl Nimbra {
             View::Done => ("in:done".to_string(), "done"),
             View::Spam => ("in:spam".to_string(), "ban"),
             View::Trash => ("in:trash".to_string(), "trash"),
-            View::Starred => ("is:starred".to_string(), "star"),
+            View::Starred => ("is:starred".to_string(), crate::flags::icon("star")),
             // By its whole name, which search finds it by (its title may be without the
             // inbox's or Proton Mail Bridge's part); as the sidebar draws it: a folder on
             // accounts that keep folders.
@@ -917,7 +917,7 @@ impl Nimbra {
             (View::Sent, "in:sent", "send"),
             (View::Drafts, "in:drafts", "draft"),
             (View::Done, "in:done", "done"),
-            (View::Starred, "is:starred", "star"),
+            (View::Starred, "is:starred", crate::flags::icon("star")),
             (View::Spam, "in:spam", "ban"),
             (View::Trash, "in:trash", "trash"),
         ]

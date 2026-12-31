@@ -576,8 +576,13 @@ impl Nimbra {
                                 )
                             })
                             .child(
-                                action("bulk-star", "star", t!("list-star"), "toggle-star")
-                                    .on_click(cx.listener(|this, _, _, cx| this.toggle_star(cx))),
+                                action(
+                                    "bulk-star",
+                                    crate::flags::icon("star"),
+                                    t!("list-star"),
+                                    "toggle-star",
+                                )
+                                .on_click(cx.listener(|this, _, _, cx| this.toggle_star(cx))),
                             ),
                     )
                     .child(
@@ -1890,7 +1895,9 @@ impl Nimbra {
                             })
                             // Filled, like the reader's star. Centred as is: its middle sits
                             // level with the name's letters.
-                            .when(m.starred, |d| d.child(icon("star-fill", 13., t.amber)))
+                            .when(m.starred, |d| {
+                                d.child(icon(crate::flags::icon("star-fill"), 13., t.amber))
+                            })
                             // Half a point up: measured, its box and letters sat a third of a
                             // point below the name's middle, and its lowercase looked lower.
                             // Every account's results: whose each is.
@@ -5241,10 +5248,16 @@ impl Nimbra {
                         t!("actions-menu-mark-unread"),
                         key("mark-unread"),
                     ),
-                    RowButton::Star if mail.starred => {
-                        ("star-minus", t!("actions-menu-unstar"), key("toggle-star"))
-                    }
-                    RowButton::Star => ("star", t!("actions-menu-star"), key("toggle-star")),
+                    RowButton::Star if mail.starred => (
+                        crate::flags::icon("star-minus"),
+                        t!("actions-menu-unstar"),
+                        key("toggle-star"),
+                    ),
+                    RowButton::Star => (
+                        crate::flags::icon("star"),
+                        t!("actions-menu-star"),
+                        key("toggle-star"),
+                    ),
                     RowButton::Trash if base == View::Trash => {
                         ("trash", t!("actions-menu-delete-forever"), key("trash"))
                     }

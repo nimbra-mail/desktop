@@ -178,3 +178,65 @@ fn the_mailboxes_take_the_names_chosen() {
     assert_eq!(apple[1..3], ["Archive", "Junk"]);
     assert_eq!((&apple[0], &apple[3..]), (&own[0], &own[3..]));
 }
+
+#[test]
+fn the_star_is_a_flag_with_apple_mails_and_outlooks_names() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched(&mut app);
+    // The toolbar's button, the mailbox, the row menu's item with its icon, and the shortcut.
+    let mut said = |app: Preset| {
+        look_like(&nimbra, cx, app);
+        open_the_top(cx);
+        redraw(cx);
+        let button = A11yTree::of(cx)
+            .by_element_id("star")
+            .and_then(|node| node.label().map(str::to_string));
+        let (icon, item) = menus::RowAction::Star.label();
+        let shortcut = crate::shortcuts::find("toggle-star").expect("the star's shortcut");
+        [
+            button.expect("the star on the toolbar"),
+            nimbra.read_with(cx, |n, _| n.title(View::Starred).to_string()),
+            icon.to_string(),
+            item.to_string(),
+            shortcut.name().to_string(),
+        ]
+    };
+    let star = ["Star", "Starred", "star", "Star", "Star"].map(String::from);
+    let flag = ["Flag", "Flagged", "flag", "Flag", "Flag"].map(String::from);
+    assert_eq!(said(Preset::Nimbra), star);
+    assert_eq!(said(Preset::Outlook), flag);
+    assert_eq!(said(Preset::Nimbra), star);
+    assert_eq!(said(Preset::AppleMail), flag);
+}
+
+#[test]
+fn a_flag_is_the_servers_star_both_ways() {
+    let mut app = gpui::TestAppContext::single();
+    let fake = nimbra_core::testing::Fake::new("me@example.com");
+    // Flagged in another app; then one that isn't.
+    fake.add(nimbra_core::testing::Fake::thread(
+        "flagged",
+        &["INBOX", "STARRED"],
+        2_000,
+    ));
+    fake.add(nimbra_core::testing::Fake::thread(
+        "plain",
+        &["INBOX"],
+        3_000,
+    ));
+    let (_one, _ids, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    screen_reader_on(cx);
+    look_like(&nimbra, cx, Preset::Outlook);
+    let starred = nimbra.read_with(cx, |n, _| {
+        n.mails.iter().map(|m| m.starred).collect::<Vec<_>>()
+    });
+    assert_eq!(starred, [false, true]);
+    open_the_top(cx);
+    redraw(cx);
+    let flag = A11yTree::of(cx)
+        .by_element_id("star")
+        .expect("Flag on the toolbar");
+    press(cx, &flag);
+    cx.run_until_parked();
+    assert!(fake.labels_of("plain").contains(&"STARRED".to_string()));
+}

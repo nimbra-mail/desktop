@@ -442,7 +442,7 @@ impl Nimbra {
             .children(
                 [
                     (!drafts).then(|| ("mail-dot", t!("reading-word-unread"))),
-                    Some(("star", t!("reading-star"))),
+                    Some((crate::flags::icon("star"), t!("reading-star"))),
                     labels.then(|| ("tag", t!("list-label"))),
                     Some(("folder-input", t!("reading-word-move"))),
                 ]

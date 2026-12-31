@@ -12834,7 +12834,7 @@ fn custom_preview(th: &Theme, (from, to): (u32, u32)) -> Div {
                         .child(list_row(
                             true,
                             0.7,
-                            icon("star", 11., th.amber).into_any_element(),
+                            icon(crate::flags::icon("star"), 11., th.amber).into_any_element(),
                         ))
                         .child(list_row(
                             false,
@@ -13143,7 +13143,9 @@ fn list_picture(t: &Theme, lines: usize, pad: f32, look: ListLook) -> Div {
                 }
             }))
             .child(text)
-            .when(starred, |d| d.child(icon("star", 7., t.amber)))
+            .when(starred, |d| {
+                d.child(icon(crate::flags::icon("star"), 7., t.amber))
+            })
     };
     let title = || {
         div()
