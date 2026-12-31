@@ -73,6 +73,38 @@ fn a_layout_leaves_the_rest_of_the_list_alone_and_can_be_changed_after() {
 }
 
 #[test]
+fn a_list_of_the_other_kind_has_nowhere_to_go_back_or_forward_to() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched(&mut app);
+    nimbra.update(cx, |n, cx| {
+        n.reader_idle = false;
+        n.open(1);
+        n.open(2);
+        n.forward.push(0);
+        assert!(n.can_go_back() && n.can_go_forward());
+        // Outlook's lists each email on its own: the rows before are gone.
+        n.use_layout(Preset::Outlook, cx);
+        assert!(!n.can_go_back() && !n.can_go_forward());
+    });
+    redraw(cx);
+}
+
+#[test]
+fn an_inbox_listed_the_other_way_is_loading_not_empty() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched(&mut app);
+    nimbra.update(cx, |n, cx| {
+        assert!(n.any_visible(), "the inbox has mail");
+        n.use_layout(Preset::Outlook, cx);
+        // Its emails one by one are not on this computer yet: that is not Inbox zero.
+        assert!(n.status == Status::Loading && !n.any_visible());
+        assert!(!n.zero_while_loading());
+    });
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |n, _| n.any_visible()));
+}
+
+#[test]
 fn a_preset_leaves_the_colors_alone() {
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = launched(&mut app);

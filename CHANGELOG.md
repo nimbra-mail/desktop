@@ -11,6 +11,8 @@
 
 ### Fixed
 
+- **Turning Group messages into conversations on or off no longer closes Nimbra.** It could crash when you had opened several conversations before.
+- **An inbox with mail no longer shows Inbox zero while it's listed as single emails.** Right after turning off **Group messages into conversations**, the empty inbox showed until your accounts had answered. It now shows that it's loading.
 - **A settings backup remembers whether messages are grouped into conversations.** That choice was left out of the backup and the settings file, so a new computer started with it on.
 - **An open sender group picks up again when you're back online.** With **Group mail by sender** on, a group that lost the connection while it looked for older mail kept saying “You're offline” until you scrolled. It now goes on by itself. Thanks, [dvasyliev](https://github.com/dvasyliev).
 - **Moving mail from one folder to another takes it out of the first.** Move to, a drag onto the sidebar or a quick action added the new folder but left the conversation in the open one too, on most IMAP accounts. It now leaves the open folder, or the open label on Gmail and Fastmail as in Gmail itself, and Undo puts it back. Tags stay on. Thanks, [hubertciebiada](https://github.com/hubertciebiada).

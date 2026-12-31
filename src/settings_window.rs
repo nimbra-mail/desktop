@@ -5222,7 +5222,7 @@ impl SettingsWindow {
         );
         let mark_setting = setting!(
             Appearance,
-            "mark",
+            "star-or-flag",
             "settings-mark",
             "settings-mark-detail",
             keywords = [
