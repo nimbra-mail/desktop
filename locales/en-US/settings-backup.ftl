@@ -13,6 +13,7 @@ settings-file-open = Open file
 settings-file-not-an-object = it holds no settings
 settings-file-not-read = The settings file could not be read, and nothing was changed: { $error }
 settings-file-not-made = The settings file could not be made: { $error }
+settings-file-not-saved = The settings file could not be saved, so what you changed in Settings is not in it: { $error }
 settings-backup-import = Import…
 # The button of the system's Open dialog.
 settings-backup-import-prompt = Import
