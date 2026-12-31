@@ -11108,16 +11108,27 @@ impl SettingsWindow {
                 }
             },
         );
-        let said = match changed {
-            0 => setting.detail(),
-            n => t!("settings-presets-changed", n = n, preset = base.name()),
+        let words = div().px(dp(16.)).pb(dp(14.)).mt(dp(-6.));
+        let words = if changed == 0 {
+            // The tiles' group already says it to a screen reader.
+            words
+                .child(meta(setting.detail(), t.text3))
+                .into_any_element()
+        } else {
+            let said = t!(
+                "settings-presets-changed",
+                n = changed,
+                preset = base.name()
+            );
+            // Said as a setting below changes it, while its own control has the focus.
+            words
+                .id("layout-preset-changed")
+                .role(Role::Status)
+                .aria_live(gpui::Live::Polite)
+                .aria_label(said.clone())
+                .child(meta(said, t.text3))
+                .into_any_element()
         };
-        let words = div()
-            .px(dp(16.))
-            .pb(dp(14.))
-            .mt(dp(-6.))
-            .child(meta(said, t.text3))
-            .into_any_element();
         group(
             t,
             Some(&setting.label()),
