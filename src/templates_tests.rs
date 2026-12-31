@@ -2,7 +2,9 @@
 //! a name with Return and Escape, in GPUI's test app with a server in memory, as
 //! `app_tests`.
 
-use super::app_tests::{sent, signed_in, signed_in_to, undo_time, wait, write_new};
+use super::app_tests::{
+    OneApp, open_the_top, sent, server_with, signed_in, signed_in_to, undo_time, wait, write_new,
+};
 use super::templates::TemplateChoice;
 use super::*;
 use nimbra_core::testing::Fake;
@@ -68,7 +70,7 @@ fn save_lunch(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) {
 fn choices(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Vec<TemplateChoice> {
     nimbra.update(cx, |n, cx| {
         let t = n.theme();
-        n.template_items(&t, cx);
+        n.template_items(Menu::Templates, &t, cx);
         n.template_choices.clone()
     })
 }
@@ -516,4 +518,113 @@ fn with_none_saved_the_menu_says_so_and_the_pick_does_nothing() {
     cx.run_until_parked();
     assert_eq!(body(&nimbra, cx), "");
     assert!(!asking(&nimbra, cx));
+}
+
+/// Two templates to answer with, and a conversation open.
+fn answering(
+    app: &mut gpui::TestAppContext,
+) -> (OneApp, Entity<Nimbra>, &mut gpui::VisualTestContext) {
+    let (one, nimbra, cx) = signed_in(app, server_with("me@example.com", "a"));
+    nimbra.update(cx, |n, _| {
+        for (name, html) in [
+            ("On it", "<div>Thank you, I am on it.</div>"),
+            ("2027 rates", "<div>Here are our rates.</div>"),
+        ] {
+            let saved = n.settings.save_template(name, "Untitled", "Unused", html);
+            assert!(saved.is_ok(), "{name} is saved");
+        }
+    });
+    open_the_top(cx);
+    (one, nimbra, cx)
+}
+
+/// The window the open menu takes keys in, once T opened it.
+fn listed(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> gpui::AnyWindowHandle {
+    cx.simulate_keystrokes("t");
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |n, cx| n.is_open(Menu::ReplyWith, cx)));
+    nimbra
+        .read_with(cx, |n, _| {
+            (n.menu_window.map(Into::into)).or(n.menu_inline.as_ref().map(|m| m.2))
+        })
+        .expect("the templates are listed")
+}
+
+#[test]
+fn t_then_a_number_writes_that_answer_and_sends_nothing() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = answering(&mut app);
+    let menu = listed(&nimbra, cx);
+    cx.cx.simulate_keystrokes(menu, "1");
+    cx.run_until_parked();
+    assert_eq!(body(&nimbra, cx), "Thank you, I am on it.");
+    assert!(subject(&nimbra, cx).starts_with("Re:"));
+    nimbra.read_with(cx, |n, _| {
+        assert!(!n.menu_open());
+        let composer = n.compose.as_ref().expect("a reply");
+        assert!(composer.reply.is_some() && !composer.sending);
+        assert!(n.answer_with.is_none());
+    });
+}
+
+#[test]
+fn a_number_past_the_last_template_answers_nothing() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = answering(&mut app);
+    let menu = listed(&nimbra, cx);
+    cx.cx.simulate_keystrokes(menu, "9");
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |n, _| n.compose.is_none()));
+}
+
+#[test]
+fn once_a_search_is_typed_a_number_is_part_of_it() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = answering(&mut app);
+    let menu = listed(&nimbra, cx);
+    cx.cx.simulate_keystrokes(menu, "r 1");
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |n, _| n.compose.is_none() && n.menu_open()));
+}
+
+#[test]
+fn a_template_goes_after_what_the_open_reply_says() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = answering(&mut app);
+    nimbra.update(cx, |n, cx| {
+        n.open_compose(ComposeKind::Reply, cx);
+    });
+    cx.run_until_parked();
+    nimbra.update(cx, |n, cx| {
+        n.replace_plain_lines("Hi Sam,", cx);
+        n.answer_with = Some(n.settings.templates[1].id.clone());
+        n.open_compose(ComposeKind::Reply, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(body(&nimbra, cx), "Hi Sam,\n\nHere are our rates.");
+}
+
+#[test]
+fn answering_offers_no_saving_and_says_when_there_is_none() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+    let offered = nimbra.update(cx, |n, cx| {
+        let t = n.theme();
+        n.template_items(Menu::ReplyWith, &t, cx);
+        n.template_choices.clone()
+    });
+    assert_eq!(offered, [TemplateChoice::None, TemplateChoice::Manage]);
+}
+
+#[test]
+fn with_none_saved_t_says_how_to_make_one() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, server_with("me@example.com", "a"));
+    open_the_top(cx);
+    cx.simulate_keystrokes("t");
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.notice, Some(t!("compose-templates-none-yet")));
+        assert!(!n.menu_open());
+    });
 }
