@@ -709,6 +709,7 @@ impl Nimbra {
             Event::McpSetup(asked) => self.ask_about_setup_for_assistant(*asked, cx),
             Event::McpSuggest(asked) => self.suggest_for_assistant(*asked, cx),
             Event::McpTyped(asked) => self.typed_for_assistant(*asked),
+            Event::McpSettings(asked) => self.tell_settings_to_assistant(*asked),
             Event::McpChoice(asked) => self.ask_about_mail_for_assistant(*asked, cx),
             Event::McpSnooze(asked) => self.snooze_for_assistant(*asked, cx),
             Event::McpConnected { client, on } => {

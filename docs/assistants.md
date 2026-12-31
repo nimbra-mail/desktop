@@ -100,11 +100,14 @@ Ask for it in words: "make a smart mailbox with everything sent to news@example.
 the dark theme and mark mail read by hand". Nimbra shows you each change, and only your yes
 makes it. If you don't answer within five minutes, nothing changes.
 
-The settings an assistant can ask to change are how mail looks and reads: the theme, darkened
-emails, the text size, conversations, the order of their messages, the subject on its own
-line, when mail is marked read, where attachments show, what Space does, quoting in replies,
-marking done after an answer, and writing in a window of its own. The rest are yours alone,
-such as accounts, signatures, remote pictures, the undo delay and what assistants may do.
+An assistant can read your settings as JSON and ask to change several at once: the theme and its
+colours, how the list and the sidebar look, how mail reads and is marked read, how replies are
+written, swipes, and keyboard shortcuts. You see every change, what it is now and what it would be,
+and one yes makes them all. A value Nimbra can't use is refused before you are asked. If you
+keep [your settings in a file](guide.md#the-settings-file), the change is written there too.
+
+The rest are yours alone: accounts, signatures, remote pictures, the undo delay, the attachment
+reminder, notifications, updates, AI and what assistants may do.
 
 Smart mailboxes and settings belong to no account: reading them needs an account at Read, and
 changing them one at Triage. A smart mailbox that names an account assistants can't see is
@@ -140,6 +143,8 @@ Accounts are named by their email address.
 | `create_smart_mailbox`, `update_smart_mailbox`, `delete_smart_mailbox` | Triage | Makes, changes or deletes a smart mailbox. Asks you first. |
 | `list_settings`    | Read   | The settings `change_setting` can change, and their values ([Setting Nimbra up](#setting-nimbra-up)). |
 | `change_setting`   | Triage | Changes one of them. Asks you first.                            |
+| `read_settings_json` | Read | The settings an assistant may change, as JSON.                   |
+| `change_settings_json` | Triage | Changes several of them at once. Asks you first, about all of them together. |
 | `set_sender_category` | Triage | Puts a sender's mail in an inbox category from now on, or back to automatic. On a Gmail account, only with **Sort on Gmail too** turned on. |
 | `create_draft`     | Drafts | A new message, reply, reply-all or forward, as the composer makes it, with files ([Files](#files)). |
 | `read_draft`       | Drafts | A draft it wrote, as it is now: you may have changed it since. Says when it is scheduled or gone. |

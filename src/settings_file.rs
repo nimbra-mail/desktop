@@ -95,15 +95,23 @@ fn put_changes(file: &mut Value, before: &Value, now: &Value) {
     }
 }
 
+fn without_accounts(bytes: &[u8]) -> Option<Value> {
+    let mut all: Map<String, Value> = serde_json::from_slice(bytes).ok()?;
+    for part in LEFT_OUT {
+        all.remove(part);
+    }
+    Some(Value::Object(all))
+}
+
 impl Nimbra {
     /// The settings as the file has them.
-    fn settings_as_file(&self) -> Option<Value> {
-        let bytes = self.preferences_file().ok()?;
-        let mut all: Map<String, Value> = serde_json::from_slice(&bytes).ok()?;
-        for part in LEFT_OUT {
-            all.remove(part);
-        }
-        Some(Value::Object(all))
+    pub(super) fn settings_as_file(&self) -> Option<Value> {
+        without_accounts(&self.preferences_file().ok()?)
+    }
+
+    /// The settings as the file would have them with `backup` in place.
+    pub(super) fn settings_file_with(&self, backup: &Backup) -> Option<Value> {
+        without_accounts(&self.preferences_file_with(backup).ok()?)
     }
 
     /// Reads the file if it is there, and puts what changed in it in effect.

@@ -504,7 +504,7 @@ impl Tools {
     }
 
     #[tool(
-        description = "Changes one of the settings list_settings gives. Nimbra shows the change to the user, and only their yes makes it (waits up to 5 minutes).",
+        description = "Changes one of the settings list_settings gives; change_settings_json changes several, and more of them. Nimbra shows the change to the user, and only their yes makes it (waits up to 5 minutes).",
         annotations(
             read_only_hint = false,
             destructive_hint = false,
@@ -559,7 +559,7 @@ impl Tools {
     }
 
     /// The settings now, which come with the accounts.
-    async fn settings(&self) -> Result<std::sync::Arc<Settings>, String> {
+    pub(super) async fn settings(&self) -> Result<std::sync::Arc<Settings>, String> {
         let mut accounts = self.readable().await?;
         let account = accounts.pop();
         Ok(account
@@ -569,7 +569,7 @@ impl Tools {
 
     /// Shows the user `what`: only their yes is Ok. Asked again of what is allowed now: these
     /// are no account's, so nothing else looks at the levels.
-    async fn ask_to(&self, what: Setup) -> Result<(), String> {
+    pub(super) async fn ask_to(&self, what: Setup) -> Result<(), String> {
         let highest = super::access::loaded().unwrap_or_default().highest();
         if highest < Level::Triage {
             return Err("Nimbra doesn't allow this: the user can change it in Nimbra › Settings › Assistants MCP".into());

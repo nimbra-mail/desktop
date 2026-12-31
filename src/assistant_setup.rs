@@ -86,6 +86,19 @@ impl AssistantSetup {
                 t!("app-assistant-smart-delete-body", name = &name),
                 t!("smart-delete"),
             ),
+            Setup::Settings(changes) => (
+                t!(
+                    "app-assistant-settings-title",
+                    name = &name,
+                    n = changes.len()
+                ),
+                t!(
+                    "app-assistant-settings-body",
+                    name = &name,
+                    n = changes.len()
+                ),
+                t!("app-assistant-change"),
+            ),
             Setup::Setting { .. } => (
                 t!("app-assistant-setting-title", name = &name),
                 t!("app-assistant-setting-body", name = &name),
@@ -105,6 +118,10 @@ impl AssistantSetup {
                 (t!("app-assistant-setting-now"), knob.value(*from).into()),
                 (t!("app-assistant-setting-then"), knob.value(*to).into()),
             ],
+            Setup::Settings(changes) => changes
+                .iter()
+                .map(|change| (change.name(), change.values().into()))
+                .collect(),
         }
     }
 
@@ -230,8 +247,10 @@ impl Nimbra {
         if !asked.answer.wanted(asked.until) {
             return;
         }
-        if let Setup::Setting { knob, to, .. } = asked.what {
-            self.turn_knob(knob, to, cx);
+        match &asked.what {
+            Setup::Setting { knob, to, .. } => self.turn_knob(*knob, *to, cx),
+            Setup::Settings(changes) => self.change_settings_for_assistant(changes, cx),
+            _ => {}
         }
         asked.answer.give(true);
     }

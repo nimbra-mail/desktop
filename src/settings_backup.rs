@@ -129,16 +129,15 @@ impl Nimbra {
     /// The settings that are no one account's, as a backup's bytes (`settings_file`): no
     /// account, and nothing that names who writes to them.
     pub(in crate::app) fn preferences_file(&self) -> anyhow::Result<Vec<u8>> {
-        let app = app_values(&AppPart {
-            notes: None,
-            color_rules: None,
-            ..self.app_part_now()
-        })?;
+        preferences_of(self.settings.clone(), self.app_part_now())
+    }
+
+    /// `preferences_file` as it would be with `backup` in place: what of it can't be read is
+    /// not there, or is as it was.
+    pub(in crate::app) fn preferences_file_with(&self, backup: &Backup) -> anyhow::Result<Vec<u8>> {
         let mut settings = self.settings.clone();
-        settings.accounts.clear();
-        settings.spaces.clear();
-        settings.templates.clear();
-        backup::export_with(&settings, app, |_| Vec::new())
+        backup.apply(&mut settings);
+        preferences_of(settings, app_part(&backup.app))
     }
 
     /// Puts a backup in place, and in effect at once.
@@ -580,6 +579,22 @@ struct DisplayPart {
     /// part keeps it to the engine's steps (up to 175%), and 200% is the app's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     interface_size: Option<u16>,
+}
+
+/// What `preferences_file` holds of these settings.
+fn preferences_of(
+    mut settings: nimbra_core::settings::Settings,
+    app: AppPart,
+) -> anyhow::Result<Vec<u8>> {
+    settings.accounts.clear();
+    settings.spaces.clear();
+    settings.templates.clear();
+    let app = app_values(&AppPart {
+        notes: None,
+        color_rules: None,
+        ..app
+    })?;
+    backup::export_with(&settings, app, |_| Vec::new())
 }
 
 /// The app's part of a backup, as `backup_file` writes it: each part that is set.
