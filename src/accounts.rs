@@ -1599,6 +1599,11 @@ impl Nimbra {
             let Some(path) = paths.into_iter().next() else {
                 return;
             };
+            // Newer than an icon still on its way from the account's site.
+            this.update(cx, |this, _| {
+                this.asking_site_icon.remove(&account);
+            })
+            .ok();
             let chosen = cx
                 .background_executor()
                 .spawn(async move {
@@ -1641,7 +1646,8 @@ impl Nimbra {
     /// Settings › Accounts › an account › Use site icon: the icon of its company's site
     /// (`site_of`) kept as the picture the user chose. The site is asked by this click alone,
     /// as Website Icons would (`avatars::Source::Website`), whether that source is on or not:
-    /// it is told nothing of the account.
+    /// it is told nothing of the account. A picture chosen or removed before the site answers
+    /// is the newer choice, and stays.
     pub(super) fn use_site_icon(&mut self, account: String, cx: &mut Context<Self>) {
         let Some(email) = self.email_of(&account) else {
             return;
@@ -1654,29 +1660,41 @@ impl Nimbra {
             cx.notify();
             return;
         };
-        if !self.asking_site_icon.insert(account.clone()) {
+        if self.asks_site_icon(&account) {
             return;
         }
         self.picture_error = None;
         cx.notify();
         let lookup = self.pictures.lookup();
+        let asking = Arc::new(());
+        let wanted = Arc::downgrade(&asking);
+        self.asking_site_icon.insert(account.clone(), asking);
         cx.spawn(async move |this, cx| {
+            let still = wanted.clone();
             let chosen = cx
                 .background_executor()
                 .spawn(async move {
-                    let bytes = pictures::site_icon(&*lookup, &email)
+                    let icon = pictures::site_icon(&*lookup, &email)
                         .map_err(|_| {
                             anyhow::anyhow!(t!("accounts-site-not-reached", site = site.as_str()))
-                        })?
-                        .ok_or_else(|| {
-                            anyhow::anyhow!(t!("accounts-site-no-icon", site = site.as_str()))
-                        })?;
-                    keep_picture(&store, bytes).map(photo_image)
+                        })
+                        .and_then(|icon| {
+                            icon.ok_or_else(|| {
+                                anyhow::anyhow!(t!("accounts-site-no-icon", site = site.as_str()))
+                            })
+                        });
+                    // A newer choice while the site was asked: the icon is not kept over it.
+                    still.upgrade()?;
+                    Some(icon.and_then(|bytes| keep_picture(&store, bytes).map(photo_image)))
                 })
                 .await;
             this.update(cx, |this, cx| {
-                this.asking_site_icon.remove(&account);
-                this.show_chosen(account, chosen, cx);
+                if let Some(chosen) = chosen
+                    && wanted.strong_count() > 0
+                {
+                    this.asking_site_icon.remove(&account);
+                    this.show_chosen(account, chosen, cx);
+                }
             })
             .ok();
         })
@@ -1685,7 +1703,7 @@ impl Nimbra {
 
     /// Whether an account's company site is being asked for its icon.
     pub(super) fn asks_site_icon(&self, account: &str) -> bool {
-        self.asking_site_icon.contains(account)
+        self.asking_site_icon.contains_key(account)
     }
 
     /// Settings › Accounts › Sign in again, on a Microsoft account that signed in before
@@ -1747,6 +1765,8 @@ impl Nimbra {
         let Some(store) = self.store_of(&account) else {
             return;
         };
+        // Newer than an icon still on its way from the account's site.
+        self.asking_site_icon.remove(&account);
         cx.spawn(async move |this, cx| {
             cx.background_executor()
                 .spawn(async move { nimbra_core::accounts::clear_chosen_photo(&store) })
@@ -1782,6 +1802,7 @@ impl Nimbra {
         self.chosen_photos.remove(account);
         self.photo_answers.remove(account);
         self.photos_asked.remove(account);
+        self.asking_site_icon.remove(account);
     }
 
     /// The address an account has, to point signing in again at and to check it by.

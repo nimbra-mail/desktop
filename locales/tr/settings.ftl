@@ -760,6 +760,9 @@ settings-account-edit = Hesabı düzenle
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = Ad
 settings-account-nickname-detail = Kenar çubuğunda adres yerine görünür. Asla gönderilmez.
+settings-account-picture = Resim
+settings-account-site-icon = Site simgesini kullan
+settings-account-site-icon-detail = { $site } sitesinin simgesini bu hesabın resmi yapar. Site IP adresinizi görür, e-posta adresinizi asla görmez.
 settings-account-color = Renk
 settings-account-color-detail = Bu hesap gösterilirken kenar çubuğundaki seçimi renklendirir. Görünüm ayarlarında Hesap renkleri açıkken e-postalarını da işaretler.
 settings-account-avatar-color = Avatar rengi
@@ -1084,8 +1087,8 @@ settings-quick-actions-detail = Tek tuşla birkaç adım: örneğin okundu olara
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Şablon oluşturmak için bir ileti yazın ve Şablonlar menüsünden Şablon olarak kaydet’i seçin. Güncellemek için yeni sürümü aynı adla kaydedin.
-settings-templates-rename = Yeniden adlandır
+settings-templates-new = Yeni şablon
+settings-templates-edit = Şablonu düzenle
 settings-templates-delete = Şablonu sil
 settings-templates-deleted = “{ $name }” silindi
 settings-templates-undo = Geri al

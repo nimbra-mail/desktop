@@ -812,6 +812,9 @@ settings-account-edit = Змінити обліковий запис
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = Назва
 settings-account-nickname-detail = Показується на бічній панелі замість адреси. Ніколи не надсилається.
+settings-account-picture = Зображення
+settings-account-site-icon = Використати іконку вебсайту
+settings-account-site-icon-detail = Бере іконку вебсайту { $site } як зображення цього облікового запису. Вебсайт бачить вашу IP-адресу, але не адресу електронної пошти.
 settings-account-color = Колір
 settings-account-color-detail = Забарвлює виділення на бічній панелі, поки показано цей обліковий запис. Також позначає його листи, коли в налаштуваннях оформлення ввімкнено «Кольори облікових записів».
 settings-account-avatar-color = Колір аватара
@@ -1160,8 +1163,8 @@ settings-quick-actions-detail = Кілька кроків однією клав�
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Щоб створити шаблон, напишіть лист і виберіть «Зберегти як шаблон» у меню «Шаблони». Щоб оновити шаблон, збережіть нову версію під тією самою назвою.
-settings-templates-rename = Перейменувати
+settings-templates-new = Новий шаблон
+settings-templates-edit = Редагувати шаблон
 settings-templates-delete = Видалити шаблон
 settings-templates-deleted = «{ $name }» видалено
 settings-templates-undo = Скасувати

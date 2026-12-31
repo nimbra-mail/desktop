@@ -790,6 +790,9 @@ settings-account-edit = Editați contul
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = Nume
 settings-account-nickname-detail = Apare în bara laterală în locul adresei. Nu este trimis niciodată.
+settings-account-picture = Poză
+settings-account-site-icon = Folosește pictograma site-ului
+settings-account-site-icon-detail = Folosește pictograma { $site } ca poză a acestui cont. Site-ul vede adresa dvs. IP, niciodată adresa dvs. de e-mail.
 settings-account-color = Culoare
 settings-account-color-detail = Colorează selecția din bara laterală cât timp este afișat acest cont. Marchează și e-mailurile lui când Culorile conturilor este activat, în setările de aspect.
 settings-account-avatar-color = Culoarea avatarului
@@ -1118,8 +1121,8 @@ settings-quick-actions-detail = Mai mulți pași cu o singură tastă, cum ar fi
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Pentru a crea un șablon, scrieți un mesaj și alegeți Salvați ca șablon din meniul Șabloane. Pentru a-l actualiza, salvați noua versiune cu același nume.
-settings-templates-rename = Redenumiți
+settings-templates-new = Șablon nou
+settings-templates-edit = Editați șablonul
 settings-templates-delete = Ștergeți șablonul
 settings-templates-deleted = „{ $name }” a fost șters
 settings-templates-undo = Anulați

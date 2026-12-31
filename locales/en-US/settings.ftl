@@ -809,7 +809,7 @@ settings-account-picture = Picture
 # A button on an account's page: takes the icon of the company's website as the account's picture.
 settings-account-site-icon = Use site icon
 # { $site } is the company's website, as example.com.
-settings-account-site-icon-detail = Takes the icon of { $site } as this account’s picture. The site sees your IP address, never your address.
+settings-account-site-icon-detail = Takes the icon of { $site } as this account’s picture. The site sees your IP address, never your email address.
 settings-account-color = Color
 settings-account-color-detail = Tints what is selected in the sidebar while this account is shown. Also marks its emails when Account colors is on, in Appearance.
 settings-account-avatar-color = Avatar color
@@ -1149,8 +1149,8 @@ settings-filter-does-trash = move to Trash
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = To create a template, write a message and choose Save as template from the Templates menu. To update one, save your new version under the same name.
-settings-templates-rename = Rename
+settings-templates-new = New template
+settings-templates-edit = Edit template
 settings-templates-delete = Delete template
 settings-templates-deleted = “{ $name }” deleted
 settings-templates-undo = Undo

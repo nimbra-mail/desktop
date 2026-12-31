@@ -772,6 +772,9 @@ settings-account-edit = Editar cuenta
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = Nombre
 settings-account-nickname-detail = Se muestra en la barra lateral en lugar de la dirección. Nunca se envía.
+settings-account-picture = Imagen
+settings-account-site-icon = Usar el icono del sitio
+settings-account-site-icon-detail = Usa el icono de { $site } como imagen de esta cuenta. El sitio ve tu dirección IP, nunca tu dirección de correo.
 settings-account-color = Color
 settings-account-color-detail = Tiñe lo seleccionado en la barra lateral mientras se muestra esta cuenta. También marca sus correos cuando Colores de las cuentas está activado, en Apariencia.
 settings-account-avatar-color = Color del avatar
@@ -1096,8 +1099,8 @@ settings-quick-actions-detail = Varios pasos con una tecla, como marcar como le�
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Para crear una plantilla, escribe un mensaje y elige Guardar como plantilla en el menú Plantillas. Para actualizarla, guarda la nueva versión con el mismo nombre.
-settings-templates-rename = Cambiar nombre
+settings-templates-new = Nueva plantilla
+settings-templates-edit = Editar plantilla
 settings-templates-delete = Eliminar plantilla
 settings-templates-deleted = «{ $name }» eliminada
 settings-templates-undo = Deshacer

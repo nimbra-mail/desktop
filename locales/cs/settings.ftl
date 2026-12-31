@@ -850,6 +850,9 @@ settings-account-edit = Upravit účet
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = Název
 settings-account-nickname-detail = Zobrazuje se v postranním panelu místo adresy. Nikdy se neodesílá.
+settings-account-picture = Obrázek
+settings-account-site-icon = Použít ikonu webu
+settings-account-site-icon-detail = Použije ikonu webu { $site } jako obrázek tohoto účtu. Web uvidí tvou IP adresu, nikdy tvou e-mailovou adresu.
 settings-account-color = Barva
 settings-account-color-detail = Obarví výběr v postranním panelu, když je zobrazen tento účet. Označí i jeho e-maily, když je v nastavení vzhledu zapnuto Barvy účtů.
 settings-account-avatar-color = Barva avataru
@@ -1214,8 +1217,8 @@ settings-quick-actions-detail = Několik kroků jednou klávesou, třeba označi
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Šablonu vytvoříš tak, že napíšeš zprávu a v nabídce Šablony zvolíš Uložit jako šablonu. Chceš-li ji změnit, ulož novou verzi pod stejným názvem.
-settings-templates-rename = Přejmenovat
+settings-templates-new = Nová šablona
+settings-templates-edit = Upravit šablonu
 settings-templates-delete = Smazat šablonu
 settings-templates-deleted = „{ $name }“ smazána
 settings-templates-undo = Zpět

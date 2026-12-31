@@ -772,6 +772,9 @@ settings-account-edit = Muokkaa tiliä
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = Nimi
 settings-account-nickname-detail = Näkyy sivupalkissa osoitteen sijaan. Ei lähde koskaan viestien mukana.
+settings-account-picture = Kuva
+settings-account-site-icon = Käytä sivuston kuvaketta
+settings-account-site-icon-detail = Ottaa sivuston { $site } kuvakkeen tämän tilin kuvaksi. Sivusto näkee IP-osoitteesi, ei koskaan sähköpostiosoitettasi.
 settings-account-color = Väri
 settings-account-color-detail = Värittää sivupalkin valinnan, kun tämä tili on näkyvissä. Merkitsee myös tilin viestit, kun Tilien värit on käytössä Ulkoasu-asetuksissa.
 settings-account-avatar-color = Avatarin väri
@@ -1112,8 +1115,8 @@ settings-quick-actions-detail = Useita vaiheita yhdellä näppäimellä, kuten m
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Luo mallipohja kirjoittamalla viesti ja valitsemalla Mallipohjat-valikosta Tallenna mallipohjaksi. Päivitä mallipohja tallentamalla uusi versio samalla nimellä.
-settings-templates-rename = Nimeä uudelleen
+settings-templates-new = Uusi mallipohja
+settings-templates-edit = Muokkaa mallipohjaa
 settings-templates-delete = Poista mallipohja
 settings-templates-deleted = ”{ $name }” poistettu
 settings-templates-undo = Kumoa

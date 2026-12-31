@@ -772,6 +772,9 @@ settings-account-edit = Rediger konto
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = Navn
 settings-account-nickname-detail = Vises i sidebjælken i stedet for adressen. Sendes aldrig.
+settings-account-picture = Billede
+settings-account-site-icon = Brug webstedets ikon
+settings-account-site-icon-detail = Bruger ikonet fra { $site } som billede for denne konto. Webstedet ser din IP-adresse, aldrig din e-mailadresse.
 settings-account-color = Farve
 settings-account-color-detail = Farver det valgte i sidebjælken, mens denne konto vises. Markerer også dens mails, når Kontofarver er slået til under Udseende.
 settings-account-avatar-color = Avatarfarve
@@ -1096,8 +1099,8 @@ settings-quick-actions-detail = Flere trin med én tast, f.eks. marker som læst
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Opret en skabelon ved at skrive en besked og vælge Gem som skabelon i menuen Skabeloner. Gem den nye version under samme navn for at opdatere en.
-settings-templates-rename = Omdøb
+settings-templates-new = Ny skabelon
+settings-templates-edit = Rediger skabelon
 settings-templates-delete = Slet skabelon
 settings-templates-deleted = “{ $name }” slettet
 settings-templates-undo = Fortryd

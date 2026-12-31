@@ -813,6 +813,9 @@ settings-account-edit = Edytuj konto
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = Nazwa
 settings-account-nickname-detail = Wyświetlana na pasku bocznym zamiast adresu. Nigdy nie jest wysyłana.
+settings-account-picture = Zdjęcie
+settings-account-site-icon = Użyj ikony witryny
+settings-account-site-icon-detail = Ustawia ikonę witryny { $site } jako zdjęcie tego konta. Witryna widzi twój adres IP, nigdy twój adres e-mail.
 settings-account-color = Kolor
 settings-account-color-detail = Barwi zaznaczenie na pasku bocznym, gdy wyświetlane jest to konto. Oznacza też jego wiadomości, gdy opcja Kolory kont w ustawieniach wyglądu jest włączona.
 settings-account-avatar-color = Kolor awatara
@@ -1145,8 +1148,8 @@ settings-quick-actions-detail = Kilka kroków jednym klawiszem, na przykład ozn
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Aby utworzyć szablon, napisz wiadomość i wybierz Zapisz jako szablon z menu Szablony. Aby go zaktualizować, zapisz nową wersję pod tą samą nazwą.
-settings-templates-rename = Zmień nazwę
+settings-templates-new = Nowy szablon
+settings-templates-edit = Edytuj szablon
 settings-templates-delete = Usuń szablon
 settings-templates-deleted = Usunięto „{ $name }”
 settings-templates-undo = Cofnij

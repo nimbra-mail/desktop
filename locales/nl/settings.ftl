@@ -772,6 +772,9 @@ settings-account-edit = Account bewerken
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = Naam
 settings-account-nickname-detail = Staat in de zijbalk in plaats van het adres. Wordt nooit verstuurd.
+settings-account-picture = Afbeelding
+settings-account-site-icon = Websitesymbool gebruiken
+settings-account-site-icon-detail = Gebruikt het symbool van { $site } als afbeelding van dit account. De website ziet je IP-adres, nooit je e-mailadres.
 settings-account-color = Kleur
 settings-account-color-detail = Kleurt de selectie in de zijbalk zolang dit account getoond wordt. Markeert ook de e-mails ervan als Accountkleuren aanstaat, bij Uiterlijk.
 settings-account-avatar-color = Avatarkleur
@@ -1096,8 +1099,8 @@ settings-quick-actions-detail = Meerdere stappen met één toets, zoals markeren
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Schrijf een bericht en kies Bewaren als sjabloon in het menu Sjablonen om een sjabloon te maken. Bewaar de nieuwe versie onder dezelfde naam om het bij te werken.
-settings-templates-rename = Naam wijzigen
+settings-templates-new = Nieuw sjabloon
+settings-templates-edit = Sjabloon bewerken
 settings-templates-delete = Sjabloon verwijderen
 settings-templates-deleted = “{ $name }” verwijderd
 settings-templates-undo = Herstel

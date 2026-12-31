@@ -772,6 +772,9 @@ settings-account-edit = Redigera konto
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = Namn
 settings-account-nickname-detail = Visas i sidofältet i stället för adressen. Skickas aldrig.
+settings-account-picture = Bild
+settings-account-site-icon = Använd webbplatsens ikon
+settings-account-site-icon-detail = Använder ikonen för { $site } som bild för det här kontot. Webbplatsen ser din IP-adress, aldrig din e-postadress.
 settings-account-color = Färg
 settings-account-color-detail = Färgar det markerade i sidofältet medan det här kontot visas. Markerar även dess mejl när Kontofärger är på, under Utseende.
 settings-account-avatar-color = Avatarfärg
@@ -1096,8 +1099,8 @@ settings-quick-actions-detail = Flera steg med en tangent, som att markera som l
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Skapa en mall genom att skriva ett meddelande och välja Spara som mall i menyn Mallar. Uppdatera en mall genom att spara den nya versionen med samma namn.
-settings-templates-rename = Byt namn
+settings-templates-new = Ny mall
+settings-templates-edit = Redigera mall
 settings-templates-delete = Radera mall
 settings-templates-deleted = ”{ $name }” raderad
 settings-templates-undo = Ångra

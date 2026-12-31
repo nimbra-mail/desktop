@@ -772,6 +772,9 @@ settings-account-edit = Επεξεργασία λογαριασμού
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = Όνομα
 settings-account-nickname-detail = Εμφανίζεται στην πλαϊνή στήλη αντί για τη διεύθυνση. Δεν αποστέλλεται ποτέ.
+settings-account-picture = Εικόνα
+settings-account-site-icon = Χρήση εικονιδίου ιστότοπου
+settings-account-site-icon-detail = Χρησιμοποιεί το εικονίδιο του { $site } ως εικόνα αυτού του λογαριασμού. Ο ιστότοπος βλέπει τη διεύθυνση IP σας, ποτέ τη διεύθυνση email σας.
 settings-account-color = Χρώμα
 settings-account-color-detail = Χρωματίζει την επιλογή στην πλαϊνή στήλη όσο εμφανίζεται αυτός ο λογαριασμός. Σημειώνει και τα email του όταν είναι ενεργή η ρύθμιση «Χρώματα λογαριασμών» στην εμφάνιση.
 settings-account-avatar-color = Χρώμα avatar
@@ -1112,8 +1115,8 @@ settings-quick-actions-detail = Πολλά βήματα με ένα πλήκτρ
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Για να δημιουργήσετε πρότυπο, γράψτε ένα μήνυμα και επιλέξτε Αποθήκευση ως πρότυπο από το μενού Πρότυπα. Για να ενημερώσετε ένα, αποθηκεύστε τη νέα έκδοση με το ίδιο όνομα.
-settings-templates-rename = Μετονομασία
+settings-templates-new = Νέο πρότυπο
+settings-templates-edit = Επεξεργασία προτύπου
 settings-templates-delete = Διαγραφή προτύπου
 settings-templates-deleted = Το «{ $name }» διαγράφηκε
 settings-templates-undo = Αναίρεση

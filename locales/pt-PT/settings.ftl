@@ -772,6 +772,9 @@ settings-account-edit = Editar conta
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = Nome
 settings-account-nickname-detail = Mostrado na barra lateral em vez do endereço. Nunca é enviado.
+settings-account-picture = Imagem
+settings-account-site-icon = Usar ícone do site
+settings-account-site-icon-detail = Usa o ícone de { $site } como imagem desta conta. O site vê o seu endereço IP, nunca o seu endereço de e-mail.
 settings-account-color = Cor
 settings-account-color-detail = Dá cor ao que está selecionado na barra lateral enquanto esta conta é mostrada. Também marca os e-mails dela quando Cores das contas está ativado, em Aspeto.
 settings-account-avatar-color = Cor do avatar
@@ -1096,8 +1099,8 @@ settings-quick-actions-detail = Vários passos com uma tecla, como marcar como l
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Para criar um modelo, escreva uma mensagem e escolha Guardar como modelo no menu Modelos. Para o atualizar, guarde a nova versão com o mesmo nome.
-settings-templates-rename = Mudar o nome
+settings-templates-new = Novo modelo
+settings-templates-edit = Editar modelo
 settings-templates-delete = Eliminar modelo
 settings-templates-deleted = “{ $name }” eliminado
 settings-templates-undo = Anular
