@@ -383,3 +383,38 @@ fn how_long_a_large_one_takes_to_list() {
         cx.notify();
     });
 }
+
+#[test]
+fn a_mailbox_is_chosen_by_its_name_here_and_kept_by_one_name_everywhere() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server()]);
+    let inbox = SmartMailbox {
+        conditions: vec![Condition {
+            field: Field::InMailbox,
+            how: How::Is,
+            value: "Inbox".into(),
+        }],
+        ..danas()
+    };
+    let _smart = Smart::new(vec![inbox]);
+    screen_reader_on(cx);
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.open_smart_sheet(Some("dana".into()), cx)
+    });
+    cx.run_until_parked();
+    // To the value, past the name, any or all and the condition's field: its list, then two down.
+    cx.simulate_keystrokes("tab tab tab enter");
+    cx.run_until_parked();
+    let tree = A11yTree::of(cx);
+    for name in [
+        t!("app-view-inbox"),
+        t!("app-view-sent"),
+        t!("app-view-trash"),
+    ] {
+        tree.expect("ListBoxOption", &name);
+    }
+    cx.simulate_keystrokes("down down enter");
+    cx.run_until_parked();
+    let kept = nimbra.read_with(cx, |nimbra, cx| nimbra.smart_sheet_mailbox(cx));
+    assert_eq!(kept.conditions[0].value, "Drafts");
+}

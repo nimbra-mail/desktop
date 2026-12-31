@@ -17,11 +17,18 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 const SHEET_W: f32 = 640.;
+/// The widest it gets, in a language whose words for a condition are long.
+const SHEET_MOST: f32 = 760.;
 const SHEET_PAD: f32 = 16.;
 const SHEET_GAP: f32 = 14.;
 const SHEET_MARGIN: f32 = 8.;
 const FIELD_H: f32 = 30.;
 const VALUE_W: f32 = 170.;
+/// The least a condition's lists and its value narrow to, in a small window.
+const PART_LEAST: f32 = 90.;
+/// What a condition's row takes in the sheet beside its lists and value: the sheet's edges,
+/// the two buttons and the gaps.
+const ROW_CHROME: f32 = 2. * (SHEET_PAD + 1.) + 2. * FIELD_H + 4. * 6.;
 /// How long after a change the unread are counted again: once for a burst of them.
 const COUNT_AFTER: Duration = Duration::from_millis(400);
 /// And how many times what the last count took is left to pass before the next.
@@ -49,6 +56,32 @@ impl Field {
             Field::AttachmentName => t!("smart-field-attachment-name"),
         }
     }
+}
+
+/// The mailboxes every account has, as a condition keeps their names.
+const PLACES: [&str; 5] = ["Inbox", "Sent", "Drafts", "Trash", "Spam"];
+
+/// What the value chosen for a condition is called: a mailbox every account has goes by its
+/// name in the app's language, a label or an account by its own.
+fn chosen_name(field: Field, value: &str) -> SharedString {
+    match value {
+        _ if field == Field::Account => value.to_string().into(),
+        "Inbox" => t!("app-view-inbox"),
+        "Sent" => t!("app-view-sent"),
+        "Drafts" => t!("app-view-drafts"),
+        "Trash" => t!("app-view-trash"),
+        "Spam" => t!("app-view-spam"),
+        _ => value.to_string().into(),
+    }
+}
+
+/// How wide the sheet is, and the lists of its conditions: as wide as their words, with room
+/// left for the value. Past `SHEET_MOST` both lists give way alike, their words cut short.
+fn widths((field, how): (f32, f32)) -> (f32, (f32, f32)) {
+    let beside = ROW_CHROME + VALUE_W;
+    let sheet = (field + how + beside).clamp(SHEET_W, SHEET_MOST);
+    let fit = ((sheet - beside) / (field + how)).min(1.);
+    (sheet, (field * fit, how * fit))
 }
 
 impl How {
@@ -236,6 +269,8 @@ impl Line {
 struct OpenList {
     of: Stop,
     options: Vec<SharedString>,
+    /// What each option of a value is kept as; none for the other lists.
+    values: Vec<String>,
     picked: Option<usize>,
     at: usize,
     field: ChoiceAnchorPlace,
@@ -770,7 +805,7 @@ impl Nimbra {
         self.smart_focus(to, window, cx);
     }
 
-    /// What there is to choose for `field`: each one's name.
+    /// What there is to choose for `field`, as a condition keeps it (`chosen_name`).
     fn smart_choices(&self, field: Field) -> Vec<String> {
         if field == Field::Account {
             let accounts: Vec<_> = (self.settings.accounts.iter())
@@ -782,9 +817,7 @@ impl Nimbra {
                 accounts
             };
         }
-        let mut names: Vec<String> = ["Inbox", "Sent", "Drafts", "Trash", "Spam"]
-            .map(String::from)
-            .to_vec();
+        let mut names: Vec<String> = PLACES.map(String::from).to_vec();
         let accounts = self.settings.accounts.iter().map(|a| a.id.as_str());
         let labels = accounts.map(|id| (id, self.labels_of(id)));
         names.extend(
@@ -803,6 +836,7 @@ impl Nimbra {
             Stop::Field(id) | Stop::How(id) | Stop::Value(id) => sheet.line(id),
             _ => None,
         };
+        let mut values = Vec::new();
         let (options, picked): (Vec<SharedString>, _) = match (of, line) {
             (Stop::Match, _) => (
                 vec![t!("smart-any"), t!("smart-all")],
@@ -820,13 +854,18 @@ impl Nimbra {
                 )
             }
             (Stop::Value(_), Some(line)) => {
-                let mut names = self.smart_choices(line.field);
+                values = self.smart_choices(line.field);
                 // One that is no longer there is still there to keep.
-                if !line.chosen.is_empty() && !names.contains(&line.chosen) {
-                    names.insert(0, line.chosen.clone());
+                if !line.chosen.is_empty() && !values.contains(&line.chosen) {
+                    values.insert(0, line.chosen.clone());
                 }
-                let picked = names.iter().position(|name| *name == line.chosen);
-                (names.into_iter().map(SharedString::from).collect(), picked)
+                (
+                    values
+                        .iter()
+                        .map(|value| chosen_name(line.field, value))
+                        .collect(),
+                    values.iter().position(|value| *value == line.chosen),
+                )
             }
             _ => return,
         };
@@ -840,6 +879,7 @@ impl Nimbra {
         let list = OpenList {
             of,
             options,
+            values,
             picked,
             at: picked.unwrap_or(0),
             field,
@@ -901,8 +941,8 @@ impl Nimbra {
                 }
             }
             (Stop::Value(_), Some(line)) => {
-                if let Some(name) = list.options.get(at) {
-                    line.chosen = name.to_string();
+                if let Some(value) = list.values.get(at) {
+                    line.chosen = value.clone();
                 }
             }
             _ => {}
@@ -1047,11 +1087,12 @@ impl Nimbra {
                 Some(line.how.name()),
                 cx,
             );
-            div().w(dp(how_w)).flex_none().child(how)
+            div().w(dp(how_w)).min_w(dp(PART_LEAST)).child(how)
         });
         let value = condition.has_value().then(|| {
             if line.field.chosen() {
-                let chosen = (!line.chosen.is_empty()).then(|| line.chosen.clone().into());
+                let chosen =
+                    (!line.chosen.is_empty()).then(|| chosen_name(line.field, &line.chosen));
                 self.smart_combo(t, sheet, Stop::Value(id), t!("smart-value"), chosen, cx)
             } else {
                 self.smart_input(t, sheet, Stop::Value(id), &line.text, FIELD_H, cx)
@@ -1066,25 +1107,16 @@ impl Nimbra {
             .flex()
             .items_center()
             .gap(dp(6.))
-            .child(div().w(dp(field_w)).flex_none().child(field))
+            .child(div().w(dp(field_w)).min_w(dp(PART_LEAST)).child(field))
             .children(how)
             .child(
                 div()
                     .flex_1()
-                    .min_w(dp(0.))
+                    .min_w(dp(if value.is_some() { PART_LEAST } else { 0. }))
                     .flex()
                     .items_center()
                     .gap(dp(8.))
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w(dp(if value.is_some() && !days {
-                                VALUE_W
-                            } else {
-                                0.
-                            }))
-                            .children(value),
-                    )
+                    .child(div().flex_1().min_w(dp(0.)).children(value))
                     .when(days, |d| d.child(meta(t!("smart-days"), t.text2))),
             )
             .child(self.smart_line_button(t, sheet, Stop::Remove(id), n, cx))
@@ -1137,14 +1169,14 @@ impl Nimbra {
         };
         let blank = !sheet.mailbox(cx).ready();
         let wide = |words: Vec<SharedString>| list_field_width(&words, cx);
-        let columns = (
+        let (sheet_w, columns) = widths((
             wide(Field::ALL.map(Field::name).to_vec()),
             wide(
                 (Field::ALL.iter().flat_map(|field| field.hows()))
                     .map(|how| how.name())
                     .collect(),
             ),
-        );
+        ));
         let any = if sheet.any {
             t!("smart-any")
         } else {
@@ -1239,7 +1271,7 @@ impl Nimbra {
             .debug_selector(|| "smart-sheet".into())
             .role(gpui::Role::Dialog)
             .aria_label(title)
-            .w(dp(SHEET_W))
+            .w(dp(sheet_w))
             .max_w_full()
             .max_h_full()
             .flex()
@@ -1379,4 +1411,19 @@ fn smart_input_events(input: &Entity<TextInput>, cx: &mut Context<Nimbra>) -> gp
         InputEvent::Changed => cx.notify(),
         _ => {}
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_condition_leaves_room_for_its_value_however_long_its_words() {
+        for words in [(120., 90.), (200., 146.), (240., 200.), (420., 380.)] {
+            let (sheet, (field, how)) = widths(words);
+            assert!((SHEET_W..=SHEET_MOST).contains(&sheet));
+            assert!(sheet - ROW_CHROME - field - how >= VALUE_W - 0.01);
+        }
+        assert_eq!(widths((200., 146.)), (SHEET_W, (200., 146.)));
+    }
 }
