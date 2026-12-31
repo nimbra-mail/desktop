@@ -398,6 +398,9 @@ settings-landing-bottom = Alul
 settings-attachments = Mellékletek helye
 settings-attachments-below = Az üzenet alatt
 settings-attachments-above = Az üzenet fölött
+settings-file-pictures = Mellékletek bélyegképeinek mutatása
+settings-file-pictures-detail = Képek, amelyek egy összesen legfeljebb 5 MB melléklettel érkezett üzenet megnyitásakor töltődnek le. A Spamben soha.
+settings-file-pictures-detail-pdf = Képek és PDF-ek, amelyek egy összesen legfeljebb 5 MB melléklettel érkezett üzenet megnyitásakor töltődnek le. A Spamben soha.
 settings-original = Eredeti formázás mutatása
 settings-original-detail = Egy üzenet váltásához nyomja meg a ⇧V billentyűt.
 settings-images = Távoli képek betöltése
@@ -1100,8 +1103,8 @@ settings-quick-actions-detail = Több lépés egyetlen billentyűvel, például 
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Sablon létrehozásához írjon egy üzenetet, és a Sablonok menüben válassza a Mentés sablonként lehetőséget. Frissítéshez mentse az új változatot ugyanazzal a névvel.
-settings-templates-rename = Átnevezés
+settings-templates-new = Új sablon
+settings-templates-edit = Sablon szerkesztése
 settings-templates-delete = Sablon törlése
 settings-templates-deleted = „{ $name }” törölve
 settings-templates-undo = Visszavonás

@@ -410,6 +410,9 @@ settings-landing-bottom = Κάτω
 settings-attachments = Εμφάνιση συνημμένων
 settings-attachments-below = Κάτω από το μήνυμα
 settings-attachments-above = Πάνω από το μήνυμα
+settings-file-pictures = Εμφάνιση μικρογραφιών συνημμένων
+settings-file-pictures-detail = Εικόνες, που λαμβάνονται όταν ανοίγετε ένα μήνυμα με συνημμένα έως 5 MB συνολικά. Ποτέ στα Ανεπιθύμητα.
+settings-file-pictures-detail-pdf = Εικόνες και PDF, που λαμβάνονται όταν ανοίγετε ένα μήνυμα με συνημμένα έως 5 MB συνολικά. Ποτέ στα Ανεπιθύμητα.
 settings-original = Εμφάνιση αρχικής μορφοποίησης
 settings-original-detail = Πατήστε ⇧V για εναλλαγή σε ένα μήνυμα.
 settings-images = Φόρτωση απομακρυσμένων εικόνων
@@ -1112,8 +1115,8 @@ settings-quick-actions-detail = Πολλά βήματα με ένα πλήκτρ
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Για να δημιουργήσετε πρότυπο, γράψτε ένα μήνυμα και επιλέξτε Αποθήκευση ως πρότυπο από το μενού Πρότυπα. Για να ενημερώσετε ένα, αποθηκεύστε τη νέα έκδοση με το ίδιο όνομα.
-settings-templates-rename = Μετονομασία
+settings-templates-new = Νέο πρότυπο
+settings-templates-edit = Επεξεργασία προτύπου
 settings-templates-delete = Διαγραφή προτύπου
 settings-templates-deleted = Το «{ $name }» διαγράφηκε
 settings-templates-undo = Αναίρεση

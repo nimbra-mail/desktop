@@ -410,6 +410,9 @@ settings-landing-bottom = Längst ned
 settings-attachments = Visa bilagor
 settings-attachments-below = Under meddelandet
 settings-attachments-above = Ovanför meddelandet
+settings-file-pictures = Visa miniatyrer av bilagor
+settings-file-pictures-detail = Bilder, som hämtas när du öppnar ett meddelande med upp till 5 MB bilagor. Aldrig i Skräppost.
+settings-file-pictures-detail-pdf = Bilder och PDF-filer, som hämtas när du öppnar ett meddelande med upp till 5 MB bilagor. Aldrig i Skräppost.
 settings-original = Visa originalformat
 settings-original-detail = Tryck på ⇧V för att växla för ett meddelande.
 settings-images = Läs in fjärrbilder
@@ -1096,8 +1099,8 @@ settings-quick-actions-detail = Flera steg med en tangent, som att markera som l
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Skapa en mall genom att skriva ett meddelande och välja Spara som mall i menyn Mallar. Uppdatera en mall genom att spara den nya versionen med samma namn.
-settings-templates-rename = Byt namn
+settings-templates-new = Ny mall
+settings-templates-edit = Redigera mall
 settings-templates-delete = Radera mall
 settings-templates-deleted = ”{ $name }” raderad
 settings-templates-undo = Ångra

@@ -392,6 +392,9 @@ settings-landing-bottom = 下
 settings-attachments = 添付ファイルの表示位置
 settings-attachments-below = メッセージの下
 settings-attachments-above = メッセージの上
+settings-file-pictures = 添付ファイルのサムネールを表示
+settings-file-pictures-detail = 画像が対象です。添付ファイルが合計5 MBまでのメッセージを開くとダウンロードされます。迷惑メールでは表示されません。
+settings-file-pictures-detail-pdf = 画像とPDFが対象です。添付ファイルが合計5 MBまでのメッセージを開くとダウンロードされます。迷惑メールでは表示されません。
 settings-original = オリジナルのフォーマットで表示
 settings-original-detail = ⇧Vを押すと、1件のメッセージだけ切り替えられます。
 settings-images = リモート画像を読み込む
@@ -1065,8 +1068,8 @@ settings-quick-actions-detail = 既読にする、ラベルを付ける、移動
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = テンプレートを作るには、メッセージを書いて「テンプレート」メニューから「テンプレートとして保存」を選びます。更新するには、新しい内容を同じ名前で保存します。
-settings-templates-rename = 名前を変更
+settings-templates-new = 新規テンプレート
+settings-templates-edit = テンプレートを編集
 settings-templates-delete = テンプレートを削除
 settings-templates-deleted = 「{ $name }」を削除しました
 settings-templates-undo = 取り消す

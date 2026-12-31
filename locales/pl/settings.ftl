@@ -428,6 +428,9 @@ settings-landing-bottom = Na dole
 settings-attachments = Pokazuj załączniki
 settings-attachments-below = Pod wiadomością
 settings-attachments-above = Nad wiadomością
+settings-file-pictures = Pokazuj miniatury załączników
+settings-file-pictures-detail = Obrazy, pobierane po otwarciu wiadomości z załącznikami do 5 MB łącznie. Nigdy w Spamie.
+settings-file-pictures-detail-pdf = Obrazy i pliki PDF, pobierane po otwarciu wiadomości z załącznikami do 5 MB łącznie. Nigdy w Spamie.
 settings-original = Pokazuj oryginalne formatowanie
 settings-original-detail = Naciśnij ⇧V, aby przełączyć jedną wiadomość.
 settings-images = Wczytuj zdalne obrazy
@@ -1145,8 +1148,8 @@ settings-quick-actions-detail = Kilka kroków jednym klawiszem, na przykład ozn
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Aby utworzyć szablon, napisz wiadomość i wybierz Zapisz jako szablon z menu Szablony. Aby go zaktualizować, zapisz nową wersję pod tą samą nazwą.
-settings-templates-rename = Zmień nazwę
+settings-templates-new = Nowy szablon
+settings-templates-edit = Edytuj szablon
 settings-templates-delete = Usuń szablon
 settings-templates-deleted = Usunięto „{ $name }”
 settings-templates-undo = Cofnij

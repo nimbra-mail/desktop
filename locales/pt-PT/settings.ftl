@@ -410,6 +410,9 @@ settings-landing-bottom = No fundo
 settings-attachments = Mostrar anexos
 settings-attachments-below = Abaixo da mensagem
 settings-attachments-above = Acima da mensagem
+settings-file-pictures = Mostrar miniaturas dos anexos
+settings-file-pictures-detail = Imagens, transferidas ao abrir uma mensagem com até 5 MB de anexos. Nunca no Spam.
+settings-file-pictures-detail-pdf = Imagens e PDF, transferidos ao abrir uma mensagem com até 5 MB de anexos. Nunca no Spam.
 settings-original = Mostrar formatação original
 settings-original-detail = Prima ⇧V para alternar numa mensagem.
 settings-images = Carregar imagens remotas
@@ -1096,8 +1099,8 @@ settings-quick-actions-detail = Vários passos com uma tecla, como marcar como l
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Para criar um modelo, escreva uma mensagem e escolha Guardar como modelo no menu Modelos. Para o atualizar, guarde a nova versão com o mesmo nome.
-settings-templates-rename = Mudar o nome
+settings-templates-new = Novo modelo
+settings-templates-edit = Editar modelo
 settings-templates-delete = Eliminar modelo
 settings-templates-deleted = “{ $name }” eliminado
 settings-templates-undo = Anular

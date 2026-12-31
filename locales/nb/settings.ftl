@@ -410,6 +410,9 @@ settings-landing-bottom = Nederst
 settings-attachments = Vis vedlegg
 settings-attachments-below = Under meldingen
 settings-attachments-above = Over meldingen
+settings-file-pictures = Vis miniatyrer av vedlegg
+settings-file-pictures-detail = Bilder, som lastes ned når du åpner en melding med opptil 5 MB vedlegg. Aldri i Søppelpost.
+settings-file-pictures-detail-pdf = Bilder og PDF-filer, som lastes ned når du åpner en melding med opptil 5 MB vedlegg. Aldri i Søppelpost.
 settings-original = Vis original formatering
 settings-original-detail = Trykk ⇧V for å bytte for én melding.
 settings-images = Last inn eksterne bilder
@@ -1096,8 +1099,8 @@ settings-quick-actions-detail = Flere trinn med én tast, som å merke som lest,
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Lag en mal ved å skrive en melding og velge Lagre som mal i Maler-menyen. Oppdater en mal ved å lagre den nye versjonen med samme navn.
-settings-templates-rename = Gi nytt navn
+settings-templates-new = Ny mal
+settings-templates-edit = Rediger mal
 settings-templates-delete = Slett mal
 settings-templates-deleted = «{ $name }» slettet
 settings-templates-undo = Angre

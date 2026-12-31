@@ -410,6 +410,9 @@ settings-landing-bottom = Unten
 settings-attachments = Anhänge anzeigen
 settings-attachments-below = Unter der Nachricht
 settings-attachments-above = Über der Nachricht
+settings-file-pictures = Miniaturen von Anhängen anzeigen
+settings-file-pictures-detail = Bilder, geladen beim Öffnen einer Nachricht mit bis zu 5 MB an Anhängen. Nie in Spam.
+settings-file-pictures-detail-pdf = Bilder und PDFs, geladen beim Öffnen einer Nachricht mit bis zu 5 MB an Anhängen. Nie in Spam.
 settings-original = Originalformatierung zeigen
 settings-original-detail = Drücke ⇧V, um eine Nachricht umzuschalten.
 settings-images = Externe Bilder laden
@@ -1096,8 +1099,8 @@ settings-quick-actions-detail = Mehrere Schritte mit einer Taste, etwa als geles
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Schreib eine Nachricht und wähle im Menü Vorlagen „Als Vorlage speichern“, um eine Vorlage zu erstellen. Zum Aktualisieren speicherst du die neue Version unter demselben Namen.
-settings-templates-rename = Umbenennen
+settings-templates-new = Neue Vorlage
+settings-templates-edit = Vorlage bearbeiten
 settings-templates-delete = Vorlage löschen
 settings-templates-deleted = „{ $name }“ gelöscht
 settings-templates-undo = Rückgängig

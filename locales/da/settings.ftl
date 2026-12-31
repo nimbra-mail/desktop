@@ -410,6 +410,9 @@ settings-landing-bottom = Nederst
 settings-attachments = Vis vedhæftede filer
 settings-attachments-below = Under beskeden
 settings-attachments-above = Over beskeden
+settings-file-pictures = Vis miniaturer af vedhæftede filer
+settings-file-pictures-detail = Billeder, der hentes, når du åbner en besked med op til 5 MB vedhæftede filer. Aldrig i Spam.
+settings-file-pictures-detail-pdf = Billeder og PDF-filer, der hentes, når du åbner en besked med op til 5 MB vedhæftede filer. Aldrig i Spam.
 settings-original = Vis original formatering
 settings-original-detail = Tryk på ⇧V for at skifte for én besked.
 settings-images = Indlæs eksterne billeder
@@ -1096,8 +1099,8 @@ settings-quick-actions-detail = Flere trin med én tast, f.eks. marker som læst
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Opret en skabelon ved at skrive en besked og vælge Gem som skabelon i menuen Skabeloner. Gem den nye version under samme navn for at opdatere en.
-settings-templates-rename = Omdøb
+settings-templates-new = Ny skabelon
+settings-templates-edit = Rediger skabelon
 settings-templates-delete = Slet skabelon
 settings-templates-deleted = “{ $name }” slettet
 settings-templates-undo = Fortryd

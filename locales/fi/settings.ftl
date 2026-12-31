@@ -410,6 +410,9 @@ settings-landing-bottom = Alhaalla
 settings-attachments = Näytä liitteet
 settings-attachments-below = Viestin alla
 settings-attachments-above = Viestin yllä
+settings-file-pictures = Näytä liitteiden pikkukuvat
+settings-file-pictures-detail = Kuvat, jotka ladataan, kun avaat viestin, jossa on enintään 5 Mt liitteitä. Ei koskaan Roskapostissa.
+settings-file-pictures-detail-pdf = Kuvat ja PDF-tiedostot, jotka ladataan, kun avaat viestin, jossa on enintään 5 Mt liitteitä. Ei koskaan Roskapostissa.
 settings-original = Näytä alkuperäinen muotoilu
 settings-original-detail = Vaihda yksittäisen viestin näkymää painamalla ⇧V.
 settings-images = Lataa etäkuvat
@@ -1112,8 +1115,8 @@ settings-quick-actions-detail = Useita vaiheita yhdellä näppäimellä, kuten m
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Luo mallipohja kirjoittamalla viesti ja valitsemalla Mallipohjat-valikosta Tallenna mallipohjaksi. Päivitä mallipohja tallentamalla uusi versio samalla nimellä.
-settings-templates-rename = Nimeä uudelleen
+settings-templates-new = Uusi mallipohja
+settings-templates-edit = Muokkaa mallipohjaa
 settings-templates-delete = Poista mallipohja
 settings-templates-deleted = ”{ $name }” poistettu
 settings-templates-undo = Kumoa

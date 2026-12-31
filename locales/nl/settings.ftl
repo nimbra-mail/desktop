@@ -410,6 +410,9 @@ settings-landing-bottom = Onderaan
 settings-attachments = Bijlagen tonen
 settings-attachments-below = Onder het bericht
 settings-attachments-above = Boven het bericht
+settings-file-pictures = Toon miniaturen van bijlagen
+settings-file-pictures-detail = Afbeeldingen, gedownload wanneer je een bericht met maximaal 5 MB aan bijlagen opent. Nooit in Spam.
+settings-file-pictures-detail-pdf = Afbeeldingen en pdf’s, gedownload wanneer je een bericht met maximaal 5 MB aan bijlagen opent. Nooit in Spam.
 settings-original = Toon originele opmaak
 settings-original-detail = Druk op ⇧V om één bericht te wisselen.
 settings-images = Laad externe afbeeldingen
@@ -1096,8 +1099,8 @@ settings-quick-actions-detail = Meerdere stappen met één toets, zoals markeren
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Schrijf een bericht en kies Bewaren als sjabloon in het menu Sjablonen om een sjabloon te maken. Bewaar de nieuwe versie onder dezelfde naam om het bij te werken.
-settings-templates-rename = Naam wijzigen
+settings-templates-new = Nieuw sjabloon
+settings-templates-edit = Sjabloon bewerken
 settings-templates-delete = Sjabloon verwijderen
 settings-templates-deleted = “{ $name }” verwijderd
 settings-templates-undo = Herstel

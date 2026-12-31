@@ -398,6 +398,9 @@ settings-landing-bottom = Altta
 settings-attachments = Ekleri göster
 settings-attachments-below = Mesajın altında
 settings-attachments-above = Mesajın üstünde
+settings-file-pictures = Eklerin küçük resimlerini göster
+settings-file-pictures-detail = Resimler, toplam 5 MB’a kadar eki olan bir mesajı açtığınızda indirilir. Spam’de asla.
+settings-file-pictures-detail-pdf = Resimler ve PDF’ler, toplam 5 MB’a kadar eki olan bir mesajı açtığınızda indirilir. Spam’de asla.
 settings-original = Özgün biçimi göster
 settings-original-detail = Tek bir iletide geçiş yapmak için ⇧V tuşuna basın.
 settings-images = Uzak resimleri yükle
@@ -1084,8 +1087,8 @@ settings-quick-actions-detail = Tek tuşla birkaç adım: örneğin okundu olara
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Şablon oluşturmak için bir ileti yazın ve Şablonlar menüsünden Şablon olarak kaydet’i seçin. Güncellemek için yeni sürümü aynı adla kaydedin.
-settings-templates-rename = Yeniden adlandır
+settings-templates-new = Yeni şablon
+settings-templates-edit = Şablonu düzenle
 settings-templates-delete = Şablonu sil
 settings-templates-deleted = “{ $name }” silindi
 settings-templates-undo = Geri al

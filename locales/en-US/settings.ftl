@@ -418,8 +418,8 @@ settings-attachments = Show attachments
 settings-attachments-below = Below message
 settings-attachments-above = Above message
 settings-file-pictures = Show thumbnails of attachments
-settings-file-pictures-detail = Images under 5 MB, downloaded when you open their message. Never in Spam.
-settings-file-pictures-detail-pdf = Images and PDFs under 5 MB, downloaded when you open their message. Never in Spam.
+settings-file-pictures-detail = Images, downloaded when you open a message with up to 5 MB of attachments. Never in Spam.
+settings-file-pictures-detail-pdf = Images and PDFs, downloaded when you open a message with up to 5 MB of attachments. Never in Spam.
 settings-original = Show original formatting
 settings-original-detail = Press ⇧V to switch one message.
 settings-images = Load remote images
@@ -1147,8 +1147,8 @@ settings-filter-does-trash = move to Trash
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = To create a template, write a message and choose Save as template from the Templates menu. To update one, save your new version under the same name.
-settings-templates-rename = Rename
+settings-templates-new = New template
+settings-templates-edit = Edit template
 settings-templates-delete = Delete template
 settings-templates-deleted = “{ $name }” deleted
 settings-templates-undo = Undo

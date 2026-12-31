@@ -218,6 +218,8 @@ mod color_rule_sheet;
 pub(crate) use color_rule_sheet::rule_sheet_bindings;
 #[path = "assistant_setup.rs"]
 mod assistant_setup;
+#[path = "assistant_suggest.rs"]
+mod assistant_suggest;
 #[path = "row_tints.rs"]
 mod row_tints;
 #[path = "smart_mailbox_sheet.rs"]
@@ -659,6 +661,9 @@ enum Ask {
     FilterForAssistant(Arc<AssistantFilter>),
     /// An assistant asks to set up a smart mailbox or change a setting (`assistant_setup.rs`).
     SetupForAssistant(Arc<assistant_setup::AssistantSetup>),
+    /// An assistant wants to suggest changes to a draft the user wrote
+    /// (`assistant_suggest.rs`).
+    SuggestForAssistant(Arc<assistant_suggest::AssistantSuggest>),
     /// Delete a Space, by id: its accounts move to the first Space left (`spaces.rs`).
     DeleteSpace(String),
 }
@@ -1725,6 +1730,8 @@ pub struct Nimbra {
     assistant_window: Option<gpui::WindowHandle<send_window::SendWindow>>,
     /// The assistants connected now (`mcp`), by name, once per connection.
     pub(super) assistants_connected: Vec<String>,
+    /// The drafts of the user's that assistants may suggest changes to, until Nimbra quits.
+    suggest_allowed: HashSet<assistant_suggest::Allowed>,
     /// Not sent, and neither Drafts nor this Mac has them: quitting would lose them.
     stranded: Vec<Arc<Job>>,
     /// The offline changes of accounts switched away from that had no store to keep them.
@@ -2590,6 +2597,10 @@ pub struct Nimbra {
     whole_groups: std::collections::HashSet<String>,
     groups_opened: u64,
     kept_groups: std::cell::RefCell<grouped_list::KeptGroups>,
+    frame_rows: std::cell::RefCell<Option<grouped_list::FrameRows>>,
+    /// The last page added to the list was read whole from the mail kept here: the next
+    /// ones are asked for further ahead (`page_near`).
+    pages_here: bool,
     /// Where the composer opens, as last left (`composer_place.rs`).
     composer_place: crate::composer_place::ComposerPlace,
     /// The swipes' actions (Settings › General), and the row being swiped (`swiping.rs`).
@@ -2994,6 +3005,7 @@ impl Nimbra {
             assistant_window: None,
             assistant_serial: 0,
             assistants_connected: Vec::new(),
+            suggest_allowed: HashSet::new(),
             stranded: Vec::new(),
             homeless: HashMap::new(),
             steps: Steps::default(),
@@ -3473,6 +3485,8 @@ impl Nimbra {
             whole_groups: Default::default(),
             groups_opened: 0,
             kept_groups: Default::default(),
+            frame_rows: Default::default(),
+            pages_here: false,
             composer_place: crate::composer_place::load(),
             swipes: crate::swipe::load(),
             sidebar_prefs: crate::sidebar_prefs::load(),
@@ -4479,6 +4493,23 @@ impl Nimbra {
                 }
             }
             Some(Ask::SetupForAssistant(asked)) => asked.words(),
+            Some(Ask::SuggestForAssistant(asked)) => {
+                let name = short(&assistant_name(&asked.client), 30);
+                let subject = match asked.subject.trim() {
+                    "" => t!("mcp-view-no-subject"),
+                    subject => short(subject, 80),
+                };
+                (
+                    t!("app-assistant-suggest-title", name = &name),
+                    t!(
+                        "app-assistant-suggest-body",
+                        name = &name,
+                        subject = subject,
+                        account = asked.email.clone()
+                    ),
+                    t!("app-allow-assistant"),
+                )
+            }
             None => (
                 SharedString::default(),
                 SharedString::default(),
@@ -4516,6 +4547,7 @@ impl Nimbra {
         let primary = match &self.confirm {
             Some(Ask::FilterForAssistant(asked)) => !asked.delete,
             Some(Ask::SetupForAssistant(asked)) => asked.is_primary(),
+            Some(Ask::SuggestForAssistant(_)) => true,
             _ => sending,
         };
         div()
@@ -4648,6 +4680,7 @@ impl Nimbra {
                     | Ask::SendForAssistant(_)
                     | Ask::FilterForAssistant(_)
                     | Ask::SetupForAssistant(_)
+                    | Ask::SuggestForAssistant(_)
             )
         );
         if !assistants || self.assistant_asked.elapsed() >= send_window::SETTLE {
@@ -4679,6 +4712,7 @@ impl Nimbra {
                 asked.answer.give(true)
             }
             Some(Ask::SetupForAssistant(asked)) => self.set_up_for_assistant(&asked, cx),
+            Some(Ask::SuggestForAssistant(asked)) => self.allow_suggestions(&asked),
             Some(Ask::FilterForAssistant(_)) | None => {}
         }
         cx.notify();
@@ -5101,13 +5135,16 @@ impl Nimbra {
         );
     }
 
-    /// The first screen's hello: played once, and remembered so it never plays again.
+    /// The first screen's hello: played once, and remembered so it never plays again. Silent in
+    /// tests, which would play it to whoever runs them.
     fn play_welcome(&mut self, cx: &mut Context<Self>) {
         if self.settings.welcomed {
             return;
         }
         self.settings.welcomed = true;
-        crate::notify::welcome_sound();
+        if !cfg!(test) {
+            crate::notify::welcome_sound();
+        }
         self.save_settings(cx);
     }
 
@@ -5449,7 +5486,8 @@ impl Nimbra {
         Theme::of(self.dark)
     }
 
-    fn visible(&self) -> Vec<usize> {
+    /// The rows listed, in the list's order: `visible` keeps them for the frame.
+    fn work_out_visible(&self) -> Vec<usize> {
         let query = self.demo_query();
         let mut rows: Vec<usize> = (0..self.mails.len())
             .filter(|&i| self.shows(i, &query))
@@ -5487,15 +5525,6 @@ impl Nimbra {
             && self.shows(i, &self.demo_query())
             && !self.is_beyond_the_list(i)
             && (i == self.selected || !self.folded_away(self.section_at(i)) || !self.in_sections())
-    }
-
-    /// How many listed threads are unread, a folded section's too.
-    fn unread_listed(&self) -> usize {
-        let query = self.demo_query();
-        (0..self.mails.len())
-            .filter(|&i| self.mails[i].unread && !self.mails[i].beyond)
-            .filter(|&i| self.shows(i, &query))
-            .count()
     }
 
     /// The Unread filter's number: the unread listed, or while more of the mailbox is still
@@ -7096,7 +7125,7 @@ impl Nimbra {
             && (seeking || !(self.in_sections() && self.folded_away(list::Section::Rest)))
             && (seeking
                 || !self.list_laid_out()
-                || self.near_list_end()
+                || self.page_near()
                 || self.next_page_coming()
                 || self.selecting_all.is_some())
         {
@@ -7108,7 +7137,7 @@ impl Nimbra {
                     // Select all picks each page as it lands, and asks for the next.
                     let selecting = this.keep_selecting_all(cx);
                     if selecting
-                        || this.near_list_end()
+                        || this.page_near()
                         || this.next_page_coming()
                         || this.seeking_unread()
                     {

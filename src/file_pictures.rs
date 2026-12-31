@@ -15,13 +15,15 @@ use gpui::RenderImage;
 use super::reading::{attachment_bytes, viewable};
 use super::*;
 use crate::checking::within;
+use crate::data::Header;
 use nimbra_core::mail::Attachment;
 
 /// How large the picture is in its card, in points.
 pub(super) const SIDE: f32 = 44.;
 /// Its pixels a side, sharp at twice that and zoomed in.
 const PIXELS: u32 = 128;
-/// The largest file fetched for its picture.
+/// The most a message's files may come to, together, for their pictures: IMAP and JMAP fetch
+/// the whole message to cut one file out of it.
 const MOST_BYTES: u64 = 5 * 1024 * 1024;
 /// How many are made at once, are waiting at most, and are kept.
 const AT_ONCE: usize = 2;
@@ -93,33 +95,47 @@ impl FilePictures {
     }
 }
 
-/// Whether a file can have one: a PDF or an image, by the name it would be opened with, not
-/// too large to fetch unasked.
+/// Whether a file can have one: a PDF or an image, by the name it would be opened with.
 fn can_have(att: &Attachment) -> bool {
-    att.size <= MOST_BYTES
-        && viewable(&att.name, &att.mime).is_some_and(|name| {
-            let ext = name
-                .rsplit_once('.')
-                .map(|(_, ext)| ext.to_ascii_lowercase());
-            cfg!(target_os = "macos")
-                || matches!(
-                    ext.as_deref(),
-                    Some("png" | "jpg" | "jpeg" | "gif" | "webp" | "tif" | "tiff")
-                )
-        })
+    viewable(&att.name, &att.mime).is_some_and(|name| {
+        let ext = name
+            .rsplit_once('.')
+            .map(|(_, ext)| ext.to_ascii_lowercase());
+        cfg!(target_os = "macos")
+            || matches!(
+                ext.as_deref(),
+                Some("png" | "jpg" | "jpeg" | "gif" | "webp" | "tif" | "tiff")
+            )
+    })
+}
+
+/// Whether a message's files are small enough, together, to fetch it unasked.
+fn small_enough(files: &[Attachment]) -> bool {
+    let total = files
+        .iter()
+        .fold(0u64, |total, att| total.saturating_add(att.size));
+    total <= MOST_BYTES
+}
+
+/// Whether the message of `m` with this `header` is spam, wherever it is shown: listed in
+/// Spam, or a message in Spam shown in a conversation that is not.
+fn is_spam(m: &Mail, header: &Header) -> bool {
+    m.listed_in == Some(mail::Bin::Spam)
+        || header.bin == Some(mail::Bin::Spam)
+        || m.labels.iter().any(|l| l == "SPAM")
 }
 
 impl Nimbra {
-    /// The picture `att` shows in its card. `None` where it keeps its small icon: it can't
-    /// have one, they are off, or its mail is spam, which nothing is fetched for unasked.
-    /// `Some(None)`: the room is kept for it, with its icon until it comes, if it does.
+    /// The picture `att` shows in its card, in a message that `shows_file_pictures`. `None`
+    /// where it can't have one, and keeps its small icon. `Some(None)`: the room is kept for
+    /// it, with its icon until it comes, if it does.
     pub(super) fn file_picture(
         &self,
         att: &Attachment,
         account: Option<&str>,
         cx: &mut Context<Self>,
     ) -> Option<Option<Arc<RenderImage>>> {
-        if !self.has_file_picture(att) {
+        if !can_have(att) {
             return None;
         }
         let key = key(account.unwrap_or(&self.account_id), att);
@@ -136,13 +152,22 @@ impl Nimbra {
         Some(None)
     }
 
-    /// Whether `att`'s card has the room for a picture, known before it comes so nothing
-    /// moves when it does.
-    pub(super) fn has_file_picture(&self, att: &Attachment) -> bool {
+    /// Whether the files of the message of `m` with this `header` show their pictures: they
+    /// are on, it is not spam, which nothing is fetched for unasked, and it is not too large.
+    pub(super) fn shows_file_pictures(&self, m: &Mail, header: &Header) -> bool {
         !self.look.no_file_pictures
             && self.mailbox.base() != View::Spam
-            && (!self.is_demo() || crate::eml_files::is_file(&att.message_id))
-            && can_have(att)
+            // A shared mailbox's Spam is a folder of its own, its mail with no sign of it.
+            && self.shared_role(self.mailbox) != Some(mail::Role::Spam)
+            && !is_spam(m, header)
+            && (!self.is_demo() || crate::eml_files::is_file_mail(m))
+            && small_enough(&header.attachments)
+    }
+
+    /// Whether `att`'s card has the room for a picture, in a message that shows them
+    /// (`shows_file_pictures`): known before it comes, so nothing moves when it does.
+    pub(super) fn has_file_picture(shows: bool, att: &Attachment) -> bool {
+        shows && can_have(att)
     }
 
     fn make_file_pictures(&mut self, cx: &mut Context<Self>) {
@@ -287,9 +312,8 @@ mod tests {
     }
 
     #[test]
-    fn only_images_and_pdfs_of_a_fair_size_have_a_picture() {
+    fn only_images_and_pdfs_have_a_picture() {
         assert!(can_have(&att("a.png", "image/png", 10)));
-        assert!(!can_have(&att("a.png", "image/png", MOST_BYTES + 1)));
         assert!(!can_have(&att("a.docx", "application/msword", 10)));
         assert!(!can_have(&att("a.svg", "image/svg+xml", 10)));
         assert_eq!(
@@ -342,10 +366,10 @@ mod tests {
         (one, nimbra, cx)
     }
 
-    fn attach(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) {
+    fn attach(nimbra: &Entity<Nimbra>, files: Vec<Attachment>, cx: &mut gpui::VisualTestContext) {
         nimbra.update(cx, |n, cx| {
             let i = n.selected;
-            n.mails[i].header.attachments = vec![att("photo.png", "image/png", 900)];
+            n.mails[i].header.attachments = files;
             cx.notify();
         });
         cx.run_until_parked();
@@ -355,7 +379,7 @@ mod tests {
     fn an_attached_image_is_pictured_once_its_message_shows() {
         let mut app = gpui::TestAppContext::single();
         let (_one, nimbra, cx) = with_a_picture(&mut app);
-        attach(&nimbra, cx);
+        attach(&nimbra, vec![att("photo.png", "image/png", 900)], cx);
         nimbra.read_with(cx, |n, _| {
             let made = n.file_pictures.known.values().flatten().next();
             let size = made.map(|picture| picture.size(0).width.0);
@@ -364,18 +388,69 @@ mod tests {
         });
     }
 
+    /// Fetching a small file fetches its whole message on IMAP and JMAP.
     #[test]
-    fn nothing_is_fetched_for_a_picture_that_is_off_or_in_spam() {
+    fn a_small_picture_beside_a_large_file_is_not_fetched() {
+        let small = || att("photo.png", "image/png", 900);
+        let zip = |size| att("all.zip", "application/zip", size);
+        assert!(small_enough(&[small(), zip(MOST_BYTES - 900)]));
+        assert!(!small_enough(&[small(), zip(MOST_BYTES - 899)]));
+        assert!(!small_enough(&[zip(u64::MAX), small()]));
+
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = with_a_picture(&mut app);
+        let has = |n: &Nimbra| {
+            let m = &n.mails[n.selected];
+            let shows = n.shows_file_pictures(m, &m.header);
+            Nimbra::has_file_picture(shows, &m.header.attachments[0])
+        };
+        attach(&nimbra, vec![small(), zip(MOST_BYTES)], cx);
+        nimbra.read_with(cx, |n, _| {
+            assert!(!has(n), "its card has no room for one");
+            assert!(n.file_pictures.known.is_empty());
+        });
+        attach(&nimbra, vec![small(), zip(900)], cx);
+        nimbra.read_with(cx, |n, _| {
+            assert!(has(n));
+            assert_eq!(n.file_pictures.known.len(), 1);
+        });
+    }
+
+    #[test]
+    fn nothing_is_fetched_for_a_picture_that_is_off() {
         let mut app = gpui::TestAppContext::single();
         let (_one, nimbra, cx) = with_a_picture(&mut app);
         nimbra.update(cx, |n, _| n.look.no_file_pictures = true);
-        attach(&nimbra, cx);
+        attach(&nimbra, vec![att("photo.png", "image/png", 900)], cx);
         assert!(nimbra.read_with(cx, |n, _| n.file_pictures.known.is_empty()));
+    }
+
+    /// Found by a search, or in a window of its own: the main window need not be in Spam.
+    #[test]
+    fn nothing_is_fetched_for_spam_wherever_it_is_shown() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = with_a_picture(&mut app);
         nimbra.update(cx, |n, _| {
-            n.look.no_file_pictures = false;
-            assert!(n.has_file_picture(&att("photo.png", "image/png", 900)));
+            assert_ne!(n.mailbox.base(), View::Spam);
+            let i = n.selected;
+            n.mails[i].row.labels = vec!["SPAM".into()];
+        });
+        attach(&nimbra, vec![att("photo.png", "image/png", 900)], cx);
+        nimbra.update(cx, |n, _| {
+            assert!(n.file_pictures.known.is_empty());
+            let mut m = n.mails[n.selected].clone();
+            assert!(!n.shows_file_pictures(&m, &m.header));
+            m.row.labels = vec!["INBOX".into()];
+            assert!(n.shows_file_pictures(&m, &m.header));
+            m.row.listed_in = Some(mail::Bin::Spam);
+            assert!(!n.shows_file_pictures(&m, &m.header));
+            // One message in Spam, shown in a conversation of the inbox.
+            m.row.listed_in = None;
+            let mut spam = m.header.clone();
+            spam.bin = Some(mail::Bin::Spam);
+            assert!(!n.shows_file_pictures(&m, &spam));
             n.mailbox = View::Spam;
-            assert!(!n.has_file_picture(&att("photo.png", "image/png", 900)));
+            assert!(!n.shows_file_pictures(&m, &m.header));
         });
     }
 }

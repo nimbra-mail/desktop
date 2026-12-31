@@ -419,6 +419,9 @@ settings-landing-bottom = Jos
 settings-attachments = Afișează atașamentele
 settings-attachments-below = Sub mesaj
 settings-attachments-above = Deasupra mesajului
+settings-file-pictures = Afișează miniaturile atașamentelor
+settings-file-pictures-detail = Imagini, descărcate când deschideți un mesaj cu atașamente de cel mult 5 MB în total. Niciodată în Spam.
+settings-file-pictures-detail-pdf = Imagini și PDF-uri, descărcate când deschideți un mesaj cu atașamente de cel mult 5 MB în total. Niciodată în Spam.
 settings-original = Afișează formatarea originală
 settings-original-detail = Apăsați ⇧V pentru a comuta un singur mesaj.
 settings-images = Încarcă imaginile externe
@@ -1118,8 +1121,8 @@ settings-quick-actions-detail = Mai mulți pași cu o singură tastă, cum ar fi
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Pentru a crea un șablon, scrieți un mesaj și alegeți Salvați ca șablon din meniul Șabloane. Pentru a-l actualiza, salvați noua versiune cu același nume.
-settings-templates-rename = Redenumiți
+settings-templates-new = Șablon nou
+settings-templates-edit = Editați șablonul
 settings-templates-delete = Ștergeți șablonul
 settings-templates-deleted = „{ $name }” a fost șters
 settings-templates-undo = Anulați

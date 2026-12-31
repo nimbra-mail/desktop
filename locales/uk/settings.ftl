@@ -428,6 +428,9 @@ settings-landing-bottom = Внизу
 settings-attachments = Показувати вкладення
 settings-attachments-below = Під листом
 settings-attachments-above = Над листом
+settings-file-pictures = Показувати мініатюри вкладень
+settings-file-pictures-detail = Зображення; завантажуються, коли ви відкриваєте лист із вкладеннями до 5 МБ загалом. Ніколи в Спамі.
+settings-file-pictures-detail-pdf = Зображення та PDF; завантажуються, коли ви відкриваєте лист із вкладеннями до 5 МБ загалом. Ніколи в Спамі.
 settings-original = Показувати оригінальне форматування
 settings-original-detail = Натисніть ⇧V, щоб перемкнути один лист.
 settings-images = Завантажувати віддалені зображення
@@ -1160,8 +1163,8 @@ settings-quick-actions-detail = Кілька кроків однією клав�
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Щоб створити шаблон, напишіть лист і виберіть «Зберегти як шаблон» у меню «Шаблони». Щоб оновити шаблон, збережіть нову версію під тією самою назвою.
-settings-templates-rename = Перейменувати
+settings-templates-new = Новий шаблон
+settings-templates-edit = Редагувати шаблон
 settings-templates-delete = Видалити шаблон
 settings-templates-deleted = «{ $name }» видалено
 settings-templates-undo = Скасувати

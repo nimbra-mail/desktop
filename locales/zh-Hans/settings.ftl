@@ -392,6 +392,9 @@ settings-landing-bottom = 底部
 settings-attachments = 附件显示位置
 settings-attachments-below = 邮件下方
 settings-attachments-above = 邮件上方
+settings-file-pictures = 显示附件缩略图
+settings-file-pictures-detail = 适用于图片，在你打开附件总计不超过 5 MB 的邮件时下载。垃圾邮件中从不显示。
+settings-file-pictures-detail-pdf = 适用于图片和 PDF，在你打开附件总计不超过 5 MB 的邮件时下载。垃圾邮件中从不显示。
 settings-original = 显示原始格式
 settings-original-detail = 按 ⇧V 可切换单封邮件。
 settings-images = 载入远程图片
@@ -1069,8 +1072,8 @@ settings-quick-actions-detail = 用一个按键完成多个步骤，例如标记
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = 要创建模板，请写好邮件，然后在“模板”菜单中选择“存为模板”。要更新模板，请以相同名称保存新版本。
-settings-templates-rename = 重命名
+settings-templates-new = 新建模板
+settings-templates-edit = 编辑模板
 settings-templates-delete = 删除模板
 settings-templates-deleted = 已删除“{ $name }”
 settings-templates-undo = 撤销

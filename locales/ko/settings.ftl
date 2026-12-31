@@ -392,6 +392,9 @@ settings-landing-bottom = 아래
 settings-attachments = 첨부 파일 표시 위치
 settings-attachments-below = 메시지 아래
 settings-attachments-above = 메시지 위
+settings-file-pictures = 첨부 파일 축소판 보기
+settings-file-pictures-detail = 이미지에 표시되며, 첨부 파일이 총 5MB 이하인 메시지를 열 때 다운로드됩니다. 스팸에서는 표시되지 않습니다.
+settings-file-pictures-detail-pdf = 이미지와 PDF에 표시되며, 첨부 파일이 총 5MB 이하인 메시지를 열 때 다운로드됩니다. 스팸에서는 표시되지 않습니다.
 settings-original = 원본 서식 보기
 settings-original-detail = 메시지 하나만 전환하려면 ⇧V를 누르십시오.
 settings-images = 원격 이미지 불러오기
@@ -1065,8 +1068,8 @@ settings-quick-actions-detail = 읽음으로 표시, 라벨 추가, 이동 같�
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = 템플릿을 만들려면 메시지를 쓴 다음 템플릿 메뉴에서 템플릿으로 저장을 선택하세요. 업데이트하려면 새 버전을 같은 이름으로 저장하세요.
-settings-templates-rename = 이름 변경
+settings-templates-new = 새 템플릿
+settings-templates-edit = 템플릿 편집
 settings-templates-delete = 템플릿 삭제
 settings-templates-deleted = “{ $name }” 삭제됨
 settings-templates-undo = 실행 취소

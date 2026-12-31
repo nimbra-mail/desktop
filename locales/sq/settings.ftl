@@ -413,6 +413,9 @@ settings-landing-bottom = Në fund
 settings-attachments = Shfaq bashkëngjitjet
 settings-attachments-below = Poshtë mesazhit
 settings-attachments-above = Sipër mesazhit
+settings-file-pictures = Shfaq miniaturat e bashkëngjitjeve
+settings-file-pictures-detail = Imazhe, të shkarkuara kur hapni një mesazh me deri në 5 MB bashkëngjitje. Asnjëherë në Spam.
+settings-file-pictures-detail-pdf = Imazhe dhe PDF, të shkarkuara kur hapni një mesazh me deri në 5 MB bashkëngjitje. Asnjëherë në Spam.
 settings-original = Shfaq formatimin origjinal
 settings-original-detail = Shtypni ⇧V për ta ndërruar në një mesazh.
 settings-images = Ngarko imazhet në distancë
@@ -1099,8 +1102,8 @@ settings-quick-actions-detail = Disa hapa me një tast, si shënimi si të lexua
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Për të krijuar një shabllon, shkruani një mesazh dhe zgjidhni Ruaje si shabllon te menyja Shabllonet. Për ta përditësuar, ruajeni versionin e ri me të njëjtin emër.
-settings-templates-rename = Riemërtoje
+settings-templates-new = Shabllon i ri
+settings-templates-edit = Përpunoje shabllonin
 settings-templates-delete = Fshije shabllonin
 settings-templates-deleted = “{ $name }” u fshi
 settings-templates-undo = Zhbëje

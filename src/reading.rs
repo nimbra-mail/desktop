@@ -4040,7 +4040,7 @@ impl Nimbra {
                                         self.message_files(
                                             t,
                                             m,
-                                            &e.header.attachments,
+                                            &e.header,
                                             (k + 1) * 100,
                                             content_width,
                                             original && e.html.is_some(),
@@ -4104,7 +4104,7 @@ impl Nimbra {
                                 self.message_files(
                                     t,
                                     m,
-                                    &m.header.attachments,
+                                    &m.header,
                                     0,
                                     content_width,
                                     original && m.html.is_some(),
@@ -4227,7 +4227,7 @@ impl Nimbra {
                     self.message_files(
                         t,
                         m,
-                        &m.header.attachments,
+                        &m.header,
                         0,
                         content_width,
                         original && m.html.is_some(),
@@ -5771,12 +5771,14 @@ impl Nimbra {
     }
 
     /// A message's attachments, each with Quick Look and Save, in a row `width` wide (each
-    /// name is cut to fit its card): the first `shown` of them.
+    /// name is cut to fit its card): the first `shown` of them. `pictures`: whether they show
+    /// what they look like (`shows_file_pictures`).
     fn attachment_row(
         &self,
         t: &Theme,
         of: &MessageFiles,
         shown: usize,
+        pictures: bool,
         width: f32,
         cx: &mut Context<Self>,
     ) -> Stateful<Div> {
@@ -5804,7 +5806,9 @@ impl Nimbra {
                     && (crate::eml_files::is_message(&att.name, &att.mime)
                         || (cfg!(not(target_os = "macos"))
                             && viewable(&att.name, &att.mime).is_some()));
-                let picture = self.file_picture(att, account, cx);
+                let picture = pictures
+                    .then(|| self.file_picture(att, account, cx))
+                    .flatten();
                 // The room for a name: the card's widest, or the row's width when that is
                 // less, less the card's fixed parts.
                 let name_room = width.min(CARD_MAX) - card_fixed(picture.is_some());
@@ -6040,12 +6044,13 @@ impl Nimbra {
         &self,
         t: &Theme,
         m: &Mail,
-        attachments: &[mail::Attachment],
+        header: &Header,
         base: usize,
         width: f32,
         under_email: bool,
         cx: &mut Context<Self>,
     ) -> Option<Stateful<Div>> {
+        let attachments = header.attachments.as_slice();
         if attachments.is_empty() {
             return None;
         }
@@ -6057,10 +6062,11 @@ impl Nimbra {
         let target = attachments.iter().any(|att| self.file_target(att));
         // Save all, after them all, with two or more.
         let save_all = (attachments.len() > 1).then(|| save_all_width(cx));
+        let pictures = self.shows_file_pictures(m, header);
         let shown = if above && !target && !self.all_files.contains(&all) {
             let cards: Vec<f32> = attachments
                 .iter()
-                .map(|att| card_width(att, self.has_file_picture(att), width, cx))
+                .map(|att| card_width(att, Self::has_file_picture(pictures, att), width, cx))
                 .collect();
             let with_save: Vec<f32> = cards.iter().copied().chain(save_all).collect();
             if two_lines(&with_save, width, FILES_GAP, |_| 0.) == with_save.len() {
@@ -6082,7 +6088,7 @@ impl Nimbra {
             files: attachments.into(),
         };
         let picking = !self.picked_attachments(&of).is_empty();
-        let row = self.attachment_row(t, &of, shown, width, cx);
+        let row = self.attachment_row(t, &of, shown, pictures, width, cx);
         Some(
             row.pl(dp(indent))
                 .when(rest > 0, |d| {

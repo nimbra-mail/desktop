@@ -412,6 +412,9 @@ settings-landing-bottom = En bas
 settings-attachments = Afficher les pièces jointes
 settings-attachments-below = Sous le message
 settings-attachments-above = Au-dessus du message
+settings-file-pictures = Afficher les vignettes des pièces jointes
+settings-file-pictures-detail = Images, téléchargées à l’ouverture d’un message ayant jusqu’à 5 Mo de pièces jointes. Jamais dans Spam.
+settings-file-pictures-detail-pdf = Images et PDF, téléchargés à l’ouverture d’un message ayant jusqu’à 5 Mo de pièces jointes. Jamais dans Spam.
 settings-original = Afficher la mise en forme d’origine
 settings-original-detail = Appuyez sur ⇧V pour changer un seul message.
 settings-images = Charger les images distantes
@@ -1098,8 +1101,8 @@ settings-quick-actions-detail = Plusieurs étapes avec une seule touche, comme m
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Pour créer un modèle, écrivez un message et choisissez Enregistrer comme modèle dans le menu Modèles. Pour le mettre à jour, enregistrez la nouvelle version sous le même nom.
-settings-templates-rename = Renommer
+settings-templates-new = Nouveau modèle
+settings-templates-edit = Modifier le modèle
 settings-templates-delete = Supprimer le modèle
 settings-templates-deleted = « { $name } » supprimé
 settings-templates-undo = Annuler

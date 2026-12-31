@@ -414,6 +414,9 @@ settings-landing-bottom = In basso
 settings-attachments = Mostra allegati
 settings-attachments-below = Sotto il messaggio
 settings-attachments-above = Sopra il messaggio
+settings-file-pictures = Mostra miniature degli allegati
+settings-file-pictures-detail = Immagini, scaricate quando apri un messaggio con allegati fino a 5 MB in tutto. Mai in Spam.
+settings-file-pictures-detail-pdf = Immagini e PDF, scaricati quando apri un messaggio con allegati fino a 5 MB in tutto. Mai in Spam.
 settings-original = Mostra formattazione originale
 settings-original-detail = Premi ⇧V per cambiare un singolo messaggio.
 settings-images = Carica immagini remote
@@ -1119,8 +1122,8 @@ settings-quick-actions-detail = Più passaggi con un solo tasto, come segnare co
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Per creare un modello, scrivi un messaggio e scegli Salva come modello dal menu Modelli. Per aggiornarlo, salva la nuova versione con lo stesso nome.
-settings-templates-rename = Rinomina
+settings-templates-new = Nuovo modello
+settings-templates-edit = Modifica modello
 settings-templates-delete = Elimina modello
 settings-templates-deleted = «{ $name }» eliminato
 settings-templates-undo = Annulla

@@ -436,6 +436,9 @@ settings-landing-bottom = Dole
 settings-attachments = Zobrazit přílohy
 settings-attachments-below = Pod zprávou
 settings-attachments-above = Nad zprávou
+settings-file-pictures = Zobrazit miniatury příloh
+settings-file-pictures-detail = Obrázky, stažené při otevření zprávy s přílohami do 5 MB celkem. Nikdy ve Spamu.
+settings-file-pictures-detail-pdf = Obrázky a PDF, stažené při otevření zprávy s přílohami do 5 MB celkem. Nikdy ve Spamu.
 settings-original = Zobrazit původní formátování
 settings-original-detail = Klávesou ⇧V přepneš jednu zprávu.
 settings-images = Načítat vzdálené obrázky
@@ -1214,8 +1217,8 @@ settings-quick-actions-detail = Několik kroků jednou klávesou, třeba označi
 
 ## Composing › Templates (the composer's saved messages)
 
-settings-templates-how = Šablonu vytvoříš tak, že napíšeš zprávu a v nabídce Šablony zvolíš Uložit jako šablonu. Chceš-li ji změnit, ulož novou verzi pod stejným názvem.
-settings-templates-rename = Přejmenovat
+settings-templates-new = Nová šablona
+settings-templates-edit = Upravit šablonu
 settings-templates-delete = Smazat šablonu
 settings-templates-deleted = „{ $name }“ smazána
 settings-templates-undo = Zpět
