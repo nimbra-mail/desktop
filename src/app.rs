@@ -2124,6 +2124,9 @@ pub struct Nimbra {
     /// A thread to open once it appears in the list (from a clicked notification or a
     /// search result).
     open_when_listed: Option<mailbox::Wanted>,
+    /// The conversation, by account and id, whose reply is opened as it opens: a desktop
+    /// widget's Reply.
+    reply_when_open: Option<(String, String)>,
     /// The search result that was clicked, until the servers' results it belongs to are
     /// listed: the kept mail's answer before theirs leaves it waiting.
     search_opened: Option<Mail>,
@@ -2963,6 +2966,7 @@ impl Nimbra {
             cache: HashMap::new(),
             prefetching: false,
             open_when_listed: None,
+            reply_when_open: None,
             search_opened: None,
             account_id: String::new(),
             account_gen: 0,
