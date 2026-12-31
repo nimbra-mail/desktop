@@ -142,7 +142,7 @@ impl Nimbra {
     /// The folders of the other accounts the open or picked conversations can go to, a
     /// group for each account under its address: those of the Space shown that are
     /// connected and can take mail from elsewhere (over IMAP, Gmail's with an app password
-    /// too, for now). None for conversations of several accounts. The sample has them only
+    /// too, or JMAP, for now). None for conversations of several accounts. The sample has them only
     /// with its Spaces, and only each account's inbox: it has no folders.
     pub(super) fn across_places(&self) -> Vec<(String, Vec<Across>)> {
         let Some(own) = self.targets_account() else {
@@ -204,7 +204,7 @@ impl Nimbra {
         self.settings
             .space_accounts()
             .map(|account| account.id.clone())
-            .filter(|id| id != own && self.over_imap(id) && !self.settings.is_off(id))
+            .filter(|id| id != own && self.takes_mail(id) && !self.settings.is_off(id))
             .filter(|id| self.client_for(Some(id)).is_some())
             .filter(|id| !self.same_mailbox(own, id))
             .collect()
