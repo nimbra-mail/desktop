@@ -6,6 +6,7 @@
 
 - **Move or copy mail to Gmail and JMAP accounts too.** **Move to** and **Copy to** now list the folders of every connected account in the same Space, Gmail signed in with Google and Fastmail or other JMAP accounts included, not only those over IMAP. Thanks, [kurrat](https://github.com/kurrat).
 - **Templates fill in names and dates for you.** Write `{{to_first_name}}`, `{{prev_month}}` or `{{my_email}}` in a template and Nimbra puts in the value when you insert it, with a backup for a name it doesn't know, as in `{{to_first_name|there}}`. Use any other name, like `{{amount}}`, for what you fill in yourself: Nimbra asks before it sends a message that still has one. Settings › Composing lists them all. Thanks, [janosmiko](https://github.com/janosmiko).
+- **Assistants can suggest changes to a draft you wrote.** Ask Claude, Cursor or another assistant to work on your draft, and its changes show in the message, marked, for you to accept or reject. Nimbra asks you once for each draft before an assistant can, and nothing it suggests is saved or sent until you accept it. It needs an account at the Drafts level in Settings › Assistants MCP.
 
 ### Fixed
 
@@ -13,8 +14,10 @@
 - **Moving mail from one folder to another takes it out of the first.** Move to, a drag onto the sidebar or a quick action added the new folder but left the conversation in the open one too, on most IMAP accounts. It now leaves the open folder, or the open label on Gmail and Fastmail as in Gmail itself, and Undo puts it back. Tags stay on. Thanks, [hubertciebiada](https://github.com/hubertciebiada).
 - **A suggested contact never shows someone else's address as its name.** A sender can write any text as their name, an email address too, so a suggestion in To could look like someone you know while the mail went to the sender. Such names are no longer kept or shown. Thanks, [kurrat](https://github.com/kurrat).
 - **Clicking a notification on Omarchy brings Nimbra to the front.** The email opened, but Nimbra's window stayed where it was, on another workspace or behind other windows.
+- **Discarding one of two drafts in a conversation keeps the other in Drafts.** The other draft, such as one an assistant had saved, was still there, but its conversation was missing from Drafts until you restarted Nimbra. Sending one of them did the same.
 - **Another program on your Linux computer can no longer cut Nimbra off from the desktop or fill its memory** with a message made for it. Notifications, the tray and your saved sign-ins depend on that connection.
 - **A message's ⋯ menu always fits on the screen.** Low in the window it opened under its button all the same, so its last items, **Delete** among them, could be cut off. It now opens above the button when there is no room below, and so does the conversation's own ⋯ menu. Thanks, [Snehit70](https://github.com/Snehit70).
+- **Text you select in Nimbra on Linux can be pasted with a middle click** in other apps, and tools that act on selected text see it. It works in emails, in what you write and in Nimbra's own fields, but never for a password.
 
 ## [0.1.93] - 2026-12-31
 
