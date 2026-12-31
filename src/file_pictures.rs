@@ -157,11 +157,19 @@ impl Nimbra {
     pub(super) fn shows_file_pictures(&self, m: &Mail, header: &Header) -> bool {
         !self.look.no_file_pictures
             && self.mailbox.base() != View::Spam
-            // A shared mailbox's Spam is a folder of its own, its mail with no sign of it.
-            && self.shared_role(self.mailbox) != Some(mail::Role::Spam)
             && !is_spam(m, header)
+            && !self.in_shared_spam(m)
             && (!self.is_demo() || crate::eml_files::is_file_mail(m))
             && small_enough(&header.attachments)
+    }
+
+    /// Whether `m` is in a shared mailbox's Spam, wherever it is shown: a folder of its own
+    /// there, which its mail is labelled with, never `SPAM` (`mail::Shared::role`).
+    fn in_shared_spam(&self, m: &Mail) -> bool {
+        self.labels_of(self.account_of(m)).iter().any(|label| {
+            let role = label.shared.as_ref().and_then(|shared| shared.role);
+            role == Some(mail::Role::Spam) && m.labels.contains(&label.id)
+        })
     }
 
     /// Whether `att`'s card has the room for a picture, in a message that shows them
