@@ -143,12 +143,13 @@ pub(super) enum RowAction {
     Find(super::finder::Related),
 }
 
-/// What puts a label on is called: a tag, where the account keeps `tags`.
-pub(super) fn add_label_words(tags: bool) -> SharedString {
+/// What the menu that puts labels on and takes them off is called: tags, where the account keeps
+/// `tags`.
+pub(super) fn label_menu_words(tags: bool) -> SharedString {
     if tags {
-        t!("reading-add-tag")
+        t!("reading-tags")
     } else {
-        t!("reading-add-label")
+        t!("reading-labels")
     }
 }
 
@@ -167,7 +168,7 @@ impl RowAction {
             RowAction::DiscardDraft => ("trash", t!("reading-discard-draft")),
             RowAction::ReportSpam => ("ban", t!("actions-menu-report-spam")),
             RowAction::MoveTo => ("folder-input", t!("reading-move-to")),
-            RowAction::Label => ("tag", add_label_words(false)),
+            RowAction::Label => ("tag", label_menu_words(false)),
             RowAction::Category => ("inbox", t!("reading-person-show-in")),
             RowAction::Quick => ("zap", t!("settings-quick-actions")),
             RowAction::Color => ("palette", t!("shortcuts-action-color-mail")),
@@ -228,7 +229,7 @@ impl Menu {
     /// `tags`: where it puts tags on, not labels.
     pub(super) fn a11y_name(self, tags: bool) -> SharedString {
         match self {
-            Menu::Labels => add_label_words(tags),
+            Menu::Labels => label_menu_words(tags),
             Menu::More | Menu::Message(_) => t!("reading-more-actions"),
             Menu::From => t!("compose-from"),
             Menu::MoveTo => t!("reading-move-to"),
@@ -281,7 +282,7 @@ pub(super) enum Menu {
     /// Edit a label, make one inside it (Gmail's), or delete it (right-click in the
     /// sidebar), by index.
     Label(usize),
-    /// Delete a label of every account's (under All inboxes), by index in `every_labels`.
+    /// The menu of a label under All inboxes, by index in `every_labels`.
     EveryLabel(usize),
     /// Edit or delete a smart mailbox (right-click in the sidebar), by index.
     Smart(usize),
@@ -2387,12 +2388,31 @@ impl MenuPopup {
             self.choose(index, window, cx);
             return true;
         }
-        if keystroke.modifiers.modified() || self.keys_elsewhere(cx) || !self.is_open(window, cx) {
+        // Ctrl+N and Ctrl+P move too, also where a letter types in a search.
+        let ctrl_way = if keystroke.modifiers == gpui::Modifiers::control() {
+            match keystroke.key.as_str() {
+                "n" => Some("down"),
+                "p" => Some("up"),
+                _ => None,
+            }
+        } else {
+            None
+        };
+        if (ctrl_way.is_none() && keystroke.modifiers.modified())
+            || self.keys_elsewhere(cx)
+            || !self.is_open(window, cx)
+        {
             return false;
         }
         let order = self.order(cx);
         let rows = order.len();
-        match keystroke.key.as_str() {
+        // J and K move too, except where they type in a search.
+        let key = ctrl_way.unwrap_or_else(|| match keystroke.key.as_str() {
+            "j" if self.picker.is_none() => "down",
+            "k" if self.picker.is_none() => "up",
+            key => key,
+        });
+        match key {
             "escape" => self.dismiss(window, cx),
             // A folder's folders open and fold; then back to the row's menu, or into the
             // one beside it.
@@ -2407,19 +2427,21 @@ impl MenuPopup {
                     self.choose(index, window, cx)
                 }
             }
-            "down" | "up" if rows > 0 => {
-                let by = if keystroke.key == "down" { 1 } else { rows - 1 };
-                let next = match self.active.and_then(|a| order.iter().position(|i| *i == a)) {
-                    Some(at) => (at + by) % rows,
-                    None if by == 1 => 0,
-                    None => rows - 1,
-                };
-                crate::ui::set_keyboard_focus(true);
-                self.active = Some(order[next]);
-                if let Some(picker) = &self.picker {
-                    picker.scroll.scroll_to_item(next);
+            "down" | "up" => {
+                if rows > 0 {
+                    let by = if key == "down" { 1 } else { rows - 1 };
+                    let next = match self.active.and_then(|a| order.iter().position(|i| *i == a)) {
+                        Some(at) => (at + by) % rows,
+                        None if by == 1 => 0,
+                        None => rows - 1,
+                    };
+                    crate::ui::set_keyboard_focus(true);
+                    self.active = Some(order[next]);
+                    if let Some(picker) = &self.picker {
+                        picker.scroll.scroll_to_item(next);
+                    }
+                    cx.notify();
                 }
-                cx.notify();
             }
             // Space types in the picker's search, unless it is empty in Label, where it
             // ticks the lit label as Return does (a search starting with a space is none).
@@ -3298,6 +3320,10 @@ impl Nimbra {
             Menu::Label(index) => self.labels.get(index).cloned().into_iter().collect(),
             _ => Vec::new(),
         };
+        self.menu_every_label = match menu {
+            Menu::EveryLabel(index) => self.every_labels.get(index).cloned(),
+            _ => None,
+        };
         let t = self.theme();
         // Each in its own colour, by where it is among the account's labels (Bridge's
         // folders are left out of Label above).
@@ -3613,7 +3639,7 @@ impl Nimbra {
                     .iter()
                     .map(|action| {
                         let (name, label) = match action {
-                            RowAction::Label => ("tag", add_label_words(tags)),
+                            RowAction::Label => ("tag", label_menu_words(tags)),
                             _ => action.label(),
                         };
                         (name, label, t.text2)
@@ -3740,7 +3766,7 @@ impl Nimbra {
                                     address = super::finder::shown_address(address)
                                 ),
                             ),
-                            (RowAction::Label, _) => ("tag", add_label_words(tags)),
+                            (RowAction::Label, _) => ("tag", label_menu_words(tags)),
                             _ => action.label(),
                         };
                         (name, label, t.text2)
@@ -4015,6 +4041,11 @@ impl Nimbra {
                 let (left, bottom) = self.from_anchor.get();
                 (left - FROM_ROW_INSET + FROM_PHOTO_INSET, bottom + 4.)
             }
+            // Under the signature chip or handle, flipping above it when near the bottom.
+            Menu::Signature => (
+                self.menu_at.0.min(area_right - width - 8.),
+                drop_top(self.menu_at.1, 24., 4., height, menu_room(window, cx)),
+            ),
             // At the pointer, nudged back inside the window if it would hang over an edge.
             Menu::Row(_)
             | Menu::Labels
@@ -4028,7 +4059,6 @@ impl Nimbra {
             | Menu::Subscriptions
             | Menu::Account
             | Menu::Hidden(_)
-            | Menu::Signature
             | Menu::Answer
             | Menu::Category(_)
             | Menu::RowCategory

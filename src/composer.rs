@@ -46,6 +46,13 @@ pub(super) struct Composer {
     pub(super) bcc: Entity<TextInput>,
     /// The Cc and Bcc fields are shown (after "Cc Bcc" is pressed, or when they have text).
     pub(super) show_cc: bool,
+    /// A reply's To, Cc and Bcc (and From, with a single address) are one row that names
+    /// who it goes to.
+    pub(super) folded: bool,
+    /// The folded recipients row, which Tab stops on while folded.
+    pub(super) recipients_pill: FocusHandle,
+    /// The fold / unfold arrow on a reply, which Tab stops on.
+    pub(super) fold_pill: FocusHandle,
     /// The "Cc Bcc" button.
     pub(super) cc_pill: FocusHandle,
     /// A reply's or forward's Reply / Reply all / Forward switch, which Tab stops on too.
@@ -827,6 +834,56 @@ impl Composer {
         self.sync_placeholder(field, cx);
     }
 
+    /// Adds who the message is not to yet, as a pill or still typed: `lists` for To, Cc and
+    /// Bcc. Cc and Bcc show when one of them gets someone. Returns who it added.
+    pub(super) fn add_recipients(&mut self, lists: [&[String]; 3], cx: &mut App) -> Vec<String> {
+        let fields = [Field::To, Field::Cc, Field::Bcc];
+        // Turn valid typed addresses into pills first so newly added recipients land after
+        // what the user already typed (and `{{to_*}}` variables keep the typed first person).
+        for field in fields {
+            self.chipify(field, true, cx);
+        }
+        let mut present: std::collections::HashSet<String> = fields
+            .iter()
+            .flat_map(|field| {
+                self.recipients(*field, cx)
+                    .split([',', ';'])
+                    .map(|a| mail::address_of(a.trim()).to_lowercase())
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        let mut added = Vec::new();
+        for (slot, list) in lists.into_iter().enumerate() {
+            for address in list {
+                let bare = mail::address_of(address.trim());
+                if bare.is_empty() {
+                    continue;
+                }
+                if present.insert(bare.to_lowercase()) {
+                    self.chips[slot].push(bare.clone());
+                    self.show_cc |= slot > 0;
+                    added.push(bare);
+                }
+            }
+        }
+        if !added.is_empty() {
+            self.folded = false;
+        }
+        for field in fields {
+            self.sync_placeholder(field, cx);
+        }
+        added
+    }
+
+    /// Whether this composer is a reply whose address fields can fold into one row.
+    pub(super) fn can_fold(&self) -> bool {
+        self.reply.is_some()
+            || matches!(
+                self.answer_kind(),
+                Some(ComposeKind::Reply | ComposeKind::ReplyAll)
+            )
+    }
+
     /// The To field's hint shows only while it has no pills.
     pub(super) fn sync_placeholder(&self, field: Field, cx: &mut App) {
         if let (Field::To, Some(input)) = (field, self.input(field)) {
@@ -1261,9 +1318,13 @@ pub(crate) fn pill_bindings() -> Vec<gpui::KeyBinding> {
 pub(super) enum Stop {
     /// The From account button, when there is another account to send from.
     From,
+    /// The folded recipients row, while a reply's address fields are folded.
+    Recipients,
     To,
     /// The Reply / Reply all switch, on a reply that has one.
     Answer,
+    /// The fold / unfold arrow on a reply.
+    Fold,
     /// The "Cc Bcc" button, while the two fields are hidden. Tab goes past it (it has its own
     /// shortcut, `toggle-cc-bcc`), and on from it once a click has the keyboard there.
     ShowCc,
@@ -1284,6 +1345,10 @@ pub(super) enum Stop {
 pub(super) struct Places {
     /// From can change (more than one account).
     pub(super) from: bool,
+    /// The reply's address fields are folded into one row.
+    pub(super) folded: bool,
+    /// The reply has a fold / unfold arrow.
+    pub(super) fold: bool,
     /// The Cc and Bcc fields are shown.
     pub(super) cc: bool,
     /// The reply has a Reply / Reply all switch.
@@ -1299,12 +1364,16 @@ impl Stop {
     /// Every place in order. `buttons` false leaves From and Reply / Reply all out:
     /// Return and the arrows go field to field.
     fn order(places: Places, buttons: bool) -> Vec<Stop> {
+        let folded_buttons = buttons && places.folded;
         [
             (Stop::From, buttons && places.from),
-            (Stop::To, true),
+            (Stop::Fold, buttons && places.fold && !places.folded),
+            (Stop::Recipients, folded_buttons),
+            (Stop::To, !folded_buttons),
             (Stop::Answer, buttons && places.answer),
-            (Stop::Cc, places.cc),
-            (Stop::Bcc, places.cc),
+            (Stop::Fold, buttons && places.fold && places.folded),
+            (Stop::Cc, places.cc && !places.folded),
+            (Stop::Bcc, places.cc && !places.folded),
             (Stop::Subject, true),
             (Stop::Toolbar, buttons && places.toolbar),
             (Stop::Body, true),
@@ -1543,6 +1612,9 @@ impl Nimbra {
             cc,
             bcc,
             show_cc: false,
+            folded: false,
+            recipients_pill: cx.focus_handle(),
+            fold_pill: cx.focus_handle(),
             cc_pill: cx.focus_handle(),
             answer_pill: cx.focus_handle(),
             answer_anchor: Default::default(),
@@ -2811,7 +2883,15 @@ impl Nimbra {
             composer.full = false;
             composer.position = None;
             composer.grab = None;
-            self.pending_focus = Some(composer.to.read(cx).focus_handle(cx));
+            // Folded, To is not drawn: the keyboard goes to the message.
+            self.pending_focus = Some(if !composer.folded {
+                composer.to.read(cx).focus_handle(cx)
+            } else if let Some(line) = composer.lines.first().filter(|_| !composer.rich) {
+                line.read(cx).focus_handle(cx)
+            } else {
+                composer.focus_body = true;
+                self.editor_focus.clone()
+            });
         }
         if let Some(home) = home {
             cx.defer(move |cx| {
@@ -4224,6 +4304,9 @@ impl Nimbra {
             .filter(|r| !r.thread_id.is_empty())
             .map(|r| (home.clone(), r.thread_id.clone()));
         composer.reply = draft.reply;
+        composer.folded = composer.reply.is_some()
+            && !composer.chips[0].is_empty()
+            && composer.always_bcc.is_empty();
         self.pending_focus = Some(if composer.rich {
             self.editor_focus.clone()
         } else {
@@ -5189,6 +5272,7 @@ impl Nimbra {
             }
             composer.chipify(field, true, cx);
         }
+        composer.folded = !composer.chips[0].is_empty();
         composer.reply = answered.reply;
         let senders = self.scam_senders(&account);
         let input = nimbra_core::scam::Input::of_header(&source.header, &[]);
@@ -5294,6 +5378,8 @@ impl Nimbra {
         composer.reply = None;
         composer.answer = None;
         self.fill_answer(&mut composer, kind, &source, cx);
+        // The keyboard may be in one of the fields: only a reply just opened folds them.
+        composer.folded = false;
         let account = composer
             .account
             .clone()
@@ -5330,30 +5416,12 @@ impl Nimbra {
         let Some(mut choice) = composer.answer.take() else {
             return;
         };
+        let mut focus_to = false;
         if choice.to_all != to_all {
             let fields = [Field::To, Field::Cc, Field::Bcc];
             if to_all {
-                // On it already, as a pill or still typed: left as it is.
-                let mut present: Vec<String> = fields
-                    .iter()
-                    .flat_map(|f| {
-                        let typed = composer.recipients(*f, cx);
-                        typed
-                            .split([',', ';'])
-                            .map(|a| mail::address_of(a.trim()).to_lowercase())
-                            .collect::<Vec<_>>()
-                    })
-                    .collect();
-                for (slot, list) in choice.all.iter().enumerate() {
-                    for address in list {
-                        if present.contains(&address.to_lowercase()) {
-                            continue;
-                        }
-                        present.push(address.to_lowercase());
-                        composer.chips[slot].push(address.clone());
-                        choice.added.push(address.clone());
-                    }
-                }
+                let added = composer.add_recipients(choice.all.each_ref().map(Vec::as_slice), cx);
+                choice.added.extend(added);
                 if !composer.chips[1].is_empty() || !composer.chips[2].is_empty() {
                     composer.show_cc = true;
                 }
@@ -5361,6 +5429,10 @@ impl Nimbra {
                 let added = std::mem::take(&mut choice.added);
                 for chips in &mut composer.chips {
                     chips.retain(|c| !added.iter().any(|a| a.eq_ignore_ascii_case(c)));
+                }
+                if composer.folded && composer.chips[0].is_empty() {
+                    composer.folded = false;
+                    focus_to = true;
                 }
             }
             choice.to_all = to_all;
@@ -5372,7 +5444,11 @@ impl Nimbra {
         } else {
             composer.answer = Some(choice);
         }
-        cx.notify();
+        if focus_to {
+            self.focus_field(Field::To, None, cx);
+        } else {
+            cx.notify();
+        }
     }
 
     /// Puts the message being written here away for another one about to open in its place,
@@ -6090,10 +6166,12 @@ impl Nimbra {
         let Some(input) = composer.input(field) else {
             return;
         };
-        if let Some(composer) = &mut self.compose
-            && composer.suggest.as_ref().is_some_and(|s| s.field != field)
-        {
-            composer.suggest = None;
+        if let Some(composer) = &mut self.compose {
+            if composer.suggest.as_ref().is_some_and(|s| s.field != field) {
+                composer.suggest = None;
+            }
+            // A folded field cannot take the keyboard.
+            composer.folded &= Composer::slot(field).is_none();
         }
         if let Some(cursor) = cursor {
             input.update(cx, |input, cx| {
@@ -6136,7 +6214,7 @@ impl Nimbra {
                 cx.notify();
                 return;
             }
-            Stop::From | Stop::Answer | Stop::ShowCc => {
+            Stop::From | Stop::Recipients | Stop::Answer | Stop::Fold | Stop::ShowCc => {
                 if let Some(editor) = &self.editor {
                     editor.blur();
                 }
@@ -6146,7 +6224,15 @@ impl Nimbra {
                 composer.suggest = None;
                 let button = match stop {
                     Stop::From => &composer.from_focus,
+                    Stop::Recipients => {
+                        crate::ui::set_keyboard_focus(true);
+                        &composer.recipients_pill
+                    }
                     Stop::Answer => &composer.answer_pill,
+                    Stop::Fold => {
+                        crate::ui::set_keyboard_focus(true);
+                        &composer.fold_pill
+                    }
                     _ => &composer.cc_pill,
                 };
                 self.pending_focus = Some(button.clone());
@@ -6172,7 +6258,9 @@ impl Nimbra {
         };
         let places = Places {
             from: self.can_change_from(),
-            cc: composer.show_cc,
+            folded: composer.folded,
+            fold: composer.can_fold(),
+            cc: composer.show_cc && !composer.folded,
             answer: composer.answered.is_some(),
             toolbar: composer.rich && composer.bars.has(Bar::Toolbar),
             files: composer.bars.has(Bar::Files),
@@ -6284,7 +6372,7 @@ impl Nimbra {
         let Some(composer) = &mut self.compose else {
             return;
         };
-        if !composer.show_cc || !composer.cc_empty(cx) {
+        if composer.folded || !composer.show_cc || !composer.cc_empty(cx) {
             return self.open_cc(cx);
         }
         let inside = window.is_some_and(|window| {
@@ -6444,28 +6532,8 @@ impl Nimbra {
     pub(super) fn apply_always_bcc(&self, composer: &mut Composer, account: &str, cx: &mut App) {
         let before = std::mem::take(&mut composer.always_bcc);
         composer.chips[2].retain(|c| !before.iter().any(|b| b.eq_ignore_ascii_case(c)));
-        let mut present: Vec<String> = [Field::To, Field::Cc, Field::Bcc]
-            .iter()
-            .flat_map(|field| {
-                composer
-                    .recipients(*field, cx)
-                    .split([',', ';'])
-                    .map(|a| mail::address_of(a.trim()).to_lowercase())
-                    .collect::<Vec<_>>()
-            })
-            .collect();
-        for address in self.settings.always_bcc_of(account) {
-            if present.contains(&address.to_lowercase()) {
-                continue;
-            }
-            present.push(address.to_lowercase());
-            composer.chips[2].push(address.clone());
-            composer.always_bcc.push(address.clone());
-        }
-        if !composer.always_bcc.is_empty() {
-            composer.show_cc = true;
-        }
-        composer.sync_placeholder(Field::Bcc, cx);
+        composer.always_bcc =
+            composer.add_recipients([&[], &[], self.settings.always_bcc_of(account)], cx);
     }
 
     /// The account the open composer writes from.
@@ -7317,6 +7385,12 @@ impl Nimbra {
                 )
                 .into_any_element()
         });
+        // Folded, the switch is in the row that stands in for the fields.
+        let (folded_answer, answer_pill) = if composer.folded {
+            (answer_pill, None)
+        } else {
+            (None, answer_pill)
+        };
         let to_trailing = match (answer_pill, cc_toggle) {
             (Some(answer), Some(cc)) => Some(
                 div()
@@ -7391,6 +7465,41 @@ impl Nimbra {
                 }))
                 .into_any_element()
         });
+        let narrow = dock.is_some_and(|(width, _)| width < NARROW_DOCK);
+        // With two or more addresses to send from, From stays visible even while folded so
+        // the sender identity is never hidden.
+        let hide_from = composer.folded && !self.can_change_from();
+        let recipients = composer
+            .folded
+            .then(|| composer_fold::folded_recipients(t, composer, label_w, cx));
+        let fold_toggle = composer
+            .can_fold()
+            .then(|| composer_fold::fold_toggle(t, composer, cx));
+        let (top_recipients, row_recipients) = if hide_from {
+            (recipients, None)
+        } else {
+            (None, recipients)
+        };
+        let (top_answer, row_answer) = if hide_from {
+            (folded_answer, None)
+        } else {
+            (None, folded_answer)
+        };
+        let (top_fold, row_fold) = if composer.folded && !hide_from {
+            (None, fold_toggle)
+        } else {
+            (fold_toggle, None)
+        };
+        let (top_answer_inline, top_answer_below) = if narrow {
+            (None, top_answer)
+        } else {
+            (top_answer, None)
+        };
+        let (row_answer_inline, row_answer_below) = if narrow {
+            (None, row_answer)
+        } else {
+            (row_answer, None)
+        };
         // Address suggestions float over the fields below, in a window of their own (see
         // `suggest_popup`). Under the field, only an anchor that tells it where to be.
         let mut dropdown: Option<(Field, AnyElement)> = composer.suggest.as_ref().map(|s| {
@@ -7883,14 +7992,20 @@ impl Nimbra {
                             .child(
                                 column(div())
                                     .flex()
-                                    .items_center()
-                                    .gap(dp(8.))
+                                    .flex_col()
+                                    .gap(dp(6.))
                                     .px(dp(side))
                                     // The same above and below, so the buttons sit in the middle,
                                     // level with From.
                                     .py(dp(8.))
-                                    // A new message: who it is from, and a menu to change it.
-                                    .when(self.shows_from(), |d| {
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .gap(dp(8.))
+                                            .children(top_recipients)
+                                            // A new message: who it is from, and a menu to change it.
+                                            .when(self.shows_from() && !hide_from, |d| {
                                         let label = div()
                                             .w(dp(label_w))
                                             .flex_none()
@@ -7991,6 +8106,7 @@ impl Nimbra {
                                             .child(
                                                 div()
                                                     .id("compose-from")
+                                                    .debug_selector(|| "compose-from".into())
                                                     .accessibility_id("compose-from")
                                                     // A pop-up button with the address it is
                                                     // from; with one address, just that.
@@ -8145,28 +8261,80 @@ impl Nimbra {
                                             })
                                     })
                                     .child(div().flex_1())
+                                    .children(top_answer_inline)
+                                    .children(top_fold)
                                     // They end where the fields' text does (Cc Bcc): an icon button's
                                     // box reaches 7 past its icon (30 around 16). In a window of its own
                                     // the last is the Esc key, which ends at its own edge.
                                     .children(inline_controls.map(|c| {
                                         c.mr(dp(if self.compose_detached { 0. } else { -7. }))
                                     })),
+                                    )
+                                    .when_some(top_answer_below, |d, answer| {
+                                        d.child(
+                                            div()
+                                                .flex()
+                                                .items_center()
+                                                .pl(dp(label_w + 12.))
+                                                .child(answer),
+                                        )
+                                    }),
                             ),
                     )
-                    .child(takes(
-                        field(
-                            &t!("compose-to"),
-                            Some("compose-to"),
-                            &composer.to,
-                            pills(Field::To, cx),
-                            to_trailing,
-                            None,
-                        ),
-                        0,
-                        cx,
-                    ))
-                    .children(drop_for(Field::To))
-                    .when(composer.show_cc, |d| {
+                    .when_some(row_recipients, |d, recipients| {
+                        d.child(
+                            div()
+                                .flex()
+                                .justify_center()
+                                .border_b_1()
+                                .border_color(t.border)
+                                .child(
+                                    column(div())
+                                        .flex()
+                                        .flex_col()
+                                        .gap(dp(6.))
+                                        .px(dp(side))
+                                        .py(dp(8.))
+                                        .child(
+                                            div()
+                                                .flex()
+                                                .items_center()
+                                                .gap(dp(8.))
+                                                .child(recipients)
+                                                .child(div().flex_1())
+                                                .children(row_answer_inline)
+                                                .children(row_fold.map(|fold| {
+                                                    div().flex_none().mr(dp(-7.)).child(fold)
+                                                })),
+                                        )
+                                        .when_some(row_answer_below, |d, answer| {
+                                            d.child(
+                                                div()
+                                                    .flex()
+                                                    .items_center()
+                                                    .pl(dp(label_w + 12.))
+                                                    .child(answer),
+                                            )
+                                        }),
+                                ),
+                        )
+                    })
+                    .when(!composer.folded, |d| {
+                        d.child(takes(
+                            field(
+                                &t!("compose-to"),
+                                Some("compose-to"),
+                                &composer.to,
+                                pills(Field::To, cx),
+                                to_trailing,
+                                None,
+                            ),
+                            0,
+                            cx,
+                        ))
+                        .children(drop_for(Field::To))
+                    })
+                    .when(composer.show_cc && !composer.folded, |d| {
                         d.child(takes(
                             field(
                                 &t!("compose-cc"),
@@ -10365,6 +10533,43 @@ mod tests {
         // The "Cc Bcc" button, clicked, counts from To.
         assert_eq!(ShowCc.step(shown, true, 1), Cc);
         assert_eq!(ShowCc.step(hidden, true, 1), Subject);
+    }
+
+    #[test]
+    fn tab_walks_a_folded_reply_without_unfolding_it() {
+        use Stop::*;
+        let folded_one = Places {
+            from: false,
+            folded: true,
+            fold: true,
+            cc: false,
+            answer: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            Subject.step(folded_one, true, -1),
+            Fold,
+            "Shift-Tab from Subject lands on the fold arrow"
+        );
+        assert_eq!(Fold.step(folded_one, true, -1), Answer);
+        assert_eq!(Answer.step(folded_one, true, -1), Recipients);
+        assert_eq!(Recipients.step(folded_one, true, -1), Body);
+        // Up from Subject (buttons = false) still steps to To so it unfolds.
+        assert_eq!(Subject.step(folded_one, false, -1), To);
+
+        let folded_multi = Places {
+            from: true,
+            ..folded_one
+        };
+        assert_eq!(Recipients.step(folded_multi, true, -1), From);
+        assert_eq!(From.step(folded_multi, true, 1), Recipients);
+
+        let unfolded = Places {
+            folded: false,
+            ..folded_multi
+        };
+        assert_eq!(To.step(unfolded, true, -1), Fold);
+        assert_eq!(Fold.step(unfolded, true, -1), From);
     }
 
     #[derive(Debug)]

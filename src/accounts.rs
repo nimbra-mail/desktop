@@ -28,7 +28,7 @@ fn no_microsoft() -> SharedString {
 /// was scrolled, its own mailboxes' lists, and what they go on from. Switching back puts it
 /// on screen at once; its store's read and a check bring it up to date after.
 pub(super) struct LeftView {
-    mailbox: View,
+    pub(super) mailbox: View,
     /// The open label's id: label mailboxes go by position, which may move meanwhile.
     label: Option<String>,
     mails: Vec<Mail>,
@@ -627,7 +627,8 @@ impl Nimbra {
         let base = mailbox.base();
         if super::mailbox::in_split(base)
             && base != View::Inbox
-            && !self.shown_split().contains(&base)
+            && ((mailbox.is_every() && self.settings.space_accounts().count() < 2)
+                || !self.split_of(mailbox.is_every()).contains(&base))
         {
             return;
         }
@@ -656,7 +657,7 @@ impl Nimbra {
             false,
             |_| false,
             |m| m.account.clone().unwrap_or_else(|| id.clone()),
-            |a| spaces::in_shown_space(&self.settings, a),
+            |a| super::mailbox::takes_pending(&self.settings, mailbox, a),
         );
         self.leave_out_hidden_drafts(mailbox, &id, &mut mails);
         self.leave_out_gone(&mut mails);
@@ -1178,6 +1179,7 @@ impl Nimbra {
         if self.account_id != id && self.account_ref(&self.account_id).is_some() {
             self.keep_left_view();
         }
+        self.others_labels_asked.remove(&id);
         let listed = |account: &str| self.settings.accounts.iter().any(|a| a.id == account);
         let every: Vec<(View, Vec<Mail>)> = if listed(&id) {
             self.cache
@@ -1926,7 +1928,7 @@ impl Nimbra {
             listed,
             |m| key_of(m).is_some_and(|key| cleared.contains(&key)),
             |m| m.account.clone().unwrap_or_else(|| shown.clone()),
-            |a| spaces::in_shown_space(&self.settings, a),
+            |a| super::mailbox::takes_pending(&self.settings, self.mailbox, a),
         );
         // Rows made up for new drafts give way to Gmail's own once it lists them.
         self.drop_made_up_listed(&mut fresh);
@@ -2134,6 +2136,7 @@ impl Nimbra {
     /// The order is the sidebar's, All inboxes' and From's.
     pub(super) fn move_account(&mut self, id: &str, to: usize, cx: &mut Context<Self>) {
         if self.settings.move_account(id, to) {
+            self.merge_every_labels();
             self.save_settings(cx);
             cx.notify();
         }
@@ -2302,6 +2305,7 @@ impl Nimbra {
         nimbra_core::accounts::remove(&mut self.settings, &account);
         crate::gmail_sorting::set(&account, false);
         self.detach_account(&account, cx);
+        self.merge_every_labels();
         self.save_settings(cx);
         // Every account's mailboxes kept so far still have its mail.
         self.forget_every();
@@ -2360,6 +2364,7 @@ impl Nimbra {
             return;
         }
         self.detach_account(&account, cx);
+        self.merge_every_labels();
         self.save_settings(cx);
         // Every account's mailboxes kept so far still have its mail.
         self.forget_every();
@@ -2383,6 +2388,7 @@ impl Nimbra {
         }
         self.save_settings(cx);
         self.connect_others(cx);
+        self.merge_every_labels();
         // Every account's mailboxes kept so far lack its mail.
         self.forget_every();
         if self.mailbox.is_every() {
@@ -2400,6 +2406,7 @@ impl Nimbra {
         self.forget_db(account);
         self.left_views.remove(account);
         self.others.remove(account);
+        self.others_labels_asked.remove(account);
         self.notify_feeds.remove(account);
         self.forget_photo(account);
         self.other_stores.remove(account);
@@ -2712,7 +2719,14 @@ impl Nimbra {
         self.change_kept_labels(account, move |labels| *labels = kept);
         self.account_labels.insert(account.to_string(), listed);
         self.labels_whole.insert(account.to_string());
+        let before = self.mailbox;
         self.merge_every_labels();
+        // An in-flight check for the old position will be dropped once it answers: restart it
+        // on the new position so the loading screen does not stick.
+        if self.mailbox != before && self.fetching() {
+            self.checks.forget();
+            self.refresh(cx);
+        }
         cx.notify();
     }
 

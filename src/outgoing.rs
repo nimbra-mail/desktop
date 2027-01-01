@@ -1854,6 +1854,7 @@ impl Nimbra {
         let outgoing = composer.outgoing(cx);
         if let Err(error) = outgoing.recipients() {
             let why = recipients_problem(&outgoing);
+            composer.folded = false;
             composer.error = Some(why.unwrap_or_else(|| error.to_string().into()));
             cx.notify();
             return;
@@ -2122,6 +2123,7 @@ impl Nimbra {
         if let Err(not_ready) = crate::outbox::ready(&outgoing) {
             composer.error = Some(match not_ready {
                 crate::outbox::NotReady::Recipients(error) => {
+                    composer.folded = false;
                     recipients_problem(&outgoing).unwrap_or_else(|| error.into())
                 }
                 crate::outbox::NotReady::Empty => t!("sending-empty"),
@@ -2880,11 +2882,16 @@ fn recipients_problem(outgoing: &mail::Outgoing) -> Option<SharedString> {
     if addresses.is_empty() {
         return Some(t!("sending-no-recipient"));
     }
-    let wrong = addresses
-        .iter()
-        .find(|address| !mail::is_address(address))?;
+    addresses.iter().find_map(|address| wrong_address(address))
+}
+
+/// Says that `address` is not one, or `None` when it is.
+pub(super) fn wrong_address(address: &str) -> Option<SharedString> {
+    if mail::is_address(address) {
+        return None;
+    }
     // Only what an address is made of: nothing in it that could draw as something else.
-    let shown: String = wrong
+    let shown: String = address
         .chars()
         .filter(|c| c.is_alphanumeric() || " _-.@+".contains(*c))
         .take(80)

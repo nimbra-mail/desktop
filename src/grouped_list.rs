@@ -491,7 +491,7 @@ impl Nimbra {
             false,
             |_| false,
             |m| m.account.clone().unwrap_or_else(|| shown.clone()),
-            |a| spaces::in_shown_space(&self.settings, a),
+            |a| super::mailbox::takes_pending(&self.settings, view, a),
         );
         self.leave_out_gone(&mut mails);
         let (mails, overlap) = self.deduplicate_rows(view, mails);
@@ -516,7 +516,10 @@ impl Nimbra {
             return None;
         };
         match view.is_every() {
-            true => Some(self.every_labels.get(index)?.name.to_lowercase()),
+            true => self
+                .every_labels
+                .get(index)
+                .map(super::sidebar::every_label_key),
             false => Some(self.labels.get(index)?.id.clone()),
         }
     }

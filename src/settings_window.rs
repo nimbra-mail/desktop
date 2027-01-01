@@ -383,6 +383,8 @@ pub(super) struct SettingsWindow {
     template_editing: Option<settings_templates::Editing>,
     template_name: Entity<TextInput>,
     template_subject: Entity<TextInput>,
+    /// Its To, Cc and Bcc.
+    template_recipients: [Entity<TextInput>; 3],
     template_deleted: Option<(usize, nimbra_core::settings::Template)>,
     /// Why Undo could not put it back.
     template_undo_error: Option<SharedString>,
@@ -774,6 +776,8 @@ impl SettingsWindow {
         let own_name = field(cx, || t!("settings-address-name-placeholder"));
         let template_name = field(cx, || t!("compose-templates-name"));
         let template_subject = field(cx, || t!("compose-subject"));
+        let template_recipients =
+            std::array::from_fn(|_| field(cx, || t!("settings-template-recipients-placeholder")));
         let always_bcc = field(cx, || t!("settings-always-bcc-placeholder"));
         let nickname = field(cx, SharedString::default);
         let smime_password = field(cx, || t!("settings-smime-password-placeholder"));
@@ -912,6 +916,15 @@ impl SettingsWindow {
                 }
             }),
         );
+        for (i, input) in template_recipients.iter().enumerate() {
+            subscriptions.push(cx.subscribe(input, move |this, _, event: &InputEvent, cx| {
+                match event {
+                    InputEvent::Changed => this.template_recipients_changed(i, cx),
+                    InputEvent::Blur => this.check_template_recipients(i, cx),
+                    _ => {}
+                }
+            }));
+        }
         subscriptions.push(cx.subscribe(&own_name, |this, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Changed) {
                 this.own_name_changed(cx);
@@ -967,6 +980,7 @@ impl SettingsWindow {
             template_editing: None,
             template_name,
             template_subject,
+            template_recipients,
             template_deleted: None,
             template_undo_error: None,
             sig_editor: None,
@@ -7591,8 +7605,7 @@ impl SettingsWindow {
                 let style = STYLES[i];
                 let id = id.clone();
                 this.owner.update(cx, |n, cx| {
-                    n.settings.inbox_categories.insert(id.clone(), style);
-                    n.save_settings(cx);
+                    n.set_categories(&id, style, cx);
                     n.sorting_changed(&id);
                     let open = n.mailbox;
                     if super::mailbox::in_split(open.base())
@@ -13110,8 +13123,9 @@ fn window_picture(t: &Theme, look: ListLook) -> Div {
             .flex_col()
             .flex_1()
             .min_w(dp(0.))
-            .gap(dp(5.))
-            .p(dp(8.))
+            .gap(dp(density.space(5.)))
+            .px(dp(8.))
+            .py(dp(density.space(8.)))
             .child(bar(t.text2).w(dp(30.)).h(dp(5.)))
             .child(bar(t.border_strong).w_full())
             .child(bar(t.border_strong).w(gpui::relative(0.8)))
