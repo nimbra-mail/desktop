@@ -1132,12 +1132,7 @@ impl Nimbra {
             && self.paged.contains(&View::Inbox)
             && !self.next_pages.contains_key(&View::Inbox);
         if listed_whole {
-            let unread = self
-                .visible()
-                .into_iter()
-                .filter(|&i| self.mails[i].unread)
-                .count();
-            return u32::try_from(unread).unwrap_or(u32::MAX);
+            return u32::try_from(self.unread_listed()).unwrap_or(u32::MAX);
         }
         self.counts
             .get("INBOX")
