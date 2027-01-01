@@ -149,6 +149,11 @@ impl Wanted<'_> {
     }
 }
 
+/// From this size on (bytes), a mail is begun with before it is known whether it has a history
+/// to fold (`HtmlView::expect`).
+#[cfg(target_os = "linux")]
+const BEGUN_WITH: usize = 64 << 10;
+
 /// Tells an email's HTML from another's without keeping it (`Slot::content`).
 fn content_of(html: &str) -> u64 {
     use std::hash::{Hash, Hasher};
@@ -335,6 +340,8 @@ pub struct Slot {
     open: Cell<bool>,
     /// Its page has loaded, images and all.
     loaded: Cell<bool>,
+    /// Since when.
+    loaded_since: Cell<std::time::Instant>,
     /// When its height last changed: a picture is taken once it holds still.
     steady_since: Cell<std::time::Instant>,
     /// A picture of it is scheduled or on its way.
@@ -406,6 +413,19 @@ impl Slot {
     /// Tells it from the window's other views (for element ids).
     pub fn id(&self) -> u64 {
         self.id
+    }
+
+    /// Whether it has loaded and, where Blitz draws it, its first tiles came: those loaded
+    /// ahead share Blitz's thread, and would be laid out before it is drawn.
+    fn on_screen(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        if self.view.drawn_by_app()
+            && !self.view.drawn()
+            && self.loaded_since.get().elapsed() < crate::webview::blitz::UNDRAWN
+        {
+            return false;
+        }
+        self.loaded.get()
     }
 
     /// Its email has quoted history to leave out (`quoted.rs`).
@@ -1120,7 +1140,7 @@ impl MailViews {
         // to open at once) wait: they share its web process and would hold it up.
         let open_loading = wanted
             .iter()
-            .any(|w| w.open && !self.slots.get(&w.key).is_some_and(|slot| slot.loaded.get()))
+            .any(|w| w.open && !self.slots.get(&w.key).is_some_and(|slot| slot.on_screen()))
             // Nor while last time's picture is still under the open one (its first paint).
             || self.slots.values().any(|slot| slot.first_look.borrow().is_some());
         for want in wanted {
@@ -1185,6 +1205,7 @@ impl MailViews {
                         zoom: Cell::new(zoom),
                         open: Cell::new(open),
                         loaded: Cell::new(false),
+                        loaded_since: Cell::new(std::time::Instant::now()),
                         steady_since: Cell::new(std::time::Instant::now()),
                         snapping: Cell::new(false),
                         snapshot: std::cell::RefCell::new(None),
@@ -1245,16 +1266,31 @@ impl MailViews {
                 slot.loaded.set(false);
                 slot.drop_snapshot();
                 slot.view.set_dark(look.dark, look.darkened.is_some());
-                let parts = crate::quoted::split(html);
+                let content = content_of(html);
+                // Whether it has a history is known of the mail it showed already (now with its
+                // remote images, or other words marked).
+                let whole = !history && !slot.has_history.get() && slot.content.get() == content;
+                let lit = lit_html(html, &self.lit);
+                let parts = if whole {
+                    None
+                } else {
+                    // Where it may have one, looking for it takes as long as parsing the mail
+                    // does: a large one is begun with meanwhile, as most have none.
+                    #[cfg(target_os = "linux")]
+                    if !history && html.len() >= BEGUN_WITH {
+                        slot.view.expect(&lit, look.images);
+                    }
+                    crate::quoted::split(html)
+                };
                 slot.has_history.set(!history && parts.is_some());
                 let page = parts.map(|(own, old)| if history { old } else { own });
                 slot.view.show(
-                    &lit_html(page.as_deref().unwrap_or(html), &self.lit),
+                    &page.map_or(lit, |page| lit_html(&page, &self.lit).into_owned().into()),
                     look.images,
                     Some(own.unwrap_or(account)),
                 );
                 slot.page.set(Some(look));
-                slot.content.set(content_of(html));
+                slot.content.set(content);
             } else if ahead {
                 // Pictures are for the conversation on screen only.
                 slot.drop_snapshot();
@@ -1267,6 +1303,9 @@ impl MailViews {
             }
             if open {
                 slot.view.paint_ahead(None);
+                if shown {
+                    slot.view.open(screen);
+                }
                 let (hole, left) = Cover::in_window(cover, crate::ui::zoom());
                 slot.view.set_hole(hole);
                 slot.view.set_left(left);
@@ -1475,10 +1514,15 @@ impl MailViews {
                 false
             }
             Event::Loaded(id) => {
-                // The hidden ones that waited for it are made at the next frame (`sync`).
-                let mut draw = std::mem::take(&mut self.deferred);
+                let mut draw = false;
                 if let Some(slot) = self.slots.values().find(|s| s.id == id) {
-                    slot.loaded.set(true);
+                    if !slot.loaded.replace(true) {
+                        slot.loaded_since.set(std::time::Instant::now());
+                    }
+                    // The hidden ones that waited for it are made at the next frame (`sync`).
+                    if !slot.open.get() || slot.on_screen() {
+                        draw = std::mem::take(&mut self.deferred);
+                    }
                     slot.unmarked.set(true);
                     slot.look_changed();
                     slot.measure();

@@ -42,6 +42,11 @@ impl Shown {
     }
 }
 
+/// The page Blitz is given of a mail. Made on its thread: of a large one it takes a while.
+fn page_of(body: &str, images: bool) -> String {
+    super::net::inert(&document_without_fonts(body, images))
+}
+
 /// The main thread's side of a view, shared with its events (`super::handle`).
 pub(super) struct Shared {
     id: u64,
@@ -66,6 +71,8 @@ pub(super) struct Shared {
     pub(super) failed: Cell<bool>,
     /// What of its top is painted while hidden (`paint_ahead`).
     ahead: Cell<Option<f32>>,
+    /// Its thread was told that it is open (`open`).
+    opened: Cell<bool>,
     /// How far an email wider than its column is scrolled sideways (points). Its tiles are
     /// as wide as it is, so scrolling only moves them.
     scroll_x: Cell<f32>,
@@ -104,7 +111,19 @@ pub struct BlitzView {
     shared: Rc<Shared>,
 }
 
+impl Shared {
+    /// Asked to be on screen: no email loaded ahead.
+    pub(super) fn shows(&self) -> bool {
+        self.shown.get()
+    }
+}
+
 impl BlitzView {
+    /// Whether it has a picture to paint: its first tiles came.
+    pub fn drawn(&self) -> bool {
+        self.shared.frame.borrow().drawn()
+    }
+
     pub fn with_events(
         window: &gpui::Window,
         loaded: impl Fn() + 'static,
@@ -136,6 +155,7 @@ impl BlitzView {
             shown: Cell::new(false),
             failed: Cell::new(false),
             ahead: Cell::new(None),
+            opened: Cell::new(false),
             scroll_x: Cell::new(0.),
             last: Cell::new(None),
             told: Cell::new(None),
@@ -167,6 +187,13 @@ impl BlitzView {
         self.shared.failed.get()
     }
 
+    /// Opened: its top `screen` points are painted as soon as it is laid out.
+    pub fn open(&self, screen: f32) {
+        if !self.shared.opened.replace(true) {
+            run_on(self.shared.id, move |doc| doc.open(Some(screen)));
+        }
+    }
+
     /// Hidden, its top `screen` points are painted ahead, so it opens at once.
     pub fn paint_ahead(&self, screen: Option<f32>) {
         let s = &self.shared;
@@ -190,10 +217,25 @@ impl BlitzView {
             return;
         }
         s.email.set(Some(email));
-        self.load(
-            super::net::inert(&document_without_fonts(body, images)),
-            images,
-        );
+        self.loading(images);
+        let body = body.to_string();
+        run_on(s.id, move |doc| {
+            doc.show_page(email.0, || page_of(&body, images), images)
+        });
+    }
+
+    /// Begins with a mail the app will most likely `show` next, before it knows.
+    pub fn expect(&self, body: &str, images: bool) {
+        let s = &self.shared;
+        let email = Shown::new(body, s.look.get());
+        // It has it already, without its remote images (`show`).
+        if images && !s.failed.get() && s.email.get() == Some(email) {
+            return;
+        }
+        let body = body.to_string();
+        run_on(s.id, move |doc| {
+            doc.expect(email.0, &page_of(&body, images), images)
+        });
     }
 
     /// Loads a whole page made by the app as it is.
@@ -204,11 +246,16 @@ impl BlitzView {
     }
 
     fn load(&self, html: String, images: bool) {
+        self.loading(images);
+        run_on(self.shared.id, move |doc| doc.show(&html, images));
+    }
+
+    /// Another page comes: nothing of the one before goes on.
+    fn loading(&self, images: bool) {
         self.shared.cancel_press();
         self.shared.failed.set(false);
         self.shared.scroll_x.set(0.);
         self.shared.images.set(images);
-        run_on(self.shared.id, move |doc| doc.show(&html, images));
     }
 
     /// Blitz makes no print page (`linux::HtmlView::with_loaded` is always WPE's).
@@ -358,6 +405,9 @@ impl BlitzView {
     pub fn set_visible(&self, visible: bool) {
         if !visible {
             self.shared.cancel_press();
+            if self.shared.opened.replace(false) {
+                run_on(self.shared.id, |doc| doc.open(None));
+            }
             // Its thread is told the pointer left it, which a hidden email no longer hears:
             // shown again, it would not say when the pointer is on the same link.
             if self.shared.inside.replace(false) {

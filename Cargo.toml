@@ -199,7 +199,7 @@ zbus = "6"
 # No SVG, web fonts in WOFF, accessibility tree, file inputs or custom widgets: mail needs
 # none of them.
 blitz-dom = { version = "=0.3.0-beta.8", default-features = false, features = [
-    "complex-scripts", "floats", "system-fonts", "text-transform-icu",
+    "complex-scripts", "floats", "parallel-construct", "system-fonts", "text-transform-icu",
 ] }
 blitz-html = "=0.3.0-beta.8"
 blitz-paint = { version = "=0.3.0-beta.8", default-features = false }

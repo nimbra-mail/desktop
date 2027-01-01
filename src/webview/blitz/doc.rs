@@ -27,7 +27,7 @@ use std::time::{Duration, Instant};
 
 use anyrender::{AntiAliasing, ImageRenderer as _, PaintScene as _, Scene};
 use anyrender_vello_cpu::VelloCpuImageRenderer;
-use blitz_dom::{BaseDocument, Document as _, DocumentConfig, NodeId, local_name};
+use blitz_dom::{BaseDocument, Document as _, DocumentConfig, NodeId, StyleThreading, local_name};
 use blitz_html::HtmlDocument;
 use blitz_traits::events::{
     BlitzPointerEvent, BlitzPointerId, MouseEventButton, MouseEventButtons, PointerCoords,
@@ -42,7 +42,7 @@ use super::dark::{self, Darkened, Rgb};
 use super::find::Finding;
 use super::gifs::Gifs;
 use super::net::{MailNavigation, MailNet, MailShell};
-use super::{Event, PENDING, tell};
+use super::{Event, PENDING, let_go, tell};
 use crate::webview::tiles::Drawn;
 
 /// How tall a tile is, in device pixels (as WPE's frames).
@@ -144,8 +144,25 @@ pub(super) struct Look {
     pub surface: Rgb,
 }
 
+/// A page parsed, with what its requests go through.
+struct Parsed {
+    /// What `expect` was told it is, and whether with its remote pictures.
+    page: (u64, bool),
+    /// `None` when it is too big.
+    doc: Option<HtmlDocument>,
+    viewport: (u32, f32, f32, bool),
+    net: Arc<MailNet>,
+    gone: Arc<AtomicBool>,
+    loading: Arc<AtomicUsize>,
+    gifs: Gifs,
+    woken: Arc<AtomicBool>,
+    parsing: Instant,
+}
+
 pub(super) struct EmailDoc {
     id: u64,
+    /// Parsed before the app said that it is what shows (`expect`).
+    expected: Option<Parsed>,
     doc: Option<HtmlDocument>,
     /// Tells the email's remote fetches it is gone.
     gone: Arc<AtomicBool>,
@@ -171,6 +188,9 @@ pub(super) struct EmailDoc {
     /// Hidden, loaded ahead to be opened next: how much of its top (points) is painted
     /// ahead while nothing of it shows, so it shows at once when it opens.
     first_screen: Option<f32>,
+    /// Opened, and its place not known yet, which takes the app a frame or two once it has
+    /// the email's height: how much of its top (points) is painted as soon as it is laid out.
+    opening: Option<f32>,
     /// Its size in device pixels and its height in CSS pixels, as last laid out.
     device: (u32, u32),
     css_height: f32,
@@ -221,6 +241,7 @@ impl EmailDoc {
     pub(super) fn new(id: u64) -> Self {
         Self {
             id,
+            expected: None,
             doc: None,
             gone: Arc::new(AtomicBool::new(false)),
             loading: Arc::default(),
@@ -239,6 +260,7 @@ impl EmailDoc {
             woken: Arc::new(AtomicBool::new(false)),
             seen: None,
             first_screen: None,
+            opening: None,
             device: (0, 0),
             css_height: 0.,
             found: None,
@@ -265,6 +287,11 @@ impl EmailDoc {
             ticked: Instant::now(),
             gifs: Gifs::default(),
         }
+    }
+
+    /// What `viewport` is made of, to tell whether it changed.
+    fn viewed(&self) -> (u32, f32, f32, bool) {
+        (self.device_width(), self.scale, self.zoom, self.look.dark)
     }
 
     fn now(&self) -> Timestamp {
@@ -296,15 +323,113 @@ impl EmailDoc {
         self.relayout = self.doc.is_some();
     }
 
+    /// Parses a page the app will most likely show next, while it finds out (`show_page`):
+    /// `page` tells it from others. What shows stays as it is.
+    pub(super) fn expect(&mut self, page: u64, html: &str, images: bool) {
+        self.unexpect();
+        self.expected = Some(self.parse(page, html, images));
+    }
+
+    /// Lets go of the page expected, which is not the one that shows.
+    fn unexpect(&mut self) {
+        if let Some(expected) = self.expected.take() {
+            expected.gone.store(true, Ordering::Relaxed);
+            let_go(expected.doc);
+        }
+    }
+
+    /// Loads a page as `show` does: the one `expect` was given when it is that one, or else
+    /// the one `html` makes.
+    pub(super) fn show_page(&mut self, page: u64, html: impl FnOnce() -> String, images: bool) {
+        match self.expected.take_if(|e| e.page == (page, images)) {
+            Some(parsed) => self.take(parsed),
+            None => {
+                self.unexpect();
+                self.leave();
+                let parsed = self.parse(page, &html(), images);
+                self.take(parsed);
+            }
+        }
+    }
+
     /// Loads a page: the email's HTML, already wrapped (`webview::document_with`). It is
     /// laid out (and darkened) at the next `settle`.
     pub(super) fn show(&mut self, html: &str, images: bool) {
-        // The fetches of the page before have nothing to go back to.
+        self.show_page(0, || html.to_string(), images);
+    }
+
+    /// Lets go of the page shown. Its fetches have nothing to go back to.
+    fn leave(&mut self) {
         self.gone.store(true, Ordering::Relaxed);
-        self.gone = Arc::new(AtomicBool::new(false));
-        self.loading = Arc::default();
-        self.doc = None;
+        let_go(self.doc.take());
         self.net = None;
+    }
+
+    fn parse(&self, page: u64, html: &str, images: bool) -> Parsed {
+        let parsing = Instant::now();
+        let gone = Arc::new(AtomicBool::new(false));
+        let loading = Arc::<AtomicUsize>::default();
+        let gifs = Gifs::default();
+        let woken = Arc::<AtomicBool>::default();
+        let net = Arc::new(MailNet::new(
+            images,
+            gone.clone(),
+            loading.clone(),
+            gifs.brought.clone(),
+        ));
+        let doc = (html.len() <= LARGEST).then(|| {
+            HtmlDocument::from_html(
+                html,
+                DocumentConfig {
+                    viewport: Some(self.viewport()),
+                    net_provider: Some(net.clone()),
+                    navigation_provider: Some(Arc::new(MailNavigation { id: self.id })),
+                    shell_provider: Some(Arc::new(MailShell {
+                        id: self.id,
+                        woken: woken.clone(),
+                    })),
+                    font_ctx: Some(super::fonts()),
+                    style_threading: StyleThreading::Parallel,
+                    ..Default::default()
+                },
+            )
+        });
+        let doc = match doc {
+            Some(doc) if too_big(&doc) => {
+                net.refuse_held();
+                let_go(Some(doc));
+                None
+            }
+            doc => doc,
+        };
+        if debug() {
+            eprintln!(
+                "nimbra: blitz {}: {} bytes parsed in {:.1?}",
+                self.id,
+                html.len(),
+                parsing.elapsed()
+            );
+        }
+        Parsed {
+            page: (page, images),
+            doc,
+            viewport: self.viewed(),
+            net,
+            gone,
+            loading,
+            gifs,
+            woken,
+            parsing,
+        }
+    }
+
+    /// Takes a parsed page as the one shown.
+    fn take(&mut self, parsed: Parsed) {
+        self.leave();
+        self.gone = parsed.gone;
+        self.loading = parsed.loading;
+        self.gifs = parsed.gifs;
+        self.woken = parsed.woken;
         self.darkened = None;
         self.own_dark = false;
         self.laid_out = false;
@@ -316,52 +441,18 @@ impl EmailDoc {
         self.pressed_link = None;
         self.held.clear();
         self.animating_since = None;
-        self.gifs = Gifs::default();
         self.full = true;
         self.tiles.clear();
-        if html.len() > LARGEST {
+        let Some(doc) = parsed.doc else {
             tell(Event::Failed(self.id));
             return;
-        }
-        let parsing = Instant::now();
-        let net = Arc::new(MailNet::new(
-            images,
-            self.gone.clone(),
-            self.loading.clone(),
-            self.gifs.brought.clone(),
-        ));
-        let doc = HtmlDocument::from_html(
-            html,
-            DocumentConfig {
-                viewport: Some(self.viewport()),
-                net_provider: Some(net.clone()),
-                navigation_provider: Some(Arc::new(MailNavigation { id: self.id })),
-                shell_provider: Some(Arc::new(MailShell {
-                    id: self.id,
-                    woken: self.woken.clone(),
-                })),
-                font_ctx: Some(super::fonts()),
-                ..Default::default()
-            },
-        );
-        if too_big(&doc) {
-            net.refuse_held();
-            tell(Event::Failed(self.id));
-            return;
-        }
-        net.release(&super::net::web_fonts(&doc));
-        self.net = Some(net);
-        if debug() {
-            eprintln!(
-                "nimbra: blitz {}: {} bytes parsed in {:.1?}",
-                self.id,
-                html.len(),
-                parsing.elapsed()
-            );
-        }
+        };
+        // Its remote pictures are asked for only now that it shows.
+        parsed.net.release(&super::net::web_fonts(&doc));
+        self.net = Some(parsed.net);
         self.doc = Some(doc);
-        self.shown_at = Some(parsing);
-        self.new_viewport = false;
+        self.shown_at = Some(parsed.parsing);
+        self.new_viewport = parsed.viewport != self.viewed();
         self.relayout = true;
     }
 
@@ -399,6 +490,9 @@ impl EmailDoc {
         // withheld may still come.
         let settled = self.loading.load(Ordering::Relaxed) == 0
             && !self.net.as_ref().is_some_and(|net| net.withholds());
+        // What asked for a frame up to here is in this one (Blitz hands over what came before
+        // it asks): parsing asks for one too, and the email would be laid out twice.
+        self.woken.store(false, Ordering::SeqCst);
         doc.resolve_frame(Timestamp::from_duration(self.started.elapsed()));
         let mut recoloured = false;
         if first && self.look.dark && self.look.darken {
@@ -493,10 +587,12 @@ impl EmailDoc {
         self.found.map(|y| y * self.zoom)
     }
 
-    /// A resource came in, or something else asks for a new frame.
+    /// A resource came in, or something else asks for a new frame, unless it was laid out
+    /// since (`settle`).
     pub(super) fn wake(&mut self) {
-        self.woken.store(false, Ordering::Relaxed);
-        self.relayout = self.doc.is_some();
+        if self.woken.swap(false, Ordering::SeqCst) && self.doc.is_some() {
+            self.relayout = true;
+        }
     }
 
     pub(super) fn measure(&mut self, answer: Measured) {
@@ -535,10 +631,19 @@ impl EmailDoc {
     /// The column's width (points) and what of the email shows.
     pub(super) fn place(&mut self, width: f32, seen: Option<(f32, f32)>) {
         self.seen = seen;
+        if seen.is_some() {
+            self.opening = None;
+        }
         if self.width.is_none_or(|was| (width - was).abs() > 0.25) {
             self.width = Some(width);
             self.viewport_changed();
         }
+    }
+
+    /// Opened: its top `screen` points are painted once it is laid out (`opening`), unless it
+    /// is placed already. `None`: hidden again.
+    pub(super) fn open(&mut self, screen: Option<f32>) {
+        self.opening = screen.filter(|screen| *screen > 0. && self.seen.is_none());
     }
 
     /// Hidden, its top `screen` points are painted ahead, when no other work waits
@@ -614,10 +719,11 @@ impl EmailDoc {
     /// and hands them over. True when tiles ahead are left to paint. Hidden, only its first
     /// screen is painted, and ahead (`paint_ahead`); the others are let go of.
     pub(super) fn paint(&mut self, ahead: bool) -> bool {
-        let (seen, hidden) = match (self.seen, self.first_screen) {
-            (Some(seen), _) => (seen, false),
-            (None, Some(screen)) => ((0., screen), true),
-            (None, None) => return false,
+        let (seen, hidden) = match (self.seen, self.opening, self.first_screen) {
+            (Some(seen), ..) => (seen, false),
+            (None, Some(screen), _) => ((0., screen), false),
+            (None, None, Some(screen)) => ((0., screen), true),
+            (None, None, None) => return false,
         };
         let ((top, bottom), true, false) = (seen, self.laid_out, self.relayout) else {
             return false;
@@ -1301,6 +1407,8 @@ pub(super) fn warm() {
                 Default::default(),
             ))),
             font_ctx: Some(super::fonts()),
+            // Starts Stylo's threads, with this one as one of them.
+            style_threading: StyleThreading::Parallel,
             ..Default::default()
         },
     );
@@ -1341,7 +1449,8 @@ fn raster(scene: &Scene, width: u32, rows: u32) -> Vec<u8> {
 
 impl Drop for EmailDoc {
     fn drop(&mut self) {
-        self.gone.store(true, Ordering::Relaxed);
+        self.leave();
+        self.unexpect();
         PENDING.take(self.id);
     }
 }
@@ -2788,5 +2897,88 @@ mod tests {
         let html = "<div>".repeat(DEEPEST + 10);
         let doc = shown(7, &html);
         assert!(doc.doc.is_none());
+    }
+
+    /// Stylo's threads, which lay out the text, have small stacks: running out of one would end
+    /// the app, not the email.
+    #[test]
+    fn the_deepest_text_laid_out_fits_the_threads_stacks() {
+        let deep = DEEPEST - 10;
+        let paragraph = format!(
+            "<p>{}words{}</p>",
+            "<span style=\"color:#123\">".repeat(deep),
+            "</span>".repeat(deep)
+        );
+        let doc = shown(8, &paragraph.repeat(60));
+        assert!(doc.doc.is_some());
+        assert!(doc.css_height > 60.);
+    }
+
+    #[test]
+    fn a_frame_asked_for_before_the_layout_is_in_it() {
+        let mut doc = shown(11, "<p>Words</p>");
+        // Parsing asked for one.
+        doc.wake();
+        assert!(!doc.relayout);
+        // Asked for since, as by a picture that came.
+        doc.woken.store(true, Ordering::SeqCst);
+        doc.wake();
+        assert!(doc.relayout);
+        doc.settle();
+        doc.wake();
+        assert!(!doc.relayout);
+    }
+
+    #[test]
+    fn an_email_opened_is_painted_before_it_is_placed() {
+        let mut doc = shown(10, &"<p>Words</p>".repeat(200));
+        doc.paint(false);
+        assert!(PENDING.take(10).is_none());
+        doc.open(Some(300.));
+        doc.paint(false);
+        let drawn = PENDING.take(10).expect("its top");
+        assert_eq!(painted(&drawn), [0, 1]);
+        // Placed there, nothing is painted again, and out of sight nothing more.
+        doc.place(400., Some((0., 300.)));
+        doc.paint(false);
+        assert!(PENDING.take(10).is_none());
+        doc.place(400., None);
+        doc.changed = true;
+        doc.paint(false);
+        assert!(PENDING.take(10).is_none());
+    }
+
+    #[test]
+    fn a_page_expected_is_the_one_shown_when_it_is_that_one() {
+        let other = || -> String { panic!("made again") };
+        let mut doc = shown(9, "<p>Before</p>");
+        let (before, height) = (doc.shown_at, doc.css_height);
+        doc.expect(1, &"<p>Words</p>".repeat(9), false);
+        doc.settle();
+        // What shows stays until the app says so.
+        assert_eq!((doc.shown_at, doc.css_height), (before, height));
+        // Laid out as the view is by then.
+        doc.place(200., None);
+        doc.show_page(1, other, false);
+        doc.settle();
+        assert!(doc.expected.is_none());
+        assert!(doc.css_height > height * 3.);
+        assert_eq!(doc.doc.as_ref().unwrap().viewport().window_size.0, 200);
+
+        // Another page, or the same with its remote pictures: the one expected is let go of.
+        for (page, images) in [(3, false), (2, true)] {
+            doc.expect(2, "<p>Words</p>", false);
+            let gone = doc.expected.as_ref().unwrap().gone.clone();
+            let mut made = false;
+            doc.show_page(
+                page,
+                || {
+                    made = true;
+                    "<p>Other</p>".into()
+                },
+                images,
+            );
+            assert!(made && doc.expected.is_none() && gone.load(Ordering::Relaxed));
+        }
     }
 }

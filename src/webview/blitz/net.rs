@@ -372,7 +372,7 @@ pub(super) struct MailShell {
 
 impl ShellProvider for MailShell {
     fn request_redraw(&self) {
-        if !self.woken.swap(true, Ordering::Relaxed) {
+        if !self.woken.swap(true, Ordering::SeqCst) {
             super::run_on(self.id, |doc| doc.wake());
         }
     }

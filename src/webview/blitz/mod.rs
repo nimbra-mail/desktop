@@ -11,6 +11,8 @@
 //!   painted.
 //! - No script of the email's or Nimbra's runs: Blitz has none. What a page asks for goes
 //!   through `net.rs`.
+//! - An email's styles and text are worked out on several threads at once (Stylo's pool,
+//!   which Blitz's thread is one of), everything else of it on Blitz's thread.
 //! - A panic in Blitz is the email's, not the app's: the email shows in Nimbra's own reader
 //!   instead (`Event::Ended`, as a web view that went away), as does one too big to lay out.
 
@@ -34,6 +36,7 @@ use futures::channel::mpsc::{UnboundedSender, unbounded};
 use gpui::AppContext as _;
 
 use crate::webview::tiles::PENDING;
+use blitz_html::HtmlDocument;
 use doc::EmailDoc;
 pub use view::BlitzView;
 
@@ -49,6 +52,50 @@ enum Job {
     Hover(u64, doc::PointerAt),
     Run(u64, Box<dyn FnOnce(&mut EmailDoc) + Send>),
     Forget(u64),
+}
+
+thread_local! {
+    /// On Blitz's thread, the documents let go of and not freed yet: freeing a large one
+    /// takes as long as a good part of loading the next, which would wait for it.
+    static LEFT: RefCell<Option<Vec<HtmlDocument>>> = const { RefCell::new(None) };
+}
+
+/// How long the emails loaded ahead wait for a loaded one to be drawn (`MailViews::sync`). One
+/// out of sight, further down its conversation, never is.
+pub(crate) const UNDRAWN: Duration = Duration::from_millis(250);
+
+/// The most documents that wait to be freed: past them, one is freed at once.
+const MOST_LEFT: usize = 8;
+
+/// How long no job has come before documents are freed: the app lets go of the emails it
+/// leaves just before it hands over the one it opens, which would wait for that.
+const QUIET: Duration = Duration::from_millis(250);
+
+/// Lets go of a document: on Blitz's thread it is freed when it is quiet (`QUIET`).
+fn let_go(doc: Option<HtmlDocument>) {
+    let Some(doc) = doc else {
+        return;
+    };
+    LEFT.with_borrow_mut(|left| match left {
+        Some(left) => left.push(doc),
+        None => drop(doc),
+    });
+}
+
+/// How many documents wait to be freed.
+fn left() -> usize {
+    LEFT.with_borrow(|left| left.as_ref().map_or(0, Vec::len))
+}
+
+/// Frees the document that has waited longest.
+fn free_one() {
+    let doc = LEFT.with_borrow_mut(|left| {
+        left.as_mut()
+            .filter(|left| !left.is_empty())
+            .map(|left| left.remove(0))
+    });
+    // One whose email made Blitz panic may do it again.
+    let _ = catch_unwind(AssertUnwindSafe(move || drop(doc)));
 }
 
 static WORK: OnceLock<mpsc::Sender<Job>> = OnceLock::new();
@@ -86,37 +133,45 @@ fn run_on(id: u64, work: impl FnOnce(&mut EmailDoc) + Send + 'static) {
 /// Blitz's thread: does the jobs it is handed, a burst at a time, then lays out and paints
 /// what shows of what the burst changed, once. When no job waits, the tiles ahead are
 /// painted, one email at a time: around what shows first, then the first screen of the
-/// emails loaded ahead, hidden, in the order they came.
+/// emails loaded ahead, hidden, in the order they came. Once it is quiet, the documents let
+/// go of are freed.
 fn work(jobs: mpsc::Receiver<Job>) {
+    LEFT.set(Some(Vec::new()));
     let mut docs: HashMap<u64, EmailDoc> = HashMap::new();
     let mut touched: Vec<u64> = Vec::new();
     let mut behind: Vec<u64> = Vec::new();
     // Stop taking jobs periodically so a continuous pointer stream cannot starve paint.
     let mut batch = Vec::with_capacity(64);
+    let mut last_job = Instant::now();
     loop {
         // Emails that show and move by themselves are drawn again when their next frame is
         // due; the tiles ahead are not held up by them.
         let due = docs.values_mut().filter_map(EmailDoc::due).min();
-        let first = if let Some(due) = due {
-            let wait = if behind.is_empty() {
-                due.saturating_duration_since(Instant::now())
-            } else {
-                Duration::ZERO
-            };
-            match jobs.recv_timeout(wait) {
+        let wait = if !behind.is_empty() {
+            Some(Duration::ZERO)
+        } else {
+            let now = Instant::now();
+            let free = (left() > 0).then_some(last_job + QUIET);
+            due.into_iter()
+                .chain(free)
+                .min()
+                .map(|next| next.saturating_duration_since(now))
+        };
+        let first = match wait {
+            Some(wait) => match jobs.recv_timeout(wait) {
                 Ok(job) => Some(job),
                 Err(mpsc::RecvTimeoutError::Disconnected) => return,
                 Err(mpsc::RecvTimeoutError::Timeout) => None,
-            }
-        } else if behind.is_empty() {
-            match jobs.recv() {
+            },
+            None => match jobs.recv() {
                 Ok(job) => Some(job),
                 Err(_) => return,
-            }
-        } else {
-            jobs.try_recv().ok()
+            },
         };
         let idle = first.is_none();
+        if !idle {
+            last_job = Instant::now();
+        }
         if due.is_some_and(|due| due <= Instant::now()) {
             for (id, doc) in &mut docs {
                 if doc.due().is_some_and(|due| due <= Instant::now())
@@ -198,6 +253,8 @@ fn work(jobs: mpsc::Receiver<Job>) {
             {
                 failed(&mut docs, id);
             }
+        } else if (idle && last_job.elapsed() >= QUIET) || left() > MOST_LEFT {
+            free_one();
         }
     }
 }
@@ -316,7 +373,12 @@ fn handle(batch: Vec<Event>, cx: &mut gpui::App) {
                 if let Some(view) = shared(id)
                     && let Some(drawn) = PENDING.take(id)
                 {
+                    let first = !view.frame.borrow().drawn();
                     view.frame.borrow_mut().take(drawn);
+                    // What waited for it to show goes on (`UNDRAWN`).
+                    if first && view.shows() {
+                        (view.loaded)();
+                    }
                     let redraw = (view.window, view.drawn_in.get());
                     if !redraws.contains(&redraw) {
                         redraws.push(redraw);
@@ -326,6 +388,19 @@ fn handle(batch: Vec<Event>, cx: &mut gpui::App) {
             Event::Loaded(id) => {
                 if let Some(view) = shared(id) {
                     (view.loaded)();
+                    if view.shows() && !view.frame.borrow().drawn() {
+                        let timer = cx.background_executor().timer(UNDRAWN);
+                        let view = std::rc::Rc::downgrade(&view);
+                        cx.spawn(async move |_| {
+                            timer.await;
+                            if let Some(view) = view.upgrade()
+                                && !view.frame.borrow().drawn()
+                            {
+                                (view.loaded)();
+                            }
+                        })
+                        .detach();
+                    }
                 }
             }
             Event::Failed(id) => {

@@ -29,6 +29,9 @@ impl HtmlView {
     pub fn set_hole(&self, _hole: Option<(f32, f32, f32, f32)>) {}
     pub fn set_notches(&self, _notches: &[(f32, f32, f32, f32)]) {}
     pub fn paint_ahead(&self, _screen: Option<f32>) {}
+
+    /// Only Blitz's view (Linux) is told that its email opened, before it is placed.
+    pub fn open(&self, _screen: f32) {}
     pub fn ended_for_good(&self) -> bool {
         false
     }

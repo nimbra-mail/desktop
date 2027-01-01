@@ -142,6 +142,15 @@ impl HtmlView {
         }
     }
 
+    /// Whether Blitz has its email to show: its first tiles are drawn. WebKit's view says it
+    /// has loaded instead.
+    pub fn drawn(&self) -> bool {
+        match self {
+            HtmlView::Wpe(_) => true,
+            HtmlView::Blitz(view) => view.drawn(),
+        }
+    }
+
     pub fn set_hole(&self, hole: Option<Rect>) {
         either!(self, view => view.set_hole(hole))
     }
@@ -168,6 +177,22 @@ impl HtmlView {
     pub fn paint_ahead(&self, screen: Option<f32>) {
         if let HtmlView::Blitz(view) = self {
             view.paint_ahead(screen);
+        }
+    }
+
+    /// Begins with a mail that will most likely be given to `show` next, before the app knows
+    /// (Blitz; WebKit takes one page at a time).
+    pub fn expect(&self, body: &str, images: bool) {
+        if let HtmlView::Blitz(view) = self {
+            view.expect(body, images);
+        }
+    }
+
+    /// Opened: its top `screen` points are painted as soon as it is laid out, before its
+    /// place is known (Blitz's; WebKit draws without waiting for it).
+    pub fn open(&self, screen: f32) {
+        if let HtmlView::Blitz(view) = self {
+            view.open(screen);
         }
     }
 
