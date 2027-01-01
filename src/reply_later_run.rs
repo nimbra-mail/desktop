@@ -84,6 +84,11 @@ impl Nimbra {
         }
     }
 
+    /// Keeps an Answer in a row run active across an internal composer swap (such as Undo).
+    pub(super) fn resume_later_run(&mut self) {
+        self.later.running = true;
+    }
+
     /// How many are on the pile, in the accounts shown together.
     pub(super) fn later_count(&self) -> usize {
         if self.settings.space_accounts().next().is_none() && self.is_demo() {
@@ -437,17 +442,10 @@ impl Nimbra {
                 .id(id)
                 .debug_selector(move || id.into())
                 .track_focus(&focus)
+                .key_context(crate::reader_keys::STOP)
                 .child(super::keyboard_menus::focus_ring(focus, 9., t.focus))
                 .a11y_button(words)
                 .press_soft()
-                .capture_key_down(cx.listener(move |this, event: &gpui::KeyDownEvent, _, cx| {
-                    if !event.keystroke.modifiers.modified()
-                        && matches!(event.keystroke.key.as_str(), "enter" | "space")
-                    {
-                        cx.stop_propagation();
-                        run(this, cx);
-                    }
-                }))
                 .on_click(cx.listener(move |this, _, _, cx| run(this, cx)))
         };
         let buttons = if self.later.running {

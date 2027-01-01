@@ -7472,17 +7472,7 @@ impl Nimbra {
             // The reading pane is drawn again for its ring (it is a cached view).
             .on_action(
                 cx.listener(|this, _: &reader_keys::IntoReader, window, cx| {
-                    if this.later_has_focus(window) {
-                        if this.step_later_focus(true, window, cx) {
-                            cx.notify();
-                        } else if this.stops_here().enter(true, window, cx) {
-                            this.notify_reader(cx);
-                            cx.notify();
-                        } else {
-                            window.focus(&this.focus, cx);
-                            cx.notify();
-                        }
-                    } else if this.step_later_focus(true, window, cx) {
+                    if this.step_later_focus(true, window, cx) {
                         cx.notify();
                     } else if this.stops_here().enter(true, window, cx) {
                         this.notify_reader(cx);
@@ -7491,14 +7481,7 @@ impl Nimbra {
             )
             .on_action(
                 cx.listener(|this, _: &reader_keys::IntoReaderLast, window, cx| {
-                    if this.later_has_focus(window) {
-                        if this.step_later_focus(false, window, cx) {
-                            cx.notify();
-                        } else {
-                            window.focus(&this.focus, cx);
-                            cx.notify();
-                        }
-                    } else if this.stops_here().enter(false, window, cx) {
+                    if this.stops_here().enter(false, window, cx) {
                         this.notify_reader(cx);
                     } else if this.step_later_focus(false, window, cx) {
                         cx.notify();
@@ -7506,13 +7489,24 @@ impl Nimbra {
                 }),
             )
             .on_action(cx.listener(|this, _: &reader_keys::StopNext, window, cx| {
-                if !this.stops_here().step(true, window, cx) {
+                if this.later_has_focus(window) {
+                    if !this.step_later_focus(true, window, cx)
+                        && !this.stops_here().enter(true, window, cx)
+                    {
+                        window.focus(&this.focus, cx);
+                    }
+                } else if !this.stops_here().step(true, window, cx) {
                     window.focus(&this.focus, cx);
                 }
                 this.notify_reader(cx);
+                cx.notify();
             }))
             .on_action(cx.listener(|this, _: &reader_keys::StopPrev, window, cx| {
-                if !this.stops_here().step(false, window, cx)
+                if this.later_has_focus(window) {
+                    if !this.step_later_focus(false, window, cx) {
+                        window.focus(&this.focus, cx);
+                    }
+                } else if !this.stops_here().step(false, window, cx)
                     && !this.step_later_focus(false, window, cx)
                 {
                     window.focus(&this.focus, cx);
