@@ -166,6 +166,7 @@ pub fn outgoing(
         from,
         reply_to: None,
         protection,
+        urgent: false,
     })
 }
 
@@ -226,6 +227,7 @@ pub fn rewritten(
         from,
         reply_to: None,
         protection: draft.protection,
+        urgent: draft.urgent,
     }
 }
 

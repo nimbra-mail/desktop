@@ -433,6 +433,7 @@ fn facts(row: &Row) -> Row {
         starred: row.starred,
         has_attachments: row.has_attachments,
         has_invite: row.has_invite,
+        urgent: row.urgent,
         labels: row.labels.clone(),
         account: row.account.clone(),
         timestamp_ms: row.timestamp_ms,
@@ -2462,6 +2463,13 @@ impl Nimbra {
                                     } else {
                                         0.
                                     };
+                                    let urgent = hit.mail.urgent;
+                                    let room = room
+                                        + if urgent {
+                                            urgent_width(13.) + HIT_PILL_GAP
+                                        } else {
+                                            0.
+                                        };
                                     d.child(
                                         div()
                                             .flex()
@@ -2469,6 +2477,7 @@ impl Nimbra {
                                             .h(dp(lines.second))
                                             .line_height(dp(lines.line))
                                             .gap(dp(HIT_PILL_GAP))
+                                            .when(urgent, |d| d.child(urgent_mark(t, 13.)))
                                             .child(
                                                 div()
                                                     .min_w(dp(0.))
@@ -3621,6 +3630,7 @@ mod tests {
             message_ids: Vec::new(),
             has_attachments: None,
             has_invite: None,
+            urgent: false,
             people: Vec::new(),
             shapes: Vec::new(),
         };

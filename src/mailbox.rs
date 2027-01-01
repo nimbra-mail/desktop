@@ -8329,6 +8329,7 @@ pub(super) fn rows_print(record: &str, rows: &[listing::Row]) -> RowsPrint {
             thread,
             unread,
             starred,
+            urgent: _,
             participants,
             cast,
             earlier,

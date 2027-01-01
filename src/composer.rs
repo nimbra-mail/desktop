@@ -77,6 +77,8 @@ pub(super) struct Composer {
     pub(super) files: Vec<mail::OutgoingFile>,
     /// Signed and/or encrypted with the account's S/MIME certificate.
     pub(super) protection: crate::smime::Protection,
+    /// Of high importance, which the recipient's app marks.
+    pub(super) urgent: bool,
     /// The attachment row shows every line of chips, not only the first.
     pub(super) files_open: bool,
     pub(super) files_fold: std::rc::Rc<FilesFold>,
@@ -333,15 +335,15 @@ pub(super) const COMPOSER_MIN: (f32, f32) = (460., 320.);
 
 /// How wide the row of buttons under the message must be to show Send later and Send, with
 /// their shortcuts (`keys`: Send later's, if it has one) or without: its padding, the
-/// paperclip, `switches` and the bin, the two buttons, and the 8pt gaps between them and
-/// what it says.
+/// paperclip, High importance, `switches` and the bin, the two buttons, and the 8pt gaps
+/// between them and what it says.
 fn foot_needs(switches: usize, keys: Option<Option<&str>>, icons: f32, side: f32, cx: &App) -> f32 {
     use super::reading::{button_width, key_width};
     let key = |key: Option<&str>| key.map_or(0., |key| key_width(key, cx));
     let later = button_width(&t!("compose-send-later"), cx) + key(keys.flatten());
     let send = button_width(&t!("compose-send"), cx) + key(keys.map(|_| "⌘↵"));
-    let items = 6 + switches;
-    icons + side + 30. * (3 + switches) as f32 + later + send + 8. * (items - 1) as f32
+    let items = 7 + switches;
+    icons + side + 30. * (4 + switches) as f32 + later + send + 8. * (items - 1) as f32
 }
 
 /// A docked composer narrower than this has Reply and Cc Bcc under the recipients.
@@ -961,6 +963,7 @@ impl Composer {
             // Filled in as it goes (`sent_as`).
             reply_to: None,
             protection: self.protection,
+            urgent: self.urgent,
         }
     }
 
@@ -1625,6 +1628,7 @@ impl Nimbra {
             suggest: None,
             files: Vec::new(),
             protection: Default::default(),
+            urgent: false,
             files_open: false,
             files_fold: Default::default(),
             kept: Vec::new(),
@@ -3820,6 +3824,7 @@ impl Nimbra {
             message_ids: Vec::new(),
             has_attachments: Some(calendars.contains(&false)),
             has_invite: Some(calendars.contains(&true)),
+            urgent: out.urgent,
             people: Vec::new(),
             shapes: Vec::new(),
         };
@@ -4211,6 +4216,7 @@ impl Nimbra {
         // As it was saved, even without the certificate here: sending then says so, rather
         // than letting a message meant to be encrypted go out in the clear.
         composer.protection = draft.protection;
+        composer.urgent = draft.urgent;
         composer
             .to
             .update(cx, |input, cx| input.set(draft.to, usize::MAX, cx));
@@ -6313,6 +6319,17 @@ impl Nimbra {
             })
     }
 
+    /// Marks the message as of high importance, or no longer; the draft is saved again so.
+    pub(super) fn toggle_urgent(&mut self, cx: &mut Context<Self>) {
+        let Some(composer) = &mut self.compose else {
+            return;
+        };
+        composer.urgent ^= true;
+        composer.edits += 1;
+        composer.saved = false;
+        cx.notify();
+    }
+
     /// ← or → on a bar's button `key`: the one beside it takes the keys.
     fn step_bar(
         &mut self,
@@ -7017,6 +7034,7 @@ impl Nimbra {
         // The row of buttons under the message: Send later's and Send's shortcuts only when
         // all of it fits with them (a narrow composer, a longer language).
         let switches = self.protection_switches(t, composer.protection, cx);
+        let urgent = composer.urgent;
         let later_key = Some(crate::shortcuts::label("send-later")).filter(|k| !k.is_empty());
         // Without even its words fitting, Send later is its icon alone.
         let (foot_keys, foot_words, foot_status) = match composer.foot_width.get() {
@@ -9410,6 +9428,25 @@ impl Nimbra {
                                     )
                                     .on_click(cx.listener(|this, _, _, cx| this.pick_files(cx))),
                             )
+                            .child(
+                                self.bar_item(
+                                    icon_button_lit(t, "urgent", urgent, t.rose)
+                                    .id("urgent"),
+                                    Bar::Footer,
+                                    5,
+                                    t,
+                                    cx,
+                                )
+                                .press(t)
+                                .role(gpui::Role::Switch)
+                                .aria_toggled(if urgent {
+                                    gpui::Toggled::True
+                                } else {
+                                    gpui::Toggled::False
+                                })
+                                .labelled_tip(t.dark, t!("compose-urgent"), "")
+                                .on_click(cx.listener(|this, _, _, cx| this.toggle_urgent(cx))),
+                            )
                             .children(switches)
                             .child(
                                 div()
@@ -10378,6 +10415,7 @@ mod tests {
             html: None,
             reply: None,
             protection: Default::default(),
+            urgent: false,
         };
         // Saved from the account's bare address, as an assistant's new draft is.
         let own = assistant_sent_as(

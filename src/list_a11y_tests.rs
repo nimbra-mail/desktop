@@ -13,6 +13,7 @@ fn two_threads() -> Arc<Fake> {
     let mut t1 = Fake::thread("t1", &["INBOX", "UNREAD", "STARRED"], 2_000);
     t1.has_attachments = Some(true);
     t1.message_count = 3;
+    t1.urgent = true;
     fake.add(t1);
     fake.add(Fake::thread("t2", &["INBOX"], 1_000));
     fake
@@ -58,6 +59,7 @@ fn the_list_is_a_list_of_its_conversations_named_after_the_mailbox() {
         "Snippet t1",
         &t!("list-row-unread-a11y"),
         &t!("list-row-starred-a11y"),
+        &t!("list-row-urgent-a11y"),
         &t!("list-row-attachments-a11y"),
         &t!("list-row-messages-a11y", n = 3),
     ] {
@@ -65,7 +67,9 @@ fn the_list_is_a_list_of_its_conversations_named_after_the_mailbox() {
     }
     let second = rows[1].label().unwrap_or_default();
     assert!(
-        second.contains("Sender t2") && second.contains("Subject t2"),
+        second.contains("Sender t2")
+            && second.contains("Subject t2")
+            && !second.contains(t!("list-row-urgent-a11y").as_ref()),
         "{second}"
     );
     assert!(!second.contains(&*t!("list-row-unread-a11y")), "{second}");

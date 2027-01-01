@@ -1251,3 +1251,28 @@ fn the_only_draft_discarded_stays_out_of_drafts() {
     assert!(fake.drafts.lock().unwrap().is_empty());
     assert!(!t1_in_drafts(&nimbra, cx).0);
 }
+
+#[test]
+fn a_draft_of_high_importance_is_saved_and_opened_again_as_one() {
+    let fake = a_draft();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let urgent = |cx: &mut gpui::VisualTestContext| {
+        nimbra.read_with(cx, |n, _| n.compose.as_ref().expect("writing").urgent)
+    };
+    edit_in_drafts(&nimbra, cx);
+    assert!(!urgent(cx));
+    nimbra.update(cx, |n, cx| {
+        n.toggle_urgent(cx);
+        n.close_compose(cx);
+    });
+    wait(cx, Duration::from_secs(7));
+    assert!(fake.drafts.lock().unwrap().values().all(|d| d.urgent));
+    edit_in_drafts(&nimbra, cx);
+    assert!(urgent(cx));
+    // What it is sent with.
+    let sent = nimbra.read_with(cx, |n, cx| {
+        n.compose.as_ref().expect("writing").outgoing(cx)
+    });
+    assert!(sent.urgent);
+}

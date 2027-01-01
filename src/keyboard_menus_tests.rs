@@ -659,11 +659,23 @@ fn the_composers_footer_is_a_tab_stop_whose_arrows_and_return_press_its_buttons(
     assert!(on(cx, 0), "→ goes to Attach");
     cx.simulate_keystrokes("right");
     cx.run_until_parked();
+    assert!(on(cx, 5), "→ goes to High importance");
+    let urgent = |cx: &mut VisualTestContext| {
+        cx.run_until_parked();
+        nimbra.read_with(cx, |n, _| n.compose.as_ref().is_some_and(|c| c.urgent))
+    };
+    assert!(!urgent(cx));
+    press_return(cx);
+    assert!(urgent(cx), "Return marks the message");
+    press_return(cx);
+    assert!(!urgent(cx), "and takes the mark off");
+    cx.simulate_keystrokes("right");
+    cx.run_until_parked();
     assert!(on(cx, 1), "→ goes to Discard");
-    cx.simulate_keystrokes("left left left");
+    cx.simulate_keystrokes("left left left left");
     cx.run_until_parked();
     assert!(on(cx, 3), "← from the first goes round to Send");
-    cx.simulate_keystrokes("right right right");
+    cx.simulate_keystrokes("right right right right");
     cx.run_until_parked();
     // Return presses Discard, as a click does (on its release).
     cx.simulate_keystrokes("enter");
