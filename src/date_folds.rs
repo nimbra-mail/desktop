@@ -26,8 +26,8 @@ struct ListKey {
 #[derive(Default)]
 pub(super) struct DateFolds {
     folded: Vec<(ListKey, Age)>,
-    /// The group folding or unfolding, since when, and the fold's number.
-    moving: Option<(Age, Instant, usize)>,
+    /// The list and group folding or unfolding, since when, and the fold's number.
+    moving: Option<(ListKey, Age, Instant, usize)>,
 }
 
 /// What folding leaves of the rows listed.
@@ -44,8 +44,13 @@ pub(super) struct FoldedDates {
 impl Nimbra {
     fn list_key(&self) -> ListKey {
         let searched = self.mailbox.base() == View::Search;
+        let account = if self.mailbox.is_every() {
+            self.settings.active_space_id().to_string()
+        } else {
+            self.account_id.clone()
+        };
         ListKey {
-            account: self.account_id.clone(),
+            account,
             mailbox: self.mailbox,
             search: searched.then(|| self.query.clone()),
             group: self.open_entry().map(str::to_string),
@@ -74,12 +79,15 @@ impl Nimbra {
             .any(|(of, folded)| *folded == age && *of == list)
     }
 
+    fn date_moving_in(&self, list: &ListKey) -> Option<(Age, usize)> {
+        let (of, age, at, n) = self.date_folds.moving.as_ref()?;
+        (at.elapsed() < FOLD && of == list).then_some((*age, *n))
+    }
+
     /// The group folding or unfolding right now, and the fold's number.
     pub(super) fn date_moving(&self) -> Option<(Age, usize)> {
-        self.date_folds
-            .moving
-            .filter(|(_, at, _)| at.elapsed() < FOLD)
-            .map(|(age, _, n)| (age, n))
+        self.date_folds.moving.as_ref()?;
+        self.date_moving_in(&self.list_key())
     }
 
     /// Takes the rows of the groups folded away out of `rows`, all those listed. The open
@@ -89,7 +97,7 @@ impl Nimbra {
             return FoldedDates::default();
         }
         let list = self.list_key();
-        let moving = self.date_moving().map(|(age, _)| age);
+        let moving = self.date_moving_in(&list).map(|(age, _)| age);
         let away: Vec<Age> = self
             .date_folds
             .folded
@@ -156,7 +164,7 @@ impl Nimbra {
             .flatten()
             .filter(|top| -self.list_scroll.offset().y > to_screen(*top));
         if folds {
-            self.date_folds.folded.push((list, age));
+            self.date_folds.folded.push((list.clone(), age));
         }
         self.date_folds.moving = None;
         if folds {
@@ -166,7 +174,7 @@ impl Nimbra {
             self.list_scroll
                 .set_offset(gpui::point(gpui::px(0.), -to_screen(top)));
         } else if !crate::system::reduces_motion() {
-            self.move_date(age, cx);
+            self.move_date(list, age, cx);
         }
         cx.notify();
     }
@@ -179,9 +187,9 @@ impl Nimbra {
     }
 
     /// Its rows shrink or grow as they fade, then once folded leave the list.
-    fn move_date(&mut self, age: Age, cx: &mut Context<Self>) {
+    fn move_date(&mut self, of: ListKey, age: Age, cx: &mut Context<Self>) {
         self.fold_gen += 1;
-        self.date_folds.moving = Some((age, Instant::now(), self.fold_gen));
+        self.date_folds.moving = Some((of, age, Instant::now(), self.fold_gen));
         cx.spawn(async move |this, cx| {
             cx.background_executor()
                 .timer(FOLD + Duration::from_millis(20))
@@ -203,6 +211,9 @@ impl Nimbra {
             if !left.contains(&i) {
                 self.picked.remove(&i);
             }
+        }
+        if self.pick_end.is_some_and(|end| !self.picked.contains(&end)) {
+            self.pick_end = None;
         }
     }
 

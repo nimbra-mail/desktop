@@ -5673,7 +5673,10 @@ impl Nimbra {
     pub(super) fn any_visible(&self) -> bool {
         let query = self.demo_query();
         (0..self.mails.len()).any(|i| !self.mails[i].beyond && self.shows(i, &query))
-            || (self.open_group.is_some() && (self.more_older() || !self.shown_rows().is_empty()))
+            || (self.open_group.is_some()
+                && (self.more_older()
+                    || !self.shown_rows().is_empty()
+                    || !self.folded_dates().ages.is_empty()))
     }
 
     /// The sample data is searched locally, for this.

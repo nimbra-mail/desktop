@@ -197,3 +197,81 @@ fn a_heading_pinned_over_its_rows_stays_at_the_top_as_they_fold() {
     let next = cx.debug_bounds("list-heading-LastWeek").expect("the next");
     assert!(next.origin.y > heading.origin.y && next.origin.y < heading.origin.y + gpui::px(80.));
 }
+
+#[test]
+fn a_folded_open_conversation_cannot_be_picked() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[inbox_of("me@work.example", &FOUR)]);
+    dated(&nimbra, cx, &AGES);
+    open_the_top(cx);
+    nimbra.update(cx, |n, _| {
+        n.picked = [0, 1, 2].into_iter().collect();
+        n.pick_end = Some(1);
+    });
+    click(&nimbra, cx, "list-heading-LastWeek");
+    assert_eq!(nimbra.read_with(cx, |n, _| n.pick_end), None);
+
+    click(&nimbra, cx, "list-heading-LastWeek");
+    nimbra.update(cx, |n, _| n.picked.clear());
+    click(&nimbra, cx, "list-heading-Today");
+    let open = nimbra.read_with(cx, |n, _| n.mails[n.selected].id.clone());
+    assert_eq!(open.as_deref(), Some("a1"));
+
+    nimbra.update(cx, |n, cx| n.pick_thread(cx));
+    assert!(nimbra.read_with(cx, |n, _| n.picked.is_empty()));
+
+    nimbra.update(cx, |n, cx| n.select_all(cx));
+    let picked: Vec<String> = nimbra.read_with(cx, |n, _| {
+        n.picked
+            .iter()
+            .filter_map(|&i| n.mails[i].id.clone())
+            .collect()
+    });
+    assert_eq!(picked, ["b1", "c1", "a2"]);
+}
+
+#[test]
+fn all_inboxes_keeps_its_folds_across_accounts() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(
+        &mut app,
+        &[
+            inbox_of("me@work.example", &FOUR[..2]),
+            inbox_of("me@home.example", &FOUR[2..]),
+        ],
+    );
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::ALL_INBOXES, cx));
+    cx.run_until_parked();
+    dated(&nimbra, cx, &AGES);
+    click(&nimbra, cx, "list-heading-Today");
+    assert!(nimbra.read_with(cx, |n, _| n.date_folded(Age::Today)));
+
+    nimbra.update(cx, |n, cx| {
+        n.go_to_row(SidebarRow::Account(ids[1].clone()), cx)
+    });
+    cx.run_until_parked();
+    assert!(!nimbra.read_with(cx, |n, _| n.date_folded(Age::Today)));
+
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::ALL_INBOXES, cx));
+    cx.run_until_parked();
+    assert_eq!(nimbra.read_with(cx, |n, _| n.account_id.clone()), ids[1]);
+    assert!(nimbra.read_with(cx, |n, _| n.date_folded(Age::Today)));
+}
+
+#[test]
+fn switching_lists_mid_fold_does_not_animate_the_new_list() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[inbox_of("me@work.example", &FOUR)]);
+    dated(&nimbra, cx, &AGES);
+    nimbra.update(cx, |n, cx| n.toggle_date(Age::Today, cx));
+    if crate::system::reduces_motion() {
+        return;
+    }
+    nimbra.update(cx, |n, _| {
+        assert_eq!(n.date_moving().map(|(age, _)| age), Some(Age::Today));
+        let inbox = std::mem::replace(&mut n.mailbox, View::AllMail);
+        assert_eq!(n.date_moving(), None, "another mailbox does not animate");
+        n.mailbox = inbox;
+        assert_eq!(n.date_moving().map(|(age, _)| age), Some(Age::Today));
+    });
+}

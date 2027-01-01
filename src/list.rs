@@ -336,8 +336,9 @@ impl Nimbra {
         if visible.len() >= 2 {
             self.picked = visible.into_iter().take(SELECT_ALL_MOST).collect();
         }
-        self.selecting_all = (self.more_to_list() && self.picked.len() < SELECT_ALL_MOST)
-            .then_some((self.mailbox, self.picked.len()));
+        self.selecting_all =
+            (self.more_to_list() && !self.ends_folded() && self.picked.len() < SELECT_ALL_MOST)
+                .then_some((self.mailbox, self.picked.len()));
         cx.notify();
     }
 
@@ -357,7 +358,7 @@ impl Nimbra {
             self.picked = visible.into_iter().take(SELECT_ALL_MOST).collect();
         }
         let capped = self.picked.len() >= SELECT_ALL_MOST;
-        let more = self.more_to_list() && !capped;
+        let more = self.more_to_list() && !self.ends_folded() && !capped;
         self.selecting_all = more.then_some((view, self.picked.len()));
         if capped {
             self.notice = Some(t!(
@@ -2523,7 +2524,14 @@ impl Nimbra {
             .child(self.checking_line.view(t, "checking-mail"))
             .children(self.search_heading(t, cx))
             .children(self.manage_subscriptions(t, cx))
-            .children(self.group_heading(t, shown.len(), cx))
+            .children(self.open_entry().and_then(|entry| {
+                let count = if self.folded_dates().ages.is_empty() {
+                    shown.len()
+                } else {
+                    self.rows_of(entry, &self.all_listed()).len()
+                };
+                self.group_heading(t, count, cx)
+            }))
             .children(
                 self.column_titles(t)
                     .filter(|_| !files && !self.unread_empty()),
@@ -2612,52 +2620,63 @@ impl Nimbra {
             let open = !self.date_folded(age);
             let bright = t.text3;
             let this = this.clone();
+            let slot = spoken.unwrap_or(usize::MAX);
             div()
-                .id(("list-heading", spoken.unwrap_or(usize::MAX)))
+                .id(("list-heading", slot))
                 .when(spoken.is_some(), |d| {
                     // A day's section in the list, under the reader's level 1.
-                    d.role(gpui::Role::Heading)
-                        .aria_level(2)
-                        .aria_label(age.heading())
-                        .aria_expanded(open)
+                    d.role(gpui::Role::Heading).aria_level(2)
                 })
                 .debug_selector(move || format!("list-heading-{age:?}"))
-                .group("list-date")
                 .flex()
                 .flex_none()
-                .items_center()
                 .h(dp(HEADER_H))
-                .pl(dp(14.))
-                .pt(dp(14.))
-                .pb(dp(6.))
-                .cursor_pointer()
-                .child(
-                    overline(age.heading(), t.faint)
-                        .flex_none()
-                        .group_hover("list-date", move |s| s.text_color(bright)),
-                )
-                // Its arrow shows under the pointer, and stays on a folded one.
                 .child(
                     div()
-                        .flex_none()
-                        .ml(dp(4.))
-                        .when(open, |d| {
-                            d.opacity(0.).group_hover("list-date", |s| s.opacity(1.))
+                        .id(("list-heading-toggle", slot))
+                        .when(spoken.is_some(), |d| {
+                            d.role(gpui::Role::Button)
+                                .aria_label(age.heading())
+                                .aria_expanded(open)
                         })
-                        .child(super::sidebar::fold_chevron(
-                            icon("down", 11., t.text3),
-                            open,
-                            dates_moving
-                                .filter(|(moving, _)| *moving == age)
-                                .map(|(_, n)| {
-                                    ("list-date-arrow", 2 * n + spoken.is_some() as usize)
-                                }),
-                        )),
+                        .group("list-date")
+                        .flex()
+                        .flex_1()
+                        .min_w(dp(0.))
+                        .h_full()
+                        .items_center()
+                        .pl(dp(14.))
+                        .pt(dp(14.))
+                        .pb(dp(6.))
+                        .cursor_pointer()
+                        .child(
+                            overline(age.heading(), t.faint)
+                                .flex_none()
+                                .group_hover("list-date", move |s| s.text_color(bright)),
+                        )
+                        // Its arrow shows under the pointer, and stays on a folded one.
+                        .child(
+                            div()
+                                .flex_none()
+                                .ml(dp(4.))
+                                .when(open, |d| {
+                                    d.opacity(0.).group_hover("list-date", |s| s.opacity(1.))
+                                })
+                                .child(super::sidebar::fold_chevron(
+                                    icon("down", 11., t.text3),
+                                    open,
+                                    dates_moving.filter(|(moving, _)| *moving == age).map(
+                                        |(_, n)| {
+                                            ("list-date-arrow", 2 * n + spoken.is_some() as usize)
+                                        },
+                                    ),
+                                )),
+                        )
+                        .when(lines, |d| d.child(line_beside_heading(t)))
+                        .on_click(move |_, _, cx| {
+                            this.update(cx, |this, cx| this.toggle_date(age, cx)).ok();
+                        }),
                 )
-                .when(lines, |d| d.child(line_beside_heading(t)))
-                .on_click(move |_, _, cx| {
-                    this.update(cx, |this, cx| this.toggle_date(age, cx)).ok();
-                })
         };
         // The group scrolled past stays pinned at the top until the next heading pushes it
         // out of view.

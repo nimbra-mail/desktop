@@ -1003,7 +1003,7 @@ impl Nimbra {
             .mails
             .iter()
             .position(|m| m.matches_copy(&self.account_id, &account, &thread))
-            .filter(|row| !self.done[*row] && self.visible().contains(row))
+            .filter(|row| !self.done[*row] && self.all_listed().contains(row))
         {
             match change {
                 // As Done does, but in the background: the window stays where it was.

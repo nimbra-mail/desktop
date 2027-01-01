@@ -199,7 +199,11 @@ impl Nimbra {
         {
             return folded.clone();
         }
-        self.work_out_visible().1
+        let (rows, folded) = self.work_out_visible();
+        if let Some(frame) = &mut *self.frame_rows.borrow_mut() {
+            frame.visible = Some((of, rows.as_slice().into(), folded.clone()));
+        }
+        folded
     }
 
     /// How many listed threads are unread, a folded section's too. Worked out once a frame.
@@ -276,10 +280,12 @@ impl Nimbra {
         }
     }
 
-    /// The conversations with a row of their own: `shown_rows` without those in a group. Only
-    /// these are selected by themselves, picked, or read ahead.
+    /// The conversations with a row of their own: `shown_rows` without those in a group, nor
+    /// an open one hidden inside a folded date. Only these are selected by themselves, picked,
+    /// or read ahead.
     pub(super) fn own_rows(&self) -> Vec<usize> {
         let visible = self.shown_rows();
+        let open = self.folded_dates().open;
         let grouped: HashSet<usize> = self
             .sender_groups_in(&visible)
             .iter()
@@ -287,7 +293,7 @@ impl Nimbra {
             .collect();
         visible
             .into_iter()
-            .filter(|i| !grouped.contains(i))
+            .filter(|i| open != Some(*i) && !grouped.contains(i))
             .collect()
     }
 
