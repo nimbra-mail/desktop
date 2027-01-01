@@ -378,3 +378,18 @@ reading-person-count-over = Πάνω από { $n } άλλες συζητήσει
 reading-person-show-in = Εμφάνιση πάντα σε
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name }: { $text }
+
+stars-yellow = Κίτρινο αστέρι
+stars-orange = Πορτοκαλί αστέρι
+stars-red = Κόκκινο αστέρι
+stars-purple = Μωβ αστέρι
+stars-blue = Μπλε αστέρι
+stars-green = Πράσινο αστέρι
+stars-important = Σημαντικό
+stars-next = Επόμενο
+stars-attention = Προσοχή
+stars-done = Ολοκληρώθηκε
+stars-info = Πληροφορία
+stars-question = Ερώτηση
+stars-star-tip = Αστέρι (δεξί κλικ για επιλογή)
+stars-remove-tip = Αφαίρεση αστεριού (δεξί κλικ για επιλογή)

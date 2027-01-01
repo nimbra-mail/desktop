@@ -33,3 +33,14 @@ flag-filter-does = flag it
 # A smart mailbox's conditions.
 flag-field-flagged = Message is flagged
 flag-field-unflagged = Message is not flagged
+# The kinds of flag, by name, and their tooltips and setting (Settings › Reading).
+flag-yellow = Yellow flag
+flag-orange = Orange flag
+flag-red = Red flag
+flag-purple = Purple flag
+flag-blue = Blue flag
+flag-green = Green flag
+flag-choose = Flag (right-click to choose)
+flag-clear-choose = Clear flag (right-click to choose)
+flag-kinds = Flags
+flag-kinds-detail = Click a flag to use or not use it. Drag flags to change their order.

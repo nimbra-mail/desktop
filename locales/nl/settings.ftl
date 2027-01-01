@@ -436,6 +436,10 @@ settings-space-next-unread-detail = Aan het einde van een bericht gaat de spatie
 # Where in the message list a message lands: top, middle or bottom.
 settings-landing = Volgend bericht verschijnt
 settings-landing-detail = Als ↓ of J naar een bericht gaat dat niet volledig in beeld is.
+settings-stars = Sterren
+settings-stars-detail = Klik op een ster om die wel of niet te gebruiken. Sleep sterren om de volgorde te wijzigen.
+settings-stars-used = In gebruik
+settings-stars-rest = Niet in gebruik
 settings-landing-top = Bovenaan
 settings-landing-middle = In het midden
 settings-landing-bottom = Onderaan

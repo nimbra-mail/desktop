@@ -117,6 +117,8 @@ pub(super) enum RowAction {
     MarkUnread,
     Star,
     Unstar,
+    /// Opens the stars in use beside the menu, when there are several (`star_menu.rs`).
+    Stars,
     Done,
     MoveToInbox,
     Trash,
@@ -161,6 +163,7 @@ impl RowAction {
             RowAction::MarkUnread => ("mail-dot", t!("actions-menu-mark-unread")),
             RowAction::Star => (crate::flags::icon("star"), t!("actions-menu-star")),
             RowAction::Unstar => (crate::flags::icon("star-minus"), t!("actions-menu-unstar")),
+            RowAction::Stars => (crate::flags::icon("star"), t!("actions-menu-star")),
             RowAction::Done => ("done", t!("actions-menu-mark-done")),
             RowAction::MoveToInbox => ("inbox", t!("actions-menu-move-to-inbox")),
             RowAction::Trash => ("trash", t!("actions-menu-move-to-trash")),
@@ -189,6 +192,7 @@ impl RowAction {
             RowAction::Label => Some(Menu::Labels),
             RowAction::Category => Some(Menu::RowCategory),
             RowAction::Quick => Some(Menu::Quick),
+            RowAction::Stars => Some(Menu::Stars),
             _ => None,
         }
     }
@@ -197,7 +201,7 @@ impl RowAction {
     fn key(self) -> SharedString {
         let id = match self {
             RowAction::MarkRead | RowAction::MarkUnread => "mark-unread",
-            RowAction::Star | RowAction::Unstar => "toggle-star",
+            RowAction::Star | RowAction::Unstar | RowAction::Stars => "toggle-star",
             RowAction::Done => "mark-done",
             RowAction::Trash | RowAction::DiscardDraft => "trash",
             RowAction::ReportSpam => "report-spam",
@@ -234,6 +238,7 @@ impl Menu {
             Menu::From => t!("compose-from"),
             Menu::MoveTo => t!("reading-move-to"),
             Menu::Quick => t!("settings-quick-actions"),
+            Menu::Stars => t!("settings-stars"),
             Menu::Label(_) | Menu::EveryLabel(_) => t!("actions-menu-label-a11y"),
             Menu::Row(_) => t!("actions-menu-conversation-a11y"),
             Menu::Mailbox(_) | Menu::Subscriptions | Menu::Hidden(_) | Menu::Smart(_) => {
@@ -279,6 +284,8 @@ pub(super) enum Menu {
     MoveTo,
     /// The quick actions, for the open or picked threads, then their settings.
     Quick,
+    /// The stars in use, then Remove star, for the open or picked threads (`star_menu.rs`).
+    Stars,
     /// Edit a label, make one inside it (Gmail's), or delete it (right-click in the
     /// sidebar), by index.
     Label(usize),
@@ -963,6 +970,9 @@ pub(super) struct MenuPopup {
     /// (`set_account_color`): its place, the one picked (None: the automatic one), and the
     /// swatches' sideways scroll.
     pub(super) colors: Option<(usize, Option<String>, crate::side_scroll::SideScroll)>,
+    /// The menu of stars: how many of its first items are stars, drawn in rows, and which
+    /// one the threads have (`star_menu.rs`).
+    pub(super) stars: Option<(usize, Option<usize>)>,
     /// Opened beside a row's menu, as its submenu (`Nimbra::row_sub`).
     pub(super) sub: bool,
     /// A row's menu: each item's key, as a screen reader says it (empty for none).
@@ -2254,7 +2264,7 @@ impl MenuPopup {
     /// The pointer onto a row: it is the one lit, and the keys go on from it. Leaving it
     /// keeps it lit, as the keys left it. In a row's menu, not while the pointer heads for
     /// the menu open beside it (`aiming`): only if it stops there, or turns away.
-    fn hover_row(&mut self, index: usize, hovered: bool, cx: &mut Context<Self>) {
+    pub(super) fn hover_row(&mut self, index: usize, hovered: bool, cx: &mut Context<Self>) {
         if !hovered {
             if self.pending == Some(index) {
                 self.pending = None;
@@ -2402,6 +2412,7 @@ impl MenuPopup {
         });
         match key {
             "escape" => self.dismiss(window, cx),
+            "left" | "right" | "up" | "down" if self.step_star(&keystroke.key, window, cx) => {}
             // A folder's folders open and fold; then back to the row's menu, or into the
             // one beside it.
             "right" | "left" if self.fold_active(keystroke.key == "right", cx) => {}
@@ -2756,23 +2767,27 @@ impl Render for MenuPopup {
             .shadow(popup_shadows(&t));
         let card = match &self.picker {
             Some(picker) => self.draw_picker(picker, card, &t, cx),
-            None => card.children((0..self.items.len()).flat_map(|index| {
-                let line = self.breaks.contains(&index).then(|| {
-                    div()
-                        .flex_none()
-                        .my(dp((MENU_LINE - 1.) / 2.))
-                        .h(dp(1.))
-                        .bg(t.border)
-                        .into_any_element()
-                });
-                let row = match &self.colors {
-                    Some((row, picked, side)) if *row == index => {
-                        self.color_row(index, picked.as_deref(), side, &t, cx)
-                    }
-                    _ => self.row(index, None, None, &t, cx).into_any_element(),
-                };
-                line.into_iter().chain([row])
-            })),
+            None => card
+                .children(self.stars.map(|(n, now)| self.star_grid(n, now, &t, cx)))
+                .children(
+                    (self.stars.map_or(0, |(n, _)| n)..self.items.len()).flat_map(|index| {
+                        let line = self.breaks.contains(&index).then(|| {
+                            div()
+                                .flex_none()
+                                .my(dp((MENU_LINE - 1.) / 2.))
+                                .h(dp(1.))
+                                .bg(t.border)
+                                .into_any_element()
+                        });
+                        let row = match &self.colors {
+                            Some((row, picked, side)) if *row == index => {
+                                self.color_row(index, picked.as_deref(), side, &t, cx)
+                            }
+                            _ => self.row(index, None, None, &t, cx).into_any_element(),
+                        };
+                        line.into_iter().chain([row])
+                    }),
+                ),
         };
         div()
             .id("menu-popup")
@@ -3269,6 +3284,7 @@ impl Nimbra {
             | Menu::MoveTo
             | Menu::Quick
             | Menu::ReplyWith
+            | Menu::Stars
             | Menu::RowCategory
             | Menu::More
             | Menu::Message(_) => Some(self.meant_for(&self.targets())),
@@ -3357,6 +3373,7 @@ impl Nimbra {
         let mut trail: Vec<SharedString> = Vec::new();
         let mut switch = None;
         let mut colors = None;
+        let mut stars = None;
         let mut template_tree = Vec::new();
         let items: Vec<(&'static str, SharedString, Hsla)> = match menu {
             Menu::Labels if self.is_demo() => {
@@ -3418,6 +3435,15 @@ impl Nimbra {
                 let actions = actions.into_iter().map(|a| ("zap", a.name.into(), t.text2));
                 let edit = ("settings", t!("quick-menu-edit"), t.text2);
                 actions.chain([edit]).collect()
+            }
+            Menu::Stars => {
+                let rows = self.targets();
+                let (items, grid) = self.star_items(&rows, &t);
+                if items.len() > grid.0 {
+                    breaks.push(grid.0);
+                }
+                stars = Some(grid);
+                items
             }
             // Drawn from `accounts` below, with their photos.
             Menu::From => Vec::new(),
@@ -3665,7 +3691,9 @@ impl Nimbra {
                         RowAction::MarkUnread
                     });
                 }
-                actions.push(if mails.iter().all(|m| m.starred) {
+                actions.push(if self.look.stars.several() {
+                    RowAction::Stars
+                } else if mails.iter().all(|m| m.starred) {
                     RowAction::Unstar
                 } else {
                     RowAction::Star
@@ -3892,6 +3920,10 @@ impl Nimbra {
             super::person_card::CARD_WIDTH
         } else if colors.is_some() {
             super::space_menu::COLOR_STRIP + 2. * (6. + 1.)
+        } else if stars.is_some() {
+            let word = t!("actions-menu-unstar");
+            let word = text_width(&word, 13., crate::theme::SANS, cx) + MENU_ROW_CHROME;
+            (super::star_menu::GRID_W + 2. * (6. + 1.)).max(word.ceil())
         } else if menu == Menu::From {
             let longest = from_rows
                 .iter()
@@ -3963,7 +3995,10 @@ impl Nimbra {
             } else {
                 0.
             };
-            items.len() as f32 * MENU_ROW + breaks.len() as f32 * MENU_LINE + colors + 14.
+            let stars = stars.map_or(0., |(n, _)| {
+                super::star_menu::grid_height(n) - n as f32 * MENU_ROW
+            });
+            items.len() as f32 * MENU_ROW + breaks.len() as f32 * MENU_LINE + colors + stars + 14.
         };
         let anchored = self
             .menu_anchors
@@ -3974,7 +4009,9 @@ impl Nimbra {
             // Under its button, wherever the toolbar has it: Label and Move to start at the
             // button's left edge, ⋯ (at the far right) ends at its right one.
             // Opened from a row's menu, where that was (below).
-            Menu::Labels | Menu::MoveTo | Menu::Quick | Menu::ReplyWith if beside.is_none() => {
+            Menu::Labels | Menu::MoveTo | Menu::Quick | Menu::ReplyWith | Menu::Stars
+                if beside.is_none() =>
+            {
                 match anchored {
                     Some((left, bottom, _)) => (left, bottom + 4.),
                     None => (pane_left + 150., pane_top + 50.),
@@ -4040,6 +4077,7 @@ impl Nimbra {
             | Menu::MoveTo
             | Menu::Quick
             | Menu::ReplyWith
+            | Menu::Stars
             | Menu::Label(_)
             | Menu::EveryLabel(_)
             | Menu::Smart(_)
@@ -4083,6 +4121,7 @@ impl Nimbra {
                 | Menu::MoveTo
                 | Menu::Quick
                 | Menu::ReplyWith
+                | Menu::Stars
                 | Menu::More
                 | Menu::Message(_)
                 | Menu::Queue
@@ -4141,6 +4180,10 @@ impl Nimbra {
         // A window of its own that takes the keyboard (`popup::open`'s `focus`, below): the
         // menu itself holds the focus there, so a screen reader hears its lit item.
         let takes_keys = !inline && (!sub || self.sub_keys);
+        // Stars opened with →: on the one the threads have, or the first.
+        let lit = stars
+            .filter(|_| sub && self.sub_keys)
+            .map(|(_, now)| now.unwrap_or(0));
         let build = move |window: &mut Window, cx: &mut App| {
             cx.new(|cx| {
                 // Closes on any click outside it (`popup::close_on_outside_click`); drawn in
@@ -4245,12 +4288,13 @@ impl Nimbra {
                     dark,
                     was_active: false,
                     opened: std::time::Instant::now(),
-                    active: None,
+                    active: lit,
                     arrows: arrows.clone(),
                     breaks,
                     trail,
                     switch,
                     colors,
+                    stars,
                     sub,
                     keys: item_keys,
                     sub_shown: None,
@@ -5340,6 +5384,7 @@ impl Nimbra {
                     self.run_quick_action(&id, cx);
                 }
             }
+            (Menu::Stars, index) => self.pick_star(index, cx),
             (Menu::Hidden(section), index) => {
                 let hidden = self.sidebar_now().hidden_rows(section);
                 if let Some(row) = hidden.get(index) {
@@ -5735,6 +5780,7 @@ impl Nimbra {
             | RowAction::MoveTo
             | RowAction::Label
             | RowAction::Category
+            | RowAction::Stars
             | RowAction::Quick => {}
         }
     }
@@ -5781,7 +5827,11 @@ impl Nimbra {
             RowAction::Color => self.color_mail(row, Some(self.menu_at), cx),
             RowAction::Note(_) => self.edit_note(row, cx),
             // Opened from `menu_choice`.
-            RowAction::MoveTo | RowAction::Label | RowAction::Category | RowAction::Quick => {}
+            RowAction::MoveTo
+            | RowAction::Label
+            | RowAction::Category
+            | RowAction::Stars
+            | RowAction::Quick => {}
         }
         cx.notify();
     }
@@ -6571,6 +6621,7 @@ impl Nimbra {
             Menu::Row(_)
             | Menu::MoveTo
             | Menu::Quick
+            | Menu::Stars
             | Menu::Label(_)
             | Menu::EveryLabel(_)
             | Menu::Smart(_)

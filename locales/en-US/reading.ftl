@@ -417,3 +417,20 @@ reading-person-count-over = More than { $n } other conversations
 reading-person-show-in = Always show in
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name }: { $text }
+
+# The kinds of star, by name.
+stars-yellow = Yellow star
+stars-orange = Orange star
+stars-red = Red star
+stars-purple = Purple star
+stars-blue = Blue star
+stars-green = Green star
+stars-important = Important
+stars-next = Next up
+stars-attention = Attention
+stars-done = Done
+stars-info = Info
+stars-question = Question
+# Tooltip of the star in the toolbar when several kinds are in use.
+stars-star-tip = Star (right-click to choose)
+stars-remove-tip = Remove star (right-click to choose)

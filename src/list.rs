@@ -249,7 +249,7 @@ impl Nimbra {
     fn bulk_bar(&self, t: &Theme, width: f32, cx: &mut Context<Self>) -> Stateful<Div> {
         let targets = self.targets();
         let all = targets.len() >= self.own_rows().len();
-        let starred = targets.iter().all(|i| self.mails[*i].starred);
+        let star = self.star_of(&targets);
         let count = if all {
             t!("list-all-selected", n = targets.len())
         } else {
@@ -313,7 +313,7 @@ impl Nimbra {
                 )
             })
             .child(div().flex_1())
-            .map(|d| self.last_actions(d, t, starred, worded, cx))
+            .map(|d| self.last_actions(d, t, star, worded, cx))
             // The picked conversations' toolbar, for a screen reader, named by how many.
             .id("list-bulk-bar")
             .role(gpui::Role::Toolbar)
@@ -576,13 +576,16 @@ impl Nimbra {
                                 )
                             })
                             .child(
-                                action(
-                                    "bulk-star",
-                                    crate::flags::icon("star"),
-                                    t!("list-star"),
-                                    "toggle-star",
-                                )
-                                .on_click(cx.listener(|this, _, _, cx| this.toggle_star(cx))),
+                                self.with_star_menu(
+                                    action(
+                                        "bulk-star",
+                                        crate::flags::icon("star"),
+                                        t!("list-star"),
+                                        "toggle-star",
+                                    )
+                                    .on_click(cx.listener(|this, _, _, cx| this.toggle_star(cx))),
+                                    cx,
+                                ),
                             ),
                     )
                     .child(
@@ -1901,9 +1904,10 @@ impl Nimbra {
                             })
                             // Filled, like the reader's star. Centred as is: its middle sits
                             // level with the name's letters.
-                            .when(m.starred, |d| {
-                                d.child(icon(crate::flags::icon("star-fill"), 13., t.amber))
-                            })
+                            .children(
+                                self.star_kind(m)
+                                    .map(|kind| icon(kind.icon(), 13., kind.color(t))),
+                            )
                             // Half a point up: measured, its box and letters sat a third of a
                             // point below the name's middle, and its lowercase looked lower.
                             // Every account's results: whose each is.
@@ -2520,6 +2524,7 @@ impl Nimbra {
             .child(self.checking_line.view(t, "checking-mail"))
             .children(self.search_heading(t, cx))
             .children(self.manage_subscriptions(t, cx))
+            .children(self.star_chips(t, cx))
             .children(self.group_heading(t, shown.len(), cx))
             .children(
                 self.column_titles(t)
@@ -5098,9 +5103,7 @@ impl Nimbra {
         if m.unread {
             parts.push(t!("list-row-unread-a11y").to_string());
         }
-        if m.starred {
-            parts.push(t!("list-row-starred-a11y").to_string());
-        }
+        parts.extend(self.star_said(m).iter().map(ToString::to_string));
         let (sender, more) = self.row_names(m);
         let sender = match more
             .as_deref()
@@ -5300,13 +5303,12 @@ impl Nimbra {
         let Some(mail) = self.mails.get(i) else {
             return;
         };
-        let (unread, starred) = (mail.unread, mail.starred);
+        let unread = mail.unread;
         let action = match button {
             RowButton::Done => RowAction::Done,
             RowButton::Read if unread => RowAction::MarkRead,
             RowButton::Read => RowAction::MarkUnread,
-            RowButton::Star if starred => RowAction::Unstar,
-            RowButton::Star => RowAction::Star,
+            RowButton::Star => return self.click_star(&[i], cx),
             RowButton::Trash if self.mailbox.base() == View::Trash => RowAction::DeleteForever,
             RowButton::Trash if self.mailbox.base() == View::Drafts => RowAction::DiscardDraft,
             RowButton::Trash => RowAction::Trash,

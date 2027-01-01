@@ -447,6 +447,10 @@ settings-space-next-unread-detail = La sfârșitul unui mesaj, tasta spațiu tre
 # Where in the message list a message lands: top, middle or bottom.
 settings-landing = Afișează mesajul următor
 settings-landing-detail = Când ↓ sau J trece la un mesaj care nu se vede în întregime.
+settings-stars = Stele
+settings-stars-detail = Dă clic pe o stea ca s-o folosești sau nu. Trage stelele ca să le schimbi ordinea.
+settings-stars-used = Folosite
+settings-stars-rest = Nefolosite
 settings-landing-top = Sus
 settings-landing-middle = La mijloc
 settings-landing-bottom = Jos

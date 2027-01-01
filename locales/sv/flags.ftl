@@ -33,3 +33,13 @@ flag-filter-does = flagga
 # A smart mailbox's conditions.
 flag-field-flagged = Är flaggat
 flag-field-unflagged = Är inte flaggat
+flag-yellow = Gul flagga
+flag-orange = Orange flagga
+flag-red = Röd flagga
+flag-purple = Lila flagga
+flag-blue = Blå flagga
+flag-green = Grön flagga
+flag-choose = Flagga (högerklicka för att välja)
+flag-clear-choose = Ta bort flagga (högerklicka för att välja)
+flag-kinds = Flaggor
+flag-kinds-detail = Klicka på en flagga för att använda den eller inte. Dra flaggor för att ändra ordningen.

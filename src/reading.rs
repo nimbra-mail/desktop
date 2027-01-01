@@ -3414,17 +3414,18 @@ impl Nimbra {
         }
     }
 
-    /// Mark as read or unread, Star (lit when `starred`), Label, Move to, quick actions (once there is one)
+    /// Mark as read or unread, Star (`star`, lit when there is one), Label, Move to, quick actions (once there is one)
     /// and More: the reading toolbar's icons on its right, for the open thread or the picked ones. No
     /// Label where they are in folders. The first four with their words when `worded`.
     pub(super) fn last_actions(
         &self,
         d: Div,
         t: &Theme,
-        starred: bool,
+        star: Option<crate::star_kinds::StarKind>,
         worded: bool,
         cx: &mut Context<Self>,
     ) -> Div {
+        let starred = star.is_some();
         // Mark as unread for what is read (an open conversation, nearly always), else Mark as
         // read; for several, as `toggle_unread` does to them.
         let unread = if self.picked.len() >= 2 {
@@ -3452,11 +3453,6 @@ impl Nimbra {
                 icon_button(t, name)
             }
         };
-        let star = if starred {
-            "reading-remove-star"
-        } else {
-            "reading-star"
-        };
         d.when(!self.in_scheduled() && !self.in_drafts(), |d| {
             d.child(
                 button(read_icon, read_word)
@@ -3473,21 +3469,21 @@ impl Nimbra {
             )
         })
         .child(
-            button(
-                crate::flags::icon(if starred { "star-fill" } else { "star" }),
-                t!("reading-star"),
-            )
-            .id("star")
-            .accessibility_id("reader-star")
-            .press(t)
-            .role(gpui::Role::Button)
-            .labelled_tip(
-                t.dark,
-                crate::i18n::lookup(star, None),
-                crate::shortcuts::label("toggle-star"),
-            )
-            .when(starred, |d| d.bg(t.selected))
-            .on_click(cx.listener(|this, _, _, cx| this.toggle_star(cx))),
+            self.with_star_menu(
+                self.star_button(t, star, worded)
+                    .id("star")
+                    .accessibility_id("reader-star")
+                    .press(t)
+                    .role(gpui::Role::Button)
+                    .labelled_tip(
+                        t.dark,
+                        self.star_words(starred),
+                        crate::shortcuts::label("toggle-star"),
+                    )
+                    .when(starred, |d| d.bg(t.selected))
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_star(cx))),
+                cx,
+            ),
         )
         .when(!self.targets_in_folders(), |d| {
             d.child(
@@ -3756,7 +3752,7 @@ impl Nimbra {
                         .map(|d| self.first_actions(d, t, narrow, cx))
                         .when(words.answers, |d| self.answers(d, t, cx))
                         .child(div().flex_1())
-                        .map(|d| self.last_actions(d, t, m.starred, words.last, cx))
+                        .map(|d| self.last_actions(d, t, self.star_kind(m), words.last, cx))
                         // The previous and next thread (also J and K, and the list).
                         .when(!narrow, |d| {
                             d.child(toolbar_rule(t, 7., 7.))
@@ -9294,6 +9290,17 @@ pub(super) fn key_width(key: &str, cx: &App) -> f32 {
 /// A toolbar action as an icon and a word (Done, Snooze, Reply, Forward); just the icon
 /// where the pane is narrow. Also drawn, dimmed, on the loading screen.
 pub(super) fn action_button(t: &Theme, name: &str, label: &str, worded: bool) -> Div {
+    action_button_in(t, name, t.text2, label, worded)
+}
+
+/// `action_button`, its icon in `color`.
+pub(super) fn action_button_in(
+    t: &Theme,
+    name: &str,
+    color: gpui::Hsla,
+    label: &str,
+    worded: bool,
+) -> Div {
     let hover = t.hover;
     div()
         .flex()
@@ -9307,7 +9314,7 @@ pub(super) fn action_button(t: &Theme, name: &str, label: &str, worded: bool) ->
         .own_press()
         .text_color(t.text2)
         .hover(move |s| s.bg(hover))
-        .child(icon(name, 16., t.text2))
+        .child(icon(name, 16., color))
         .when(worded, |d| {
             d.child(
                 div()

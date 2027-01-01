@@ -29,3 +29,13 @@ flag-filter-does = marchează cu steag
 # A smart mailbox's conditions.
 flag-field-flagged = Mesajul are steag
 flag-field-unflagged = Mesajul nu are steag
+flag-yellow = Steag galben
+flag-orange = Steag portocaliu
+flag-red = Steag roșu
+flag-purple = Steag mov
+flag-blue = Steag albastru
+flag-green = Steag verde
+flag-choose = Marchează cu steag (clic dreapta pentru a alege)
+flag-clear-choose = Elimină steagul (clic dreapta pentru a alege)
+flag-kinds = Steaguri
+flag-kinds-detail = Dă clic pe un steag ca să-l folosești sau nu. Trage steagurile ca să le schimbi ordinea.

@@ -3,6 +3,7 @@
 //! it through the app.
 
 use super::*;
+use crate::star_kinds::StarKind;
 
 pub(super) struct MessageWindow {
     owner: Entity<Nimbra>,
@@ -427,16 +428,26 @@ impl MessageWindow {
             self.on_thread(window, cx, |n, _, cx| n.toggle_star(cx));
             return;
         }
-        let change = if mail.starred {
-            mail::Change::Unstar
-        } else {
-            mail::Change::Star
+        let next = self.owner.update(cx, |n, _| {
+            let now = mail.starred.then(|| crate::star_kinds::get(&account, &key));
+            n.next_star(vec![(key, account)], now)
+        });
+        self.star_unlisted(&mail, next, cx);
+    }
+
+    /// Gives this window's conversation, not in the list, the star `kind`, or takes it off.
+    fn star_unlisted(&mut self, mail: &Mail, kind: Option<StarKind>, cx: &mut Context<Self>) {
+        let account = self.account.clone();
+        let change = match kind {
+            Some(_) => mail::Change::Star,
+            None => mail::Change::Unstar,
         };
-        if self
-            .owner
-            .update(cx, |n, cx| n.change_unlisted(&mail, &account, change, cx))
+        let starred = kind.is_some();
+        if mail.starred == starred
+            || (self.owner).update(cx, |n, cx| n.change_unlisted(mail, &account, change, cx))
         {
-            self.last.starred = !mail.starred;
+            crate::star_kinds::set([(account.as_str(), self.key.as_str())], kind);
+            self.last.starred = starred;
             cx.notify();
         }
     }
@@ -944,28 +955,37 @@ impl Render for MessageWindow {
                         this.on_thread(window, cx, |n, _, cx| n.toggle_unread(cx))
                     }))
             })
-            .child(
-                icon_button(
-                    &t,
-                    crate::flags::icon(if m.starred { "star-fill" } else { "star" }),
-                )
-                .id("message-window-star")
-                .accessibility_id("message-window-star")
-                .aria_toggled(if m.starred {
-                    gpui::Toggled::True
-                } else {
-                    gpui::Toggled::False
-                })
-                .press(&t)
-                .role(gpui::Role::Button)
-                .labelled_tip(
-                    t.dark,
-                    t!("reading-star"),
-                    crate::shortcuts::label("toggle-star"),
-                )
-                .when(m.starred, |d| d.bg(t.selected))
-                .on_click(cx.listener(|this, _, window, cx| this.star(window, cx))),
-            )
+            .child({
+                let n = self.owner.read(cx);
+                let star = n.star_kind(&m);
+                let (words, several) = (n.star_words(star.is_some()), n.look.stars.several());
+                n.star_button(&t, star, false)
+                    .id("message-window-star")
+                    .accessibility_id("message-window-star")
+                    .aria_toggled(if m.starred {
+                        gpui::Toggled::True
+                    } else {
+                        gpui::Toggled::False
+                    })
+                    .press(&t)
+                    .role(gpui::Role::Button)
+                    .labelled_tip(t.dark, words, crate::shortcuts::label("toggle-star"))
+                    .when(m.starred, |d| d.bg(t.selected))
+                    .on_click(cx.listener(|this, _, window, cx| this.star(window, cx)))
+                    .when(several, |d| {
+                        d.relative()
+                            .child(menus::anchor_for(&anchors, Menu::Stars))
+                            .on_mouse_down(
+                                MouseButton::Right,
+                                cx.listener(|this, _, window, cx| {
+                                    cx.stop_propagation();
+                                    this.on_thread(window, cx, |n, window, cx| {
+                                        n.toggle_menu(Menu::Stars, window, cx)
+                                    })
+                                }),
+                            )
+                    })
+            })
             // No Label where the mail is in folders: there it would move it, as Move to does.
             .when(!folders, |d| {
                 d.child(

@@ -29,3 +29,13 @@ flag-filter-does = shëno me flamur
 # A smart mailbox's conditions.
 flag-field-flagged = Mesazhi ka flamur
 flag-field-unflagged = Mesazhi nuk ka flamur
+flag-yellow = Flamur i verdhë
+flag-orange = Flamur portokalli
+flag-red = Flamur i kuq
+flag-purple = Flamur vjollcë
+flag-blue = Flamur blu
+flag-green = Flamur i gjelbër
+flag-choose = Vendos flamur (kliko djathtas për të zgjedhur)
+flag-clear-choose = Hiq flamurin (kliko djathtas për të zgjedhur)
+flag-kinds = Flamujt
+flag-kinds-detail = Kliko një flamur për ta përdorur ose jo. Tërhiq flamujt për të ndryshuar renditjen.

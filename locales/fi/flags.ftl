@@ -29,3 +29,13 @@ flag-filter-does = merkitse lipulla
 # A smart mailbox's conditions.
 flag-field-flagged = Viesti on liputettu
 flag-field-unflagged = Viestiä ei ole liputettu
+flag-yellow = Keltainen lippu
+flag-orange = Oranssi lippu
+flag-red = Punainen lippu
+flag-purple = Violetti lippu
+flag-blue = Sininen lippu
+flag-green = Vihreä lippu
+flag-choose = Merkitse lipulla (valitse oikealla painikkeella)
+flag-clear-choose = Poista lippu (valitse oikealla painikkeella)
+flag-kinds = Liput
+flag-kinds-detail = Ota lippu käyttöön tai pois käytöstä klikkaamalla. Muuta järjestystä vetämällä.

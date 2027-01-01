@@ -401,3 +401,18 @@ reading-person-count-over = Более { $n } других цепочек
 reading-person-show-in = Всегда показывать в
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name }: { $text }
+
+stars-yellow = Жёлтая звёздочка
+stars-orange = Оранжевая звёздочка
+stars-red = Красная звёздочка
+stars-purple = Фиолетовая звёздочка
+stars-blue = Синяя звёздочка
+stars-green = Зелёная звёздочка
+stars-important = Важно
+stars-next = Следующее
+stars-attention = Внимание
+stars-done = Готово
+stars-info = Информация
+stars-question = Вопрос
+stars-star-tip = Пометить (правый клик для выбора)
+stars-remove-tip = Снять пометку (правый клик для выбора)

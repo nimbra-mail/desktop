@@ -416,6 +416,10 @@ settings-space-next-unread-detail = 메시지 끝에서 스페이스바를 누�
 # Where in the message list a message lands: top, middle or bottom.
 settings-landing = 다음 메시지 스크롤 위치
 settings-landing-detail = ↓ 또는 J 키로 전체가 보이지 않는 메시지로 이동할 때 적용됩니다.
+settings-stars = 별표
+settings-stars-detail = 별표를 클릭하면 사용 여부가 바뀝니다. 드래그하면 순서가 바뀝니다.
+settings-stars-used = 사용 중
+settings-stars-rest = 사용 안 함
 settings-landing-top = 위
 settings-landing-middle = 가운데
 settings-landing-bottom = 아래

@@ -457,6 +457,10 @@ settings-space-next-unread-detail = В конце письма пробел пе
 # Where in the message list a message lands: top, middle or bottom.
 settings-landing = Следующее письмо появляется
 settings-landing-detail = Когда ↓ или J переходит к письму, которое видно не полностью.
+settings-stars = Звёздочки
+settings-stars-detail = Нажмите на звёздочку, чтобы использовать её или нет. Перетащите звёздочки, чтобы изменить порядок.
+settings-stars-used = Используются
+settings-stars-rest = Не используются
 settings-landing-top = Вверху
 settings-landing-middle = Посередине
 settings-landing-bottom = Внизу

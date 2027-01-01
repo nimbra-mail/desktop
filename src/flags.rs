@@ -79,6 +79,16 @@ const WORDS: &[(&str, &str)] = &[
     ("shortcuts-action-toggle-star", "flag-it"),
     ("smart-field-flagged", "flag-field-flagged"),
     ("smart-field-unflagged", "flag-field-unflagged"),
+    ("stars-yellow", "flag-yellow"),
+    ("stars-orange", "flag-orange"),
+    ("stars-red", "flag-red"),
+    ("stars-purple", "flag-purple"),
+    ("stars-blue", "flag-blue"),
+    ("stars-green", "flag-green"),
+    ("stars-star-tip", "flag-choose"),
+    ("stars-remove-tip", "flag-clear-choose"),
+    ("settings-stars", "flag-kinds"),
+    ("settings-stars-detail", "flag-kinds-detail"),
 ];
 
 #[cfg(test)]

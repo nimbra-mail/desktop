@@ -113,7 +113,7 @@ What an assistant can read there and ask to change:
   the text size, scrollbars, the language, and on a Mac the app icon.
 - The list: density, separation, reading pane, starred first, account colors, unread mail standing
   out, two-line preview, column titles, checkboxes, words on the toolbar, mailbox names, star or
-  flag, notes under rows and their color, conversations or single emails, the same email shown
+  flag, the kinds of star in use, notes under rows and their color, conversations or single emails, the same email shown
   once, grouping by sender, and Inbox Zero.
 - The layout presets (Nimbra, Gmail, Apple Mail and Outlook), each with all it sets: "lay Nimbra
   out like Outlook" is one question, with every change in it.

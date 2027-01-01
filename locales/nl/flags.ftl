@@ -33,3 +33,13 @@ flag-filter-does = vlag toevoegen
 # A smart mailbox's conditions.
 flag-field-flagged = Bericht heeft vlag
 flag-field-unflagged = Bericht heeft geen vlag
+flag-yellow = Gele vlag
+flag-orange = Oranje vlag
+flag-red = Rode vlag
+flag-purple = Paarse vlag
+flag-blue = Blauwe vlag
+flag-green = Groene vlag
+flag-choose = Markeer met vlag (rechtsklik om te kiezen)
+flag-clear-choose = Verwijder vlag (rechtsklik om te kiezen)
+flag-kinds = Vlaggen
+flag-kinds-detail = Klik op een vlag om die wel of niet te gebruiken. Sleep vlaggen om de volgorde te wijzigen.

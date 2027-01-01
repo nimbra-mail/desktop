@@ -747,6 +747,11 @@ pub fn icon_button_nudged(t: &Theme, name: &str, dx: f32, dy: f32) -> Div {
     )
 }
 
+/// `icon_button` with its glyph in a colour that says something, which stays under the pointer.
+pub fn icon_button_in(name: &str, color: Hsla, t: &Theme) -> Div {
+    icon_button_glyph(t, icon(name, 16., color))
+}
+
 /// `icon_button` for the end of a line of small text.
 pub fn icon_button_small(t: &Theme, name: &str) -> Div {
     icon_button_of(t, icon(name, 14., t.text3)).size(dp(26.))
@@ -765,7 +770,15 @@ pub fn icon_button_spinning(t: &Theme, name: &str) -> Div {
 
 /// The button around `glyph`, which brightens with the button's hover.
 fn icon_button_of(t: &Theme, glyph: Svg) -> Div {
-    let (hover, bright) = (t.hover, t.text);
+    let bright = t.text;
+    icon_button_glyph(
+        t,
+        glyph.group_hover("icon-button", move |s| s.text_color(bright)),
+    )
+}
+
+fn icon_button_glyph(t: &Theme, glyph: Svg) -> Div {
+    let hover = t.hover;
     div()
         .group("icon-button")
         .flex()
@@ -777,7 +790,7 @@ fn icon_button_of(t: &Theme, glyph: Svg) -> Div {
         .cursor_pointer()
         .own_press()
         .hover(move |s| s.bg(hover))
-        .child(glyph.group_hover("icon-button", move |s| s.text_color(bright)))
+        .child(glyph)
 }
 
 /// Whether the keyboard moved the focus last (Tab, the arrows), rather than a click: the

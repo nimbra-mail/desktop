@@ -147,6 +147,7 @@ const TITLES: &[(&str, &str, &str)] = &[
         "settings-separation",
         "settings-separation-",
     ),
+    ("app.list.stars", "settings-stars", ""),
     ("app.list.starred_first", "settings-inbox-starred-first", ""),
     ("app.list.two_line_preview", "settings-two-line-preview", ""),
     ("app.list.unread_stand_out", "settings-unread-stand-out", ""),
@@ -650,6 +651,14 @@ impl SettingChange {
                 "outlook" => return Preset::Outlook.name().into(),
                 _ => return Preset::Nimbra.name().into(),
             },
+            ("app.list.stars", Value::Array(kinds)) => {
+                let kind = |kind: &Value| serde_json::from_value(kind.clone()).ok();
+                let kinds = kinds.iter().filter_map(kind);
+                let names: Vec<String> = kinds
+                    .map(|kind: crate::star_kinds::StarKind| kind.name().to_string())
+                    .collect();
+                return or_none(names.join(", "));
+            }
             ("app.list.note_color", color) => {
                 let color = color.as_u64().unwrap_or(crate::notes::YELLOW.into());
                 return format!("#{color:06x}");
@@ -860,6 +869,12 @@ pub(super) mod tests {
         assert!(note.ends_with(" → #6e5cf6"), "{note}");
         let size = told("app.display.interface_size", json!(100), json!(125));
         assert!(size.ends_with(": 100% → 125%"), "{size}");
+        let stars = told(
+            "app.list.stars",
+            json!(["yellow"]),
+            json!(["blue", "important"]),
+        );
+        assert_eq!(stars, "Stars: Yellow star → Blue star, Important");
         let below = told("app.list.below", json!(false), json!(true));
         assert_eq!(below, "Reading Pane › Below list: Off → On");
         // Each is a setting it may change, with words for its values now.

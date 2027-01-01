@@ -29,3 +29,13 @@ flag-filter-does = поставить флажок
 # A smart mailbox's conditions.
 flag-field-flagged = Письмо с флажком
 flag-field-unflagged = Письмо без флажка
+flag-yellow = Жёлтый флажок
+flag-orange = Оранжевый флажок
+flag-red = Красный флажок
+flag-purple = Фиолетовый флажок
+flag-blue = Синий флажок
+flag-green = Зелёный флажок
+flag-choose = Поставить флажок (правый клик для выбора)
+flag-clear-choose = Снять флажок (правый клик для выбора)
+flag-kinds = Флажки
+flag-kinds-detail = Нажмите на флажок, чтобы использовать его или нет. Перетащите флажки, чтобы изменить порядок.

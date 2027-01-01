@@ -159,6 +159,22 @@ const MAX_STEP: f32 = 1. / 120.;
 const SLIDE_STIFFNESS: f32 = 600.;
 const SLIDE_DAMPING: f32 = 0.86;
 
+/// As `start_in` for a row of a list that goes across, whose card follows the pointer
+/// anywhere, not only along its row: one that can be dropped in another list too.
+pub fn start_free<C: Card>(
+    list: &'static str,
+    key: u64,
+    slides: bool,
+    card: &C,
+    grab: Point<Pixels>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Entity<Dragging<C>> {
+    let view = start_in(list, key, slides, card, grab, window, cx);
+    view.update(cx, |d, _| d.top = None);
+    view
+}
+
 /// The view an `on_drag` returns: the dragged value and its motion.
 pub struct Dragging<C: Card> {
     card: C,

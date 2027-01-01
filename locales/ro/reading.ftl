@@ -390,3 +390,18 @@ reading-person-count-over = Peste { $n } de alte conversații
 reading-person-show-in = Afișează mereu în
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name }: { $text }
+
+stars-yellow = Stea galbenă
+stars-orange = Stea portocalie
+stars-red = Stea roșie
+stars-purple = Stea mov
+stars-blue = Stea albastră
+stars-green = Stea verde
+stars-important = Important
+stars-next = Urmează
+stars-attention = Atenție
+stars-done = Gata
+stars-info = Informație
+stars-question = Întrebare
+stars-star-tip = Adaugă stea (clic dreapta pentru a alege)
+stars-remove-tip = Elimină steaua (clic dreapta pentru a alege)

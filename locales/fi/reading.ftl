@@ -378,3 +378,18 @@ reading-person-count-over = Yli { $n } muuta keskustelua
 reading-person-show-in = Näytä aina kohteessa
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name }: { $text }
+
+stars-yellow = Keltainen tähti
+stars-orange = Oranssi tähti
+stars-red = Punainen tähti
+stars-purple = Violetti tähti
+stars-blue = Sininen tähti
+stars-green = Vihreä tähti
+stars-important = Tärkeä
+stars-next = Seuraavaksi
+stars-attention = Huomio
+stars-done = Valmis
+stars-info = Tiedoksi
+stars-question = Kysymys
+stars-star-tip = Lisää tähti (valitse oikealla painikkeella)
+stars-remove-tip = Poista tähti (valitse oikealla painikkeella)

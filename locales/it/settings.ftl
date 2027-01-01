@@ -440,6 +440,10 @@ settings-space-next-unread-detail = Alla fine di un messaggio, Spazio passa alla
 # Where in the message list a message lands: top, middle or bottom.
 settings-landing = Posizione del messaggio successivo
 settings-landing-detail = Quando ↓ o J passa a un messaggio non del tutto visibile.
+settings-stars = Stelle
+settings-stars-detail = Fai clic su una stella per usarla o non usarla. Trascina le stelle per cambiarne l’ordine.
+settings-stars-used = In uso
+settings-stars-rest = Non in uso
 settings-landing-top = In alto
 settings-landing-middle = Al centro
 settings-landing-bottom = In basso

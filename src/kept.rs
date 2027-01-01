@@ -1671,6 +1671,7 @@ impl Nimbra {
                     changed,
                 } = request.load(&*client, &db)?;
                 crate::notes::follow(&*client, &noted);
+                crate::star_kinds::follow(&*client, &noted);
                 super::mailbox::screened_new(
                     &*client,
                     store.as_deref(),
@@ -1973,7 +1974,9 @@ impl Nimbra {
     pub(super) fn kept_hits(&mut self, query: &str, generation: u64, cx: &mut Context<Self>) {
         // As `search_kept_first`: messages beside the servers' messages, never conversations.
         let messages = self.kept_messages(View::Search);
-        let Some(query) = finder::read_query(query).filter(mailstore::can_search) else {
+        let stars = crate::star_kinds::Asks::of(query);
+        let can = |q: &nimbra_core::query::Query| stars.is_some() || mailstore::can_search(q);
+        let Some(query) = finder::read_query(query).filter(can) else {
             return;
         };
         let labels = self.label_ids();
@@ -2007,7 +2010,9 @@ impl Nimbra {
                         for (account, db) in asked {
                             let label = |name: &str| labels.id(Some(&account), name);
                             let query = with_me(&query, &own, &account);
-                            let rows = if messages {
+                            let rows = if let Some(stars) = &stars {
+                                Ok(kept_stars(stars, &db, &account, messages, &own, label))
+                            } else if messages {
                                 db.search_messages(&query, FINDER_HITS, label)
                             } else {
                                 db.search(&query, FINDER_HITS, label)
@@ -2217,7 +2222,9 @@ impl Nimbra {
         // with conversations (`kept_messages`).
         let messages = self.kept_messages(self.mailbox);
         let query = self.query.clone();
-        let Some(request) = finder::read_query(&query).filter(mailstore::can_search) else {
+        let stars = crate::star_kinds::Asks::of(&query);
+        let can = |q: &nimbra_core::query::Query| stars.is_some() || mailstore::can_search(q);
+        let Some(request) = finder::read_query(&query).filter(can) else {
             return;
         };
         let view = self.mailbox;
@@ -2354,6 +2361,7 @@ impl Nimbra {
             || self.kept_messages(view)
             || self.mails.is_empty()
             || self.next_pages.contains_key(&view)
+            || crate::star_kinds::Asks::of(&self.query).is_some()
             || !finder::read_query(&self.query).is_some_and(|q| mailstore::can_search(&q))
         {
             return;
@@ -2399,12 +2407,15 @@ async fn kept_search_rows(
     messages: bool,
 ) -> Vec<Mail> {
     let anywhere = request.has_place();
+    let stars = crate::star_kinds::Asks::of(&request.to_string());
     let request = searchable(&request);
     let mut mails: Vec<Mail> = Vec::new();
     for (account, db) in asked {
         let label = |name: &str| labels.id(Some(&account), name);
         let request = with_me(&request, &own, &account);
-        let rows = if messages {
+        let rows = if let Some(stars) = &stars {
+            Ok(kept_stars(stars, &db, &account, messages, &own, label))
+        } else if messages {
             db.search_messages(&request, listing::PAGE, label)
         } else {
             db.search(&request, listing::PAGE, label)
@@ -2418,8 +2429,30 @@ async fn kept_search_rows(
         );
     }
     mails.sort_by_key(|mail| std::cmp::Reverse(mail.timestamp_ms));
-    mails.truncate(listing::PAGE);
+    // A search for stars has no next page here: it found them all.
+    if stars.is_none() {
+        mails.truncate(listing::PAGE);
+    }
     mails
+}
+
+/// The kept mail's answer to a search for stars (`star_kinds::Asks::kept`).
+fn kept_stars(
+    stars: &crate::star_kinds::Asks,
+    db: &MailStore,
+    account: &str,
+    messages: bool,
+    own: &HashMap<String, Vec<String>>,
+    label: impl Fn(&str) -> Option<String>,
+) -> Vec<crate::data::Row> {
+    let read = |words: &str| {
+        Some(with_me(
+            &searchable(&finder::read_query(words)?),
+            own,
+            account,
+        ))
+    };
+    stars.kept(db, account, messages, read, label)
 }
 
 /// `query` as the kept mail is asked it: without `in:`, Trash and Spam left out by the

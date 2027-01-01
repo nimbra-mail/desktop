@@ -377,3 +377,18 @@ reading-person-count-over = Több mint { $n } további beszélgetés
 reading-person-show-in = Mindig itt jelenjen meg
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name }: { $text }
+
+stars-yellow = Sárga csillag
+stars-orange = Narancs csillag
+stars-red = Piros csillag
+stars-purple = Lila csillag
+stars-blue = Kék csillag
+stars-green = Zöld csillag
+stars-important = Fontos
+stars-next = Következő
+stars-attention = Figyelem
+stars-done = Kész
+stars-info = Információ
+stars-question = Kérdés
+stars-star-tip = Csillagozás (választás jobb kattintással)
+stars-remove-tip = Csillag eltávolítása (választás jobb kattintással)

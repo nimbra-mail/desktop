@@ -366,3 +366,18 @@ reading-person-count-over = 다른 대화 { $n }개 이상
 reading-person-show-in = 항상 표시할 위치
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name }: { $text }
+
+stars-yellow = 노란색 별표
+stars-orange = 주황색 별표
+stars-red = 빨간색 별표
+stars-purple = 보라색 별표
+stars-blue = 파란색 별표
+stars-green = 초록색 별표
+stars-important = 중요
+stars-next = 다음 할 일
+stars-attention = 주의
+stars-done = 완료
+stars-info = 정보
+stars-question = 질문
+stars-star-tip = 별표 표시(오른쪽 클릭하여 선택)
+stars-remove-tip = 별표 제거(오른쪽 클릭하여 선택)

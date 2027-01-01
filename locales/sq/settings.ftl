@@ -439,6 +439,10 @@ settings-space-next-unread-detail = Në fund të një mesazhi, hapësira kalon t
 # Where in the message list a message lands: top, middle or bottom.
 settings-landing = Shfaq mesazhin tjetër
 settings-landing-detail = Kur ↓ ose J kalon te një mesazh që nuk duket i plotë.
+settings-stars = Yjet
+settings-stars-detail = Kliko një yll për ta përdorur ose jo. Tërhiq yjet për të ndryshuar renditjen.
+settings-stars-used = Në përdorim
+settings-stars-rest = Jo në përdorim
 settings-landing-top = Në krye
 settings-landing-middle = Në mes
 settings-landing-bottom = Në fund

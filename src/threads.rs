@@ -4,6 +4,7 @@
 use super::*;
 use crate::data::Earlier;
 use crate::outbox;
+use crate::star_kinds::StarKind;
 
 // A thread put away until later, kept with its account: the engine's, as both apps keep it.
 pub(super) use nimbra_core::snooze::Snooze;
@@ -3047,34 +3048,98 @@ impl Nimbra {
         }
     }
 
+    /// `S` and the toolbar's star: the first star in use, or none; pressed again right
+    /// after, the next one (`InUse::clicked`).
     pub(super) fn toggle_star(&mut self, cx: &mut Context<Self>) {
         if self.in_scheduled() {
             return;
         }
-        if self.picked.len() >= 2 {
-            let targets = self.targets();
-            let starred = !targets.iter().all(|i| self.mails[*i].starred);
+        let rows = if self.picked.len() >= 2 {
+            self.targets()
+        } else if self.visible().contains(&self.selected) {
+            vec![self.selected]
+        } else {
+            return;
+        };
+        self.click_star(&rows, cx);
+        // Starred first moves its row to the other section: kept in view.
+        if self.picked.len() < 2 {
+            self.reveal_row.set(true);
+        }
+    }
+
+    /// A click on the star of `rows`, as `toggle_star`.
+    pub(super) fn click_star(&mut self, rows: &[usize], cx: &mut Context<Self>) {
+        let keys = rows.iter().map(|&i| self.thread_key(&self.mails[i]));
+        let next = self.next_star(keys.collect(), self.star_of(rows));
+        self.star_rows(rows, next, cx);
+    }
+
+    /// What a click on the star of the conversations `keys` makes of it, from `now`.
+    pub(super) fn next_star(
+        &mut self,
+        keys: Vec<ThreadKey>,
+        now: Option<StarKind>,
+    ) -> Option<StarKind> {
+        let clicked = std::time::Instant::now();
+        let last = self.star_clicked.replace((keys, clicked));
+        let quick = last.is_some_and(|(keys, at)| {
+            clicked.duration_since(at) < crate::star_kinds::CYCLE_WITHIN
+                && self.star_clicked.as_ref().is_some_and(|now| now.0 == keys)
+        });
+        self.look.stars.clicked(now, quick)
+    }
+
+    /// The kind of star `rows` have: none unless every one is starred, and that of the first
+    /// when they differ.
+    pub(super) fn star_of(&self, rows: &[usize]) -> Option<StarKind> {
+        let starred = rows.iter().all(|&i| self.mails[i].starred);
+        let first = rows.first().filter(|_| starred)?;
+        self.star_kind(&self.mails[*first])
+    }
+
+    /// The kind of star a conversation has, if it has one.
+    pub(super) fn star_kind(&self, mail: &Mail) -> Option<StarKind> {
+        mail.starred
+            .then(|| crate::star_kinds::get(self.account_of(mail), message_window::key(mail)))
+    }
+
+    /// Gives every one of `rows` the star `kind`, or takes theirs off.
+    pub(super) fn star_rows(
+        &mut self,
+        rows: &[usize],
+        kind: Option<StarKind>,
+        cx: &mut Context<Self>,
+    ) {
+        // The kind is kept here only: the server has a star or none (`star_kinds`).
+        let copies = rows.iter().flat_map(|&row| {
+            let mail = &self.mails[row];
+            std::iter::once(mail).chain(&mail.duplicates)
+        });
+        let copies = copies.map(|mail| (self.account_of(mail), message_window::key(mail)));
+        crate::star_kinds::set(copies, kind);
+        if let [row] = rows {
+            self.star_on_server(*row, kind.is_some(), cx);
+        } else {
             self.gather(cx, |this, cx| {
-                for index in targets {
-                    this.set_row_starred(index, starred, cx);
+                for &row in rows {
+                    this.star_on_server(row, kind.is_some(), cx);
                 }
             });
-            cx.notify();
-            return;
         }
-        let index = self.selected;
-        if !self.visible().contains(&index) {
-            return;
-        }
-        let starred = !self.mails[index].starred;
-        self.set_row_starred(index, starred, cx);
-        // Starred first moves its row to the other section: kept in view.
-        self.reveal_row.set(true);
         cx.notify();
     }
 
-    /// Stars row `index`, or takes its star off, in every account it stands for.
+    /// Stars row `index` as a plain Star does (the first star in use, or the one it has
+    /// already), or takes its star off.
     pub(super) fn set_row_starred(&mut self, index: usize, starred: bool, cx: &mut Context<Self>) {
+        let now = self.star_kind(&self.mails[index]);
+        let kind = starred.then(|| now.unwrap_or(self.look.stars.first()));
+        self.star_rows(&[index], kind, cx);
+    }
+
+    /// Stars row `index`, or takes its star off, in every account it stands for.
+    fn star_on_server(&mut self, index: usize, starred: bool, cx: &mut Context<Self>) {
         let change = if starred {
             mail::Change::Star
         } else {

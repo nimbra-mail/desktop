@@ -381,3 +381,18 @@ reading-person-count-over = Më shumë se { $n } biseda të tjera
 reading-person-show-in = Shfaq gjithmonë te
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name }: { $text }
+
+stars-yellow = Yll i verdhë
+stars-orange = Yll portokalli
+stars-red = Yll i kuq
+stars-purple = Yll vjollcë
+stars-blue = Yll blu
+stars-green = Yll i gjelbër
+stars-important = E rëndësishme
+stars-next = Në vijim
+stars-attention = Kujdes
+stars-done = U krye
+stars-info = Informacion
+stars-question = Pyetje
+stars-star-tip = Shëno me yll (kliko djathtas për të zgjedhur)
+stars-remove-tip = Hiq yllin (kliko djathtas për të zgjedhur)

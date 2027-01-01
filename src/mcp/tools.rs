@@ -363,6 +363,10 @@ pub struct ThreadSummary {
     pub messages: i64,
     pub unread: bool,
     pub starred: bool,
+    /// Which star it has, when not the plain yellow one ("important", "blue"…): kept
+    /// on this computer only.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub star_kind: Option<crate::star_kinds::StarKind>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub has_attachments: Option<bool>,
     /// Whether a message carries a calendar invitation (`get_attachment` reads it).
@@ -524,6 +528,8 @@ fn open_out(shown: OnScreen, readable: &[Linked]) -> OpenOut {
 }
 
 fn summary_out(account: &str, s: mail::Summary) -> ThreadSummary {
+    let star_kind = Some(crate::star_kinds::get(account, &s.id))
+        .filter(|kind| s.starred && *kind != crate::star_kinds::StarKind::Yellow);
     let from = if s.sender_address.is_empty() || s.sender.eq_ignore_ascii_case(&s.sender_address) {
         text::clean(&s.sender)
     } else {
@@ -540,6 +546,7 @@ fn summary_out(account: &str, s: mail::Summary) -> ThreadSummary {
         messages: s.message_count as i64,
         unread: s.unread,
         starred: s.starred,
+        star_kind,
         has_attachments: s.has_attachments,
         has_invite: s.has_invite,
         category: CATEGORIES[..3]

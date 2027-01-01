@@ -436,6 +436,10 @@ settings-space-next-unread-detail = Viestin lopussa välilyönti siirtyy seuraav
 # Where in the message list a message lands: top, middle or bottom.
 settings-landing = Seuraavan viestin paikka
 settings-landing-detail = Kun ↓ tai J siirtyy viestiin, joka ei näy kokonaan.
+settings-stars = Tähdet
+settings-stars-detail = Ota tähti käyttöön tai pois käytöstä klikkaamalla. Muuta järjestystä vetämällä.
+settings-stars-used = Käytössä
+settings-stars-rest = Ei käytössä
 settings-landing-top = Ylhäällä
 settings-landing-middle = Keskellä
 settings-landing-bottom = Alhaalla

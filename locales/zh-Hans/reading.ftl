@@ -366,3 +366,18 @@ reading-person-count-over = 另外超过 { $n } 个对话
 reading-person-show-in = 始终显示在
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name }：{ $text }
+
+stars-yellow = 黄色星标
+stars-orange = 橙色星标
+stars-red = 红色星标
+stars-purple = 紫色星标
+stars-blue = 蓝色星标
+stars-green = 绿色星标
+stars-important = 重要
+stars-next = 接下来
+stars-attention = 注意
+stars-done = 完成
+stars-info = 信息
+stars-question = 疑问
+stars-star-tip = 加星标（右键点按可选择）
+stars-remove-tip = 移除星标（右键点按可选择）

@@ -424,6 +424,10 @@ settings-space-next-unread-detail = Egy üzenet végén a szóköz a következő
 # Where in the message list a message lands: top, middle or bottom.
 settings-landing = A következő üzenet helye
 settings-landing-detail = Amikor a ↓ vagy a J olyan üzenetre lép, amely nem látszik teljesen.
+settings-stars = Csillagok
+settings-stars-detail = Kattints egy csillagra, ha használni szeretnéd, vagy már nem. Húzással módosíthatod a sorrendet.
+settings-stars-used = Használatban
+settings-stars-rest = Nincs használatban
 settings-landing-top = Felül
 settings-landing-middle = Középen
 settings-landing-bottom = Alul

@@ -15,6 +15,7 @@ use crate::settings::{
     BadgeCount, CategoryStyle, MarkRead, NotificationAction, NotifyAbout, TextSize, ThemeChoice,
 };
 use crate::shortcuts::Preset;
+use crate::star_kinds::StarKind;
 use crate::theme::Colors;
 use gpui::Role;
 use settings_metadata::{SettingMeta, setting};
@@ -364,6 +365,8 @@ pub(super) struct SettingsWindow {
     /// An account dragged over a Space's card in Settings › Spaces: that Space's id and the
     /// account's, where a slot opens for it (`settings_spaces.rs`).
     space_drop: Option<(String, String)>,
+    /// Where the trays of stars not in use, and in use, are drawn (`stars_row`).
+    star_trays: [std::rc::Rc<std::cell::Cell<gpui::Bounds<gpui::Pixels>>>; 2],
     /// Appearance › Color rules: the open menu, the rule asking to be deleted and so on.
     color_rules: settings_color_rules::Pane,
     /// The chips for the next list opened (`open_list`): the account page's Spaces.
@@ -970,6 +973,7 @@ impl SettingsWindow {
             editing_account,
             confirm_space_delete: None,
             space_drop: None,
+            star_trays: Default::default(),
             color_rules: Default::default(),
             list_chips: Vec::new(),
             list_tree: None,
@@ -6895,11 +6899,226 @@ impl SettingsWindow {
             self.look_toggle(t, file_pictures_setting(), file_pictures, cx, |look| {
                 look.no_file_pictures = !look.no_file_pictures
             }),
+            self.stars_row(t, cx),
         ];
         rows.extend(duplicates_row);
         let mut out = vec![group(t, None, rows)];
         out.extend(self.images_from(t, cx));
         out
+    }
+
+    /// Reading › Stars: those in use, in the order clicks go through them, and the others.
+    /// A click moves one to the other tray, and dragging puts one in its place.
+    fn stars_row(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        let in_use = self.owner.read(cx).look.stars;
+        let stars = setting!(
+            Reading,
+            "stars",
+            "settings-stars",
+            "settings-stars-detail",
+            keywords = ["flags", "colors", "important", "marks", "favorites"],
+            target_id = |n| ("star-kind", n.look.stars.first() as usize).into()
+        );
+        let over = t.selected;
+        let dragging = cx.has_active_drag();
+        let tray = |label: SharedString,
+                    used: bool,
+                    kinds: Vec<AnyElement>,
+                    cx: &mut Context<Self>| {
+            div()
+                .flex()
+                .flex_col()
+                .w_full()
+                .gap(dp(4.))
+                .child(meta(label.to_string(), t.text3))
+                .child(
+                    div()
+                        .id(("star-tray", usize::from(used)))
+                        .role(Role::Group)
+                        .aria_label(label)
+                        .flex()
+                        .flex_wrap()
+                        .w_full()
+                        .min_h(dp(STAR_SIDE + 8.))
+                        .p(dp(4.))
+                        .rounded(dp(10.))
+                        .bg(t.hover)
+                        .relative()
+                        .child({
+                            let bounds = self.star_trays[usize::from(used)].clone();
+                            gpui::canvas(move |at, _, _| bounds.set(at), |_, _, _, _| {})
+                                .absolute()
+                                .inset_0()
+                        })
+                        .children(kinds)
+                        .drag_over::<DraggedStar>(move |s, _, _, _| s.bg(over))
+                        .on_drop(cx.listener(move |this, dragged: &DraggedStar, window, cx| {
+                            this.drop_star(dragged.kind, used.then_some(usize::MAX), window, cx)
+                        })),
+                )
+        };
+        let star = |kind: StarKind, at: Option<usize>, cx: &mut Context<Self>| {
+            let key = crate::glide::key_of(&kind.name());
+            let list = if at.is_some() { STARS_USED } else { STARS_REST };
+            let id = ("star-kind", kind as usize);
+            let only = at.is_some() && !in_use.several();
+            let past = |to: Option<usize>| to.map(|to| in_use.moved(kind, to));
+            let (earlier, later) = match at {
+                Some(at) => (
+                    past(at.checked_sub(1)),
+                    past(Some(at + 1).filter(|to| *to < in_use.list().len())),
+                ),
+                None => (None, None),
+            };
+            let button = div()
+                .id(id)
+                .debug_selector(move || format!("star-kind-{kind:?}"))
+                .role(Role::CheckBox)
+                .aria_toggled(if at.is_some() {
+                    gpui::Toggled::True
+                } else {
+                    gpui::Toggled::False
+                })
+                .stop(self.stops.get(id, cx).round(8.), t)
+                .key_context("SettingsGrip")
+                .on_action(cx.listener(move |this, _: &MoveUp, _, cx| {
+                    if let Some(stars) = earlier {
+                        this.set_stars(stars, cx);
+                    }
+                }))
+                .on_action(cx.listener(move |this, _: &MoveDown, _, cx| {
+                    if let Some(stars) = later {
+                        this.set_stars(stars, cx);
+                    }
+                }))
+                .flex()
+                .items_center()
+                .justify_center()
+                .size(dp(STAR_SIDE))
+                .rounded(dp(8.))
+                .aria_label(kind.name())
+                // Not over what is being dragged.
+                .when(!dragging, |d| d.tooltip(tip(t.dark, kind.name(), "")))
+                .child(icon(kind.icon(), 17., kind.color(t)))
+                // What a click does, in its corner while it is pointed at.
+                .when(!only, |d| {
+                    let sign = if at.is_some() { "minus" } else { "plus" };
+                    d.cursor_pointer()
+                        .hover(|s| s.bg(t.selected))
+                        .group("star-kind")
+                        .relative()
+                        .child(
+                            div()
+                                .absolute()
+                                .top(dp(-1.))
+                                .right(dp(-1.))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .size(dp(14.))
+                                .rounded_full()
+                                .bg(t.text)
+                                .invisible()
+                                .group_hover("star-kind", |s| s.visible())
+                                .child(icon(sign, 10., t.surface)),
+                        )
+                })
+                // Its card has it, until that is in its place.
+                .when(crate::glide::flying(key), |d| d.opacity(0.))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    let stars = this.owner.read(cx).look.stars;
+                    let stars = match stars.has(kind) {
+                        true => stars.without(kind),
+                        false => stars.moved(kind, usize::MAX),
+                    };
+                    this.set_stars(stars, cx);
+                }));
+            crate::glide::slot_across::<DraggedStar>(list, key, button)
+                .when(!only, |d| {
+                    d.on_drag(DraggedStar { kind, dark: t.dark }, {
+                        move |dragged, grab, window, cx| {
+                            crate::glide::start_free(
+                                list,
+                                key,
+                                at.is_some(),
+                                dragged,
+                                grab,
+                                window,
+                                cx,
+                            )
+                        }
+                    })
+                })
+                .when_some(at, |d, at| {
+                    d.on_drop(cx.listener(move |this, dragged: &DraggedStar, window, cx| {
+                        this.drop_star(dragged.kind, Some(at), window, cx)
+                    }))
+                })
+                .into_any_element()
+        };
+        let used = (in_use.list().iter().enumerate())
+            .map(|(at, kind)| star(*kind, Some(at), cx))
+            .collect();
+        let rest: Vec<AnyElement> = (in_use.rest().into_iter())
+            .map(|kind| star(kind, None, cx))
+            .collect();
+        stacked_row(
+            t,
+            &stars.label(),
+            &stars.detail(),
+            div()
+                .debug_selector(|| stars.id.into())
+                .flex()
+                .flex_col()
+                .w_full()
+                .gap(dp(10.))
+                .child(tray(t!("settings-stars-used"), true, used, cx))
+                .child(tray(t!("settings-stars-rest"), false, rest, cx)),
+        )
+    }
+
+    /// A star let go over those in use, on the one at place `to` or past the last, or over
+    /// the others (None): its card goes to the place it has there.
+    fn drop_star(
+        &mut self,
+        kind: StarKind,
+        to: Option<usize>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let was = self.owner.read(cx).look.stars;
+        if was.has(kind)
+            && let Some(to) = to
+        {
+            // In its own tray: where the others made room for it.
+            let near = crate::glide::drop_across(STARS_USED, window.mouse_position());
+            let near = near.and_then(|key| {
+                let mut list = was.list().iter();
+                list.position(|k| crate::glide::key_of(&k.name()) == key)
+            });
+            crate::glide::landed();
+            return self.set_stars(was.moved(kind, near.unwrap_or(to)), cx);
+        }
+        let stars = match to {
+            Some(to) => was.moved(kind, to),
+            None => was.without(kind),
+        };
+        let place = match to {
+            Some(_) => stars.list().iter().position(|k| *k == kind),
+            None => stars.rest().iter().position(|k| *k == kind),
+        };
+        let tray = self.star_trays[usize::from(to.is_some())].get();
+        let px = |size: f32| dp(size).to_pixels(window.rem_size());
+        let row = ((tray.size.width - px(8.)) / px(STAR_SIDE)).floor().max(1.) as usize;
+        let place = place.unwrap_or(0);
+        let at = |n: usize| px(4. + n as f32 * STAR_SIDE);
+        crate::glide::land_at(tray.origin + gpui::point(at(place % row), at(place / row)));
+        self.set_stars(stars, cx);
+    }
+
+    fn set_stars(&mut self, stars: crate::star_kinds::InUse, cx: &mut Context<Self>) {
+        self.owner
+            .update(cx, |n, cx| n.set_look(ListLook { stars, ..n.look }, cx));
     }
 
     /// Reading › Always load images from: the senders and domains whose remote images load
@@ -13367,6 +13586,40 @@ impl crate::glide::Card for DraggedSource {
         size: Option<gpui::Size<gpui::Pixels>>,
     ) -> AnyElement {
         lifted_row(&self.look, size, pose.lift, self.dark)
+    }
+
+    fn scales(&self) -> bool {
+        false
+    }
+}
+
+/// The trays of stars in Settings › Reading, as lists dragged in, and a star's side there.
+const STARS_USED: &str = "stars-used";
+const STARS_REST: &str = "stars-rest";
+const STAR_SIDE: f32 = 34.;
+
+/// A star being dragged in Settings › Reading, and what follows the pointer meanwhile.
+#[derive(Clone)]
+struct DraggedStar {
+    kind: StarKind,
+    dark: bool,
+}
+
+impl crate::glide::Card for DraggedStar {
+    fn card(
+        &self,
+        pose: crate::glide::Pose,
+        _: gpui::Point<gpui::Pixels>,
+        size: Option<gpui::Size<gpui::Pixels>>,
+    ) -> AnyElement {
+        let t = Theme::of(self.dark);
+        let star = div()
+            .flex()
+            .items_center()
+            .justify_center()
+            .size(dp(STAR_SIDE))
+            .child(icon(self.kind.icon(), 17., self.kind.color(&t)));
+        crate::glide::lifted(star.into_any_element(), size, 8., pose.lift, &t)
     }
 
     fn scales(&self) -> bool {

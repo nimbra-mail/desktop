@@ -29,3 +29,13 @@ flag-filter-does = 加旗标
 # A smart mailbox's conditions.
 flag-field-flagged = 邮件已加旗标
 flag-field-unflagged = 邮件未加旗标
+flag-yellow = 黄色旗标
+flag-orange = 橙色旗标
+flag-red = 红色旗标
+flag-purple = 紫色旗标
+flag-blue = 蓝色旗标
+flag-green = 绿色旗标
+flag-choose = 加旗标（右键点按可选择）
+flag-clear-choose = 移除旗标（右键点按可选择）
+flag-kinds = 旗标
+flag-kinds-detail = 点按旗标可选择是否使用。拖移旗标可更改顺序。

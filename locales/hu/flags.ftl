@@ -29,3 +29,13 @@ flag-filter-does = megjelölés zászlóval
 # A smart mailbox's conditions.
 flag-field-flagged = Az üzenet zászlós
 flag-field-unflagged = Az üzenet nem zászlós
+flag-yellow = Sárga zászló
+flag-orange = Narancs zászló
+flag-red = Piros zászló
+flag-purple = Lila zászló
+flag-blue = Kék zászló
+flag-green = Zöld zászló
+flag-choose = Megjelölés zászlóval (választás jobb kattintással)
+flag-clear-choose = Zászló eltávolítása (választás jobb kattintással)
+flag-kinds = Zászlók
+flag-kinds-detail = Kattints egy zászlóra, ha használni szeretnéd, vagy már nem. Húzással módosíthatod a sorrendet.

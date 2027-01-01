@@ -377,3 +377,18 @@ reading-person-count-over = { $n } taneden fazla görüşme daha
 reading-person-show-in = Her zaman şurada göster
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name }: { $text }
+
+stars-yellow = Sarı yıldız
+stars-orange = Turuncu yıldız
+stars-red = Kırmızı yıldız
+stars-purple = Mor yıldız
+stars-blue = Mavi yıldız
+stars-green = Yeşil yıldız
+stars-important = Önemli
+stars-next = Sıradaki
+stars-attention = Dikkat
+stars-done = Bitti
+stars-info = Bilgi
+stars-question = Soru
+stars-star-tip = Yıldızla (seçmek için sağ tıkla)
+stars-remove-tip = Yıldızı kaldır (seçmek için sağ tıkla)

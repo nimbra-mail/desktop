@@ -380,3 +380,18 @@ reading-person-count-over = Plus de { $n } autres conversations
 reading-person-show-in = Toujours afficher dans
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name } : { $text }
+
+stars-yellow = Étoile jaune
+stars-orange = Étoile orange
+stars-red = Étoile rouge
+stars-purple = Étoile violette
+stars-blue = Étoile bleue
+stars-green = Étoile verte
+stars-important = Important
+stars-next = À suivre
+stars-attention = Attention
+stars-done = Terminé
+stars-info = Info
+stars-question = Question
+stars-star-tip = Suivre (clic droit pour choisir)
+stars-remove-tip = Ne plus suivre (clic droit pour choisir)

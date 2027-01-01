@@ -29,3 +29,13 @@ flag-filter-does = フラグを付ける
 # A smart mailbox's conditions.
 flag-field-flagged = フラグ付きのメッセージ
 flag-field-unflagged = フラグなしのメッセージ
+flag-yellow = イエローフラグ
+flag-orange = オレンジフラグ
+flag-red = レッドフラグ
+flag-purple = パープルフラグ
+flag-blue = ブルーフラグ
+flag-green = グリーンフラグ
+flag-choose = フラグを付ける（右クリックで選択）
+flag-clear-choose = フラグを外す（右クリックで選択）
+flag-kinds = フラグ
+flag-kinds-detail = フラグをクリックすると、使用するかどうかを切り替えられます。ドラッグすると順番を変更できます。

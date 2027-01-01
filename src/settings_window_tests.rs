@@ -1917,6 +1917,47 @@ fn an_account_dragged_to_another_space_opens_its_place_there_and_settles_into_it
 }
 
 #[test]
+fn a_star_dragged_out_of_use_follows_the_pointer_and_settles_among_the_others() {
+    use crate::star_kinds::{InUse, StarKind};
+    use gpui::{Modifiers, MouseButton, point, px};
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    nimbra.update(cx, |n, cx| {
+        let stars = InUse::of([StarKind::Yellow, StarKind::Red]);
+        n.set_look(ListLook { stars, ..n.look }, cx)
+    });
+    let mut scx = VisualTestContext::from_window(settings.into(), &cx.cx);
+    scx.simulate_resize(gpui::size(px(900.), px(1600.)));
+    settings
+        .update(&mut scx, |s, _, cx| s.show(Tab::Reading, None, cx))
+        .unwrap();
+    settle(&mut scx, 3);
+    let none = Modifiers::none();
+    let red = bounds_of(&mut scx, "star-kind-Red".into());
+    let orange = bounds_of(&mut scx, "star-kind-Orange".into());
+    scx.simulate_mouse_down(red.center(), MouseButton::Left, none);
+    let nudged = red.center() + point(px(6.), px(0.));
+    scx.simulate_mouse_move(nudged, MouseButton::Left, none);
+    // Past the last of the others.
+    let over = point(orange.center().x + px(420.), orange.center().y);
+    scx.simulate_mouse_move(over, MouseButton::Left, none);
+    settle(&mut scx, 2);
+    let (card, _) = crate::glide::card_at().expect("it drags");
+    let off = card + point(red.size.width / 2., red.size.height / 2.) - over;
+    assert!(f32::from(off.y).abs() < 8., "{off:?} from the pointer");
+    scx.simulate_mouse_up(over, MouseButton::Left, none);
+    scx.run_until_parked();
+    let (to, landed) = *crate::glide::ghost_targets().last().expect("it settles");
+    assert!(landed);
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.look.stars.list(), [StarKind::Yellow]);
+    });
+    settle(&mut scx, 80);
+    assert_eq!(bounds_of(&mut scx, "star-kind-Red".into()).origin, to);
+}
+
+#[test]
 fn esc_lets_go_of_a_dragged_account_and_it_flies_back() {
     use gpui::{Modifiers, MouseButton, point, px};
     let mut app = gpui::TestAppContext::single();

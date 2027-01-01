@@ -436,6 +436,10 @@ settings-space-next-unread-detail = Στο τέλος ενός μηνύματο�
 # Where in the message list a message lands: top, middle or bottom.
 settings-landing = Θέση του επόμενου μηνύματος
 settings-landing-detail = Όταν το ↓ ή το J μεταβαίνει σε μήνυμα που δεν φαίνεται ολόκληρο.
+settings-stars = Αστέρια
+settings-stars-detail = Κάντε κλικ σε ένα αστέρι για να το χρησιμοποιείτε ή όχι. Σύρετε τα αστέρια για να αλλάξετε τη σειρά τους.
+settings-stars-used = Σε χρήση
+settings-stars-rest = Εκτός χρήσης
 settings-landing-top = Πάνω
 settings-landing-middle = Στη μέση
 settings-landing-bottom = Κάτω

@@ -436,6 +436,10 @@ settings-space-next-unread-detail = På slutten av en melding går mellomrom vid
 # Where in the message list a message lands: top, middle or bottom.
 settings-landing = Rull neste melding til
 settings-landing-detail = Når ↓ eller J går til en som ikke er helt synlig.
+settings-stars = Stjerner
+settings-stars-detail = Klikk på en stjerne for å bruke den eller la være. Dra stjerner for å endre rekkefølgen.
+settings-stars-used = I bruk
+settings-stars-rest = Ikke i bruk
 settings-landing-top = Øverst
 settings-landing-middle = Midten
 settings-landing-bottom = Nederst

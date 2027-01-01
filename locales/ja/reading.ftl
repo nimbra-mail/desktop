@@ -366,3 +366,18 @@ reading-person-count-over = ほかの会話 { $n } 件以上
 reading-person-show-in = 常に表示する場所
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name }：{ $text }
+
+stars-yellow = イエロースター
+stars-orange = オレンジスター
+stars-red = レッドスター
+stars-purple = パープルスター
+stars-blue = ブルースター
+stars-green = グリーンスター
+stars-important = 重要
+stars-next = 次に対応
+stars-attention = 注意
+stars-done = 完了
+stars-info = 情報
+stars-question = 質問
+stars-star-tip = スターを付ける（右クリックで選択）
+stars-remove-tip = スターを外す（右クリックで選択）

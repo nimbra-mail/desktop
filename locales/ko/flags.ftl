@@ -29,3 +29,13 @@ flag-filter-does = 플래그 지정
 # A smart mailbox's conditions.
 flag-field-flagged = 플래그가 있는 메시지
 flag-field-unflagged = 플래그가 없는 메시지
+flag-yellow = 노란색 플래그
+flag-orange = 주황색 플래그
+flag-red = 빨간색 플래그
+flag-purple = 보라색 플래그
+flag-blue = 파란색 플래그
+flag-green = 초록색 플래그
+flag-choose = 플래그 지정(오른쪽 클릭하여 선택)
+flag-clear-choose = 플래그 제거(오른쪽 클릭하여 선택)
+flag-kinds = 플래그
+flag-kinds-detail = 플래그를 클릭하면 사용 여부가 바뀝니다. 드래그하면 순서가 바뀝니다.

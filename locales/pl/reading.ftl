@@ -402,3 +402,18 @@ reading-person-count-over = Ponad { $n } innych wątków
 reading-person-show-in = Zawsze pokazuj w
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name }: { $text }
+
+stars-yellow = Żółta gwiazdka
+stars-orange = Pomarańczowa gwiazdka
+stars-red = Czerwona gwiazdka
+stars-purple = Fioletowa gwiazdka
+stars-blue = Niebieska gwiazdka
+stars-green = Zielona gwiazdka
+stars-important = Ważne
+stars-next = Następne
+stars-attention = Uwaga
+stars-done = Gotowe
+stars-info = Informacja
+stars-question = Pytanie
+stars-star-tip = Oznacz gwiazdką (wybór prawym przyciskiem)
+stars-remove-tip = Usuń gwiazdkę (wybór prawym przyciskiem)

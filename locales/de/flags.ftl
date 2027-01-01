@@ -33,3 +33,13 @@ flag-filter-does = kennzeichnen
 # A smart mailbox's conditions.
 flag-field-flagged = Nachricht ist gekennzeichnet
 flag-field-unflagged = Nachricht ist nicht gekennzeichnet
+flag-yellow = Gelbe Flagge
+flag-orange = Orange Flagge
+flag-red = Rote Flagge
+flag-purple = Lila Flagge
+flag-blue = Blaue Flagge
+flag-green = Grüne Flagge
+flag-choose = Kennzeichnen (Rechtsklick zum Auswählen)
+flag-clear-choose = Kennzeichnung entfernen (Rechtsklick zum Auswählen)
+flag-kinds = Flaggen
+flag-kinds-detail = Klicke auf eine Flagge, um sie zu verwenden oder nicht. Ziehe Flaggen, um ihre Reihenfolge zu ändern.

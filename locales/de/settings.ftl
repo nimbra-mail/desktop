@@ -436,6 +436,10 @@ settings-space-next-unread-detail = Am Ende einer Nachricht springt die Leertast
 # Where in the message list a message lands: top, middle or bottom.
 settings-landing = Position der nächsten Nachricht
 settings-landing-detail = Wenn ↓ oder J zu einer Nachricht springt, die nicht ganz zu sehen ist.
+settings-stars = Sterne
+settings-stars-detail = Klicke auf einen Stern, um ihn zu verwenden oder nicht. Ziehe Sterne, um ihre Reihenfolge zu ändern.
+settings-stars-used = In Verwendung
+settings-stars-rest = Nicht in Verwendung
 settings-landing-top = Oben
 settings-landing-middle = Mitte
 settings-landing-bottom = Unten

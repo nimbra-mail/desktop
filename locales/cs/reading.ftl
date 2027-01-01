@@ -418,3 +418,18 @@ reading-person-count-over = Více než { $n } dalších konverzací
 reading-person-show-in = Vždy zobrazit v
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name }: { $text }
+
+stars-yellow = Žlutá hvězdička
+stars-orange = Oranžová hvězdička
+stars-red = Červená hvězdička
+stars-purple = Fialová hvězdička
+stars-blue = Modrá hvězdička
+stars-green = Zelená hvězdička
+stars-important = Důležité
+stars-next = Další na řadě
+stars-attention = Pozor
+stars-done = Hotovo
+stars-info = Informace
+stars-question = Otázka
+stars-star-tip = Označit hvězdičkou (výběr pravým tlačítkem)
+stars-remove-tip = Odebrat hvězdičku (výběr pravým tlačítkem)

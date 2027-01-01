@@ -466,6 +466,10 @@ settings-space-next-unread-detail = Na konci zprávy mezerník přejde na dalš�
 # Where in the message list a message lands: top, middle or bottom.
 settings-landing = Umístění další zprávy
 settings-landing-detail = Když ↓ nebo J přejde na zprávu, která není celá vidět.
+settings-stars = Hvězdičky
+settings-stars-detail = Kliknutím hvězdičku začnete nebo přestanete používat. Přetažením změníte pořadí.
+settings-stars-used = Používané
+settings-stars-rest = Nepoužívané
 settings-landing-top = Nahoře
 settings-landing-middle = Uprostřed
 settings-landing-bottom = Dole

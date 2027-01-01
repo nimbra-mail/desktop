@@ -29,3 +29,13 @@ flag-filter-does = označit vlaječkou
 # A smart mailbox's conditions.
 flag-field-flagged = Zpráva má vlaječku
 flag-field-unflagged = Zpráva nemá vlaječku
+flag-yellow = Žlutá vlaječka
+flag-orange = Oranžová vlaječka
+flag-red = Červená vlaječka
+flag-purple = Fialová vlaječka
+flag-blue = Modrá vlaječka
+flag-green = Zelená vlaječka
+flag-choose = Označit vlaječkou (výběr pravým tlačítkem)
+flag-clear-choose = Odebrat vlaječku (výběr pravým tlačítkem)
+flag-kinds = Vlaječky
+flag-kinds-detail = Kliknutím vlaječku začnete nebo přestanete používat. Přetažením změníte pořadí.

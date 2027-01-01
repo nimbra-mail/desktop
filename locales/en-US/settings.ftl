@@ -446,6 +446,11 @@ settings-landing-detail = When ↓ or J goes to one that is not fully in view.
 settings-landing-top = Top
 settings-landing-middle = Middle
 settings-landing-bottom = Bottom
+# The kinds of star a conversation can be given.
+settings-stars = Stars
+settings-stars-detail = Click a star to use or not use it. Drag stars to change their order.
+settings-stars-used = In use
+settings-stars-rest = Not in use
 settings-attachments = Show attachments
 settings-attachments-below = Below message
 settings-attachments-above = Above message

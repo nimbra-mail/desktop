@@ -378,3 +378,18 @@ reading-person-count-over = Meer dan { $n } andere gesprekken
 reading-person-show-in = Altijd tonen in
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name }: { $text }
+
+stars-yellow = Gele ster
+stars-orange = Oranje ster
+stars-red = Rode ster
+stars-purple = Paarse ster
+stars-blue = Blauwe ster
+stars-green = Groene ster
+stars-important = Belangrijk
+stars-next = Hierna
+stars-attention = Let op
+stars-done = Klaar
+stars-info = Info
+stars-question = Vraag
+stars-star-tip = Markeer met ster (rechtsklik om te kiezen)
+stars-remove-tip = Verwijder ster (rechtsklik om te kiezen)

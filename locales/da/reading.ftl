@@ -378,3 +378,18 @@ reading-person-count-over = Mere end { $n } andre samtaler
 reading-person-show-in = Vis altid i
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name }: { $text }
+
+stars-yellow = Gul stjerne
+stars-orange = Orange stjerne
+stars-red = Rød stjerne
+stars-purple = Lilla stjerne
+stars-blue = Blå stjerne
+stars-green = Grøn stjerne
+stars-important = Vigtigt
+stars-next = Næste
+stars-attention = Obs
+stars-done = Færdig
+stars-info = Info
+stars-question = Spørgsmål
+stars-star-tip = Stjernemarker (højreklik for at vælge)
+stars-remove-tip = Fjern stjerne (højreklik for at vælge)

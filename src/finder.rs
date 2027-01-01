@@ -318,6 +318,10 @@ async fn count_search(
     asked: Vec<(Option<String>, Arc<mail::Client>)>,
     query: &str,
 ) -> Option<(usize, bool)> {
+    // No server knows how many have a kind of star.
+    if crate::star_kinds::Asks::of(query).is_some() {
+        return None;
+    }
     let counts = futures::future::join_all(asked.into_iter().map(|(_, client)| {
         let q = query.to_string();
         within(executor, move || client.search_count(&q))
@@ -1187,6 +1191,10 @@ impl Nimbra {
                     let q = query.clone();
                     let of = account.clone().unwrap_or_else(|| here.clone());
                     let page = within(&executor, move || {
+                        // A kind of star is kept here, never on the server.
+                        if let Some(stars) = crate::star_kinds::Asks::of(&q) {
+                            return stars.page(&*client, &of, messages, PANEL_PAGE, None);
+                        }
                         // Conversations found by their notes too, or with has:note only
                         // those (`notes::Asks`).
                         let asks = crate::notes::Asks::of(&q);
@@ -1676,6 +1684,16 @@ impl Nimbra {
     /// is searched at once; a large one off the main thread (`finder_coming`), its hits put
     /// in when they come if nothing was typed since.
     fn local_hits(&mut self, query: &str, generation: u64, cx: &mut Context<Self>) -> Vec<Hit> {
+        // Listed conversations with the kind of star asked for (`star_kinds::Asks`).
+        if let Some(stars) = crate::star_kinds::Asks::of(query) {
+            let found = |mail: &&Mail| self.star_found(mail, &stars);
+            return self
+                .mails
+                .iter()
+                .filter(found)
+                .map(Hit::from_mail)
+                .collect();
+        }
         // Listed conversations found by their notes; with has:note only those.
         let asks = crate::notes::Asks::of(query);
         let noted: Vec<Hit> = self
@@ -2358,6 +2376,7 @@ impl Nimbra {
                         hit.unread
                             .then(|| t!("list-filter-unread"))
                             .iter()
+                            .chain(&self.star_said(&hit.mail))
                             .chain([&hit.subject, &hit.time]),
                     )
                 });
@@ -2453,15 +2472,17 @@ impl Nimbra {
                                 // every result is the same height.
                                 // Cut with "…" by measure: GPUI's own truncation crops instead.
                                 // Files attached: a paperclip right after the subject, which
-                                // is cut shorter to make room for it.
+                                // is cut shorter to make room for it, as for its star before.
                                 .map(|d| {
+                                    const STAR: f32 = 13.;
+                                    let star = self.star_kind(&hit.mail);
                                     let attached = Attached::of(&hit.mail);
                                     let files = attached.any();
                                     let room = if files {
                                         attached.width() + HIT_PILL_GAP
                                     } else {
                                         0.
-                                    };
+                                    } + star.map_or(0., |_| STAR + HIT_PILL_GAP);
                                     d.child(
                                         div()
                                             .flex()
@@ -2469,6 +2490,14 @@ impl Nimbra {
                                             .h(dp(lines.second))
                                             .line_height(dp(lines.line))
                                             .gap(dp(HIT_PILL_GAP))
+                                            .children(star.map(|kind| {
+                                                div()
+                                                    .flex_none()
+                                                    .debug_selector(move || {
+                                                        format!("hit-star-{kind:?}")
+                                                    })
+                                                    .child(icon(kind.icon(), STAR, kind.color(t)))
+                                            }))
                                             .child(
                                                 div()
                                                     .min_w(dp(0.))

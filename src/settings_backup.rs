@@ -36,6 +36,7 @@ const TRAY: &str = "tray";
 const SAVING: &str = "saving";
 const AI: &str = "ai";
 const NOTES: &str = "notes";
+const STAR_KINDS: &str = "star_kinds";
 const COLOR_RULES: &str = "color_rules";
 const SMART_MAILBOXES: &str = "smart_mailboxes";
 const DISPLAY: &str = "display";
@@ -119,6 +120,9 @@ impl Nimbra {
             saving: Some(self.save_to.clone()),
             ai: Some(crate::ai::settings::load().for_backup()),
             notes: crate::notes::read(|notes| notes.for_backup(note_accounts(&self.settings))),
+            star_kinds: crate::star_kinds::read(|kinds| {
+                kinds.for_backup(note_accounts(&self.settings))
+            }),
             color_rules: crate::color_rules_kept::read(Clone::clone),
             smart_mailboxes: crate::smart_mailboxes::for_backup(),
             display: Some(DisplayPart {
@@ -244,6 +248,9 @@ impl Nimbra {
         }
         if let Some(notes) = part.notes {
             crate::notes::restore(notes.by_ids(note_accounts(&self.settings)));
+        }
+        if let Some(kinds) = part.star_kinds {
+            crate::star_kinds::restore(kinds.by_ids(note_accounts(&self.settings)));
         }
         if let Some(rules) = part.color_rules {
             crate::color_rules_kept::restore(rules);
@@ -584,6 +591,9 @@ struct AppPart {
     /// Notes on conversations, by account address (`Notes::for_backup`), added to those here
     /// (`notes::restore`).
     notes: Option<crate::notes::Notes>,
+    /// The kinds of star given, by account address, added to those here
+    /// (`star_kinds::restore`).
+    star_kinds: Option<crate::star_kinds::Kinds>,
     /// Colour rules, written whole; importing replaces those here (`color_rules_kept::restore`).
     color_rules: Option<crate::color_rules::ColorRules>,
     /// Smart mailboxes, written whole; importing replaces those here.
@@ -640,6 +650,7 @@ fn app_values(
         (SAVING, json(&part.saving)?),
         (AI, json(&part.ai)?),
         (NOTES, json(&part.notes)?),
+        (STAR_KINDS, json(&part.star_kinds)?),
         (COLOR_RULES, json(&part.color_rules)?),
         (SMART_MAILBOXES, json(&part.smart_mailboxes)?),
         (DISPLAY, json(&part.display)?),
@@ -678,6 +689,7 @@ fn app_part(app: &std::collections::BTreeMap<String, serde_json::Value>) -> AppP
         saving: read(app, SAVING),
         ai: read(app, AI),
         notes: read(app, NOTES),
+        star_kinds: read(app, STAR_KINDS),
         color_rules: read(app, COLOR_RULES),
         smart_mailboxes: read(app, SMART_MAILBOXES),
         display: read(app, DISPLAY),
@@ -1152,6 +1164,12 @@ mod tests {
                 let mut notes = crate::notes::Notes::default();
                 notes.set("ana@example.com", "t1", "Call back Friday", "", 1);
                 notes
+            }),
+            star_kinds: Some({
+                let mut kinds = crate::star_kinds::Kinds::default();
+                let info = crate::star_kinds::StarKind::Info;
+                kinds.set("ana@example.com", "t1", Some(info), 1);
+                kinds
             }),
             color_rules: Some(crate::color_rules::ColorRules {
                 rules: vec![crate::color_rules::Rule {

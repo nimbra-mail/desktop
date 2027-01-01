@@ -416,6 +416,10 @@ settings-space-next-unread-detail = メッセージの最後でスペースキ�
 # Where in the message list a message lands: top, middle or bottom.
 settings-landing = 次のメッセージのスクロール位置
 settings-landing-detail = ↓またはJで、全体が表示されていないメッセージに移動したときの位置です。
+settings-stars = スター
+settings-stars-detail = スターをクリックすると、使用するかどうかを切り替えられます。ドラッグすると順番を変更できます。
+settings-stars-used = 使用中
+settings-stars-rest = 未使用
 settings-landing-top = 上
 settings-landing-middle = 中央
 settings-landing-bottom = 下

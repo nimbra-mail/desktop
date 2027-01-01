@@ -29,3 +29,13 @@ flag-filter-does = προσθήκη σημαίας
 # A smart mailbox's conditions.
 flag-field-flagged = Μήνυμα με σημαία
 flag-field-unflagged = Μήνυμα χωρίς σημαία
+flag-yellow = Κίτρινη σημαία
+flag-orange = Πορτοκαλί σημαία
+flag-red = Κόκκινη σημαία
+flag-purple = Μωβ σημαία
+flag-blue = Μπλε σημαία
+flag-green = Πράσινη σημαία
+flag-choose = Σημαία (δεξί κλικ για επιλογή)
+flag-clear-choose = Αφαίρεση σημαίας (δεξί κλικ για επιλογή)
+flag-kinds = Σημαίες
+flag-kinds-detail = Κάντε κλικ σε μια σημαία για να τη χρησιμοποιείτε ή όχι. Σύρετε τις σημαίες για να αλλάξετε τη σειρά τους.

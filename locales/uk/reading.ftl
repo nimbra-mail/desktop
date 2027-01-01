@@ -401,3 +401,18 @@ reading-person-count-over = Понад { $n } інших розмов
 reading-person-show-in = Завжди показувати в
 # The latest message's text, after who wrote it: a first name, or "You".
 reading-person-said = { $name }: { $text }
+
+stars-yellow = Жовта зірочка
+stars-orange = Помаранчева зірочка
+stars-red = Червона зірочка
+stars-purple = Фіолетова зірочка
+stars-blue = Синя зірочка
+stars-green = Зелена зірочка
+stars-important = Важливо
+stars-next = Наступне
+stars-attention = Увага
+stars-done = Готово
+stars-info = Інформація
+stars-question = Питання
+stars-star-tip = Позначити зірочкою (правий клік для вибору)
+stars-remove-tip = Зняти зірочку (правий клік для вибору)

@@ -29,3 +29,13 @@ flag-filter-does = позначити прапорцем
 # A smart mailbox's conditions.
 flag-field-flagged = Лист із прапорцем
 flag-field-unflagged = Лист без прапорця
+flag-yellow = Жовтий прапорець
+flag-orange = Помаранчевий прапорець
+flag-red = Червоний прапорець
+flag-purple = Фіолетовий прапорець
+flag-blue = Синій прапорець
+flag-green = Зелений прапорець
+flag-choose = Позначити прапорцем (правий клік для вибору)
+flag-clear-choose = Зняти прапорець (правий клік для вибору)
+flag-kinds = Прапорці
+flag-kinds-detail = Натисніть прапорець, щоб використовувати його чи ні. Перетягніть прапорці, щоб змінити порядок.

@@ -184,6 +184,8 @@ pub struct ListLook {
     pub checkboxes: bool,
     pub names: MailboxNames,
     pub mark: Mark,
+    /// The stars in use, in the order clicks go through them (Settings › Reading › Stars).
+    pub stars: crate::star_kinds::InUse,
 }
 
 impl ListLook {

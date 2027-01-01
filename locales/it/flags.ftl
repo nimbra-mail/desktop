@@ -33,3 +33,13 @@ flag-filter-does = contrassegna
 # A smart mailbox's conditions.
 flag-field-flagged = Messaggio contrassegnato
 flag-field-unflagged = Messaggio non contrassegnato
+flag-yellow = Bandierina gialla
+flag-orange = Bandierina arancione
+flag-red = Bandierina rossa
+flag-purple = Bandierina viola
+flag-blue = Bandierina blu
+flag-green = Bandierina verde
+flag-choose = Contrassegna (clic destro per scegliere)
+flag-clear-choose = Rimuovi contrassegno (clic destro per scegliere)
+flag-kinds = Bandierine
+flag-kinds-detail = Fai clic su una bandierina per usarla o non usarla. Trascina le bandierine per cambiarne l’ordine.

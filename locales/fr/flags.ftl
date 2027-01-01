@@ -33,3 +33,13 @@ flag-filter-does = marquer d’un drapeau
 # A smart mailbox's conditions.
 flag-field-flagged = Message avec drapeau
 flag-field-unflagged = Message sans drapeau
+flag-yellow = Drapeau jaune
+flag-orange = Drapeau orange
+flag-red = Drapeau rouge
+flag-purple = Drapeau violet
+flag-blue = Drapeau bleu
+flag-green = Drapeau vert
+flag-choose = Marquer d’un drapeau (clic droit pour choisir)
+flag-clear-choose = Retirer le drapeau (clic droit pour choisir)
+flag-kinds = Drapeaux
+flag-kinds-detail = Cliquez sur un drapeau pour l’utiliser ou non. Faites glisser les drapeaux pour changer leur ordre.

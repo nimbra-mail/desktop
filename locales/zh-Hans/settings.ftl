@@ -418,6 +418,10 @@ settings-space-next-unread-detail = 到达邮件末尾时，按空格键会转�
 # Where in the message list a message lands: top, middle or bottom.
 settings-landing = 将下一封邮件滚动到
 settings-landing-detail = 按 ↓ 或 J 转到未完整显示的邮件时。
+settings-stars = 星标
+settings-stars-detail = 点按星标可选择是否使用。拖移星标可更改顺序。
+settings-stars-used = 使用中
+settings-stars-rest = 未使用
 settings-landing-top = 顶部
 settings-landing-middle = 中间
 settings-landing-bottom = 底部

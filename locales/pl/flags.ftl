@@ -29,3 +29,13 @@ flag-filter-does = oznacz flagą
 # A smart mailbox's conditions.
 flag-field-flagged = Wiadomość z flagą
 flag-field-unflagged = Wiadomość bez flagi
+flag-yellow = Żółta flaga
+flag-orange = Pomarańczowa flaga
+flag-red = Czerwona flaga
+flag-purple = Fioletowa flaga
+flag-blue = Niebieska flaga
+flag-green = Zielona flaga
+flag-choose = Oflaguj (wybór prawym przyciskiem)
+flag-clear-choose = Usuń flagę (wybór prawym przyciskiem)
+flag-kinds = Flagi
+flag-kinds-detail = Kliknij flagę, aby jej używać lub nie. Przeciągnij flagi, aby zmienić ich kolejność.

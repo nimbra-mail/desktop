@@ -33,3 +33,13 @@ flag-filter-does = marcar con bandera
 # A smart mailbox's conditions.
 flag-field-flagged = Mensaje con bandera
 flag-field-unflagged = Mensaje sin bandera
+flag-yellow = Bandera amarilla
+flag-orange = Bandera naranja
+flag-red = Bandera roja
+flag-purple = Bandera morada
+flag-blue = Bandera azul
+flag-green = Bandera verde
+flag-choose = Marcar con bandera (clic derecho para elegir)
+flag-clear-choose = Quitar bandera (clic derecho para elegir)
+flag-kinds = Banderas
+flag-kinds-detail = Haz clic en una bandera para usarla o dejar de usarla. Arrastra las banderas para cambiar su orden.

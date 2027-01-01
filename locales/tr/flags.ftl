@@ -29,3 +29,13 @@ flag-filter-does = bayrakla
 # A smart mailbox's conditions.
 flag-field-flagged = İleti bayraklı
 flag-field-unflagged = İleti bayraklı değil
+flag-yellow = Sarı bayrak
+flag-orange = Turuncu bayrak
+flag-red = Kırmızı bayrak
+flag-purple = Mor bayrak
+flag-blue = Mavi bayrak
+flag-green = Yeşil bayrak
+flag-choose = Bayrakla (seçmek için sağ tıkla)
+flag-clear-choose = Bayrağı kaldır (seçmek için sağ tıkla)
+flag-kinds = Bayraklar
+flag-kinds-detail = Kullanmak ya da kullanmamak için bir bayrağa tıkla. Sıralarını değiştirmek için bayrakları sürükle.

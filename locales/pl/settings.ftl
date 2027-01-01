@@ -458,6 +458,10 @@ settings-space-next-unread-detail = Na końcu wiadomości spacja przechodzi do n
 # Where in the message list a message lands: top, middle or bottom.
 settings-landing = Następna wiadomość pojawia się
 settings-landing-detail = Gdy ↓ lub J przechodzi do wiadomości, której nie widać w całości.
+settings-stars = Gwiazdki
+settings-stars-detail = Kliknij gwiazdkę, aby jej używać lub nie. Przeciągnij gwiazdki, aby zmienić ich kolejność.
+settings-stars-used = Używane
+settings-stars-rest = Nieużywane
 settings-landing-top = Na górze
 settings-landing-middle = Na środku
 settings-landing-bottom = Na dole

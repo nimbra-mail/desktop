@@ -460,6 +460,10 @@ settings-space-next-unread-detail = У кінці листа пробіл пер
 # Where in the message list a message lands: top, middle or bottom.
 settings-landing = Наступний лист з’являється
 settings-landing-detail = Коли ↓ або J переходить до листа, який видно не повністю.
+settings-stars = Зірочки
+settings-stars-detail = Натисніть зірочку, щоб використовувати її чи ні. Перетягніть зірочки, щоб змінити порядок.
+settings-stars-used = Використовуються
+settings-stars-rest = Не використовуються
 settings-landing-top = Вгорі
 settings-landing-middle = Посередині
 settings-landing-bottom = Внизу
