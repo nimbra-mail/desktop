@@ -230,6 +230,9 @@ mod scam_card;
 #[path = "color_rule_sheet.rs"]
 mod color_rule_sheet;
 pub(crate) use color_rule_sheet::rule_sheet_bindings;
+#[cfg(test)]
+#[path = "ahead_tests.rs"]
+mod ahead_tests;
 #[path = "assistant_settings.rs"]
 mod assistant_settings;
 #[path = "assistant_setup.rs"]
@@ -1588,6 +1591,8 @@ pub struct Nimbra {
     /// The conversation open in the reader, put back as it first shows once another is
     /// (`first_look`).
     opened: Option<ThreadKey>,
+    /// Which way it was come to from the one before (`step_from`).
+    stepped: isize,
     /// The display the main window is on (`popup::display_of`).
     display: Option<gpui::DisplayId>,
     /// Changes to other mailboxes than the one on screen, until they list them (`pending`).
@@ -3371,6 +3376,7 @@ impl Nimbra {
             all_files: Default::default(),
             picked_attachments: Default::default(),
             opened: None,
+            stepped: 0,
             display: None,
             pending: Default::default(),
             store: None,
