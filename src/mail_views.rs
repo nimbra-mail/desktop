@@ -938,8 +938,8 @@ impl Drop for Slot {
 /// Kept at most `width` pixels wide: the email's width at the scale it was taken at
 /// (`picture_scale`), which a platform that pictures at the screen's pixels anyway is
 /// shrunk to.
-fn picture(bytes: &[u8], width: f32) -> Option<Arc<RenderImage>> {
-    let read = image::load_from_memory_with_format(bytes, crate::webview::SNAPSHOT_FORMAT).ok()?;
+fn picture(taken: &crate::webview::Taken, width: f32) -> Option<Arc<RenderImage>> {
+    let read = crate::webview::read_taken(taken)?;
     let mut wanted = width.round().max(1.) as u32;
     // The actual pixels can differ from the layout at a fractional display scale.
     if cfg!(target_os = "windows") {
@@ -1677,14 +1677,14 @@ impl MailViews {
             }
             slot.snapping.set(true);
             let (id, tell) = (slot.id, slot.tell.clone());
-            slot.view.snapshot(per_point, move |bytes| {
+            slot.view.snapshot(per_point, move |taken| {
                 let tell = tell.clone();
                 std::thread::spawn(move || {
-                    let image = bytes
-                        .as_deref()
-                        .and_then(|bytes| picture(bytes, area.width * per_point));
+                    let image = taken
+                        .as_ref()
+                        .and_then(|taken| picture(taken, area.width * per_point));
                     // The full-size picture it was read from is let go: tens of megabytes.
-                    drop(bytes);
+                    drop(taken);
                     crate::memory::settle();
                     let _ = tell.unbounded_send(Event::Snapshot(id, image, area));
                 });
@@ -1762,17 +1762,15 @@ impl MailViews {
         let key = key.clone();
         let keep = std::sync::Mutex::new(Some(keep));
         slot.view
-            .snapshot_top(height.min(FIRST_SCREEN), move |bytes| {
+            .snapshot_top(height.min(FIRST_SCREEN), move |taken| {
                 let Some(keep) = keep.lock().ok().and_then(|mut keep| keep.take()) else {
                     return;
                 };
                 let key = key.clone();
                 std::thread::spawn(move || {
                     use base64::Engine as _;
-                    let Some(read) = bytes.and_then(|bytes| {
-                        image::load_from_memory_with_format(&bytes, crate::webview::SNAPSHOT_FORMAT)
-                            .ok()
-                    }) else {
+                    let Some(read) = taken.and_then(|taken| crate::webview::read_taken(&taken))
+                    else {
                         return;
                     };
                     // Quick to make (it is read once, at the next launch) over small.

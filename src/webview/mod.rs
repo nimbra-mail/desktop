@@ -25,7 +25,7 @@
 //! This file holds what every platform shares: the page (`document`), its policy, which
 //! navigations may leave (`leaves_app`, `navigation`), how tall the email is (`MEASURE`),
 //! what of it shows (`visible_part`) and where a followed link goes (`follow_link`). Each
-//! platform has one file with an `HtmlView` of the same methods and `SNAPSHOT_FORMAT`:
+//! platform has one file with an `HtmlView` of the same methods:
 //! `macos.rs` (WKWebView), `windows.rs` (WebView2), `linux.rs` (WPE WebKit drawn by the app,
 //! `wpe/`) and `other.rs` (none: the app keeps its own reader).
 //! Every view must:
@@ -631,19 +631,23 @@ pub(crate) use shallow::shallow;
 #[cfg(all(target_os = "macos", not(test)))]
 mod macos;
 #[cfg(all(target_os = "macos", not(test)))]
-pub use macos::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, SNAPSHOT_FORMAT, TALLEST_PICTURE};
+pub use macos::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, TALLEST_PICTURE};
+#[cfg(target_os = "macos")]
+mod taken;
+#[cfg(target_os = "macos")]
+pub use taken::{Taken, read_taken};
 
 #[cfg(target_os = "windows")]
 mod windows;
 #[cfg(target_os = "windows")]
 pub(crate) use windows::name_for_screen_readers;
 #[cfg(target_os = "windows")]
-pub use windows::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, SNAPSHOT_FORMAT, TALLEST_PICTURE};
+pub use windows::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, TALLEST_PICTURE};
 
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "linux")]
-pub use linux::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, SNAPSHOT_FORMAT, TALLEST_PICTURE};
+pub use linux::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, TALLEST_PICTURE};
 #[cfg(target_os = "linux")]
 pub mod wpe;
 
@@ -656,7 +660,18 @@ mod other;
     all(target_os = "macos", test),
     not(any(target_os = "macos", target_os = "windows", target_os = "linux"))
 ))]
-pub use other::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, SNAPSHOT_FORMAT, TALLEST_PICTURE};
+pub use other::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, TALLEST_PICTURE};
+
+/// What `snapshot` answers with: a picture's file, read with `read_taken`.
+#[cfg(not(target_os = "macos"))]
+pub type Taken = Vec<u8>;
+
+/// The pixels of what `snapshot` answered with. Off the main thread: a tall email's picture
+/// takes a while.
+#[cfg(not(target_os = "macos"))]
+pub fn read_taken(taken: &Taken) -> Option<image::DynamicImage> {
+    image::load_from_memory_with_format(taken, image::ImageFormat::Png).ok()
+}
 
 #[cfg(test)]
 mod tests {
