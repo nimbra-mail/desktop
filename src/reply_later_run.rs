@@ -442,7 +442,7 @@ impl Nimbra {
                 .id(id)
                 .debug_selector(move || id.into())
                 .track_focus(&focus)
-                .key_context(crate::reader_keys::STOP)
+                .key_context(super::reader_keys::STOP)
                 .child(super::keyboard_menus::focus_ring(focus, 9., t.focus))
                 .a11y_button(words)
                 .press_soft()
