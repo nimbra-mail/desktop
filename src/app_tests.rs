@@ -8791,6 +8791,8 @@ fn a_docked_reply_opens_as_tall_as_the_last_one_was_left() {
         "{height} to {dragged}"
     );
     assert_eq!(after, card, "the floating card keeps its size");
+    // Saved, for the next launch to read.
+    assert_eq!(crate::composer_place::load().docked, Some(dragged));
     // A window too short for it shows less of it, and what was left is kept.
     cx.simulate_resize(gpui::size(px(1280.), px(560.)));
     cx.run_until_parked();
