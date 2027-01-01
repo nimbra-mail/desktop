@@ -3500,23 +3500,27 @@ impl Nimbra {
         )
         .when(!self.targets_in_folders(), |d| {
             d.child(
-                button("tag", menus::label_menu_words(self.targets_keep_tags()), None)
-                    .id("label")
-                    .accessibility_id("reader-label")
-                    .aria_expanded(self.menu == Some(Menu::Labels))
-                    .relative()
-                    .child(menus::anchor_for(&self.menu_anchors, Menu::Labels))
-                    .press(t)
-                    .role(gpui::Role::Button)
-                    .labelled_tip(
-                        t.dark,
-                        menus::label_menu_words(self.targets_keep_tags()),
-                        crate::shortcuts::label("label"),
-                    )
-                    .when(self.menu == Some(Menu::Labels), |d| d.bg(t.selected))
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.toggle_menu(Menu::Labels, window, cx)
-                    })),
+                button(
+                    "tag",
+                    menus::label_menu_words(self.targets_keep_tags()),
+                    None,
+                )
+                .id("label")
+                .accessibility_id("reader-label")
+                .aria_expanded(self.menu == Some(Menu::Labels))
+                .relative()
+                .child(menus::anchor_for(&self.menu_anchors, Menu::Labels))
+                .press(t)
+                .role(gpui::Role::Button)
+                .labelled_tip(
+                    t.dark,
+                    menus::label_menu_words(self.targets_keep_tags()),
+                    crate::shortcuts::label("label"),
+                )
+                .when(self.menu == Some(Menu::Labels), |d| d.bg(t.selected))
+                .on_click(
+                    cx.listener(|this, _, window, cx| this.toggle_menu(Menu::Labels, window, cx)),
+                ),
             )
         })
         .child(
