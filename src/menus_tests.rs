@@ -2985,3 +2985,113 @@ fn a_rows_menu_offers_categories_only_for_one_sender_on_a_sorted_inbox() {
     });
     assert!(!offered(cx), "categories off");
 }
+
+/// An account with the labels Clients, Family and Trips (and Trips/Rome inside it), and two
+/// conversations, t0 of them about a client already.
+fn with_labels() -> Arc<Fake> {
+    let fake = Fake::new("me@example.com");
+    fake.labels.lock().unwrap().extend([
+        mail::Label::new("L1", "Clients"),
+        mail::Label::new("L2", "Family"),
+        mail::Label::new("L3", "Trips"),
+        mail::Label::new("L4", "Trips/Rome"),
+    ]);
+    fake.add(Fake::thread("t0", &["INBOX", "L1"], 2_000));
+    fake.add(Fake::thread("t1", &["INBOX"], 1_000));
+    fake
+}
+
+/// What the window's notice says.
+fn said(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) -> String {
+    nimbra.read_with(cx, |n, _| n.notice.clone().unwrap_or_default().to_string())
+}
+
+#[test]
+fn a_number_puts_its_label_on_the_picked_threads_and_takes_it_off() {
+    let fake = with_labels();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    pick(&nimbra, cx, &[0, 1]);
+    let press = |cx: &mut VisualTestContext, key: &str| {
+        cx.simulate_keystrokes(key);
+        cx.run_until_parked();
+    };
+    // Clients, on one of them already, goes on the other too; then off both.
+    press(cx, "1");
+    assert_eq!(asked_of(&fake, "t1"), ["relabel +[\"L1\"] -[]"]);
+    assert_eq!(said(&nimbra, cx), t!("labels-labelled", name = "Clients"));
+    press(cx, "1");
+    for id in ["t0", "t1"] {
+        assert_eq!(asked_of(&fake, id).last().unwrap(), "relabel +[] -[\"L1\"]");
+        assert_eq!(fake.labels_of(id), ["INBOX"]);
+    }
+    assert_eq!(said(&nimbra, cx), t!("labels-taken-off", name = "Clients"));
+    // Rome is inside Trips, the third and last with a number.
+    press(cx, "4");
+    press(cx, "9");
+    assert_eq!(fake.labels_of("t1"), ["INBOX"]);
+    // They follow the sidebar's own order.
+    nimbra.update(cx, |n, _| {
+        let order = vec!["L3".into(), "L1".into(), "L2".into()];
+        let key = format!("labels:{}", n.account_id);
+        n.settings.sidebar_order.insert(key, order);
+    });
+    press(cx, "1");
+    assert_eq!(fake.labels_of("t1"), ["INBOX", "L3"]);
+}
+
+#[test]
+fn a_number_types_in_a_field_and_gives_way_to_a_key_of_ones_own() {
+    let fake = with_labels();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    pick(&nimbra, cx, &[1]);
+    cx.update(|_, cx| cx.bind_keys([gpui::KeyBinding::new("1", ToggleStar, Some("Mail"))]));
+    cx.simulate_keystrokes("1");
+    cx.run_until_parked();
+    assert!(!fake.labels_of("t1").contains(&"L1".to_string()));
+    cx.simulate_keystrokes("/");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("2");
+    cx.run_until_parked();
+    assert!(!fake.labels_of("t1").contains(&"L2".to_string()));
+}
+
+#[test]
+fn the_label_menu_shows_the_numbers_and_takes_them() {
+    let fake = with_labels();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    pick(&nimbra, cx, &[1]);
+    let menu = toolbar(&nimbra, cx, Menu::Labels);
+    keys(menu, cx, "2");
+    assert!(menu_open(&nimbra, cx));
+    assert_eq!(fake.labels_of("t1"), ["INBOX", "L2"]);
+    // After something typed, a digit is typed too.
+    keys(menu, cx, "c 3");
+    assert_eq!(fake.labels_of("t1"), ["INBOX", "L2"]);
+}
+
+#[test]
+fn a_labels_number_is_left_to_the_search_when_a_name_has_it() {
+    let labels = [
+        mail::Label::new("L1", "2026"),
+        mail::Label::new("L2", "Family"),
+        mail::Label::new("L3", "Trips"),
+    ];
+    let tree = labels::pick_tree(&labels, "Inbox");
+    let numbers = labels::label_numbers(&tree, &[0, 1, 2], 4);
+    assert_eq!(numbers, ["1", "", "3", ""]);
+}
+
+#[test]
+fn a_number_does_nothing_where_a_label_would_move_the_mail() {
+    let fake = with_labels();
+    let mut app = gpui::TestAppContext::single();
+    // Over IMAP, which keeps folders.
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    pick(&nimbra, cx, &[0, 1]);
+    cx.simulate_keystrokes("1");
+    cx.run_until_parked();
+    assert!(asked_of(&fake, "t1").is_empty());
+}

@@ -1278,6 +1278,12 @@ impl Render for MessageWindow {
                 "Mail"
             })
             .track_focus(&self.focus)
+            // 1 to 9 put a label on, as in the main window.
+            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
+                if let Some(number) = labels::number_pressed(event, window, cx) {
+                    this.on_thread(window, cx, |n, _, cx| n.number_label(number, cx));
+                }
+            }))
             .on_action(cx.listener(|this, _: &ToggleOriginal, _, cx| this.toggle_original(cx)))
             .on_action(
                 cx.listener(|this, _: &FindInMessage, window, cx| this.find_in_mail(window, cx)),
