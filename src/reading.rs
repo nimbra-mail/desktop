@@ -3347,7 +3347,10 @@ impl Nimbra {
             d.child({
                 // Where the Snooze menu drops from, also when opened with H.
                 let anchor = self.snooze_anchor.clone();
-                let motion = self.icon_moves.of(Act::Snooze);
+                let motion = targets
+                    .iter()
+                    .filter_map(|&row| self.mails.get(row))
+                    .find_map(|mail| self.icon_moves.on(Act::Snooze, &self.thread_key(mail)));
                 action_button_moving(t, "clock", &t!("reading-snooze"), !narrow, motion)
                     .id("snooze")
                     .accessibility_id("reader-snooze")

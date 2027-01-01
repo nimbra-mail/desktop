@@ -219,7 +219,10 @@ impl Nimbra {
     /// The icons of `act` move, for `rows`.
     pub(super) fn move_icons(&mut self, act: Act, rows: &[usize], cx: &mut Context<Self>) {
         let rows = rows.iter().filter_map(|&row| self.mails.get(row));
-        let threads = rows.map(|mail| self.thread_key(mail)).collect();
+        let threads: Vec<_> = rows.map(|mail| self.thread_key(mail)).collect();
+        if threads.is_empty() {
+            return;
+        }
         self.icon_moves.start(act, threads);
         cx.notify();
     }
@@ -257,6 +260,8 @@ mod tests {
                 assert!((a.turn - b.turn).abs() < 5., "{act:?} at {step}");
                 assert!((a.size - b.size).abs() < 0.05, "{act:?} at {step}");
                 assert!((a.x - b.x).abs() < 1., "{act:?} at {step}");
+                assert!((a.y - b.y).abs() < 1., "{act:?} at {step}");
+                assert!((a.alpha - b.alpha).abs() < 0.05, "{act:?} at {step}");
             }
         }
     }

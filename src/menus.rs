@@ -5772,11 +5772,16 @@ impl Nimbra {
                 let open = row == self.selected && self.picked.len() < 2;
                 match action {
                     RowAction::Trash | RowAction::DeleteForever | RowAction::DiscardDraft => {
-                        self.trash_thread(row, cx);
+                        if self.trash_thread(row, cx) && open && self.mailbox.base() != View::Trash
+                        {
+                            self.move_icons(Act::Trash, &[row], cx);
+                        }
                     }
                     RowAction::ReportSpam => self.remove_thread(row, mail::Change::Spam, cx),
                     _ => {
-                        self.done_thread(row, cx);
+                        if self.done_thread(row, cx) && open {
+                            self.move_icons(Act::Done, &[row], cx);
+                        }
                     }
                 }
                 if open && self.done[row] {
