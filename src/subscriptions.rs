@@ -1511,7 +1511,7 @@ impl Nimbra {
         let is = |m: &Mail| {
             m.id.as_deref() == Some(thread) && m.account.as_deref().unwrap_or(&shown) == account
         };
-        let arrived = self.pending.rows_of(account, thread).next().cloned();
+        let arrived = self.pending.row_of(account, thread);
         let kept = arrived.or_else(|| self.cache.values().flatten().find(|m| is(m)).cloned());
         match kept {
             Some(mut mail) => {

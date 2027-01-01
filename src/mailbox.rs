@@ -4897,10 +4897,7 @@ impl Nimbra {
             without_text(&mut now.row);
         }
         let pending = &mut self.pending;
-        for kept in pending.rows_of(account, &thread) {
-            kept.starred = now.starred;
-            kept.unread = now.unread;
-        }
+        pending.show_as(account, &thread, &now);
         let (into, out_of) = reflected(change);
         // A shared mailbox's thread is never in the account's own mailboxes: archived,
         // trashed or marked spam, it goes to that mailbox's folder, listed from the server.
