@@ -459,6 +459,11 @@ use shortcuts_sheet::ShortcutsSheet;
 mod snooze_menu;
 #[path = "suggest_popup.rs"]
 mod suggest_popup;
+#[path = "tabs.rs"]
+mod tabs;
+#[cfg(test)]
+#[path = "tabs_tests.rs"]
+mod tabs_tests;
 use snooze_menu::SnoozeMenu;
 
 #[path = "system_events.rs"]
@@ -608,6 +613,9 @@ actions!(
         PickDown,
         PickUp,
         OpenInWindow,
+        OpenInTab,
+        NextTab,
+        PrevTab,
         PageDown,
         PageUp,
         ToggleShortcuts,
@@ -2641,6 +2649,8 @@ pub struct Nimbra {
     /// The conversation `reader_scroll` is scrolled in: another one opens at its top
     /// (`reader_follow`).
     reader_scrolled_for: Option<ThreadKey>,
+    /// Conversations kept open over the reading pane (`tabs.rs`).
+    tabs: tabs::Tabs,
     /// A search opened the conversation: the reader scrolls to the first word it found, once
     /// it is drawn (`reading::found_mark`).
     found_scroll: std::rc::Rc<std::cell::Cell<bool>>,
@@ -3639,6 +3649,7 @@ impl Nimbra {
             _stop_lost: None,
             reader_scrolled: Default::default(),
             reader_scrolled_for: None,
+            tabs: Default::default(),
             found_scroll: Default::default(),
             reader_to_latest: Default::default(),
             reload_gen: 0,
@@ -7250,6 +7261,7 @@ impl Nimbra {
         // Empty, with more out there that did not come: asked again in a while.
         self.tend_unlisted(cx);
         self.tend_groups(cx);
+        self.tend_tabs(cx);
         // After what tends the mail: from here on it is only drawn.
         self.keep_groups_for_frame(cx);
         // Infinite list: the next page starts loading a few screens before the end of the
@@ -7550,6 +7562,13 @@ impl Nimbra {
                     }
                 }
             }))
+            .on_action(cx.listener(|this, _: &OpenInTab, _, cx| {
+                if !this.palette && this.visible().contains(&this.selected) && this.aim(cx) {
+                    this.open_in_tab(this.selected, cx)
+                }
+            }))
+            .on_action(cx.listener(|this, _: &NextTab, _, cx| this.step_tab(1, cx)))
+            .on_action(cx.listener(|this, _: &PrevTab, _, cx| this.step_tab(-1, cx)))
             .on_action(cx.listener(|this, _: &PageDown, _, cx| this.page_message(true, cx)))
             .on_action(cx.listener(|this, _: &PageUp, _, cx| this.page_message(false, cx)))
             .on_action(cx.listener(|this, _: &ToggleShortcuts, _, cx| this.open_shortcuts(cx)))
@@ -7981,9 +8000,12 @@ impl Nimbra {
             })
             .on_action(cx.listener(|this, _: &Reload, _, cx| this.reload(cx)))
             .on_action(cx.listener(|this, _: &MenuReload, _, cx| this.reload(cx)))
-            // ⌘W hides the window on a Mac; elsewhere it goes to the tray, when there is one
-            // to bring it back from.
-            .on_action(|_: &HideWindow, window, cx: &mut App| {
+            // ⌘W closes the tab shown, if one is. Else it hides the window on a Mac; elsewhere
+            // the window goes to the tray, when there is one to bring it back from.
+            .on_action(cx.listener(|this, _: &HideWindow, window, cx| {
+                if this.close_shown_tab(cx) {
+                    return;
+                }
                 if cfg!(target_os = "macos") {
                     crate::blur::set_visible(window, false);
                 } else if crate::tray::keeps(cx) {
@@ -7994,7 +8016,7 @@ impl Nimbra {
                             .ok();
                     });
                 }
-            })
+            }))
             .on_action(|_: &Minimize, window, _| window.minimize_window())
             .on_action(|_: &Quit, _, cx: &mut App| cx.quit())
             .on_mouse_move(cx.listener(|this, event: &gpui::MouseMoveEvent, _, cx| {

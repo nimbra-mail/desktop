@@ -296,8 +296,9 @@ impl Nimbra {
         .detach();
     }
 
-    /// A click on a row: plain opens it, a double-click opens it in its own window; ⌘ adds or
-    /// removes it from the picked rows; Shift picks everything from the open row to this one.
+    /// A click on a row: plain opens it, with ⌥ in a tab, and a double-click in its own window;
+    /// ⌘ adds or removes it from the picked rows; Shift picks everything from the open row to
+    /// this one.
     pub(super) fn click_row(
         &mut self,
         i: usize,
@@ -331,6 +332,11 @@ impl Nimbra {
         self.group_cursor = None;
         // A row open on its swipe buttons shuts.
         self.close_swipe(cx);
+        // ⌘-click picks rows here, so it is ⌥ that keeps one for later.
+        if modifiers.alt && !modifiers.platform && !modifiers.shift && !modifiers.control {
+            self.open_in_tab(i, cx);
+            return;
+        }
         if clicks >= 2 && !modifiers.platform && !modifiers.shift && !modifiers.control {
             self.picked.clear();
             self.open(i);
@@ -2400,6 +2406,9 @@ impl Nimbra {
     /// and acted on), it stays that way: the next thread is neither opened nor read, as
     /// nobody opened it.
     pub(super) fn after_removed(&mut self, cx: &mut Context<Self>) {
+        if self.leave_gone_tab(cx) {
+            return;
+        }
         // Only groups are left, and nothing of a group opens by itself. Nor does anything
         // when the one done had no row in the list: none takes its place.
         if self.look.group_by_sender
@@ -2588,6 +2597,7 @@ impl Nimbra {
 
     /// Row `index` off the list, the next one selected in its place.
     fn hide_row(&mut self, index: usize) {
+        self.tab_left(index);
         let next = self.row_after(index);
         self.done[index] = true;
         if index == self.selected

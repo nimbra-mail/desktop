@@ -805,7 +805,7 @@ pub(super) mod tests {
             let (undo, notes) = (n.settings.undo_send, n.look.hide_row_notes);
             let change = json!({
                 "preferences": {"theme": "dark", "newest_first": n.settings.newest_first},
-                "app": {"list": {"density": "compact"}, "shortcuts": {"mark-done": ["shift-o", "y"]}},
+                "app": {"list": {"density": "compact"}, "shortcuts": {"mark-done": ["shift-w", "y"]}},
             });
             let told = n.settings_for_assistant(Some(&change)).unwrap();
             let at: Vec<String> = told.changes.iter().map(|c| c.at.join(".")).collect();
@@ -819,8 +819,8 @@ pub(super) mod tests {
             assert_eq!(told.changes[1].name(), "Density");
             assert_eq!(told.changes[1].values(), "Default → Compact");
             assert!(told.changes[2].name().starts_with("Shortcut: "));
-            // ⇧O on a Mac, Shift+O elsewhere.
-            assert!(told.changes[2].values().ends_with("O Y"));
+            // ⇧W on a Mac, Shift+W elsewhere.
+            assert!(told.changes[2].values().ends_with("W Y"));
             // On a drive that is not plugged in: not theirs, so left alone.
             let folder = Some(std::path::PathBuf::from("/nowhere/nimbra-assistant-test"));
             n.save_to.folder = folder.clone();
@@ -828,7 +828,7 @@ pub(super) mod tests {
             assert_eq!(n.save_to.folder, folder);
             assert_eq!(n.settings.theme, ThemeChoice::Dark);
             assert_eq!(n.look.density, Density::Compact);
-            assert_eq!(crate::shortcuts::current()["mark-done"], ["shift-o", "y"]);
+            assert_eq!(crate::shortcuts::current()["mark-done"], ["shift-w", "y"]);
             assert_eq!(n.settings.undo_send, undo);
             assert_eq!(n.look.hide_row_notes, notes);
             assert_eq!(n.settings.accounts.len(), 1);

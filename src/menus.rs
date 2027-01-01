@@ -140,6 +140,8 @@ pub(super) enum RowAction {
     Note(bool),
     /// On the Reply later pile, or off it (whether it is on).
     ReplyLater(bool),
+    /// In a tab over the reading pane (`tabs.rs`).
+    Tab,
     OpenInGmail,
     /// The link to the conversation's latest email (`message_links`).
     CopyLink,
@@ -180,6 +182,7 @@ impl RowAction {
             RowAction::Note(true) => ("sticky-note", t!("notes-edit")),
             RowAction::ReplyLater(false) => ("reply", t!("reply-later-title")),
             RowAction::ReplyLater(true) => ("reply", t!("reply-later-remove")),
+            RowAction::Tab => ("tab", t!("shortcuts-action-open-in-tab")),
             RowAction::OpenInGmail => ("link", t!("actions-menu-open-in-gmail")),
             RowAction::CopyLink => ("link", t!("actions-menu-copy-nimbra-link")),
             RowAction::Find(related) => (related_icon(related), t!("actions-menu-find-subject")),
@@ -212,6 +215,7 @@ impl RowAction {
             RowAction::Color => "color-mail",
             RowAction::Note(_) => "note",
             RowAction::ReplyLater(_) => "reply-later",
+            RowAction::Tab => "open-in-tab",
             RowAction::Find(super::finder::Related::From) => "find-from",
             RowAction::Find(super::finder::Related::With) => "find-with",
             RowAction::Find(super::finder::Related::Subject) => "find-subject",
@@ -3742,6 +3746,9 @@ impl Nimbra {
                 {
                     actions.push(RowAction::Find(super::finder::Related::Subject));
                 }
+                if !many && self.can_tab(index) {
+                    actions.push(RowAction::Tab);
+                }
                 if !many && !self.is_demo() && self.gmail_at(index) {
                     actions.push(RowAction::OpenInGmail);
                 }
@@ -5773,7 +5780,8 @@ impl Nimbra {
             RowAction::ReportSpam => self.remove_selected(mail::Change::Spam, cx),
             RowAction::ReplyLater(_) => self.toggle_later(cx),
             // Offered for one thread only; the pickers open from `menu_choice`.
-            RowAction::OpenInGmail
+            RowAction::Tab
+            | RowAction::OpenInGmail
             | RowAction::CopyLink
             | RowAction::Color
             | RowAction::Note(_)
@@ -5822,6 +5830,7 @@ impl Nimbra {
                     self.open_selected(cx);
                 }
             }
+            RowAction::Tab => self.open_in_tab(row, cx),
             RowAction::OpenInGmail => self.open_in_gmail_at(row, cx),
             RowAction::CopyLink => {
                 let id = self.mails.get(row).and_then(|m| m.message_id());

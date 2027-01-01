@@ -1322,7 +1322,10 @@ pub const SHORTCUT_TABS: &[(&str, &[Shortcut])] = &[
                 &[a("pick-up"), w("/"), a("pick-down")],
                 "keyboard-pick-more",
             ),
-            (&[a("open-in-window")], "keyboard-open-window"),
+            (
+                &[a("open-in-window"), w("/"), a("open-in-tab")],
+                "keyboard-open-window",
+            ),
             (&[a("page-down"), w("/"), a("page-up")], "keyboard-page"),
             (&[Cap::GoTo], "keyboard-go-to"),
             (&[k("⌘1"), w("…"), k("⌘9")], "keyboard-switch-account"),

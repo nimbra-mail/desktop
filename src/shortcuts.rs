@@ -29,12 +29,12 @@ use crate::app::{
     FindInMessage, FindNext, FindPrev, FindSameSubject, FindWithSender, First, FocusSearch,
     FocusSidebar, Forward, ForwardMessage, GoAllMail, GoDrafts, GoInbox, GoScheduled, GoSent,
     GoSnoozed, GoStarred, HideApp, HideWindow, Last, MarkDone, MarkUnread, Minimize, MoveTo, Next,
-    NextSpace, OpenInWindow, OpenSettings, OpenSnooze, PageDown, PageUp, PickDown, PickThread,
-    PickUp, Prev, PrevSpace, Print, PrintMessage, Reload, Reply, ReplyAll, ReplyLater, ReplyWith,
-    ReportSpam, SaveDraft, SearchAnywhere, SelectAllThreads, SendLaterMenu, SendMail,
-    SendScheduledNow, ShowPerson, ShowSubscriptions, ToggleCcBcc, ToggleFullCompose, ToggleList,
-    ToggleOriginal, TogglePalette, ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar,
-    ToggleTheme, Trash, Undo,
+    NextSpace, NextTab, OpenInTab, OpenInWindow, OpenSettings, OpenSnooze, PageDown, PageUp,
+    PickDown, PickThread, PickUp, Prev, PrevSpace, PrevTab, Print, PrintMessage, Reload, Reply,
+    ReplyAll, ReplyLater, ReplyWith, ReportSpam, SaveDraft, SearchAnywhere, SelectAllThreads,
+    SendLaterMenu, SendMail, SendScheduledNow, ShowPerson, ShowSubscriptions, ToggleCcBcc,
+    ToggleFullCompose, ToggleList, ToggleOriginal, TogglePalette, ToggleReaderImages,
+    ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleTheme, Trash, Undo,
 };
 
 /// The operating system key bindings are read and written for: GPUI spells the platform
@@ -231,6 +231,22 @@ pub static TABLE: &[Shortcut] = {
             boxed::<PageUp>,
         ),
         s("open-in-window", Reading, &["o"], M, boxed::<OpenInWindow>),
+        s("open-in-tab", Reading, &["shift-o"], M, boxed::<OpenInTab>),
+        // ⌃⇥ is the next Space.
+        s(
+            "next-tab",
+            Reading,
+            &["cmd-shift-]", "cmd-}", "ctrl-pagedown"],
+            None,
+            boxed::<NextTab>,
+        ),
+        s(
+            "prev-tab",
+            Reading,
+            &["cmd-shift-[", "cmd-{", "ctrl-pageup"],
+            None,
+            boxed::<PrevTab>,
+        ),
         s(
             "focus-sidebar",
             Reading,
@@ -1396,6 +1412,7 @@ fn differences(a: &Overrides, b: &Overrides) -> usize {
 static GMAIL: &[(&str, &[&str])] = &[
     ("full-view", &["enter", "o"]),
     ("open-in-window", &["shift-o"]),
+    ("open-in-tab", &[]),
     ("back", &["cmd-[", "u"]),
     ("mark-unread", &["shift-u", "shift-i"]),
     ("snooze", &["b"]),
@@ -1811,6 +1828,14 @@ mod tests {
         // And the Ask panel.
         ("alt-cmd-j", None, "AiAsk"),
         ("ctrl-alt-j", None, "AiAsk"),
+        // And the tabs.
+        ("shift-o", M, "OpenInTab"),
+        ("cmd-shift-]", None, "NextTab"),
+        ("cmd-}", None, "NextTab"),
+        ("ctrl-pagedown", None, "NextTab"),
+        ("cmd-shift-[", None, "PrevTab"),
+        ("cmd-{", None, "PrevTab"),
+        ("ctrl-pageup", None, "PrevTab"),
     ];
 
     #[test]
