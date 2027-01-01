@@ -352,6 +352,8 @@ fn screen_reader_hears_later_rows_and_presses_run_buttons() {
     settle(cx);
     assert!(cx.update(|window, cx| nimbra.read(cx).later_has_focus(window)));
     cx.simulate_keystrokes("enter");
+    let keystroke = gpui::Keystroke::parse("enter").expect("a key");
+    cx.simulate_event(gpui::KeyUpEvent { keystroke });
     settle(cx);
     assert_eq!(answering(&nimbra, cx).as_deref(), Some("raj"));
 }
