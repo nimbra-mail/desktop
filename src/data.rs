@@ -1359,6 +1359,7 @@ pub fn sample_scheduled() -> Vec<(mail::Draft, i64, u32)> {
         html: None,
         reply: None,
         protection: Default::default(),
+        urgent: false,
     };
     vec![
         (

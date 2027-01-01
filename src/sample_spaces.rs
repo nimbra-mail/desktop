@@ -280,6 +280,7 @@ impl Nimbra {
             message_ids: Vec::new(),
             has_attachments: Some(false),
             has_invite: Some(false),
+            urgent: false,
             people: Vec::new(),
             shapes: Vec::new(),
         };

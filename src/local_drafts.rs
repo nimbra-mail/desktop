@@ -78,6 +78,7 @@ pub(super) fn as_draft(id: Option<String>, outgoing: &mail::Outgoing) -> mail::D
         html: outgoing.html.clone(),
         reply: outgoing.reply.clone(),
         protection: outgoing.protection,
+        urgent: outgoing.urgent,
     }
 }
 

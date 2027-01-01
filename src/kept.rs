@@ -2916,6 +2916,7 @@ mod tests {
             message_ids: Vec::new(),
             has_attachments: None,
             has_invite: None,
+            urgent: false,
             people: Vec::new(),
             shapes: Vec::new(),
         });

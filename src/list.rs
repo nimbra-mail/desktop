@@ -1532,7 +1532,8 @@ impl Nimbra {
             line
         };
         let files = files_beside_subject(attached, line, text.char_w()).filter(|_| !clip);
-        let subject_max = line - files.unwrap_or(0);
+        let urgent = if m.urgent { URGENT_CHARS } else { 0 };
+        let subject_max = line.saturating_sub(files.unwrap_or(0) + urgent);
         let subject = m.shown_subject();
         let subject = short(&subject, subject_max);
         // A search's words, lit in its rows; the preview starts where they are found.
@@ -1554,7 +1555,7 @@ impl Nimbra {
             line
         } else {
             let dash = if text.one_line { 2 } else { 0 };
-            line.saturating_sub(subject.chars().count() + 2 + dash + files.unwrap_or(0))
+            line.saturating_sub(subject.chars().count() + 2 + dash + files.unwrap_or(0) + urgent)
         };
         let snippet = if snippet_max >= 8 {
             short(&found_preview(m, found), snippet_max)
@@ -1583,6 +1584,7 @@ impl Nimbra {
                 t.text2
             })
             .child(lit(t, subject, found));
+        let urgent = m.urgent.then(|| urgent_mark(t, text.size));
         // The paperclip keeps its size; the line keeps its height.
         let files = files.map(|_| {
             div()
@@ -1613,6 +1615,7 @@ impl Nimbra {
             (
                 Some(
                     words
+                        .children(urgent)
                         .child(subject)
                         .children(files)
                         .children(dash)
@@ -1621,7 +1624,10 @@ impl Nimbra {
                 vec![],
             )
         } else if text.own_lines {
-            let first = line_of(text.second).child(subject).children(files);
+            let first = line_of(text.second)
+                .children(urgent)
+                .child(subject)
+                .children(files);
             let preview = if text.two_line_preview {
                 // At most two lines: a note under one comes up close under it, and the
                 // row's room for a second goes under the note.
@@ -1635,7 +1641,10 @@ impl Nimbra {
             };
             (None, vec![first, preview])
         } else {
-            let words = line_of(text.second).child(subject).children(files);
+            let words = line_of(text.second)
+                .children(urgent)
+                .child(subject)
+                .children(files);
             (None, vec![words.child(snippet)])
         };
 
@@ -4350,6 +4359,9 @@ pub(super) fn count_pill(t: &Theme, count: String) -> Div {
         .child(mono(count, t.text2))
 }
 
+/// The characters of a line `urgent_mark` takes, with the gap after it.
+const URGENT_CHARS: usize = 2;
+
 /// The characters of a line (`char_w` wide) `attachment_pill` takes, with the gap before it.
 fn pill_chars(attached: Attached, char_w: f32) -> usize {
     ((attached.width() + 6.) / char_w).ceil() as usize
@@ -5201,6 +5213,9 @@ impl Nimbra {
         }
         if m.starred {
             parts.push(t!("list-row-starred-a11y").to_string());
+        }
+        if m.urgent {
+            parts.push(t!("list-row-urgent-a11y").to_string());
         }
         let (sender, more) = self.row_names(m);
         let sender = match more

@@ -730,6 +730,23 @@ pub fn attachment_pill(t: &Theme, what: Attached) -> Div {
         )
 }
 
+/// The red "!" of a conversation whose latest message is of high importance
+/// (`Row::urgent`), right before its subject, for text of `size` points. Its box is as wide
+/// as `urgent_width`: the glyph's own is square, and its empty sides would set the subject in.
+pub fn urgent_mark(t: &Theme, size: f32) -> Div {
+    let glyph = size * 1.1;
+    let side = (urgent_width(size) - glyph) / 2.;
+    div()
+        .flex_none()
+        .w(dp(urgent_width(size)))
+        .child(icon("urgent", glyph, t.rose).ml(dp(side)))
+}
+
+/// How wide `urgent_mark` is, in points, beside text of `size`.
+pub fn urgent_width(size: f32) -> f32 {
+    size * 0.25
+}
+
 /// A square icon button. On hover the background lights up and the icon brightens; give it
 /// an id and `.press(t)` for the pressed state, and a name for screen readers (its glyph
 /// has none): `.id("archive").a11y_button(label)`, or with its tooltip
@@ -772,6 +789,16 @@ pub fn icon_button_spinning(t: &Theme, name: &str) -> Div {
         ),
         Svg::into_any_element,
     )
+}
+
+/// `icon_button` for a switch: while `on`, its glyph is `lit`, also under the pointer, on the
+/// colour of what is chosen.
+pub fn icon_button_lit(t: &Theme, name: &str, on: bool, lit: Hsla) -> Div {
+    if !on {
+        return icon_button(t, name);
+    }
+    let lit = Theme { text: lit, ..*t };
+    icon_button_of(&lit, icon(name, 16., lit.text), Svg::into_any_element).bg(t.selected)
 }
 
 /// The button around `glyph`, which brightens with the button's hover, as `moved` has it.

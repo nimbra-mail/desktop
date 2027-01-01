@@ -27,8 +27,8 @@ use crate::theme::{Theme, Tone, c, fade, gradient};
 use crate::toast::{self, Toast};
 use crate::ui::{
     Attached, ButtonKind, OwnPress, Press, attachment_pill, avatar, button, dp, from_screen, icon,
-    icon_button, icon_button_moved, icon_button_nudged, kbd, meta, mono, overline, pill, shadow,
-    tip, to_screen, zoom,
+    icon_button, icon_button_lit, icon_button_moved, icon_button_nudged, kbd, meta, mono, overline,
+    pill, shadow, tip, to_screen, urgent_mark, urgent_width, zoom,
 };
 use crate::webview::HtmlView;
 use nimbra_core::accounts::Kind as AccountKind;
@@ -3958,6 +3958,7 @@ impl Nimbra {
                     html: None,
                     reply: None,
                     protection: Default::default(),
+                    urgent: false,
                 },
                 None,
                 cx,

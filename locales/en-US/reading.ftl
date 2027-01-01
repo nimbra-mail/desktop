@@ -146,6 +146,8 @@ reading-unsubscribe-asks = Asks { $host } to unsubscribe you, without opening it
 reading-unsubscribed = Unsubscribed
 reading-unsubscribe-sent = { $host } was asked to unsubscribe you.
 reading-unsubscribe-refused = { $host } did not accept the request. Click Unsubscribe again to open its page.
+# The red "!" before the subject: the sender marked the message as important.
+reading-urgent = High importance
 reading-expand-all = Expand all
 reading-collapse-all = Collapse all
 # The button on a reply's quoted history.

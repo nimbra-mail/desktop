@@ -71,6 +71,8 @@ compose-back-into-window = Back into the window
 # Attachments
 compose-attach = Attach
 compose-attach-files = Attach files
+# Marks the message as important for its recipients (a red "!" in their mail app).
+compose-urgent = High importance
 compose-preview-file = Preview
 compose-remove-file = Remove
 compose-files-fold = Show one line

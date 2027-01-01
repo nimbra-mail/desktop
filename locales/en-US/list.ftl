@@ -155,6 +155,8 @@ list-filters-a11y = Filter
 list-row-a11y = { $sender }, { $subject }, { $time }
 list-row-unread-a11y = Unread
 list-row-starred-a11y = Starred
+# On a conversation whose latest message its sender marked as important.
+list-row-urgent-a11y = High importance
 # On a conversation whose latest message was written but never sent.
 list-row-draft = Draft
 # More people than the row names: { $sender } is those it names, { $n } how many more.

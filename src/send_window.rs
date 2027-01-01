@@ -1020,6 +1020,7 @@ pub(super) fn made_up(path: &std::ffi::OsStr) -> (serde_json::Value, nimbra_core
         html: None,
         reply: None,
         protection: Default::default(),
+        urgent: false,
     };
     (said, draft)
 }

@@ -6994,7 +6994,14 @@ impl Nimbra {
         let beside = tag_w.is_some();
         // A conversation opens all its messages, or puts them back as it first shows.
         let conversation = !mail.earlier.is_empty();
+        // Between the high importance mark and the subject.
+        const URGENT_GAP: f32 = 10.;
         let taken = tag_w.map_or(0., |w| w + GAP)
+            + if mail.urgent {
+                urgent_width(size) + URGENT_GAP
+            } else {
+                0.
+            }
             + if conversation {
                 30. - OUT + if beside { ICON_GAP } else { GAP }
             } else {
@@ -7019,6 +7026,17 @@ impl Nimbra {
             // The label sits in the middle of the subject, however many lines it takes.
             .items_center()
             .gap(dp(GAP))
+            .when(mail.urgent, |d| {
+                d.child(
+                    div()
+                        .id("urgent")
+                        .flex_none()
+                        .mr(dp(URGENT_GAP - GAP))
+                        .role(gpui::Role::Image)
+                        .labelled_tip(t.dark, t!("reading-urgent"), "")
+                        .child(urgent_mark(t, size)),
+                )
+            })
             .child(
                 self.select_on_press(id, layout, selectable, cx)
                     // The conversation's title for a screen reader: its one heading at
