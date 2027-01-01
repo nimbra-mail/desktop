@@ -982,23 +982,33 @@ impl Nimbra {
         }
     }
 
-    /// The shown account's snoozes (or reminders) as rows of Snoozed (or Reminders), with
-    /// the time they come back where the time they arrived would be.
-    pub(super) fn snoozed_rows(&mut self, reminders: bool) -> Vec<Mail> {
+    /// The snoozes Snoozed (or, with `reminders`, Reminders) lists: every account's, each
+    /// once, from the shown account's list (with any other account's kept there until its
+    /// own store opens) and the other accounts' lists.
+    fn listed_snoozes(&self, reminders: bool) -> impl Iterator<Item = &Snooze> {
         let shown = self.account_id.as_str();
         let mut seen = std::collections::HashSet::new();
-        // Every account's, each once: the shown account's list (with any other account's
-        // kept there until its own store opens) and the other accounts' lists.
         self.snoozed
             .iter()
             .chain(&self.snoozed_elsewhere)
-            .filter(|s| s.no_reply == reminders)
+            .filter(move |s| s.no_reply == reminders)
             // With Spaces, the Space shown's accounts' only.
-            .filter(|s| {
+            .filter(move |s| {
                 !self.settings.spaces_on()
                     || self.settings.space_of(owner_of(s, shown)) == self.settings.active_space_id()
             })
-            .filter(|s| seen.insert((owner_of(s, shown).to_string(), s.thread_id.clone())))
+            .filter(move |s| seen.insert((owner_of(s, shown).to_string(), s.thread_id.clone())))
+    }
+
+    /// How many conversations Reminders lists, for its count in the sidebar.
+    pub(super) fn reminder_count(&self) -> usize {
+        self.listed_snoozes(true).count()
+    }
+
+    /// The shown account's snoozes (or reminders) as rows of Snoozed (or Reminders), with
+    /// the time they come back where the time they arrived would be.
+    pub(super) fn snoozed_rows(&mut self, reminders: bool) -> Vec<Mail> {
+        self.listed_snoozes(reminders)
             .map(|s| {
                 let mut mail = Mail::from(s.mail.clone());
                 mail.time = snooze_time(s.until_ms);
