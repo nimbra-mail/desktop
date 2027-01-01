@@ -268,7 +268,7 @@ impl Nimbra {
         let narrow = width < needs;
         let worded = self.look.worded_buttons
             && !drafts
-            && width >= needs + super::reading::worded_last(!self.targets_in_folders(), cx);
+            && width >= needs + super::reading::worded_last(self.label_word(), cx);
         let words = |label: String, color: Hsla| {
             div()
                 .flex_none()
@@ -588,11 +588,7 @@ impl Nimbra {
                     .child(
                         row_of_actions()
                             .when(!self.targets_in_folders(), |d| {
-                                let words = if self.targets_keep_tags() {
-                                    menus::add_label_words(true)
-                                } else {
-                                    t!("list-label")
-                                };
+                                let words = menus::label_menu_words(self.targets_keep_tags());
                                 d.child(
                                     action("bulk-label", "tag", words, "label")
                                         .relative()
@@ -718,7 +714,8 @@ impl Nimbra {
             }
             self.pull_coast = None;
         }
-        if !self.pull_armed {
+        // A mouse's wheel turns in lines and never lets go: a pull by it would stay open.
+        if !self.pull_armed || !event.delta.precise() {
             return;
         }
         let dy = f32::from(event.delta.pixel_delta(to_screen(18.)).y);
@@ -732,10 +729,10 @@ impl Nimbra {
         }
     }
 
-    /// While the list is pulled: hears the fingers lift anywhere in the window. The list may
-    /// be gone from under them by then (another mailbox opened, something drawn over it), and
-    /// the strip stayed open at "Release to refresh". A new gesture closes a pull whose end
-    /// never came.
+    /// While the fingers are down on a list they can pull: hears them lift anywhere in the
+    /// window. The list may be gone from under them by then (another mailbox opened, something
+    /// drawn over it), and the strip stayed open at "Release to refresh", or the next scroll
+    /// by a mouse opened it. A new gesture closes a pull whose end never came.
     pub(super) fn pull_release(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let entity = cx.entity();
         gpui::canvas(
@@ -748,7 +745,11 @@ impl Nimbra {
                         return;
                     }
                     entity.update(cx, |this, cx| {
+                        if !this.pull_armed && this.pull <= 0. {
+                            return;
+                        }
                         if this.pull <= 0. {
+                            this.pull_armed = false;
                             return;
                         }
                         let mut end = event.clone();

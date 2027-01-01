@@ -1890,6 +1890,238 @@ fn a_deleted_tag_goes_at_once_and_is_back_when_the_server_refuses() {
     }
 }
 
+/// So does a rename, with the labels inside it, their folds and their order.
+#[test]
+fn a_renamed_label_says_so_at_once_and_is_back_when_the_server_refuses() {
+    let work = server_with("me@work.example", "w1");
+    let home = server_with("me@home.example", "h1");
+    for server in [&work, &home] {
+        for name in ["Old", "Old/In", "Older"] {
+            mail::Client::create_label(&**server, name).expect("a label");
+        }
+    }
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &[work.clone(), home.clone()]);
+    for id in [&ids[1], &ids[0]] {
+        nimbra.update(cx, |n, cx| n.switch_account(id.clone(), cx));
+        cx.run_until_parked();
+    }
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::ALL_INBOXES, cx));
+    cx.run_until_parked();
+    let names = |n: &Nimbra, account: &str| {
+        let mut names: Vec<String> = (n.labels_of(account).iter())
+            .map(|l| l.name.clone())
+            .collect();
+        names.sort();
+        names
+    };
+    let (before, after) = (["Old", "Old/In", "Older"], ["New", "New/In", "Older"]);
+    for (server, account) in [(&work, &ids[0]), (&home, &ids[1])] {
+        let offline = |on| {
+            server
+                .offline
+                .store(on, std::sync::atomic::Ordering::SeqCst)
+        };
+        let fold = |name: &str| format!("fold:labels:{account}:{name}");
+        let id = nimbra.update(cx, |n, _| {
+            n.settings.collapsed = vec![fold("Old")];
+            let old = n.labels_of(account).iter().find(|l| l.name == "Old");
+            let id = old.expect("a label").id.clone();
+            n.settings.set_label_color(account, &id, Some("#ff0000"));
+            id
+        });
+        let rename = |n: &mut Nimbra, cx: &mut gpui::Context<Nimbra>| {
+            let labels = vec![(account.clone(), id.clone())];
+            n.edit_label(labels, "Old".into(), "New".into(), None, false, cx);
+            assert_eq!(names(n, account), after, "before the server says");
+            assert_eq!(n.settings.collapsed, [fold("New")]);
+        };
+        offline(true);
+        nimbra.update(cx, rename);
+        cx.run_until_parked();
+        nimbra.read_with(cx, |n, _| {
+            assert_eq!(names(n, account), before);
+            assert_eq!(n.settings.collapsed, [fold("Old")]);
+        });
+        offline(false);
+        nimbra.update(cx, rename);
+        cx.run_until_parked();
+        nimbra.read_with(cx, |n, _| {
+            // The test server leaves the label inside where it was.
+            assert_eq!(names(n, account)[0], "New");
+            assert_eq!(n.settings.collapsed, [fold("New")]);
+            let new = n.labels_of(account).iter().find(|l| l.name == "New");
+            let new = &new.expect("the label").id;
+            assert_eq!(n.settings.label_color(account, new), Some("#ff0000"));
+        });
+    }
+}
+
+/// A tag's id is its keyword, so a rename gives it another: its row stays as it is, and so do
+/// its count and the conversations that have it.
+#[test]
+fn a_renamed_tag_stays_on_its_mail_and_does_not_come_in_anew() {
+    let server = server_with("me@work.example", "w1");
+    (server.labels.lock().unwrap()).push(mail::Label::tag("k6f6c64", "Old"));
+    server.add(Fake::thread("tagged", &["INBOX", "k6f6c64"], 500));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &[server.clone()]);
+    nimbra.update(cx, |n, cx| {
+        n.counts.insert("k6f6c64".into(), (1, 1));
+        cx.notify();
+    });
+    cx.run_until_parked();
+    nimbra.update(cx, |n, cx| {
+        let labels = vec![(ids[0].clone(), "k6f6c64".into())];
+        n.edit_label(labels, "Old".into(), "New".into(), None, false, cx);
+    });
+    // As the server has it once it is done.
+    *server.labels.lock().unwrap() = vec![mail::Label::tag("k6e6577", "New")];
+    // Each time the window is told of a change, as it is then.
+    let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let _watching = cx.update(|_, cx| {
+        let seen = seen.clone();
+        cx.observe(&nimbra, move |n, cx| {
+            let n = n.read(cx);
+            let label = &n.labels[0];
+            let on = n.mails.iter().any(|m| n.labels_on(m).next().is_some());
+            let count = n.counts.get(&label.id).copied();
+            (seen.borrow_mut()).push((label.id.clone(), label.name.clone(), on, count));
+        })
+    });
+    cx.run_until_parked();
+    let seen = seen.borrow();
+    assert!(seen.iter().any(|(id, ..)| id == "k6e6577"), "{seen:?}");
+    for (_, name, on, count) in seen.iter() {
+        assert_eq!((name.as_str(), on, count), ("New", &true, &Some((1, 1))));
+    }
+    nimbra.read_with(cx, |n, _| assert_eq!(n.label_arriving("k6e6577"), None));
+}
+
+#[test]
+fn renaming_a_tag_under_all_inboxes_keeps_same_named_folder_and_other_account_untouched() {
+    let work = server_with("me@work.example", "w1");
+    work.labels
+        .lock()
+        .unwrap()
+        .push(mail::Label::tag("k6f6c64", "Old"));
+    work.add(Fake::thread("work_tagged", &["INBOX", "k6f6c64"], 600));
+
+    let home = server_with("me@home.example", "h1");
+    home.labels.lock().unwrap().extend([
+        mail::Label::new("f_old", "Old"),
+        mail::Label::new("f_old_sub", "Old/Sub"),
+        mail::Label::tag("k6f6c64", "Old"),
+    ]);
+    home.add(Fake::thread("home_tagged", &["INBOX", "k6f6c64"], 500));
+
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &[work.clone(), home.clone()]);
+    for id in [&ids[1], &ids[0]] {
+        nimbra.update(cx, |n, cx| n.switch_account(id.clone(), cx));
+        cx.run_until_parked();
+    }
+    nimbra.update(cx, |n, cx| {
+        n.select_mailbox(View::ALL_INBOXES, cx);
+        let counts = n.account_counts.entry(ids[1].clone()).or_default();
+        counts.insert("f_old".into(), (3, 1));
+        counts.insert("k6f6c64".into(), (2, 2));
+    });
+    cx.run_until_parked();
+
+    // Seed a cached mailbox containing a home_tagged row to verify cache remapping too.
+    nimbra.update(cx, |n, _| {
+        if let Some(home_row) = n
+            .mails
+            .iter()
+            .find(|m| m.id.as_deref() == Some("home_tagged"))
+            .cloned()
+        {
+            n.cache.insert(View::every(View::Starred), vec![home_row]);
+        }
+    });
+
+    // Offline refusal rolls the tag back without touching the same-named folder.
+    home.offline
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    nimbra.update(cx, |n, cx| {
+        let labels = vec![(ids[1].clone(), "k6f6c64".into())];
+        n.edit_label(labels, "Old".into(), "New".into(), None, false, cx);
+        // Optimistically only the tag renamed; the folder "Old" and "Old/Sub" stayed intact.
+        let home_labels = n.labels_of(&ids[1]);
+        assert!(
+            home_labels
+                .iter()
+                .any(|l| l.id == "f_old" && l.name == "Old")
+        );
+        assert!(
+            home_labels
+                .iter()
+                .any(|l| l.id == "f_old_sub" && l.name == "Old/Sub")
+        );
+        assert!(
+            home_labels
+                .iter()
+                .any(|l| l.id == "k6f6c64" && l.name == "New")
+        );
+    });
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        assert!(
+            n.labels_of(&ids[1])
+                .iter()
+                .any(|l| l.id == "k6f6c64" && l.name == "Old"),
+            "refused tag rename rolled back"
+        );
+    });
+
+    // Online rename succeeds: remaps home's tag count + listed/cached rows, leaves home's
+    // folder "Old" and work's tag "k6f6c64" untouched.
+    home.offline
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+    nimbra.update(cx, |n, cx| {
+        let labels = vec![(ids[1].clone(), "k6f6c64".into())];
+        n.edit_label(labels, "Old".into(), "New".into(), None, false, cx);
+    });
+    *home.labels.lock().unwrap() = vec![
+        mail::Label::new("f_old", "Old"),
+        mail::Label::new("f_old_sub", "Old/Sub"),
+        mail::Label::tag("k6e6577", "New"),
+    ];
+    cx.run_until_parked();
+
+    nimbra.read_with(cx, |n, _| {
+        let counts = n.account_counts.get(&ids[1]).expect("home counts");
+        assert_eq!(counts.get("f_old"), Some(&(3, 1)), "folder count untouched");
+        assert_eq!(counts.get("k6e6577"), Some(&(2, 2)), "tag count moved");
+        assert_eq!(counts.get("k6f6c64"), None);
+
+        let home_row = n
+            .mails
+            .iter()
+            .find(|m| m.id.as_deref() == Some("home_tagged"))
+            .expect("home_tagged");
+        assert!(home_row.labels.contains(&"k6e6577".to_string()));
+        assert!(!home_row.labels.contains(&"k6f6c64".to_string()));
+
+        let cached_home = n
+            .cache
+            .get(&View::every(View::Starred))
+            .expect("cached starred");
+        assert!(cached_home[0].labels.contains(&"k6e6577".to_string()));
+
+        let work_row = n
+            .mails
+            .iter()
+            .find(|m| m.id.as_deref() == Some("work_tagged"))
+            .expect("work_tagged");
+        assert!(
+            work_row.labels.contains(&"k6f6c64".to_string()),
+            "other account's same-id tag untouched"
+        );
+    });
+}
+
 #[test]
 fn deleting_a_muted_label_unmutes_it() {
     let work = server_with("me@work.example", "w1");
@@ -5637,6 +5869,253 @@ fn the_cc_and_bcc_shortcut_hides_them_again_only_while_they_are_empty() {
     assert_eq!(pills(&nimbra, cx)[1], ["bo@example.com"]);
 }
 
+fn folded(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> bool {
+    nimbra.read_with(cx, |n, _| n.compose.as_ref().is_some_and(|c| c.folded))
+}
+
+#[test]
+fn a_reply_opens_with_its_address_fields_folded_into_one_row() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    t1_to_several(&nimbra, cx);
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::ReplyAll, cx));
+    cx.run_until_parked();
+    assert!(folded(&nimbra, cx));
+    let row = cx.debug_bounds("compose-recipients").expect("the row");
+    assert!(cx.debug_bounds("recipient-0-0").is_none());
+    assert!(cx.debug_bounds("reply-kind").is_some(), "the switch stays");
+    let everyone = pills(&nimbra, cx);
+    assert_eq!(everyone[1], ["bo@example.com"]);
+    // Pressed, the fields are back, with the keyboard in To.
+    cx.simulate_click(row.center(), gpui::Modifiers::default());
+    cx.run_until_parked();
+    assert!(!folded(&nimbra, cx));
+    assert!(cx.debug_bounds("recipient-1-0").is_some());
+    cx.simulate_input("cy@example.com");
+    // Folded again, what was typed is a recipient too, and nobody is lost.
+    let fold = cx.debug_bounds("compose-fold").expect("the arrow");
+    cx.simulate_click(fold.center(), gpui::Modifiers::default());
+    cx.run_until_parked();
+    assert!(folded(&nimbra, cx));
+    let mut with_cy = everyone;
+    with_cy[0].push("cy@example.com".into());
+    assert_eq!(pills(&nimbra, cx), with_cy);
+    // Clicking the fold arrow while folded opens the fields again.
+    let fold = cx.debug_bounds("compose-fold").expect("the arrow");
+    cx.simulate_click(fold.center(), gpui::Modifiers::default());
+    cx.run_until_parked();
+    assert!(!folded(&nimbra, cx));
+}
+
+#[test]
+fn the_keyboard_opens_and_refolds_a_replys_address_fields() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    t1_to_several(&nimbra, cx);
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    assert!(folded(&nimbra, cx));
+    // The Cc and Bcc shortcut goes to Cc.
+    cx.simulate_keystrokes("alt-t");
+    cx.run_until_parked();
+    assert!(!folded(&nimbra, cx));
+    cx.simulate_input("cy@example.com");
+    // Shift-Tab from To lands on the fold arrow; Return folds the fields back up.
+    nimbra.update(cx, |n, cx| n.focus_field(Field::To, None, cx));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("shift-tab enter");
+    cx.run_until_parked();
+    assert!(folded(&nimbra, cx));
+    assert_eq!(pills(&nimbra, cx)[1], ["cy@example.com"]);
+    // Shift-Tab from Subject lands on the fold arrow; Space opens the fields into To.
+    nimbra.update(cx, |n, cx| n.focus_field(Field::Subject, None, cx));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("shift-tab");
+    cx.run_until_parked();
+    assert!(
+        folded(&nimbra, cx),
+        "Tab stops on the fold arrow without unfolding"
+    );
+    cx.simulate_keystrokes("space");
+    cx.run_until_parked();
+    assert!(!folded(&nimbra, cx));
+    // Fold again via keyboard, then Up from Subject unfolds into To.
+    cx.simulate_keystrokes("shift-tab enter");
+    cx.run_until_parked();
+    assert!(folded(&nimbra, cx));
+    nimbra.update(cx, |n, cx| n.focus_field(Field::Subject, None, cx));
+    cx.run_until_parked();
+    cx.simulate_keystrokes("up");
+    cx.run_until_parked();
+    assert!(!folded(&nimbra, cx));
+    let to = nimbra.read_with(cx, |n, cx| {
+        n.compose
+            .as_ref()
+            .expect("a composer")
+            .to
+            .read(cx)
+            .focus_handle(cx)
+    });
+    let to_focused = cx.update(|window, _| to.is_focused(window));
+    assert!(to_focused, "Up from Subject lands focus in To");
+}
+
+#[test]
+fn only_a_reply_folds_its_address_fields() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    t1_to_several(&nimbra, cx);
+    // A new message opens unfolded with no fold toggle.
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::New, cx));
+    cx.run_until_parked();
+    assert!(!folded(&nimbra, cx));
+    assert!(cx.debug_bounds("compose-fold").is_none());
+
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    assert!(folded(&nimbra, cx));
+    // A forward has nobody yet: its fields show.
+    nimbra.update(cx, |n, cx| n.switch_answer(ComposeKind::Forward, cx));
+    cx.run_until_parked();
+    assert!(!folded(&nimbra, cx));
+    assert!(cx.debug_bounds("compose-fold").is_none());
+}
+
+#[test]
+fn a_folded_reply_keeps_from_visible_with_two_accounts() {
+    let now = chrono::Utc::now().timestamp_millis();
+    let a = Fake::new("one@example.com");
+    a.add(Fake::thread("t1", &["INBOX"], now - 60_000));
+    let b = Fake::new("two@example.com");
+    b.add(Fake::thread("t2", &["INBOX"], now - 120_000));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx) = launched_with(&mut app, &[a, b]);
+    cx.run_until_parked();
+    open_the_top(cx);
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    assert!(folded(&nimbra, cx));
+    assert!(
+        nimbra.read_with(cx, |n, _| n.can_change_from()),
+        "two accounts allow changing From"
+    );
+    assert!(
+        cx.debug_bounds("compose-from").is_some(),
+        "From stays visible when the user can choose an account (recipients={:?}, fold={:?})",
+        cx.debug_bounds("compose-recipients"),
+        cx.debug_bounds("compose-fold"),
+    );
+    assert!(cx.debug_bounds("compose-recipients").is_some());
+    assert!(cx.debug_bounds("compose-fold").is_some());
+}
+
+#[test]
+fn reply_all_always_bcc_and_invalid_text_keep_recipients_visible() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    t1_to_several(&nimbra, cx);
+    // Switching from Reply to Reply All adds recipients and unfolds.
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    assert!(folded(&nimbra, cx));
+    nimbra.update(cx, |n, cx| n.switch_reply(true, cx));
+    cx.run_until_parked();
+    assert!(
+        !folded(&nimbra, cx),
+        "Reply All unfolds to show added recipients"
+    );
+
+    // Switching Reply All -> Reply when To becomes empty unfolds instead of showing an empty row.
+    nimbra.update(cx, |n, cx| {
+        let composer = n.compose.as_mut().expect("a composer");
+        // Remove the original sender and move the Reply-All recipient into To, then fold.
+        composer.chips[0] = vec!["bo@example.com".into()];
+        composer.chips[1].clear();
+        n.fold_recipients(cx);
+    });
+    cx.run_until_parked();
+    assert!(folded(&nimbra, cx));
+    nimbra.update(cx, |n, cx| n.switch_reply(false, cx));
+    cx.run_until_parked();
+    assert!(!folded(&nimbra, cx));
+
+    // Invalid un-chipified text in Cc prevents folding.
+    nimbra.update(cx, |n, cx| {
+        let composer = n.compose.as_mut().expect("a composer");
+        composer.chips[0] = vec!["t1@example.com".into()];
+        composer.show_cc = true;
+        composer.cc.update(cx, |input, cx| {
+            input.set("not-an-address".into(), usize::MAX, cx)
+        });
+        n.fold_recipients(cx);
+    });
+    cx.run_until_parked();
+    assert!(
+        !folded(&nimbra, cx),
+        "invalid Cc text keeps the fields open"
+    );
+
+    // Always Bcc opens a new reply unfolded so Bcc is visible.
+    nimbra.update(cx, |n, cx| n.close_compose(cx));
+    cx.run_until_parked();
+    always_bcc(&nimbra, cx, &["audit@example.com"]);
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    assert!(!folded(&nimbra, cx), "Always Bcc keeps the reply unfolded");
+    assert_eq!(pills(&nimbra, cx)[2], ["audit@example.com"]);
+}
+
+#[test]
+fn a_forward_made_a_reply_keeps_its_address_fields_open() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    t1_to_several(&nimbra, cx);
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Forward, cx));
+    cx.run_until_parked();
+    // The keyboard is in To: folded, what is typed would go nowhere.
+    nimbra.update(cx, |n, cx| n.switch_answer(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    assert!(!folded(&nimbra, cx));
+    cx.simulate_input("cy@example.com, ");
+    cx.run_until_parked();
+    assert_eq!(pills(&nimbra, cx)[0], ["t1@example.com", "cy@example.com"]);
+}
+
+#[test]
+fn a_reply_to_nobody_does_not_fold() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    t1_to_several(&nimbra, cx);
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    nimbra.update(cx, |n, cx| {
+        n.focus_field(Field::To, None, cx);
+        n.compose.as_mut().expect("a composer").chips[0].clear();
+        n.fold_recipients(cx);
+    });
+    cx.run_until_parked();
+    assert!(!folded(&nimbra, cx));
+}
+
+#[test]
+fn a_folded_reply_back_from_its_own_window_has_the_keyboard_in_the_message() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    t1_to_several(&nimbra, cx);
+    nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    nimbra.update(cx, |n, cx| n.toggle_compose_window(cx));
+    cx.run_until_parked();
+    nimbra.update(cx, |n, cx| {
+        assert!(n.compose_detached, "in its own window");
+        n.toggle_compose_window(cx);
+        let composer = n.compose.as_ref().expect("a composer");
+        let to = composer.to.read(cx).focus_handle(cx);
+        assert!(composer.folded);
+        assert!(n.pending_focus.is_some() && n.pending_focus != Some(to));
+    });
+}
+
 /// Always Bcc for the account shown (Settings › Composing › Addresses).
 fn always_bcc(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, addresses: &[&str]) {
     nimbra.update(cx, |n, _| {
@@ -6024,6 +6503,21 @@ fn a_long_address_in_to_never_runs_under_reply_and_cc_bcc() {
         cx.notify();
     });
     nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    // Folded in a narrow pane: the recipients row never runs over the fold arrow or Reply switch.
+    let row = cx.debug_bounds("compose-recipients").expect("folded row");
+    let fold = cx.debug_bounds("compose-fold").expect("fold arrow");
+    let folded_switch = cx.debug_bounds("reply-kind").expect("folded Reply switch");
+    assert!(
+        row.right() <= fold.left(),
+        "folded row ({row:?}) stays clear of fold arrow ({fold:?})"
+    );
+    assert!(
+        row.right() <= folded_switch.left() || row.bottom() <= folded_switch.top(),
+        "folded row ({row:?}) stays clear of Reply switch ({folded_switch:?})"
+    );
+    // Its address fields open folded.
+    nimbra.update(cx, |n, cx| n.focus_field(Field::To, None, cx));
     cx.run_until_parked();
     let pill = cx.debug_bounds("recipient-0-0").expect("the To pill");
     let switch = cx.debug_bounds("reply-kind").expect("the Reply switch");
@@ -8178,6 +8672,9 @@ fn a_pills_x_has_the_same_room_on_its_right_as_over_and_under_it() {
         n.open_compose(ComposeKind::Reply, cx)
     });
     cx.run_until_parked();
+    // Its address fields open folded.
+    nimbra.update(cx, |n, cx| n.focus_field(Field::To, None, cx));
+    cx.run_until_parked();
     even(cx, "recipient-0-0", "recipient-x-0-0");
 }
 
@@ -8188,4 +8685,67 @@ fn gmail_with_all_mail_hidden_says_what_to_turn_on() {
     // What a server said on top of it stays as it is.
     let said = error.context("Gmail said no");
     assert_eq!(error_text(&said), "Gmail said no");
+}
+
+#[test]
+fn all_inboxes_lists_each_category_of_the_accounts_that_have_it() {
+    use nimbra_core::settings::CategoryStyle;
+    let server = |email: &str, id: &str| {
+        let fake = Fake::new(email);
+        for (kind, label) in [
+            ("people", "CATEGORY_PERSONAL"),
+            ("news", "CATEGORY_PROMOTIONS"),
+        ] {
+            let id = format!("{id}-{kind}");
+            fake.add(Fake::thread(&id, &["INBOX", "UNREAD", label], 1_000));
+        }
+        fake
+    };
+    let servers = [
+        server("me@work.example", "work"),
+        server("me@home.example", "home"),
+        server("me@club.example", "club"),
+        server("me@plain.example", "plain"),
+    ];
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) =
+        launched_after(&mut app, &servers, |ids| left_on_all_inboxes(&ids[0]));
+    let split = |n: &Nimbra| n.sidebar_now().section("split");
+    // Off everywhere: nothing under All inboxes.
+    nimbra.read_with(cx, |n, _| {
+        assert!(split(n).is_empty() && !n.sidebar_now().titled("split"));
+    });
+    // Two accounts have People and Newsletters, one Important and Other, the last none.
+    nimbra.update(cx, |n, _| {
+        for (id, style) in [
+            (&ids[0], CategoryStyle::Categories),
+            (&ids[1], CategoryStyle::Categories),
+            (&ids[2], CategoryStyle::ImportantOther),
+        ] {
+            n.settings.inbox_categories.insert(id.clone(), style);
+        }
+    });
+    let people = View::every(View::Primary);
+    nimbra.read_with(cx, |n, _| {
+        let all = [
+            View::Priority,
+            View::Primary,
+            View::Updates,
+            View::Promotions,
+            View::Other,
+        ];
+        assert_eq!(split(n), all.map(View::every));
+        assert!(n.sidebar_now().titled("split"));
+    });
+    nimbra.update(cx, |n, cx| n.go_to_row(SidebarRow::Mailbox(people), cx));
+    cx.run_until_parked();
+    let mut listed = rows(&nimbra, cx);
+    listed.sort();
+    // Both unread (`rows`).
+    assert_eq!(listed, ["home-people*", "work-people*"]);
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.mailbox, people);
+        assert!(n.every_mode(), "still every account's sidebar");
+        assert_eq!(n.every_count(people).as_deref(), Some("2"));
+    });
 }

@@ -84,6 +84,84 @@ fn a_rows_menu_stars_it_with_the_arrow_keys_and_return() {
 }
 
 #[test]
+fn j_and_k_move_in_a_menu_as_the_arrows_do() {
+    let work = server_with("me@work.example", "w1");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&work));
+    let menu = right_click(&nimbra, cx, 0);
+    // Mark as unread, Star, back, then Star.
+    keys(menu, cx, "j j k j enter");
+    assert!(!menu_open(&nimbra, cx));
+    assert_eq!(asked_of(&work, "w1"), ["Star"]);
+}
+
+#[test]
+fn j_and_k_type_in_a_menu_with_a_search() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    let menu = toolbar(&nimbra, cx, Menu::MoveTo);
+    keys(menu, cx, "j k");
+    let typed = cx.update(|_, cx| {
+        let nimbra = nimbra.read(cx);
+        let popup = match (&nimbra.menu_window, &nimbra.menu_inline) {
+            (Some(handle), _) => handle.read(cx).expect("the menu's window"),
+            (None, Some((view, ..))) => view.read(cx),
+            (None, None) => panic!("the menu is open"),
+        };
+        let picker = popup.picker.as_ref().expect("Move to has a search");
+        picker.search.read(cx).text().to_string()
+    });
+    assert_eq!(typed, "jk");
+}
+
+#[test]
+fn j_and_k_work_in_writing_help_and_type_in_translate() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    // Writing help's main menu has no search, so J and K move the highlight.
+    let menu = toolbar(&nimbra, cx, Menu::Ai(super::ai_compose::AiPage::Compose));
+    keys(menu, cx, "j j k");
+    let active = cx.update(|_, cx| {
+        let nimbra = nimbra.read(cx);
+        let popup = match (&nimbra.menu_window, &nimbra.menu_inline) {
+            (Some(handle), _) => handle.read(cx).expect("the menu's window"),
+            (None, Some((view, ..))) => view.read(cx),
+            (None, None) => panic!("the menu is open"),
+        };
+        popup.active
+    });
+    assert_eq!(active, Some(0));
+    keys(menu, cx, "escape");
+
+    // Writing help's Translate submenu has a language search, so J and K type there.
+    let translate = toolbar(
+        &nimbra,
+        cx,
+        Menu::Ai(super::ai_compose::AiPage::Translate(
+            super::ai_compose::TranslateFor::Draft,
+        )),
+    );
+    keys(translate, cx, "j k");
+    let typed = cx.update(|_, cx| {
+        let nimbra = nimbra.read(cx);
+        let popup = match (&nimbra.menu_window, &nimbra.menu_inline) {
+            (Some(handle), _) => handle.read(cx).expect("the menu's window"),
+            (None, Some((view, ..))) => view.read(cx),
+            (None, None) => panic!("the menu is open"),
+        };
+        popup
+            .picker
+            .as_ref()
+            .expect("Translate has a search")
+            .search
+            .read(cx)
+            .text()
+            .to_string()
+    });
+    assert_eq!(typed, "jk");
+}
+
+#[test]
 fn escape_closes_a_menu_and_nothing_is_done() {
     let work = server_with("me@work.example", "w1");
     let mut app = gpui::TestAppContext::single();
@@ -780,6 +858,59 @@ fn a_rows_menu_labels_that_thread() {
     assert_eq!(asked_of(&fake, "t3"), ["relabel +[\"Label_9\"] -[]"]);
     assert!(asked_of(&fake, "t1").is_empty());
     assert_eq!(rows(&nimbra, cx), ["t1", "t2*", "t3"]);
+}
+
+#[test]
+fn ctrl_n_and_ctrl_p_move_in_a_menu_with_a_search() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    pick(&nimbra, cx, &[0]);
+    let menu = toolbar(&nimbra, cx, Menu::MoveTo);
+    // Work, the one under it, then Work again.
+    keys(menu, cx, "ctrl-n ctrl-n ctrl-p enter");
+    assert_eq!(
+        asked_of(&fake, "t1"),
+        ["relabel +[\"Label_9\"] -[]", "Archive"]
+    );
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.compose.is_none());
+        assert!(n.print_pending.is_none());
+    });
+}
+
+#[test]
+fn ctrl_n_and_ctrl_p_do_not_leak_in_empty_or_non_search_or_popup_window_menus() {
+    // 1. Empty search results (0 navigable rows) must still absorb Ctrl+N / Ctrl+P
+    //    rather than triggering Compose or Print on Linux/Windows.
+    {
+        let fake = inbox();
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        open_the_top(cx);
+        let menu = toolbar(&nimbra, cx, Menu::FileSenders);
+        keys(menu, cx, "z z z z ctrl-n ctrl-p");
+        nimbra.read_with(cx, |n, _| {
+            assert!(n.compose.is_none());
+            assert!(n.print_pending.is_none());
+        });
+        keys(menu, cx, "escape");
+    }
+
+    // 2. Non-search MenuPopup and separate popup window (`OWN_WINDOW = true`).
+    {
+        let work = server_with("me@work.example", "w1");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&work));
+        OWN_WINDOW.set(true);
+        let menu = right_click(&nimbra, cx, 0);
+        keys(menu, cx, "ctrl-n ctrl-n ctrl-p ctrl-n enter");
+        OWN_WINDOW.set(false);
+        assert!(!menu_open(&nimbra, cx));
+        assert_eq!(asked_of(&work, "w1"), ["Star"]);
+        nimbra.read_with(cx, |n, _| assert!(n.compose.is_none()));
+    }
 }
 
 #[test]
@@ -2280,7 +2411,7 @@ fn on_an_imap_account_with_tags_label_lists_its_tags_and_move_to_its_folders() {
     nimbra.read_with(cx, |n, _| {
         assert!(n.targets_keep_tags() && n.rows_keep_tags(&[0, 1]));
     });
-    assert_eq!(Menu::Labels.a11y_name(true), t!("reading-add-tag"));
+    assert_eq!(Menu::Labels.a11y_name(true), t!("reading-tags"));
     // On a Mac the menu's window draws as it opens, while the app is still being changed.
     cx.update(|window, cx| {
         nimbra.update(cx, |n, cx| {

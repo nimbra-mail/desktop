@@ -75,6 +75,8 @@ mod openpgp_keys;
 use openpgp_keys::WantedKeys;
 #[path = "composer.rs"]
 mod composer;
+#[path = "composer_fold.rs"]
+mod composer_fold;
 pub(crate) use composer::pill_bindings as compose_pill_bindings;
 use composer::*;
 pub(crate) use labels::sheet_bindings as label_sheet_bindings;
@@ -2090,6 +2092,9 @@ pub struct Nimbra {
     undo_nested: Option<drag_labels::Nested>,
     /// The label being dragged in the sidebar, for its rows to show where it would go.
     dragged_label: Option<View>,
+    /// The accounts of the conversations dragged now, for the labels under All inboxes that
+    /// take them (only read while something is dragged).
+    dragged_from: Option<Vec<String>>,
     /// The row that label is held over the middle of, and since when (`drag_labels`).
     nest_holding: drag_labels::Holding,
     /// Where each mailbox's next page starts, when Gmail has more.
@@ -2157,6 +2162,9 @@ pub struct Nimbra {
     label_parent: Option<String>,
     /// The sheet's list of labels to nest it under is open.
     label_picking: bool,
+    /// The New label sheet makes a folder where one account has them, though it keeps tags
+    /// too (`open_new_label_for`).
+    label_folder: bool,
     /// The label sheet's controls' focus handles, for its keys (`labels::SheetStop`).
     label_stops: labels::SheetStops,
     /// The colour picked in the label sheet (`#rrggbb`, `label_colors::PALETTE`), or none
@@ -2280,9 +2288,14 @@ pub struct Nimbra {
     link_peek: Option<(selection::Place, usize, String)>,
     /// The labels the open menu lists, as it lists them.
     menu_labels: Vec<mail::Label>,
+    /// The All-inboxes label a `Menu::EveryLabel` opened on, kept by account+id across
+    /// background label refreshes.
+    menu_every_label: Option<nimbra_core::listing::NamedLabel>,
     /// When Gmail was last asked for the label list, and for which connection
     /// (`account_gen`): labels are made and renamed in other places too.
     labels_asked: Option<(std::time::Instant, u64)>,
+    /// When each account not shown was last asked for its labels (`refresh_labels_of`).
+    others_labels_asked: HashMap<String, std::time::Instant>,
     /// When Gmail was last asked for each account's "Send mail as" addresses (by account
     /// id), to keep its aliases in step (`refresh_send_as`).
     send_as_asked: HashMap<String, std::time::Instant>,
@@ -3166,6 +3179,7 @@ impl Nimbra {
             discarded: HashMap::new(),
             undo_nested: None,
             dragged_label: None,
+            dragged_from: None,
             nest_holding: Default::default(),
             next_pages: HashMap::new(),
             more_failed: HashSet::new(),
@@ -3197,6 +3211,7 @@ impl Nimbra {
             label_parent: None,
             label_color: None,
             label_picking: false,
+            label_folder: false,
             label_stops: Default::default(),
             label_account: None,
             _new_label_subscription: None,
@@ -3325,7 +3340,9 @@ impl Nimbra {
             pruned: HashMap::new(),
             fold_heights: Default::default(),
             text_cuts: Default::default(),
-            fold_line: std::rc::Rc::new(std::cell::Cell::new(53.)),
+            fold_line: std::rc::Rc::new(std::cell::Cell::new(Self::folded_line_height(
+                crate::list_look::load().density,
+            ))),
             fold_lead: Default::default(),
             opened_elsewhere: HashMap::new(),
             revealed: Default::default(),
@@ -3368,7 +3385,9 @@ impl Nimbra {
             label_moves: false,
             label_tag: false,
             menu_labels: Vec::new(),
+            menu_every_label: None,
             labels_asked: None,
+            others_labels_asked: HashMap::new(),
             send_as_asked: HashMap::new(),
             account_sheet: None,
             pending_filter: None,
@@ -4360,7 +4379,7 @@ impl Nimbra {
             View::ALL_INBOXES => t!("app-view-all-inboxes"),
             // Every account's: named as each account's is, a label by its shared name.
             View::Every(_) => match view.base() {
-                View::Label(_) => self.label_title(view, self.label_holders(true)),
+                View::Label(_) => self.label_title(view, Default::default()),
                 base => self.title(base),
             },
             View::Inbox if self.is_demo() => t!("app-view-important"),
@@ -4389,7 +4408,7 @@ impl Nimbra {
                 None if self.later_shown() => t!("reply-later-title"),
                 None => t!("app-view-search"),
             },
-            View::Label(_) => self.label_title(view, self.label_holders(false)),
+            View::Label(_) => self.label_title(view, self.label_holders()),
         }
     }
 
@@ -4510,9 +4529,9 @@ impl Nimbra {
                 t!("app-delete-every-label-body", n = accounts.len()),
                 if accounts.iter().all(|(_, label, _)| label.is_tag()) {
                     t!("app-delete-tag")
-                } else if self.shows_folders()
-                    && !(accounts.iter()).all(|(_, label, _)| crate::keyboard::is_tag(label))
-                {
+                } else if (accounts.iter()).any(|(account, label, _)| {
+                    self.has_folders(account) && !keyboard::is_tag(label)
+                }) {
                     t!("app-delete-folder")
                 } else {
                     t!("app-delete-label")
@@ -5237,6 +5256,9 @@ impl Nimbra {
     pub(super) fn set_look(&mut self, look: crate::list_look::ListLook, cx: &mut Context<Self>) {
         if (look.no_split, look.below) != (self.look.no_split, self.look.below) {
             self.reset_list();
+        }
+        if look.density != self.look.density {
+            self.fold_line.set(Self::folded_line_height(look.density));
         }
         self.look = look;
         crate::flags::follow(look.mark, cx);
@@ -6820,6 +6842,9 @@ fn welcome_icon(t: &Theme, motion: bool, size: f32) -> AnyElement {
 
 impl Render for Nimbra {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        if !cx.has_active_drag() {
+            self.dragged_from = None;
+        }
         // How long frames take, with `NIMBRA_FRAMES=1` (`frames.rs`).
         crate::frames::begin();
         // How long a switch of accounts took to draw the account's list (`switch_account`).
@@ -7363,17 +7388,17 @@ impl Nimbra {
         let enabled = self.menu_state();
         div()
             .id("nimbra")
-            .key_context(
-                if self.modal_open() || (self.naming_template() && !composing_elsewhere) {
-                    crate::shortcuts::MODAL
-                } else if self.compose.is_some() && !composing_elsewhere {
-                    "Composer"
-                } else if self.pane == Pane::Sidebar {
-                    "Mail Sidebar"
-                } else {
-                    "Mail"
-                },
-            )
+            .key_context(if self.space_menu.is_some() || self.home_menu.is_some() {
+                "Modal SpaceMenu"
+            } else if self.modal_open() || (self.naming_template() && !composing_elsewhere) {
+                crate::shortcuts::MODAL
+            } else if self.compose.is_some() && !composing_elsewhere {
+                "Composer"
+            } else if self.pane == Pane::Sidebar {
+                "Mail Sidebar"
+            } else {
+                "Mail"
+            })
             .track_focus(&self.focus)
             // The node that holds keyboard focus in the main window: it needs a role to be
             // in the tree, or GPUI ignores the selected row's `aria_active_descendant`.
@@ -7386,6 +7411,22 @@ impl Nimbra {
                     || (this.home_menu.is_some() && this.home_menu_key(&event.keystroke, cx))
                 {
                     cx.stop_propagation();
+                }
+            }))
+            .on_action(cx.listener(|this, _: &crate::input::Down, _, cx| {
+                let arrow = gpui::Keystroke::parse("down").unwrap_or_default();
+                let taken = (this.space_menu.is_some() && this.space_menu_key(&arrow, cx))
+                    || (this.home_menu.is_some() && this.home_menu_key(&arrow, cx));
+                if !taken {
+                    cx.propagate();
+                }
+            }))
+            .on_action(cx.listener(|this, _: &crate::input::Up, _, cx| {
+                let arrow = gpui::Keystroke::parse("up").unwrap_or_default();
+                let taken = (this.space_menu.is_some() && this.space_menu_key(&arrow, cx))
+                    || (this.home_menu.is_some() && this.home_menu_key(&arrow, cx));
+                if !taken {
+                    cx.propagate();
                 }
             }))
             .on_action(cx.listener(|this, _: &crate::input::Copy, _, cx| {
@@ -8076,16 +8117,25 @@ impl Nimbra {
                         })
                         // Conversations dragged over it shrink, so its rows show past them.
                         .on_drag_move::<drag_threads::DraggedThreads>(cx.listener(
-                            |this, event: &gpui::DragMoveEvent<_>, _, cx| {
+                            |this,
+                             event: &gpui::DragMoveEvent<drag_threads::DraggedThreads>,
+                             _,
+                             cx| {
                                 let over = event.bounds.contains(&event.event.position);
                                 crate::glide::over_zone(over);
                                 this.dragged_label = None;
+                                let from = Some(event.drag(cx).accounts());
+                                if this.dragged_from != from {
+                                    this.dragged_from = from;
+                                    cx.notify();
+                                }
                                 this.drag_over_sidebar(event, false, cx);
                             },
                         ))
                         // Its own rows too: near its top or bottom edge, it scrolls.
                         .on_drag_move::<sidebar::DraggedView>(cx.listener(
                             |this, event: &gpui::DragMoveEvent<sidebar::DraggedView>, _, cx| {
+                                this.dragged_from = None;
                                 this.dragged_label = (event.drag(cx).row.view())
                                     .filter(|view| matches!(view.base(), View::Label(_)));
                                 this.drag_over_sidebar(event, true, cx);
@@ -8094,6 +8144,7 @@ impl Nimbra {
                         .on_drag_move::<sidebar::DraggedAccountRow>(cx.listener(
                             |this, event: &gpui::DragMoveEvent<_>, _, cx| {
                                 this.dragged_label = None;
+                                this.dragged_from = None;
                                 this.drag_over_sidebar(event, true, cx);
                             },
                         ))
@@ -8127,7 +8178,6 @@ impl Nimbra {
                 .when(self.sidebar_grab.is_some(), |d| {
                     d.child(self.sidebar_drag(cx))
                 })
-                .when(self.pull > 0., |d| d.child(self.pull_release(cx)))
                 // Deferred: painted after the panes, which would cover its right half.
                 .child(gpui::deferred(
                     div()
@@ -8167,6 +8217,10 @@ impl Nimbra {
                     cx,
                 ))
             })
+            // Always mounted outside the sidebar block so fingers lifting off the list
+            // disarm `pull_armed` even when the sidebar is hidden and without redrawing on
+            // every trackpad touch.
+            .child(self.pull_release(cx))
             // A press on a row, with Swipe with the mouse on, followed anywhere in the
             // window (`swiping.rs`). Whether or not the sidebar is on screen.
             .when(self.swipes.mouse, |d| d.child(self.mouse_swipe_events(cx)))

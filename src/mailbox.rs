@@ -50,6 +50,39 @@ pub(crate) fn in_split(view: View) -> bool {
     view == View::Inbox || SPLIT_TABS.contains(&view)
 }
 
+/// Whether every account's `view` has this account's mail: an inbox category only that of
+/// the accounts whose own categories it is one of.
+pub(super) fn takes_part(
+    settings: &crate::settings::Settings,
+    view: View,
+    account: &crate::settings::AccountRef,
+) -> bool {
+    let style = settings.categories(account);
+    match view.base() {
+        base if SPLIT_TABS.contains(&base) => listing::split_mailboxes(style).contains(&base),
+        _ => listing::takes_part(
+            view,
+            account.kind() != AccountKind::Gmail,
+            settings.has_split(account),
+        ),
+    }
+}
+
+/// Whether what is `pending` for the account goes in every account's `view` on screen: it
+/// is in the Space shown and, for an inbox category, has that category.
+pub(super) fn takes_pending(
+    settings: &crate::settings::Settings,
+    view: View,
+    account: &str,
+) -> bool {
+    spaces::in_shown_space(settings, account)
+        && (!SPLIT_TABS.contains(&view.base())
+            || settings
+                .accounts
+                .iter()
+                .any(|a| a.id == account && takes_part(settings, view, a)))
+}
+
 /// Where a notification's thread (of `account`, with these labels) opens from `current`,
 /// with `shown` the account on screen: `None` to stay, when `current` is an inbox that
 /// lists it (All inboxes, a split tab that takes it, its account's Inbox); else its
@@ -290,6 +323,15 @@ impl Nimbra {
         self.switch_mailbox(view, false, cx);
     }
 
+    /// `view`, or All inboxes for every account's category that none of them lists any more.
+    fn unless_gone(&self, view: View) -> View {
+        let gone = view.is_every()
+            && in_split(view.base())
+            && !self.is_demo()
+            && !self.split_of(true).contains(&view.base());
+        if gone { View::ALL_INBOXES } else { view }
+    }
+
     /// The same, on screen before this returns (loading while its stored list is read), for
     /// what goes on to act in it.
     pub(super) fn select_mailbox_now(&mut self, view: View, cx: &mut Context<Self>) {
@@ -320,6 +362,7 @@ impl Nimbra {
     }
 
     fn switch_mailbox(&mut self, view: View, now: bool, cx: &mut Context<Self>) {
+        let view = self.unless_gone(view);
         if view.is_every() {
             self.leave_unconnected(cx);
         }
@@ -384,6 +427,10 @@ impl Nimbra {
         // An empty All inboxes is out of date once mail has been seen in an Inbox.
         if view.is_every() {
             self.refresh_every_labels();
+        }
+        // Opened from an account's own mailboxes: its sidebar lists every account's labels.
+        if view.is_every() && !self.mailbox.is_every() && !self.is_demo() {
+            self.refresh_labels_everywhere(cx);
         }
         if view == View::ALL_INBOXES
             && self.cache.get(&view).is_some_and(Vec::is_empty)
@@ -548,7 +595,7 @@ impl Nimbra {
                 false,
                 |_| false,
                 |m| m.account.clone().unwrap_or_else(|| shown.clone()),
-                |a| spaces::in_shown_space(&self.settings, a),
+                |a| takes_pending(&self.settings, view, a),
             );
             // Discarded drafts, until a listing no longer has them.
             self.leave_out_hidden_drafts(view, &shown, mails);
@@ -607,13 +654,7 @@ impl Nimbra {
         }
         self.settings
             .space_accounts()
-            .filter(|account| {
-                listing::takes_part(
-                    view,
-                    account.kind() != AccountKind::Gmail,
-                    self.settings.has_split(account),
-                )
-            })
+            .filter(|account| takes_part(&self.settings, view, account))
             .filter_map(|account| {
                 let store = if account.id == self.account_id {
                     self.store.clone()
@@ -886,6 +927,72 @@ impl Nimbra {
         }
     }
 
+    /// The inbox categories of `account` are these from now on.
+    pub(super) fn set_categories(
+        &mut self,
+        account: &str,
+        style: nimbra_core::settings::CategoryStyle,
+        cx: &mut Context<Self>,
+    ) {
+        let before = self.settings.clone();
+        let styles = &mut self.settings.inbox_categories;
+        styles.insert(account.to_string(), style);
+        self.save_settings(cx);
+        self.categories_changed(&before, cx);
+    }
+
+    /// The settings were `before`. Every account's categories whose accounts are others now
+    /// were listed by those: All inboxes opens in place of one that an account no longer has,
+    /// and what is kept of them so far goes, so they are listed again when next shown.
+    pub(super) fn categories_changed(
+        &mut self,
+        before: &crate::settings::Settings,
+        cx: &mut Context<Self>,
+    ) {
+        let accounts = &self.settings.accounts;
+        // In whichever Space they are: another's lists are kept too.
+        let moved = |view: &View| {
+            accounts
+                .iter()
+                .any(|a| takes_part(before, *view, a) != takes_part(&self.settings, *view, a))
+        };
+        let every = SPLIT_TABS.map(View::every);
+        let changed: Vec<View> = every.into_iter().filter(moved).collect();
+        let open = self.mailbox;
+        let left = accounts.iter().any(|a| {
+            takes_pending(before, open, &a.id) && !takes_pending(&self.settings, open, &a.id)
+        });
+        if every.contains(&open) && left {
+            self.select_mailbox_now(View::ALL_INBOXES, cx);
+        }
+        if self
+            .opening
+            .as_ref()
+            .is_some_and(|opening| changed.contains(&opening.view))
+        {
+            self.opening = None;
+        }
+        for view in &changed {
+            self.cache.remove(view);
+            self.group_mail.remove(view);
+            // A page on its way is for a place no longer known, and no list is whole.
+            self.set_all_pages(*view, HashMap::new());
+            self.more_failed.remove(view);
+            self.every_reached.remove(view);
+            for messages in [false, true] {
+                self.checked.remove(&record_of(*view, None, messages));
+            }
+        }
+        for kept in self.space_lists.values_mut() {
+            kept.lists.retain(|(view, _)| !changed.contains(view));
+        }
+        self.left_views
+            .retain(|_, left| !changed.contains(&left.mailbox));
+        for rows in self.pruned.values_mut() {
+            rows.retain(|(view, _)| !changed.contains(view));
+        }
+    }
+
     /// The open mailbox is being checked, and says so.
     pub(super) fn shows_checking(&self) -> bool {
         self.checks.shows_for(self.mailbox, &self.query)
@@ -896,6 +1003,12 @@ impl Nimbra {
     /// being checked, it is checked once more after that (`keep_up`), however many times
     /// it was asked meanwhile.
     pub(super) fn refresh(&mut self, cx: &mut Context<Self>) {
+        // Its last account with this category turned off, removed or moved to another Space.
+        let view = self.unless_gone(self.mailbox);
+        if view != self.mailbox {
+            self.select_mailbox(view, cx);
+            return;
+        }
         self.more_failed.remove(&self.mailbox);
         self.older_back_online(cx);
         if self.in_scheduled() {
@@ -1543,7 +1656,7 @@ impl Nimbra {
                 false,
                 |_| false,
                 |m| m.account.clone().unwrap_or_else(|| shown.clone()),
-                |a| spaces::in_shown_space(&self.settings, a),
+                |a| takes_pending(&self.settings, view, a),
             );
             if mails.is_empty() {
                 // Known to be empty, so checking it again needs no loading screen.
@@ -1595,18 +1708,12 @@ impl Nimbra {
             self.refresh_every_labels();
             self.every_labels
                 .iter()
-                .position(|l| l.name.eq_ignore_ascii_case(name))
+                .position(|l| super::sidebar::is_every_label(l, name))
                 .map(|index| View::every(View::Label(index)))
         } else {
             None
         };
-        // Every account's category that none of them lists any more: All inboxes instead.
-        let view = view.map(|view| {
-            let gone = view.is_every()
-                && in_split(view.base())
-                && !self.split_of(true).contains(&view.base());
-            if gone { View::ALL_INBOXES } else { view }
-        });
+        let view = view.map(|view| self.unless_gone(view));
         // An inbox category the account no longer lists (`shown_split`): not opened.
         let listed =
             |view: &View| view.is_every() || !in_split(*view) || self.shown_split().contains(view);
@@ -1940,7 +2047,13 @@ impl Nimbra {
             self.known_labels(&account, &thread)
                 .unwrap_or_else(|| vec!["INBOX".to_string()])
         };
-        let go = notification_view(self.mailbox, &self.account_id, &account, &labels);
+        let go =
+            notification_view(self.mailbox, &self.account_id, &account, &labels).or_else(|| {
+                // Every account's category on screen, which the account does not have.
+                let there = !self.mailbox.is_every()
+                    || takes_pending(&self.settings, self.mailbox, &account);
+                (!there).then_some(View::ALL_INBOXES)
+            });
         if let Some(view) = go {
             self.select_mailbox_now(view, cx);
         }
@@ -2061,11 +2174,11 @@ impl Nimbra {
         }
         let shown = self.account_id.clone();
         // Every account's mailboxes list only the Space shown's: another Space's new mail
-        // waits in `pending` for its own (`spaces::in_shown_space`).
+        // waits in `pending` for its own (`takes_pending`).
         let lists = |view: View| {
             inbox_like(view)
                 && if view.is_every() {
-                    spaces::in_shown_space(&self.settings, account)
+                    takes_pending(&self.settings, view, account)
                 } else {
                     account == shown
                 }
@@ -2087,7 +2200,7 @@ impl Nimbra {
                     false,
                     |_| false,
                     |m| m.account.clone().unwrap_or_else(|| shown.clone()),
-                    |a| spaces::in_shown_space(&self.settings, a),
+                    |a| takes_pending(&self.settings, view, a),
                 );
                 self.cache.insert(view, flat);
             }
@@ -2107,7 +2220,7 @@ impl Nimbra {
             false,
             |_| false,
             |m| m.account.clone().unwrap_or_else(|| shown.clone()),
-            |a| spaces::in_shown_space(&self.settings, a),
+            |a| takes_pending(&self.settings, self.mailbox, a),
         );
         // Put in as a listing would be, without counting as one: what is kept in `pending`
         // stays until Gmail's own listing agrees, and a notice on screen stays up. A
@@ -2460,6 +2573,9 @@ impl Nimbra {
                             if changed || expired {
                                 this.feed_changes += 1;
                                 this.sync_owed = true;
+                                if this.mail_brings_labels(&account) {
+                                    this.refresh_labels(true, cx);
+                                }
                             }
                             // First look, just after the account was opened: mail that arrived
                             // while its list was loading is behind this point, and no later look
@@ -2897,6 +3013,10 @@ impl Nimbra {
                 if changed {
                     this.feed_changes += 1;
                 }
+                let now = changed && this.mail_brings_labels(&id);
+                if this.mailbox.is_every() && spaces::in_shown_space(&this.settings, &id) {
+                    this.refresh_labels_of(&id, now, false, cx);
+                }
                 // In All inboxes first, so the notification opens a thread that is there.
                 this.arrived(&id, rows, cx);
                 if let Some((news, faces)) = alerts {
@@ -3162,10 +3282,10 @@ impl Nimbra {
         }
     }
 
-    /// Every account's labels by name (`every_labels`): the one shown's, and the others' as
+    /// Every account's labels (`every_labels`): the one shown's, and the others' as
     /// their stores last kept them, read as each store opened (`read_labels`) or handed over
-    /// when the account stopped being shown. An open label of every account's stays open by
-    /// name when the list moves under it. Nothing is read from disk here: a store's read
+    /// when the account stopped being shown. An open label of theirs stays open when the list
+    /// moves under it. Nothing is read from disk here: a store's read
     /// waits for its queued writes, and this runs on the window's thread.
     pub(super) fn refresh_every_labels(&mut self) {
         let accounts = &self.settings.accounts;
@@ -3201,29 +3321,42 @@ impl Nimbra {
         true
     }
 
-    /// Every account's labels by name again, from the lists in memory (the account shown's
+    /// Every account's labels again, account by account, from the lists in memory (the account shown's
     /// and `account_labels`), keeping a label of every account's open if it still exists.
     pub(super) fn merge_every_labels(&mut self) {
         let open = match self.mailbox.base() {
-            View::Label(index) if self.mailbox.is_every() => {
-                self.every_labels.get(index).map(|l| l.name.to_lowercase())
-            }
+            View::Label(index) if self.mailbox.is_every() => self.every_labels.get(index).cloned(),
             _ => None,
         };
         let grouped = self.grouped_labels();
         // The Space shown's accounts' (`spaces.rs`).
-        self.every_labels = listing::labels_by_name(
+        let now = labels_by_account(
             self.settings
                 .space_accounts()
                 .map(|account| (account.id.as_str(), self.labels_of(&account.id))),
         );
+        let moved = |index: usize| {
+            now.get(index).map(|l| &l.ids) != self.every_labels.get(index).map(|l| &l.ids)
+        };
+        // Their mailboxes in memory are kept by position, which may have moved.
+        let stale = |view: &View| {
+            view.is_every() && matches!(view.base(), View::Label(index) if moved(index))
+        };
+        self.cache.retain(|view, _| !stale(view));
+        self.all_next.retain(|view, _| !stale(view));
+        self.next_pages.retain(|view, _| !stale(view));
+        self.more_failed.retain(|view| !stale(view));
+        self.every_reached.retain(|view, _| !stale(view));
+        for index in (0..now.len().max(self.every_labels.len())).filter(|index| moved(*index)) {
+            for messages in [false, true] {
+                let view = View::every(View::Label(index));
+                self.checked.remove(&record_of(view, None, messages));
+            }
+        }
+        self.every_labels = now;
         self.forget_moved_groups(grouped);
-        if let Some(name) = open {
-            match self
-                .every_labels
-                .iter()
-                .position(|l| l.name.to_lowercase() == name)
-            {
+        if let Some(open) = open {
+            match self.every_labels.iter().position(|l| l.ids == open.ids) {
                 Some(index) => self.mailbox = View::every(View::Label(index)),
                 None => self.mailbox = View::ALL_INBOXES,
             }
@@ -3240,13 +3373,7 @@ impl Nimbra {
     ) -> Vec<(String, Arc<mail::Client>, Option<String>)> {
         self.settings
             .space_accounts()
-            .filter(|account| {
-                listing::takes_part(
-                    view,
-                    account.kind() != AccountKind::Gmail,
-                    self.settings.has_split(account),
-                )
-            })
+            .filter(|account| takes_part(&self.settings, view, account))
             // A search of one account (not the one shown) asks only it.
             .filter(|account| {
                 view.base() != View::Search
@@ -5794,6 +5921,16 @@ impl Nimbra {
             self.counted = None;
             self.relisted.clear();
             self.relist_labels(cx);
+            if self.mailbox.is_every() {
+                let shown = self.account_id.clone();
+                let others: Vec<String> = (self.settings.space_accounts())
+                    .map(|a| a.id.clone())
+                    .filter(|id| *id != shown)
+                    .collect();
+                for account in others {
+                    self.refresh_labels_of(&account, true, true, cx);
+                }
+            }
             self.refresh(cx);
             // One that was running quietly is what was asked for now.
             self.checks.show();
@@ -5996,6 +6133,22 @@ fn timed_step<T>(step: &str, work: impl FnOnce() -> T) -> T {
         eprintln!("nimbra: checking an account: {step} took {took} s");
     }
     done
+}
+
+/// Every account's labels under All inboxes, account by account, each in its account's order:
+/// a label is one account's own, so two by one name are two. A shared mailbox's folders are
+/// not the account's own: they are left out.
+pub(super) fn labels_by_account<'a>(
+    accounts: impl IntoIterator<Item = (&'a str, &'a [mail::Label])>,
+) -> Vec<listing::NamedLabel> {
+    let own = |(account, labels): (&'a str, &'a [mail::Label])| {
+        let own = labels.iter().filter(|label| label.shared.is_none());
+        own.map(move |label| listing::NamedLabel {
+            name: label.name.trim().to_string(),
+            ids: vec![(account.to_string(), label.id.clone())],
+        })
+    };
+    accounts.into_iter().flat_map(own).collect()
 }
 
 /// The records (`record_of`) of every account's mailboxes, with `labels` of their labels
@@ -8050,36 +8203,19 @@ mod every_labels_tests {
     }
 
     #[test]
-    fn gmails_labels_and_imap_tags_merge_by_name_beside_the_imap_folders() {
+    fn each_accounts_labels_are_its_own_folders_and_tags_too() {
         let gmail = [mail::Label::new("Label_1", "Work")];
         let imap = [
             mail::Label::new("f576f726b", "Work"),
-            mail::Label::new("f41726368697665", "Archive"),
             mail::Label::tag("k776f726b", "work"),
-            mail::Label::tag("k75726765", "urgent"),
         ];
-        let merged = listing::labels_by_name([("g", &gmail[..]), ("i", &imap[..])]);
+        let listed = labels_by_account([("g", &gmail[..]), ("i", &imap[..])]);
         assert_eq!(
-            names(&merged),
+            names(&listed),
             [
-                ("Archive".into(), vec!["i:f41726368697665".into()]),
-                ("urgent".into(), vec!["i:k75726765".into()]),
-                (
-                    "Work".into(),
-                    vec!["g:Label_1".into(), "i:k776f726b".into()]
-                ),
-            ]
-        );
-        // With no tag of its name, an IMAP folder merges with Gmail's label, as before.
-        let merged = listing::labels_by_name([("g", &gmail[..]), ("i", &imap[..2])]);
-        assert_eq!(
-            names(&merged),
-            [
-                ("Archive".into(), vec!["i:f41726368697665".into()]),
-                (
-                    "Work".into(),
-                    vec!["g:Label_1".into(), "i:f576f726b".into()]
-                ),
+                ("Work".into(), vec!["g:Label_1".into()]),
+                ("Work".into(), vec!["i:f576f726b".into()]),
+                ("work".into(), vec!["i:k776f726b".into()]),
             ]
         );
     }
@@ -8279,3 +8415,7 @@ fn hash_saved<H: std::hash::Hasher>(hasher: &mut H, value: &impl serde::Serializ
     // Where it ends, so the next value's bytes are not taken for this one's.
     hasher.write_u8(0xff);
 }
+
+#[cfg(test)]
+#[path = "every_category_tests.rs"]
+mod every_category_tests;
