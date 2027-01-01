@@ -5227,19 +5227,59 @@ impl SettingsWindow {
                 |look| look.two_line_preview = !look.two_line_preview,
             )
         });
-        // Only rows of one line have columns.
         let columns = setting!(
             Appearance,
             "column-titles",
             "settings-column-titles",
             "settings-column-titles-detail",
-            keywords = ["columns", "from", "subject", "received", "outlook"],
-            available = |n| n.look.across() && n.look.density != Density::Default,
+            keywords = ["columns", "table", "from", "subject", "received", "outlook"],
         );
-        let columns_row = columns.is_available(self.owner.read(cx)).then(|| {
-            self.look_toggle(t, columns, look.column_titles, cx, |look| {
-                look.column_titles = !look.column_titles
-            })
+        let table = look.is_table();
+        let columns_row = self.look_toggle(t, columns, table, cx, |look| {
+            look.set_table(!look.is_table())
+        });
+        // Its columns past the sender, the subject and the date.
+        let column_rows = table.then(|| {
+            let preview = self.look_toggle(
+                t,
+                setting!(
+                    Appearance,
+                    "column-preview",
+                    "settings-column-preview",
+                    "settings-column-preview-detail",
+                    available = |n| n.look.is_table(),
+                ),
+                !look.hide_preview,
+                cx,
+                |look| look.hide_preview = !look.hide_preview,
+            );
+            let labels = self.look_toggle(
+                t,
+                setting!(
+                    Appearance,
+                    "column-labels",
+                    "settings-column-labels",
+                    "settings-column-labels-detail",
+                    available = |n| n.look.is_table(),
+                ),
+                look.labels_column,
+                cx,
+                |look| look.labels_column = !look.labels_column,
+            );
+            let account = self.look_toggle(
+                t,
+                setting!(
+                    Appearance,
+                    "column-account",
+                    "settings-column-account",
+                    "settings-column-account-detail",
+                    available = |n| n.look.is_table(),
+                ),
+                look.account_column,
+                cx,
+                |look| look.account_column = !look.account_column,
+            );
+            [preview, labels, account]
         });
         let checkboxes_row = self.look_toggle(
             t,
@@ -5665,7 +5705,8 @@ impl SettingsWindow {
                 lines_row
                     .into_iter()
                     .chain(preview_row)
-                    .chain(columns_row)
+                    .chain([columns_row])
+                    .chain(column_rows.into_iter().flatten())
                     .chain([checkboxes_row, worded_row, mark_row, unread_row])
                     .chain(account_colors_row)
                     .chain([order_row, conversations_row, group_by_sender_row])

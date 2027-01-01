@@ -178,8 +178,19 @@ pub struct ListLook {
     /// The reading toolbar's buttons with their words, and Reply, Reply all and Forward
     /// among them, where there is room.
     pub worded_buttons: bool,
-    /// Over rows of one line, what each column is.
+    /// The list as a table: over rows of one line, what each column is (`list_table`).
     pub column_titles: bool,
+    /// In a table, no start of the email after its subject.
+    pub hide_preview: bool,
+    /// In a table, the labels in a column of their own, not before the subject.
+    pub labels_column: bool,
+    /// In a table of several accounts, whose each email is.
+    pub account_column: bool,
+    /// How wide the table's columns were dragged, in points; None until they are.
+    pub sender_width: Option<f32>,
+    pub labels_width: Option<f32>,
+    /// The reading pane (`below`) and density the table took the place of, to go back to.
+    pub before_table: Option<(bool, Density)>,
     /// Each row's checkbox in its picture's place, not only under the pointer.
     pub checkboxes: bool,
     pub names: MailboxNames,
@@ -190,6 +201,31 @@ impl ListLook {
     /// Rows as wide as the window: with no split, and over the reading pane.
     pub fn across(&self) -> bool {
         self.no_split || self.below
+    }
+
+    /// Whether the list is a table: its titles on, over rows of one line.
+    pub fn is_table(&self) -> bool {
+        self.column_titles && self.across() && self.density != Density::Default
+    }
+
+    /// The list as a table or not. A table has rows of one line, as wide as the window: the
+    /// reading pane goes below it if it was beside. Turned off, both are as they were,
+    /// unless they were changed since.
+    pub fn set_table(&mut self, on: bool) {
+        self.column_titles = on;
+        if on {
+            self.before_table = (!self.is_table()).then_some((self.below, self.density));
+            self.below |= !self.no_split;
+            if self.density == Density::Default {
+                self.density = Density::Compact;
+            }
+        } else if let Some((below, density)) = self.before_table.take()
+            && self.across()
+            && self.density != Density::Default
+        {
+            self.below = below;
+            self.density = density;
+        }
     }
 }
 

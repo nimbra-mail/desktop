@@ -338,8 +338,15 @@ settings-inbox-zero-classic = Classic
 settings-row-buttons = Buttons on a conversation, up to four
 settings-worded-buttons = Words on the toolbar’s buttons
 settings-worded-buttons-detail = Where there is room, with Reply, Reply all and Forward among them.
-settings-column-titles = Column titles
-settings-column-titles-detail = From, Subject and Received over the list.
+settings-column-titles = Show as a table
+settings-column-titles-detail = One line for each email, under column titles, with the reading pane below.
+# The table's columns that can be shown or not, also the titles of the last two.
+settings-column-preview = Preview
+settings-column-preview-detail = The start of the email, after its subject.
+settings-column-labels = Labels
+settings-column-labels-detail = In a column of their own, not before the subject.
+settings-column-account = Account
+settings-column-account-detail = Whose each email is, in All inboxes.
 settings-checkboxes = Always show checkboxes
 settings-checkboxes-detail = In the place of senders’ pictures, not only under the pointer.
 settings-mailbox-names = Mailbox names
