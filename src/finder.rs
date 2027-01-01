@@ -2809,6 +2809,7 @@ impl Nimbra {
             return;
         }
         self.leave_subscriptions();
+        self.end_later_run();
         let query = as_read(&typed);
         if matches!(self.status, Status::SignedOut | Status::SigningIn) || self.in_empty_space() {
             return;

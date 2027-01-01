@@ -1,7 +1,10 @@
 //! The Reply later pile in the window (`reply_later.rs`): put on it and taken off, listed,
 //! and answered one after another, each reply opening the next.
 
-use gpui::{Context, Div, FontWeight, SharedString, div, prelude::*};
+use std::cell::RefCell;
+use std::collections::HashMap;
+
+use gpui::{App, Context, Div, FocusHandle, FontWeight, SharedString, Window, div, prelude::*};
 use nimbra_core::mail::{self, View};
 
 use super::composer::{ComposeKind, Composer};
@@ -20,9 +23,23 @@ use crate::ui::{ButtonKind, Press as _, button, dp};
 pub(super) struct Later {
     /// Answering one after another: a reply sent opens the next.
     running: bool,
+    /// True while `skip_later` closes the current reply so closing it does not end the run.
+    skipping: bool,
+    /// Focus handles for Answer in a row, Skip and Stop, created on first draw.
+    focus: RefCell<HashMap<&'static str, FocusHandle>>,
     /// The conversations a reply just sent took off the pile, by its composer's serial: Undo
     /// puts them back.
     answered: Vec<(u64, (String, String))>,
+}
+
+impl Later {
+    fn focus(&self, id: &'static str, cx: &App) -> FocusHandle {
+        self.focus
+            .borrow_mut()
+            .entry(id)
+            .or_insert_with(|| cx.focus_handle().tab_stop(true))
+            .clone()
+    }
 }
 
 /// How many replies sent are remembered for Undo.
@@ -55,8 +72,23 @@ impl Nimbra {
         !self.later_shown() && self.is_later(mail)
     }
 
+    /// Whether an Answer in a row run is active.
+    pub(super) fn later_running(&self) -> bool {
+        self.later.running
+    }
+
+    /// Ends an Answer in a row run (ignored while `skip_later` closes the current reply).
+    pub(super) fn end_later_run(&mut self) {
+        if !self.later.skipping {
+            self.later.running = false;
+        }
+    }
+
     /// How many are on the pile, in the accounts shown together.
     pub(super) fn later_count(&self) -> usize {
+        if self.settings.space_accounts().next().is_none() && self.is_demo() {
+            return reply_later::count(std::iter::once(self.account_id.as_str()));
+        }
         reply_later::count(self.settings.space_accounts().map(|a| a.id.as_str()))
     }
 
@@ -139,18 +171,56 @@ impl Nimbra {
         }
         let on = !rows.iter().all(|&i| self.is_later(&self.mails[i]));
         let next = rows.last().and_then(|&row| self.row_after(row));
+        let mut changed = 0usize;
         for &row in rows {
             let mail = &self.mails[row];
-            reply_later::set(self.account_of(mail), super::message_window::key(mail), on);
+            if reply_later::set(self.account_of(mail), super::message_window::key(mail), on) {
+                changed += 1;
+            }
+        }
+        if changed == 0 {
+            return;
         }
         self.notice = Some(if on {
-            t!("reply-later-added", n = rows.len())
+            t!("reply-later-added", n = changed)
         } else {
-            t!("reply-later-removed", n = rows.len())
+            t!("reply-later-removed", n = changed)
         });
         if !on && self.later_shown() {
             self.picked.clear();
             self.leave_later_row(next, cx);
+            if self.visible().is_empty() {
+                self.later.running = false;
+            }
+        }
+        self.notify_sidebar(cx);
+        cx.notify();
+    }
+
+    /// Puts one conversation (`account`, `key`) on the pile, or takes it off: used from a
+    /// conversation's own window, which may not be listed in the main window.
+    pub(super) fn toggle_later_key(&mut self, account: &str, key: &str, cx: &mut Context<Self>) {
+        let on = !reply_later::has(account, key);
+        if !reply_later::set(account, key, on) {
+            return;
+        }
+        self.notice = Some(if on {
+            t!("reply-later-added", n = 1)
+        } else {
+            t!("reply-later-removed", n = 1)
+        });
+        if !on && self.later_shown() {
+            let row = (self.mails.iter()).position(|m| self.is_thread(m, account, key));
+            if let Some(row) = row {
+                let next = self.row_after(row);
+                self.picked.remove(&row);
+                if row == self.selected {
+                    self.leave_later_row(next, cx);
+                }
+            }
+            if self.visible().is_empty() {
+                self.later.running = false;
+            }
         }
         self.notify_sidebar(cx);
         cx.notify();
@@ -161,9 +231,18 @@ impl Nimbra {
         match next.filter(|&row| self.is_later(&self.mails[row])) {
             Some(row) => {
                 self.open(row);
+                if self.no_split() && self.later.running {
+                    self.show_list(false, cx);
+                }
                 self.open_selected(cx);
             }
-            None if self.select_first() => self.load_selected(cx),
+            None if self.select_first() => {
+                if self.no_split() && self.later.running {
+                    self.show_list(false, cx);
+                }
+                self.load_selected(cx);
+            }
+            None if self.no_split() => self.show_list(true, cx),
             None => {}
         }
     }
@@ -238,6 +317,9 @@ impl Nimbra {
             return;
         }
         self.later.running = true;
+        if self.no_split() {
+            self.show_list(false, cx);
+        }
         self.open_selected(cx);
         self.answer_later(cx);
     }
@@ -255,12 +337,15 @@ impl Nimbra {
 
     /// Leaves the open one on the pile and goes on to the next below it, or stops at the end.
     fn skip_later(&mut self, cx: &mut Context<Self>) {
+        self.answer_on_load.take_if(|a| a.here.is_none());
         let rows = self.shown_rows();
         let at = rows.iter().position(|&row| row == self.selected);
         let next = at.and_then(|at| rows.get(at + 1)).copied();
         // What is written in the reply skipped is kept as its draft, as closing it does.
         if self.compose.is_some() {
+            self.later.skipping = true;
             self.close_compose(cx);
+            self.later.skipping = false;
         }
         let Some(next) = next else {
             self.later.running = false;
@@ -268,16 +353,71 @@ impl Nimbra {
             return;
         };
         self.open(next);
+        if self.no_split() {
+            self.show_list(false, cx);
+        }
         self.open_selected(cx);
         self.answer_later(cx);
     }
 
     fn stop_later(&mut self, cx: &mut Context<Self>) {
         self.later.running = false;
+        self.answer_on_load.take_if(|a| a.here.is_none());
         if self.compose.is_some() {
             self.close_compose(cx);
         }
         cx.notify();
+    }
+
+    /// The ids of the buttons currently shown in `later_heading`.
+    fn later_button_ids(&self) -> &'static [&'static str] {
+        if !self.later_shown()
+            || self.visible().is_empty()
+            || (!self.list_open && !self.later.running)
+        {
+            return &[];
+        }
+        if self.later.running {
+            &["later-stop", "later-skip"]
+        } else {
+            &["later-start"]
+        }
+    }
+
+    /// Whether one of the Reply later heading buttons has the keyboard.
+    pub(super) fn later_has_focus(&self, window: &Window) -> bool {
+        let handles = self.later.focus.borrow();
+        self.later_button_ids()
+            .iter()
+            .any(|id| handles.get(id).is_some_and(|h| h.is_focused(window)))
+    }
+
+    /// Moves keyboard focus into or along the Reply later heading buttons. Returns false
+    /// when there are no buttons shown or focus stepped past either end.
+    pub(super) fn step_later_focus(
+        &self,
+        forward: bool,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> bool {
+        let ids = self.later_button_ids();
+        if ids.is_empty() {
+            return false;
+        }
+        let handles: Vec<FocusHandle> = ids.iter().map(|id| self.later.focus(id, cx)).collect();
+        let at = handles.iter().position(|h| h.is_focused(window));
+        let next = match (at, forward) {
+            (None, true) => Some(0),
+            (None, false) => Some(handles.len() - 1),
+            (Some(i), true) => (i + 1 < handles.len()).then_some(i + 1),
+            (Some(i), false) => i.checked_sub(1),
+        };
+        let Some(next) = next else {
+            return false;
+        };
+        crate::ui::set_keyboard_focus(true);
+        window.focus(&handles[next], cx);
+        true
     }
 
     /// The pile's line over its list: how many there are, and the buttons to answer them.
@@ -285,27 +425,53 @@ impl Nimbra {
         if !self.later_shown() || self.visible().is_empty() {
             return None;
         }
-        let small = |id: &'static str, kind: ButtonKind, words: SharedString| {
+        let small = |id: &'static str,
+                     kind: ButtonKind,
+                     words: SharedString,
+                     run: fn(&mut Self, &mut Context<Self>)| {
+            let focus = self.later.focus(id, cx);
             button(t, kind, &words, None)
+                .relative()
                 .py(dp(4.))
                 .text_size(dp(12.))
                 .id(id)
                 .debug_selector(move || id.into())
+                .track_focus(&focus)
+                .child(super::keyboard_menus::focus_ring(focus, 9., t.focus))
                 .a11y_button(words)
                 .press_soft()
+                .capture_key_down(cx.listener(move |this, event: &gpui::KeyDownEvent, _, cx| {
+                    if !event.keystroke.modifiers.modified()
+                        && matches!(event.keystroke.key.as_str(), "enter" | "space")
+                    {
+                        cx.stop_propagation();
+                        run(this, cx);
+                    }
+                }))
+                .on_click(cx.listener(move |this, _, _, cx| run(this, cx)))
         };
         let buttons = if self.later.running {
             vec![
-                small("later-stop", ButtonKind::Ghost, t!("reply-later-stop"))
-                    .on_click(cx.listener(|this, _, _, cx| this.stop_later(cx))),
-                small("later-skip", ButtonKind::Secondary, t!("reply-later-skip"))
-                    .on_click(cx.listener(|this, _, _, cx| this.skip_later(cx))),
+                small(
+                    "later-stop",
+                    ButtonKind::Ghost,
+                    t!("reply-later-stop"),
+                    Self::stop_later,
+                ),
+                small(
+                    "later-skip",
+                    ButtonKind::Secondary,
+                    t!("reply-later-skip"),
+                    Self::skip_later,
+                ),
             ]
         } else {
-            vec![
-                small("later-start", ButtonKind::Primary, t!("reply-later-start"))
-                    .on_click(cx.listener(|this, _, _, cx| this.start_later(cx))),
-            ]
+            vec![small(
+                "later-start",
+                ButtonKind::Primary,
+                t!("reply-later-start"),
+                Self::start_later,
+            )]
         };
         Some(
             div()

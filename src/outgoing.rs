@@ -1196,7 +1196,12 @@ impl Nimbra {
             }
         }
         match (becomes, parked) {
-            (NotSent::SignedOut, _) => self.fail(error, cx),
+            (NotSent::SignedOut, _) => {
+                if let Some(serial) = serial {
+                    self.later_unanswered(serial, cx);
+                }
+                self.fail(error, cx);
+            }
             (NotSent::Queued, parked) => {
                 let said = parked.is_some_and(|at| self.parked.remove(at).1.said_waiting);
                 let kept = job.kept();
@@ -1891,10 +1896,18 @@ impl Nimbra {
     }
 
     /// Puts a message in the send-later list of the account it is sent from.
-    pub(super) fn add_scheduled(&mut self, mut item: Scheduled, cx: &mut Context<Self>) {
+    pub(super) fn add_scheduled(
+        &mut self,
+        mut item: Scheduled,
+        serial: Option<u64>,
+        cx: &mut Context<Self>,
+    ) {
         let owner = item.account.take().unwrap_or(self.account_id.clone());
         // Its account signed out while it was being saved: it stays in Drafts.
         if !self.keeps(&owner) {
+            if let Some(serial) = serial {
+                self.later_unanswered(serial, cx);
+            }
             return;
         }
         let (at, subject) = (item.at_ms, short(&item.subject, 40));
@@ -1909,13 +1922,22 @@ impl Nimbra {
         };
         cx.spawn(async move |this, cx| {
             let added = adding.await;
-            this.update(cx, |this, cx| this.scheduled_added(at, &subject, added, cx))
-                .ok();
+            this.update(cx, |this, cx| {
+                this.scheduled_added(at, &subject, added, serial, cx)
+            })
+            .ok();
         })
         .detach();
     }
 
-    fn scheduled_added(&mut self, at: i64, subject: &str, added: bool, cx: &mut Context<Self>) {
+    fn scheduled_added(
+        &mut self,
+        at: i64,
+        subject: &str,
+        added: bool,
+        serial: Option<u64>,
+        cx: &mut Context<Self>,
+    ) {
         if added {
             let when = chrono::TimeZone::timestamp_millis_opt(&chrono::Local, at)
                 .single()
@@ -1928,6 +1950,9 @@ impl Nimbra {
             }
             self.notice = Some(text);
         } else {
+            if let Some(serial) = serial {
+                self.later_unanswered(serial, cx);
+            }
             self.tell_failure(t!("scheduling-not-scheduled", subject = subject));
         }
         self.read_scheduled(true, cx);
@@ -2155,10 +2180,16 @@ impl Nimbra {
         }
         if demo {
             // Sample data: nothing leaves this computer.
-            self.compose = None;
+            let answered = self
+                .compose
+                .take()
+                .and_then(|composer| self.later_answered(&composer));
             self.composer_gone(cx);
             self.pending_focus = Some(self.focus.clone());
             self.notice = Some(t!("sending-sample-mode"));
+            if let Some(answered) = answered {
+                self.later_next(answered, cx);
+            }
             cx.notify();
             return;
         }

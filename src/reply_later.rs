@@ -86,8 +86,13 @@ pub fn set(account: &str, row: &str, on: bool) -> bool {
             let threads = pile.entry(account.to_string()).or_default();
             return threads.insert(thread.to_string());
         }
-        pile.get_mut(account)
-            .is_some_and(|threads| threads.remove(thread))
+        let removed = pile
+            .get_mut(account)
+            .is_some_and(|threads| threads.remove(thread));
+        if removed && pile.get(account).is_some_and(HashSet::is_empty) {
+            pile.remove(account);
+        }
+        removed
     })
 }
 
@@ -164,11 +169,15 @@ pub fn found(client: &Client, account: &str) -> anyhow::Result<Vec<Summary>> {
         .collect();
     if !gone.is_empty() {
         change(|pile| {
-            pile.get_mut(account).is_some_and(|threads| {
+            let changed = pile.get_mut(account).is_some_and(|threads| {
                 let before = threads.len();
                 threads.retain(|id| !gone.contains(&id));
                 threads.len() != before
-            })
+            });
+            if changed && pile.get(account).is_some_and(HashSet::is_empty) {
+                pile.remove(account);
+            }
+            changed
         });
     }
     let mut found: Vec<Summary> = rows.into_iter().flatten().collect();

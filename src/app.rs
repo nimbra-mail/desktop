@@ -5705,9 +5705,7 @@ impl Nimbra {
             (true, View::Search) if self.smart_shown().is_some() => {
                 !self.done[i] && self.smart_takes(&self.mails[i])
             }
-            (true, View::Search) if self.later_shown() => {
-                !self.done[i] && self.is_later(&self.mails[i])
-            }
+            (true, View::Search) if self.later_shown() => self.is_later(&self.mails[i]),
             (true, View::Search) => {
                 let asks = crate::notes::Asks::of(demo_query);
                 let found = !asks.alone() && finder::sample_found(&self.mails[i], demo_query);
@@ -7445,15 +7443,36 @@ impl Nimbra {
             // The reading pane is drawn again for its ring (it is a cached view).
             .on_action(
                 cx.listener(|this, _: &reader_keys::IntoReader, window, cx| {
-                    if this.stops_here().enter(true, window, cx) {
+                    if this.later_has_focus(window) {
+                        if this.step_later_focus(true, window, cx) {
+                            cx.notify();
+                        } else if this.stops_here().enter(true, window, cx) {
+                            this.notify_reader(cx);
+                            cx.notify();
+                        } else {
+                            window.focus(&this.focus, cx);
+                            cx.notify();
+                        }
+                    } else if this.step_later_focus(true, window, cx) {
+                        cx.notify();
+                    } else if this.stops_here().enter(true, window, cx) {
                         this.notify_reader(cx);
                     }
                 }),
             )
             .on_action(
                 cx.listener(|this, _: &reader_keys::IntoReaderLast, window, cx| {
-                    if this.stops_here().enter(false, window, cx) {
+                    if this.later_has_focus(window) {
+                        if this.step_later_focus(false, window, cx) {
+                            cx.notify();
+                        } else {
+                            window.focus(&this.focus, cx);
+                            cx.notify();
+                        }
+                    } else if this.stops_here().enter(false, window, cx) {
                         this.notify_reader(cx);
+                    } else if this.step_later_focus(false, window, cx) {
+                        cx.notify();
                     }
                 }),
             )
@@ -7464,10 +7483,13 @@ impl Nimbra {
                 this.notify_reader(cx);
             }))
             .on_action(cx.listener(|this, _: &reader_keys::StopPrev, window, cx| {
-                if !this.stops_here().step(false, window, cx) {
+                if !this.stops_here().step(false, window, cx)
+                    && !this.step_later_focus(false, window, cx)
+                {
                     window.focus(&this.focus, cx);
                 }
                 this.notify_reader(cx);
+                cx.notify();
             }))
             .children(crate::ui::title_band())
             .child(crate::ui::clicks_end_keyboard_focus())
@@ -7828,10 +7850,11 @@ impl Nimbra {
                 } else if this.close_find(cx) {
                     // The find bar over the open conversation, before what is picked in it.
                 } else if this.escape_picked_attachments(cx) {
-                } else if this.stops_here().has_focus(window) {
-                    // On a stop in the open conversation: the keys go back to the list.
+                } else if this.stops_here().has_focus(window) || this.later_has_focus(window) {
+                    // On a stop in the open conversation or the Reply later heading: back to the list.
                     window.focus(&this.focus, cx);
                     this.notify_reader(cx);
+                    cx.notify();
                 } else if this.pane == Pane::Sidebar && !this.palette {
                     this.leave_sidebar(cx);
                 } else if this.escape_subscriptions(cx) {

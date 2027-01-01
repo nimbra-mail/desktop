@@ -367,6 +367,7 @@ impl Nimbra {
             self.leave_unconnected(cx);
         }
         self.leave_subscriptions();
+        self.end_later_run();
         self.leave_sidebar(cx);
         self.show_list(true, cx);
         // The mailbox itself, also when a group is open in it.
@@ -2537,6 +2538,7 @@ impl Nimbra {
                             },
                         };
                         crate::notes::follow(&*client, &noted);
+                        crate::reply_later::follow(&*client, &noted);
                         looked
                     })
                     .await
@@ -2875,6 +2877,7 @@ impl Nimbra {
                 },
             };
             crate::notes::follow(&*client, &account);
+            crate::reply_later::follow(&*client, &account);
             // Its labels as its store last kept them, when not listed this
             // session (`read_labels`).
             let labels = labels.filter(|l| !l.is_empty()).unwrap_or_else(|| {
@@ -3176,6 +3179,7 @@ impl Nimbra {
                     )
                 })?;
                 crate::notes::follow(&*client, &noted);
+                crate::reply_later::follow(&*client, &noted);
                 if let Some((account, asks)) = &notes
                     && matches!(asks, crate::notes::Asks::Also(_))
                 {

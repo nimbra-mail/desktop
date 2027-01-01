@@ -3,7 +3,7 @@
 //! The pile is the whole app's, so every test here holds the `OneApp` while it has some
 //! (`Pile` empties it before and after).
 
-use super::a11y_tests::{A11yTree, screen_reader_on};
+use super::a11y_tests::{A11yTree, press, screen_reader_on};
 use super::app_tests::{launched_with, open_the_top, sent, undo_time};
 use super::*;
 use crate::reply_later;
@@ -293,4 +293,65 @@ fn done_leaves_a_conversation_on_the_pile() {
     assert_eq!(listed(&nimbra, cx), ["raj"]);
     open_pile(&nimbra, cx);
     assert_eq!(listed(&nimbra, cx), ["dana"]);
+}
+
+#[test]
+fn screen_reader_hears_later_rows_and_presses_run_buttons() {
+    let mut app = gpui::TestAppContext::single();
+    let fake = server("me@example.com", &["dana", "raj", "mira"]);
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[fake]);
+    let _pile = Pile::new();
+    screen_reader_on(cx);
+    settle(cx);
+    put(&nimbra, &["dana", "raj"], cx);
+
+    // In the inbox, rows on the pile say so in their spoken label; others do not.
+    let tree = A11yTree::of(cx);
+    let rows = tree.with_role("ListBoxOption");
+    let row_of = |name: &str| {
+        rows.iter()
+            .find(|n| n.label().is_some_and(|l| l.contains(name)))
+            .unwrap_or_else(|| panic!("no row for {name}:\n{}", tree.dump()))
+    };
+    let later = t!("reply-later-title");
+    assert!(
+        row_of("dana")
+            .label()
+            .is_some_and(|l| l.contains(later.as_ref())),
+        "marked row says Reply later: {:?}",
+        row_of("dana").label()
+    );
+    assert!(
+        !row_of("mira")
+            .label()
+            .is_some_and(|l| l.contains(later.as_ref())),
+        "unmarked row does not say Reply later: {:?}",
+        row_of("mira").label()
+    );
+
+    // In the pile, Answer in a row, Skip and Stop are named buttons a screen reader can press.
+    open_pile(&nimbra, cx);
+    let start = A11yTree::of(cx).expect("Button", &t!("reply-later-start"));
+    press(cx, &start);
+    settle(cx);
+    assert_eq!(answering(&nimbra, cx).as_deref(), Some("dana"));
+
+    let skip = A11yTree::of(cx).expect("Button", &t!("reply-later-skip"));
+    press(cx, &skip);
+    settle(cx);
+    assert_eq!(answering(&nimbra, cx).as_deref(), Some("raj"));
+
+    let stop = A11yTree::of(cx).expect("Button", &t!("reply-later-stop"));
+    press(cx, &stop);
+    settle(cx);
+    assert_eq!(answering(&nimbra, cx), None);
+    assert_eq!(listed(&nimbra, cx), ["dana", "raj"]);
+
+    // Tab reaches Answer in a row and Return starts the run.
+    cx.simulate_keystrokes("tab");
+    settle(cx);
+    assert!(cx.update(|window, cx| nimbra.read(cx).later_has_focus(window)));
+    cx.simulate_keystrokes("enter");
+    settle(cx);
+    assert_eq!(answering(&nimbra, cx).as_deref(), Some("raj"));
 }

@@ -4649,8 +4649,18 @@ impl Nimbra {
         // Several picked: what is done to all of them at once (`toggle_unread`'s way).
         if self.picked.len() >= 2 {
             let mut items = Vec::new();
-            if !self.in_drafts() && self.targets().iter().all(|i| self.sent_last(*i)) {
+            let targets = self.targets();
+            if !self.in_drafts() && targets.iter().all(|i| self.sent_last(*i)) {
                 items.push(remind_item());
+            }
+            if !self.in_drafts() && !self.in_scheduled() && !targets.is_empty() {
+                let on = targets.iter().all(|&i| self.is_later(&self.mails[i]));
+                let label = if on {
+                    t!("reply-later-remove")
+                } else {
+                    t!("reply-later-title")
+                };
+                items.push((MoreAction::ReplyLater, "reply", label));
             }
             if !demo && !self.in_drafts() && self.mailbox.base() != View::Spam {
                 items.push((MoreAction::Spam, "ban", t!("actions-menu-report-spam")));
@@ -4705,7 +4715,10 @@ impl Nimbra {
         if !draft && self.sent_last(self.selected) {
             items.push(remind_item());
         }
-        if !draft && let Some(mail) = self.mails.get(self.selected) {
+        if !self.in_drafts()
+            && !self.in_scheduled()
+            && let Some(mail) = self.mails.get(self.selected)
+        {
             let label = if self.is_later(mail) {
                 t!("reply-later-remove")
             } else {
@@ -5397,7 +5410,7 @@ impl Nimbra {
                     }
                 }
                 Some(MoreAction::Remind) => self.open_remind_menu(cx),
-                Some(MoreAction::ReplyLater) => self.toggle_later_of(&[self.selected], cx),
+                Some(MoreAction::ReplyLater) => self.toggle_later(cx),
                 Some(MoreAction::Category) => {
                     self.row_category = self.row_category_of(self.selected);
                     if self.row_category.is_some() {

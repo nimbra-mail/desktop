@@ -880,7 +880,7 @@ impl Nimbra {
 
     /// Over the reading pane it does not slide: the emails, which are native views, would
     /// trail behind the pane's edge.
-    fn list_moving(&self) -> bool {
+    pub(super) fn list_moving(&self) -> bool {
         !self.below()
             && self
                 .list_toggled
