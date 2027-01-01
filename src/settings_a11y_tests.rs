@@ -324,10 +324,10 @@ fn controls_scrolled_out_of_view_are_pressed_where_they_are() {
     let name = keys.label().expect("named by its action").to_string();
     press(&mut scx, &keys);
     let recording = settings
-        .read_with(&scx, |s, _| s.record.as_ref().map(|r| r.id))
+        .read_with(&scx, |s, _| s.record.as_ref().map(|r| r.id.clone()))
         .unwrap()
         .expect("recording a key");
-    let shortcut = crate::shortcuts::find(recording).expect("a shortcut");
+    let shortcut = crate::shortcuts::find(&recording).expect("a shortcut");
     assert_eq!(shortcut.name().as_ref(), name);
 }
 
