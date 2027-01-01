@@ -5,10 +5,12 @@
 //!
 //! A quick action's is the one on its page in Settings, kept with it (`quick_actions`).
 //!
-//! A mailbox or a label is known by its name, not by whose it is: its key goes to every
-//! account's under All inboxes, and to the shown account's elsewhere, as G then S does.
+//! A built-in mailbox is known by its name, not by whose it is: its key goes to every
+//! account's under All inboxes, and to the shown account's elsewhere, as G then S does. A
+//! label is known by its account and label id (a shared mailbox's folder by its shared group
+//! and label id), so two accounts' labels by one name keep their own keys.
 
-use gpui::{KeyBinding, Keystroke, Subscription, Task};
+use gpui::{AnyWindowHandle, KeyBinding, Keystroke, Subscription, Task};
 
 use super::palette::{PaletteMode, PaletteRow, PaletteRun};
 use super::settings_window::{names_line, quick_with};
@@ -28,13 +30,6 @@ pub(super) const PALETTE: &str = "Palette";
 
 /// What the id of a quick action's row starts with, before the action's own.
 const QUICK: &str = "quick-action:";
-
-/// The key that changes the lit row's, as the footer shows it.
-pub(super) const CHANGE_KEY: &str = if cfg!(target_os = "macos") {
-    "⌘↵"
-} else {
-    "Ctrl+↵"
-};
 
 pub fn palette_key_bindings() -> Vec<KeyBinding> {
     vec![shortcuts::fixed(
@@ -177,9 +172,9 @@ impl Nimbra {
                     || t!("shortcuts-fixed-other"),
                     |mailbox| mailbox.name.into(),
                 ),
-            Some(("account", id)) => match self.email_of(id).unwrap_or_else(|| id.to_string()) {
-                gone if gone.is_empty() => t!("shortcuts-fixed-other"),
-                email => email.into(),
+            Some(("account", id)) => match self.email_of(id).filter(|email| !email.is_empty()) {
+                Some(email) => email.into(),
+                None => t!("shortcuts-fixed-other"),
             },
             Some(("space", id)) => match self.settings.spaces.iter().find(|s| s.id == id) {
                 Some(space) => t!("palette-go-to-space", name = space.name.as_str()),
@@ -240,7 +235,7 @@ impl Nimbra {
 
     /// A row's key: does what the row would, were the palette open here.
     pub(super) fn run_row_by_key(&mut self, id: &str, cx: &mut Context<Self>) {
-        if self.window_covered() {
+        if self.window_covered() || matches!(self.status, Status::SignedOut | Status::SigningIn) {
             return;
         }
         // An account that is on: its Space first, when another is shown. It has no row to be
@@ -259,7 +254,61 @@ impl Nimbra {
         if let Some(run) = self.row_with_id(id) {
             self.leave_sidebar(cx);
             self.run_row(run, "", cx);
+            return;
         }
+        // A shared mailbox's folder is not listed under All inboxes or on another account:
+        // find it among the active Space's accounts (preferring the shown one).
+        if id
+            .strip_prefix(ROW)
+            .is_some_and(|name| name.starts_with("shared:"))
+            && !self.is_demo()
+            && let Some((account, index)) = self.shared_label_in_space(id)
+        {
+            self.leave_sidebar(cx);
+            if account != self.account_id {
+                self.switch_account(account.clone(), cx);
+                if self.account_id != account {
+                    return;
+                }
+            }
+            let index = self
+                .labels
+                .get(index)
+                .is_some_and(|label| label_id(&self.account_id, label) == id)
+                .then_some(index)
+                .or_else(|| {
+                    self.labels
+                        .iter()
+                        .position(|label| label_id(&self.account_id, label) == id)
+                });
+            if let Some(index) = index {
+                self.select_mailbox(View::Label(index), cx);
+            }
+        }
+    }
+
+    /// A shared mailbox folder in the active Space with palette row id `id`, preferring the
+    /// shown account so switching accounts is avoided when it already has the folder.
+    fn shared_label_in_space(&self, id: &str) -> Option<(String, usize)> {
+        let find_in = |account: &str| {
+            let index = self
+                .labels_of(account)
+                .iter()
+                .position(|label| label_id(account, label) == id)?;
+            Some((account.to_string(), index))
+        };
+        if self
+            .settings
+            .space_accounts()
+            .any(|a| a.id == self.account_id)
+            && let Some(found) = find_in(&self.account_id)
+        {
+            return Some(found);
+        }
+        self.settings
+            .space_accounts()
+            .filter(|a| a.id != self.account_id)
+            .find_map(|a| find_in(&a.id))
     }
 
     /// The row with this id here, folded away or hidden in the sidebar too. An inbox category,
@@ -344,7 +393,7 @@ impl Nimbra {
                     this.end_record(cx);
                     return event.keystroke.key == "enter";
                 }
-                this.record_key(&event.keystroke, cx)
+                this.record_key(&event.keystroke, main, cx)
             });
             if took.unwrap_or(false) {
                 cx.stop_propagation();
@@ -364,7 +413,12 @@ impl Nimbra {
     }
 
     /// A key pressed while one is typed. Whether it was taken: not once the palette went.
-    fn record_key(&mut self, keystroke: &Keystroke, cx: &mut Context<Self>) -> bool {
+    fn record_key(
+        &mut self,
+        keystroke: &Keystroke,
+        main: AnyWindowHandle,
+        cx: &mut Context<Self>,
+    ) -> bool {
         if !self.palette {
             self.palette_record = None;
         }
@@ -390,7 +444,9 @@ impl Nimbra {
                 if record.is_some_and(|r| r.ask.as_ref() == Some(&asked)) {
                     self.give_key(&id, asked.key, cx);
                 }
-                self.ignore_held_return(cx);
+                if self.palette && self.palette_record.is_none() {
+                    self.ignore_held_return(main, cx);
+                }
             }
             return true;
         }
@@ -433,9 +489,12 @@ impl Nimbra {
 
     /// Keeps ↵ from the palette until it is let go (`palette`'s key-up): held, it repeats, and
     /// would run the lit row.
-    fn ignore_held_return(&mut self, cx: &mut Context<Self>) {
+    fn ignore_held_return(&mut self, main: AnyWindowHandle, cx: &mut Context<Self>) {
         let this = cx.entity().downgrade();
-        self.palette_answered = Some(cx.intercept_keystrokes(move |event, _, cx| {
+        self.palette_answered = Some(cx.intercept_keystrokes(move |event, window, cx| {
+            if window.window_handle() != main {
+                return;
+            }
             let held = this.update(cx, |this, _| {
                 let stroke = &event.keystroke;
                 if !this.palette || stroke.key != "enter" || stroke.modifiers.modified() {
@@ -460,6 +519,16 @@ impl Nimbra {
         let Some(id) = self.palette_record.as_ref().map(|r| r.id.clone()) else {
             return;
         };
+        if let Some(shortcut) = shortcuts::given(&id)
+            && !shortcuts::fits(shortcut, &key)
+        {
+            if let Some(record) = &mut self.palette_record {
+                record.first = None;
+                (record.ask, record.refused) = (None, Some(t!("settings-shortcuts-needs-chord")));
+            }
+            cx.notify();
+            return;
+        }
         let now = shortcuts::current();
         let quick = id.strip_prefix(QUICK);
         let taken = match quick {
@@ -553,6 +622,7 @@ impl Nimbra {
         shortcuts::set_current(next);
         cx.background_spawn(async { shortcuts::save() }).detach();
         crate::apply_shortcuts(cx);
+        cx.refresh_windows();
         self.end_record(cx);
     }
 

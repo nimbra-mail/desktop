@@ -565,9 +565,9 @@ fn a_spaces_key_stays_its_own() {
     let mut app = gpui::TestAppContext::single();
     let (_one, _, nimbra, cx, ..) = launched_in_spaces(&mut app);
     change(cx, "all inboxes");
-    press(cx, "ctrl-2");
+    press(cx, super::spaces::space_keys()[1]);
     assert!(lit_typing(&nimbra, cx), "{:?}", lit(&nimbra, cx));
-    assert!(!said(&nimbra, cx).is_empty());
+    assert!(said(&nimbra, cx).contains(t!("shortcuts-fixed-go-space").as_ref()));
     assert_eq!(shortcuts::rows(&shortcuts::current()).count(), 0);
 }
 

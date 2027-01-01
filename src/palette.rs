@@ -4,7 +4,6 @@
 
 use gpui::{HighlightStyle, StyledText};
 
-use super::palette_keys::CHANGE_KEY;
 use super::*;
 
 /// What the bar lists.
@@ -284,6 +283,7 @@ impl Nimbra {
         self.leave_sidebar(cx);
         self.palette = true;
         self.palette_record = None;
+        self.palette_answered = None;
         self.palette_for = Some(self.meant_for(&self.targets()));
         self.palette_copy = false;
         self.set_palette_mode(mode, cx);
@@ -295,6 +295,7 @@ impl Nimbra {
         if self.palette {
             self.palette = false;
             self.palette_record = None;
+            self.palette_answered = None;
             self.pending_focus = Some(self.focus.clone());
             cx.notify();
         }
@@ -1315,6 +1316,8 @@ impl Nimbra {
                     )
                     .children(self.record_note(t))
                     .child({
+                        let change_key = crate::shortcuts::glyph("cmd-enter");
+                        let change_keys = [change_key.as_str()];
                         let change = t!("palette-hint-shortcut");
                         let (navigate, commands, close) = (
                             t!("palette-hint-navigate"),
@@ -1337,7 +1340,7 @@ impl Nimbra {
                             PaletteMode::Into => hints.push((&["⌫"], &move_to)),
                         }
                         if self.lit_row_id().is_some() {
-                            hints.push((&[CHANGE_KEY], &change));
+                            hints.push((&change_keys, &change));
                         }
                         hints.push((&["esc"], &close));
                         match self.record_hints() {

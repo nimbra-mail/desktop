@@ -187,7 +187,7 @@ palette also teaches them. With a label open, it also has **Edit label** and **D
 for it, as the label's menu in the sidebar does.
 
 `⌘↵` on a row (`Ctrl+↵` on Windows and Linux) changes its key: type the new one, and if something else has it, the
-palette asks before it moves. Mailboxes, inbox categories, labels, accounts and Spaces can have a key too, which works
+palette asks before it moves. Mailboxes, inbox categories, labels, smart mailboxes, accounts and Spaces can have a key too, which works
 like `G` then `S`: with All inboxes open it opens every account's where All inboxes lists it, elsewhere the shown
 account's. A label's key opens that account's label, from any account in the Space. Those with a key are listed in
 **Settings › Shortcuts › From the command palette**, to change or remove.
