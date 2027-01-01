@@ -178,7 +178,7 @@ impl Nimbra {
         let hides = next.sidebar_auto_hide;
         // Changed by the file: hidden or back at once, not from the next launch.
         let slides = hides != self.settings.sidebar_auto_hide && hides == self.sidebar_open;
-        self.settings = next;
+        let before = std::mem::replace(&mut self.settings, next);
         if slides {
             self.slide_sidebar(cx);
         }
@@ -196,6 +196,7 @@ impl Nimbra {
         }
         // The file's Spaces, when it had some: the switcher, sidebar and keys at once.
         self.spaces_imported(away, cx);
+        self.categories_changed(&before, cx);
         // The Mac app's own part, each checked as its own file is when read.
         let part = app_part(&backup.app);
         // Before the shortcuts, which bind the keys of both.
