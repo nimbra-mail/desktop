@@ -32,9 +32,22 @@ struct Entry {
     order: u64,
 }
 
+/// Whether a thread was left read and starred, by what was done to it here.
+#[derive(Clone)]
+struct Mark {
+    unread: bool,
+    starred: bool,
+    /// Its newest message then: a newer one is not read because those before it were.
+    newest: i64,
+    at: Instant,
+}
+
 #[derive(Clone, Default)]
 pub struct Pending {
     entries: HashMap<Key, Entry>,
+    /// By account and thread. For searches (`search`): other lists in memory are changed as
+    /// the thread is.
+    marks: HashMap<(String, String), Mark>,
     made: u64,
 }
 
@@ -58,6 +71,46 @@ impl Pending {
             return;
         };
         self.put(view, account, thread, Some(mail.clone()));
+    }
+
+    /// `mail` (of `account`) was just read, starred or the opposite: as it is now.
+    pub fn mark(&mut self, account: &str, mail: &Mail) {
+        let Some(thread) = mail.id.clone() else {
+            return;
+        };
+        let mark = Mark {
+            unread: mail.unread,
+            starred: mail.starred,
+            newest: mail.timestamp_ms,
+            at: Instant::now(),
+        };
+        self.marks.insert((account.to_string(), thread), mark);
+    }
+
+    /// Applies the changes to what a search found. It reads the kept mail, which may not have
+    /// them written yet: what was deleted here is taken out, unless it was found as deleted
+    /// (looked for in Trash) or `keep` holds, and the rest shows as it was left.
+    fn search(
+        &self,
+        mails: &mut Vec<Mail>,
+        keep: impl Fn(&Mail) -> bool,
+        account_of: impl Fn(&Mail) -> String,
+    ) {
+        mails.retain_mut(|mail| {
+            let Some(thread) = mail.id.clone() else {
+                return true;
+            };
+            let whose = (account_of(mail), thread);
+            let mark = self.marks.get(&whose);
+            if let Some(mark) = mark.filter(|mark| mail.timestamp_ms <= mark.newest) {
+                mail.unread = mark.unread;
+                mail.starred = mark.starred;
+            }
+            let (account, thread) = whose;
+            let entry = self.entries.get(&(View::AllMail, account, thread));
+            let binned = mail.labels.iter().any(|l| l == "TRASH" || l == "SPAM");
+            binned || entry.is_none_or(|entry| entry.mail.is_some()) || keep(mail)
+        });
     }
 
     /// What is pending for the thread (of `account`) in `view`, if anything, stays until it
@@ -145,6 +198,11 @@ impl Pending {
         in_space: impl Fn(&str) -> bool,
     ) {
         self.entries.retain(|_, e| e.held || e.at.elapsed() < KEPT);
+        self.marks.retain(|_, mark| mark.at.elapsed() < KEPT);
+        if view.base() == View::Search {
+            self.search(mails, keep, account_of);
+            return;
+        }
         if self.entries.is_empty() {
             return;
         }
@@ -221,6 +279,7 @@ impl Pending {
     /// Forgets the changes to `account`'s threads: it was signed out or turned off.
     pub fn forget_account(&mut self, account: &str) {
         self.entries.retain(|(_, of, _), _| of != account);
+        self.marks.retain(|(of, _), _| of != account);
     }
 
     /// Forgets the changes to label mailboxes, which are known by their place in one
@@ -239,6 +298,7 @@ impl Pending {
     #[cfg(test)]
     pub fn clear(&mut self) {
         self.entries.clear();
+        self.marks.clear();
     }
 }
 
@@ -417,6 +477,42 @@ mod tests {
 
     fn ids(mails: &[Mail]) -> Vec<&str> {
         mails.iter().filter_map(|m| m.id.as_deref()).collect()
+    }
+
+    #[test]
+    fn a_search_shows_what_was_done_here_before_the_kept_mail_has_it() {
+        let mut pending = Pending::default();
+        for id in ["deleted", "looked for"] {
+            pending.remove(View::AllMail, "a", id);
+        }
+        for id in ["read", "answered since"] {
+            pending.mark("a", &mail(id, 10));
+        }
+        let found = |id: &str, at: i64, label: &str| {
+            let mut mail = mail(id, at);
+            mail.unread = true;
+            mail.labels = vec![label.into()];
+            mail
+        };
+        let mut mails = vec![
+            found("deleted", 10, "INBOX"),
+            found("looked for", 10, "TRASH"),
+            found("read", 10, "INBOX"),
+            found("answered since", 20, "INBOX"),
+        ];
+        let whose = |_: &Mail| "a".to_string();
+        pending.apply(
+            View::Search,
+            "a",
+            &mut mails,
+            false,
+            |_| false,
+            whose,
+            |_| true,
+        );
+        assert_eq!(ids(&mails), ["looked for", "read", "answered since"]);
+        let unread: Vec<bool> = mails.iter().map(|m| m.unread).collect();
+        assert_eq!(unread, [true, false, true]);
     }
 
     #[test]

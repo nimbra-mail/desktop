@@ -9,6 +9,7 @@ use super::*;
 use crate::smart_mailboxes::{self, Condition, Field, How, SmartMailbox};
 use gpui::VisualTestContext;
 use nimbra_core::testing::Fake;
+use std::sync::atomic::Ordering;
 
 pub(super) struct Smart;
 
@@ -56,6 +57,9 @@ pub(super) fn danas() -> SmartMailbox {
         sent: false,
     }
 }
+
+/// Writes enough to keep the kept mail busy for the whole of a test.
+const BEFORE: usize = 300_000;
 
 fn settle(cx: &mut VisualTestContext) {
     for _ in 0..5 {
@@ -306,6 +310,53 @@ fn what_is_read_in_one_stays_listed_and_is_counted_again() {
 }
 
 #[test]
+fn its_count_follows_what_is_done_at_once() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server()]);
+    let starred = SmartMailbox {
+        id: "starred".into(),
+        any: false,
+        conditions: vec![Condition::blank(Field::Flagged), from("dana")],
+        ..danas()
+    };
+    let binned = SmartMailbox {
+        id: "binned".into(),
+        trash: true,
+        ..danas()
+    };
+    let _smart = Smart::new(vec![danas(), starred, binned]);
+    nimbra.update(cx, |nimbra, cx| nimbra.smart_changed(cx));
+    settle(cx);
+    let counts = |nimbra: &Nimbra| {
+        ["dana", "starred", "binned"].map(|id| nimbra.smart_counts.get(id).copied())
+    };
+    let some = |counts: [usize; 3]| counts.map(Some);
+    assert_eq!(nimbra.read_with(cx, |n, _| counts(n)), some([1, 0, 1]));
+    type Act = fn(&mut Nimbra, &mut Context<Nimbra>);
+    let acts: [(&str, Act, [usize; 3]); 7] = [
+        ("read", |n, cx| n.set_unread(0, false, cx), [0, 0, 0]),
+        ("unread", |n, cx| n.set_unread(0, true, cx), [1, 0, 1]),
+        ("starred", |n, cx| n.set_row_starred(0, true, cx), [1, 1, 1]),
+        ("trashed", |n, cx| n.trash(cx), [0, 0, 1]),
+        ("trash undone", |n, cx| n.undo(cx), [1, 1, 1]),
+        ("archived", |n, cx| n.mark_done(cx), [1, 1, 1]),
+        ("archive undone", |n, cx| n.undo(cx), [1, 1, 1]),
+    ];
+    for (what, act, after) in acts {
+        let now = nimbra.update(cx, |nimbra, cx| {
+            nimbra.picked.clear();
+            nimbra.selected = 0;
+            act(nimbra, cx);
+            counts(nimbra)
+        });
+        assert_eq!(now, some(after), "{what}: at once");
+        settle(cx);
+        let counted = nimbra.read_with(cx, |n, _| counts(n));
+        assert_eq!(counted, some(after), "{what}: in the kept mail");
+    }
+}
+
+#[test]
 fn its_unread_are_all_listed_though_far_down() {
     let fake = Fake::new("me@example.com");
     let now = chrono::Utc::now().timestamp_millis();
@@ -527,4 +578,36 @@ fn a_mailbox_is_chosen_by_its_name_here_and_kept_by_one_name_everywhere() {
     cx.run_until_parked();
     let kept = nimbra.read_with(cx, |nimbra, cx| nimbra.smart_sheet_mailbox(cx));
     assert_eq!(kept.conditions[0].value, "Drafts");
+}
+
+/// What was done in one shows in it opened again, though the kept mail has not written it.
+#[test]
+fn one_opened_again_before_the_kept_mail_is_written_has_what_was_done() {
+    let mut app = gpui::TestAppContext::single();
+    let fake = server();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    super::app_tests::downloaded(&nimbra, cx);
+    // Only the kept mail answers.
+    fake.searches_fail.store(true, Ordering::SeqCst);
+    let _smart = Smart::new(vec![danas()]);
+    nimbra.update(cx, |nimbra, cx| nimbra.open_smart("dana", cx));
+    settle(cx);
+    assert_eq!(listed(&nimbra, cx), ["t1", "t3"]);
+    nimbra.update(cx, |nimbra, cx| {
+        // Long to write, and before what is done next.
+        let db = nimbra.db_of(&ids[0]).unwrap();
+        for n in 0..BEFORE {
+            db.relabel_soon(&format!("other{n}"), vec!["A".into()], Vec::new());
+        }
+        nimbra.set_unread(0, false, cx);
+        nimbra.selected = 1;
+        nimbra.trash(cx);
+    });
+    nimbra.update(cx, |nimbra, cx| nimbra.select_mailbox(View::Inbox, cx));
+    cx.run_until_parked();
+    nimbra.update(cx, |nimbra, cx| nimbra.open_smart("dana", cx));
+    settle(cx);
+    let row = |nimbra: &Nimbra| nimbra.mails[nimbra.visible()[0]].unread;
+    assert_eq!(listed(&nimbra, cx), ["t1"]);
+    assert!(!nimbra.read_with(cx, |nimbra, _| row(nimbra)), "still read");
 }
