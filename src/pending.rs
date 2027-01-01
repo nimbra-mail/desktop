@@ -90,7 +90,7 @@ impl Pending {
     /// Applies the changes to what a search found. It reads the kept mail, which may not have
     /// them written yet: what was deleted here is taken out, unless it was found as deleted
     /// (looked for in Trash) or `keep` holds, and the rest shows as it was left.
-    fn search(
+    pub fn search(
         &self,
         mails: &mut Vec<Mail>,
         keep: impl Fn(&Mail) -> bool,

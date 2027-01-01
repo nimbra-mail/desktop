@@ -1940,13 +1940,14 @@ impl Nimbra {
                         };
                         let known: HashSet<_> =
                             this.mails.iter().map(|m| this.thread_key(m)).collect();
-                        let fresh: Vec<Mail> = mails
+                        let mut fresh: Vec<Mail> = mails
                             .into_iter()
                             .filter(|m| {
                                 found_by_search(&m.labels, anywhere)
                                     && !known.contains(&this.thread_key(m))
                             })
                             .collect();
+                        this.search_page_now(&mut fresh);
                         let from = this.mails.len();
                         this.done.extend(std::iter::repeat_n(false, fresh.len()));
                         this.mails.extend(fresh);
@@ -2353,10 +2354,17 @@ impl Nimbra {
         let view = self.mailbox;
         if view.base() != View::Search
             || self.kept_messages(view)
-            || self.mails.is_empty()
             || self.next_pages.contains_key(&view)
             || !finder::read_query(&self.query).is_some_and(|q| mailstore::can_search(&q))
         {
+            return;
+        }
+        // None left of those found, all just deleted here: after them all the same.
+        let listed = match &self.search_found_here {
+            Some((of, found)) if self.mails.is_empty() && self.checks.is_latest(*of) => found,
+            _ => &self.mails,
+        };
+        if listed.is_empty() {
             return;
         }
         let start = (self.kept_searched().into_iter())
@@ -2364,7 +2372,7 @@ impl Nimbra {
             .collect();
         let cursors = cursors_after(
             &start,
-            &self.mails,
+            listed,
             |m| self.account_of(m).to_string(),
             &HashSet::new(),
         );

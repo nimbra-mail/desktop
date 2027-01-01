@@ -611,3 +611,47 @@ fn one_opened_again_before_the_kept_mail_is_written_has_what_was_done() {
     assert_eq!(listed(&nimbra, cx), ["t1"]);
     assert!(!nimbra.read_with(cx, |nimbra, _| row(nimbra)), "still read");
 }
+
+/// The same of the rows further down, which come a page at a time.
+#[test]
+fn the_next_pages_leave_out_what_was_deleted_before_the_kept_mail_is_written() {
+    let fake = Fake::new("me@example.com");
+    let now = chrono::Utc::now().timestamp_millis();
+    for n in 0..100 {
+        let mut thread = Fake::thread(&format!("t{n:02}"), &["INBOX"], now - 1_000 * (n + 1));
+        thread.sender_address = "dana@example.com".into();
+        thread.senders = vec![thread.sender_address.clone()];
+        fake.add(thread);
+    }
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    super::app_tests::downloaded(&nimbra, cx);
+    fake.searches_fail.store(true, Ordering::SeqCst);
+    let _smart = Smart::new(vec![danas()]);
+    let further = |cx: &mut VisualTestContext| {
+        for _ in 0..3 {
+            nimbra.update(cx, |nimbra, cx| nimbra.load_more(cx));
+            cx.run_until_parked();
+        }
+    };
+    nimbra.update(cx, |nimbra, cx| nimbra.open_smart("dana", cx));
+    settle(cx);
+    further(cx);
+    assert_eq!(listed(&nimbra, cx).len(), 100);
+    nimbra.update(cx, |nimbra, cx| {
+        let db = nimbra.db_of(&ids[0]).unwrap();
+        for n in 0..BEFORE {
+            db.relabel_soon(&format!("other{n}"), vec!["A".into()], Vec::new());
+        }
+        // The first page and most of the next ones.
+        nimbra.picked = nimbra.visible().into_iter().take(80).collect();
+        nimbra.trash(cx);
+        nimbra.select_mailbox(View::Inbox, cx);
+    });
+    cx.run_until_parked();
+    nimbra.update(cx, |nimbra, cx| nimbra.open_smart("dana", cx));
+    cx.run_until_parked();
+    further(cx);
+    let left: Vec<String> = (80..100).map(|n| format!("t{n}")).collect();
+    assert_eq!(listed(&nimbra, cx), left);
+}

@@ -5688,9 +5688,19 @@ impl Nimbra {
             .collect()
     }
 
+    /// A search's next page, with what was done here to its rows since (`Pending::search`).
+    /// Any other mailbox's is left as it is.
+    pub(super) fn search_page_now(&self, page: &mut Vec<Mail>) {
+        if self.mailbox.base() == View::Search {
+            let whose = |mail: &Mail| self.account_of(mail).to_string();
+            self.pending.search(page, |_| false, whose);
+        }
+    }
+
     /// The next page's rows at the end of the list. With rows further down there for a
     /// group (`Mail::beyond`), the page goes in before them.
-    pub(super) fn append_page(&mut self, fresh: Vec<Mail>, cx: &mut Context<Self>) {
+    pub(super) fn append_page(&mut self, mut fresh: Vec<Mail>, cx: &mut Context<Self>) {
+        self.search_page_now(&mut fresh);
         if self.mails.iter().any(|mail| mail.beyond) {
             let mut list = self.listed();
             list.extend(fresh);
