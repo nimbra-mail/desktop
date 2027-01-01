@@ -2461,6 +2461,7 @@ impl Nimbra {
             cx.notify();
             return;
         }
+        self.move_icons(Act::Done, &self.targets(), cx);
         self.remove_targets(nimbra_core::listing::to_inbox(self.mailbox), cx);
     }
 
