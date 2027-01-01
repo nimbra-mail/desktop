@@ -563,6 +563,7 @@ impl Nimbra {
         self.group_cursor = None;
         self.let_go_read();
         self.mailbox = view;
+        self.carry_unread();
         // What was done since the groups' mail was read is not in it.
         self.groups_due = true;
         // What is listed from here is this mailbox's, in the Space shown.

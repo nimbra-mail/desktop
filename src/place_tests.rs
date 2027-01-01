@@ -725,3 +725,99 @@ fn mail_read_under_unread_is_gone_once_another_mailbox_was_shown() {
 fn mail_read_under_unread_is_gone_once_its_mailbox_is_picked_again() {
     assert_eq!(back_under_unread(|_, _| {}), ["c"]);
 }
+
+fn listed(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> Vec<String> {
+    nimbra.read_with(cx, |nimbra, _| {
+        let rows = nimbra.visible().into_iter();
+        rows.map(|i| nimbra.mails[i].id.clone().unwrap_or_default())
+            .collect()
+    })
+}
+
+/// Goes there and waits: whether Unread is on, and what is listed.
+fn gone_to(
+    nimbra: &Entity<Nimbra>,
+    cx: &mut gpui::VisualTestContext,
+    go: impl FnOnce(&mut Nimbra, &mut Context<Nimbra>),
+) -> (bool, Vec<String>) {
+    nimbra.update(cx, go);
+    cx.run_until_parked();
+    let on = nimbra.read_with(cx, |nimbra, _| nimbra.unread_only);
+    (on, listed(nimbra, cx))
+}
+
+#[test]
+fn unread_stays_on_from_one_mailbox_to_the_next() {
+    let fake = Fake::new("me@example.com");
+    let now = chrono::Utc::now().timestamp_millis();
+    for (n, (id, labels)) in [
+        ("new", &["INBOX", "UNREAD"][..]),
+        ("read", &["INBOX", "STARRED"]),
+        ("sent", &["SENT"]),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        fake.add(Fake::thread(id, labels, now - (n as i64 + 1) * 60_000));
+    }
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    let to =
+        |view: View| move |n: &mut Nimbra, cx: &mut Context<Nimbra>| n.select_mailbox(view, cx);
+    let row = |id: &str| vec![id.to_string()];
+    nimbra.update(cx, |nimbra, cx| nimbra.set_unread_only(true, cx));
+    // Nothing is unread there: it says so, and nothing is open.
+    assert_eq!(gone_to(&nimbra, cx, to(View::Starred)), (true, vec![]));
+    nimbra.read_with(cx, |nimbra, _| {
+        assert!(nimbra.unread_empty() && nimbra.aimless());
+    });
+    // Sent mail is never unread, and a search is for all it finds: both list everything.
+    assert_eq!(gone_to(&nimbra, cx, to(View::Sent)), (false, row("sent")));
+    let search = |n: &mut Nimbra, cx: &mut Context<Nimbra>| n.search_unkept("read", None, cx);
+    assert!(!gone_to(&nimbra, cx, search).0);
+    assert_eq!(gone_to(&nimbra, cx, to(View::Inbox)), (true, row("new")));
+    // Turned off, it stays off.
+    nimbra.update(cx, |nimbra, cx| nimbra.set_unread_only(false, cx));
+    assert_eq!(
+        gone_to(&nimbra, cx, to(View::Starred)),
+        (false, row("read"))
+    );
+    assert!(!gone_to(&nimbra, cx, to(View::Inbox)).0);
+}
+
+#[test]
+fn unread_or_all_picked_in_sent_counts_everywhere() {
+    let fake = inbox_of("me@example.com", "t", 2);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    let to =
+        |view: View| move |n: &mut Nimbra, cx: &mut Context<Nimbra>| n.select_mailbox(view, cx);
+    gone_to(&nimbra, cx, to(View::Sent));
+    nimbra.update(cx, |nimbra, cx| nimbra.set_unread_only(true, cx));
+    assert!(gone_to(&nimbra, cx, to(View::Inbox)).0);
+    gone_to(&nimbra, cx, to(View::Sent));
+    nimbra.update(cx, |nimbra, cx| nimbra.set_unread_only(false, cx));
+    assert!(!gone_to(&nimbra, cx, to(View::Inbox)).0);
+}
+
+#[test]
+fn unread_stays_on_from_one_account_to_the_other() {
+    let accounts = [
+        inbox_of("work@example.com", "w", 2),
+        inbox_of("home@example.com", "h", 2),
+    ];
+    let now = chrono::Utc::now().timestamp_millis();
+    accounts[0].add(Fake::thread("w-new", &["INBOX", "UNREAD"], now));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &accounts);
+    let to = |at: usize| {
+        let id = ids[at].clone();
+        move |n: &mut Nimbra, cx: &mut Context<Nimbra>| n.switch_account(id, cx)
+    };
+    gone_to(&nimbra, cx, to(1));
+    gone_to(&nimbra, cx, to(0));
+    nimbra.update(cx, |nimbra, cx| nimbra.set_unread_only(true, cx));
+    assert_eq!(gone_to(&nimbra, cx, to(1)), (true, vec![]));
+    let back = gone_to(&nimbra, cx, to(0));
+    assert_eq!(back, (true, vec!["w-new".to_string()]));
+}

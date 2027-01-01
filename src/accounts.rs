@@ -512,6 +512,7 @@ impl Nimbra {
     /// check brings it up to date.
     fn put_back_every(&mut self, list: EveryList, cx: &mut Context<Self>) {
         self.mailbox = list.mailbox;
+        self.carry_unread();
         self.mails = list.mails;
         self.done = list.done;
         self.selected = list.selected;
@@ -667,6 +668,7 @@ impl Nimbra {
             self.duplicate_unread_overlap = overlap;
         }
         self.mailbox = mailbox;
+        self.carry_unread();
         self.mails = mails;
         self.list_whole_groups();
         self.done = vec![false; self.mails.len()];
@@ -1283,6 +1285,7 @@ impl Nimbra {
         self.body_failed.clear();
         self.body_why.clear();
         self.mailbox = View::Inbox;
+        self.carry_unread();
         self.mails.clear();
         self.done.clear();
         self.forget_undo();
