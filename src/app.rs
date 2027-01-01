@@ -2213,6 +2213,9 @@ pub struct Nimbra {
     /// account switches so switching accounts never opens a notification blind window; an
     /// account is absent only until its first baseline look, or after clearing/signing out.
     notify_feeds: HashMap<String, String>,
+    /// Per account not shown: what its feed told of that is still to be done once its new
+    /// mail is listed. Kept until it is, in case that fails or runs out of time.
+    feeds_owed: HashMap<String, mailbox::Owed>,
     /// Per mailbox (by store record name): the change-feed point its listing is current
     /// to, so a refresh only fetches what changed since.
     synced_to: HashMap<String, String>,
@@ -3375,6 +3378,7 @@ impl Nimbra {
             pending: Default::default(),
             store: None,
             notify_feeds: HashMap::new(),
+            feeds_owed: HashMap::new(),
             synced_to: HashMap::new(),
             counts: HashMap::new(),
             labels: Vec::new(),

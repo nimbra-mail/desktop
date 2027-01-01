@@ -2633,7 +2633,7 @@ impl Nimbra {
                     })
                     .unwrap_or((None, false));
                 // Blocked senders' mail is moved away first, and never notifies.
-                let Ok((rows, alerts)) = within(cx.background_executor(), move || {
+                let Ok((rows, news)) = within(cx.background_executor(), move || {
                     // Sender and subject for the first few; the rest are summed up.
                     let news = news_of(
                         &*client,
@@ -2646,11 +2646,7 @@ impl Nimbra {
                         dedup,
                     );
                     let rows = arrivals(&*client, &news, &fresh);
-                    let alerts = pictures.map(|pictures| {
-                        let faces = faces_by_thread(&news, pictures.as_ref());
-                        (news, faces)
-                    });
-                    Ok((rows, alerts))
+                    Ok((rows, news))
                 })
                 .await
                 else {
@@ -2662,11 +2658,11 @@ impl Nimbra {
                     }
                     // In the lists first, so the notification opens a thread that is there.
                     this.arrived(&account, rows, cx);
-                    if let Some((news, faces)) = alerts {
-                        this.tell_new_mail(&account, &news, &faces);
-                    }
                 })
                 .ok();
+                if let Some(pictures) = pictures {
+                    Self::tell_with_faces(&this, cx, &account, news, pictures).await;
+                }
             }
         })
         .detach();
@@ -2781,6 +2777,12 @@ impl Nimbra {
         })
     }
 
+    /// Whether `account` still has this connection.
+    fn still_with(&self, account: &str, client: &Arc<mail::Client>) -> bool {
+        self.client_for(Some(account))
+            .is_some_and(|now| Arc::ptr_eq(&now, client))
+    }
+
     /// Keep the queue and feed in order for this account, without waiting
     /// on any other account before applying its arrivals.
     async fn check_other_account(
@@ -2818,7 +2820,6 @@ impl Nimbra {
                     this.other_stores.get(&id).cloned(),
                     this.db_of(&id),
                     this.account_labels.get(&id).cloned(),
-                    this.tally.stamp(),
                     this.settings
                         .notifies_account(&id)
                         .then(|| this.notification_pictures()),
@@ -2836,7 +2837,6 @@ impl Nimbra {
             store,
             db,
             labels,
-            stamp,
             pictures,
             screen_filed,
             notify_filed,
@@ -2853,7 +2853,10 @@ impl Nimbra {
         let account = id.clone();
         let current = client.clone();
         let executor = cx.background_executor().clone();
-        let checked = within(&executor, move || {
+        // What is new first, and on screen: the rest takes a while longer.
+        let (feed, news_store, noted) = (client.clone(), store.clone(), account.clone());
+        let looked = within(&executor, move || {
+            let client = feed;
             let mut swept = from.is_none();
             let (at, fresh, filed, changed) = match from {
                 None => (client.profile()?.1, Vec::new(), Vec::new(), false),
@@ -2876,8 +2879,54 @@ impl Nimbra {
                     Err(error) => return Err(error),
                 },
             };
-            crate::notes::follow(&*client, &account);
-            crate::reply_later::follow(&*client, &account);
+            crate::notes::follow(&*client, &noted);
+            crate::reply_later::follow(&*client, &noted);
+            // Blocked senders: moved away, and no notification.
+            let news = news_of(
+                &*client,
+                news_store.as_deref(),
+                &fresh,
+                filed,
+                notify_filed,
+                only,
+                &muted,
+                dedup,
+            );
+            let rows = arrivals(&*client, &news, &fresh);
+            anyhow::Ok((at, rows, news, changed, swept))
+        })
+        .await;
+        let shown = this.update(cx, |this, cx| {
+            // A switch keeps the client. A sign-out or new connection
+            // invalidates both successful results and late errors.
+            if !this.still_with(&id, &current) {
+                return None;
+            }
+            this.feed_checked(&id, looked.as_ref().err(), cx);
+            let (at, rows, news, changed, swept) = looked.ok()?;
+            // Checked meanwhile from the same place by the shown account's loop (around a
+            // switch): what came in was told there, so it is not told twice, and the place
+            // it reached is not taken back.
+            let told = this.notify_feeds.get(&id) != asked.as_ref();
+            if !told {
+                this.notify_feeds.insert(id.clone(), at);
+                // In All inboxes first, so the notification opens a thread that is there.
+                this.arrived(&id, rows, cx);
+                cx.notify();
+            }
+            let owed = this.feeds_owed.entry(id.clone()).or_default();
+            owed.changed |= changed;
+            owed.swept |= swept;
+            let pictures = pictures.filter(|_| !told);
+            Some((news, pictures, *owed, this.tally.stamp()))
+        });
+        let Ok(Some((news, pictures, Owed { changed, swept }, stamp))) = shown else {
+            return;
+        };
+        if let Some(pictures) = pictures {
+            Self::tell_with_faces(&this, cx, &id, news, pictures).await;
+        }
+        let checked = within(&executor, move || {
             // Its labels as its store last kept them, when not listed this
             // session (`read_labels`).
             let labels = labels.filter(|l| !l.is_empty()).unwrap_or_else(|| {
@@ -2889,22 +2938,11 @@ impl Nimbra {
             });
             let ids = listing::count_ids(labels.iter().map(|l| l.id.as_str()));
             let counts = catch_up_other(&*client, db.as_deref(), &ids, changed);
-            // Blocked senders: moved away, and no notification. Then the filters.
+            // What blocked senders left in its inbox, then the filters.
             if swept && let Some(store) = &store {
                 crate::blocking::sweep(&*client, store);
                 nimbra_core::filters::sweep(&*client, store);
             }
-            let news = news_of(
-                &*client,
-                store.as_deref(),
-                &fresh,
-                filed,
-                notify_filed,
-                only,
-                &muted,
-                dedup,
-            );
-            let rows = arrivals(&*client, &news, &fresh);
             // The inbox's, from the counts when they were just asked (not
             // when blocked mail was just swept out of it).
             let unread = counts
@@ -2912,10 +2950,6 @@ impl Nimbra {
                 .filter(|_| !swept)
                 .and_then(|counts| counts.get("INBOX"))
                 .map_or_else(|| listing::inbox_unread(&*client), |c| c.0);
-            let alerts = pictures.map(|pictures| {
-                let faces = faces_by_thread(&news, pictures.as_ref());
-                (news, faces)
-            });
             // Snoozes kept with this account. `send_due` sends its scheduled mail: it knows
             // what is being edited.
             let mut woken = Vec::new();
@@ -2932,53 +2966,40 @@ impl Nimbra {
                     }
                 }
             }
-            anyhow::Ok((at, alerts, changed, unread, woken, rows, counts))
+            anyhow::Ok((unread, woken, counts))
         })
         .await;
         // What its store did (snoozes woken) is done whatever its connection is by now;
-        // only the feed's answer belongs to the one that asked.
+        // only the counts belong to the one that was asked.
         let (checked, kept) = match checked {
-            Ok((at, alerts, changed, unread, kept, rows, counts)) => {
-                (Ok((at, alerts, changed, unread, rows, counts)), Some(kept))
-            }
+            Ok((unread, kept, counts)) => (Ok((unread, counts)), Some(kept)),
             Err(error) => (Err(error), None),
         };
         this.update(cx, |this, cx| {
-            // A switch keeps the client. A sign-out or new connection
-            // invalidates both successful results and late errors.
-            let current_now = this
-                .client_for(Some(&id))
-                .is_some_and(|now| Arc::ptr_eq(&now, &current));
-            let mut feed = None;
-            if current_now {
-                this.feed_checked(&id, checked.as_ref().err(), cx);
-                if let Ok((at, alerts, changed, unread, rows, counts)) = checked {
-                    // Checked meanwhile from the same place by the shown account's loop
-                    // (around a switch): what came in was told there, so it is not told
-                    // twice, and the place it reached is not taken back.
-                    let told = this.notify_feeds.get(&id) != asked.as_ref();
-                    let (alerts, rows) = if told {
-                        (None, Vec::new())
-                    } else {
-                        this.notify_feeds.insert(id.clone(), at);
-                        (alerts, rows)
-                    };
-                    // Not over a change made here since it was asked.
-                    if this.tally.fresh(&id, stamp) {
-                        this.account_unread.insert(id.clone(), unread);
-                        if let Some(counts) = counts {
-                            crate::tally::keep(
-                                &this.account_id,
-                                &id,
-                                counts,
-                                &mut this.counts,
-                                &mut this.account_counts,
-                            );
+            let mut caught_up = false;
+            if this.still_with(&id, &current) {
+                match checked {
+                    Ok((unread, counts)) => {
+                        caught_up = true;
+                        this.feeds_owed.remove(&id);
+                        // Not over a change made here since it was asked.
+                        if this.tally.fresh(&id, stamp) {
+                            this.account_unread.insert(id.clone(), unread);
+                            if let Some(counts) = counts {
+                                crate::tally::keep(
+                                    &this.account_id,
+                                    &id,
+                                    counts,
+                                    &mut this.counts,
+                                    &mut this.account_counts,
+                                );
+                            }
+                            this.keep_tally(&id);
                         }
-                        this.keep_tally(&id);
+                        this.count_elsewhere(Some(&id), cx);
                     }
-                    this.count_elsewhere(Some(&id), cx);
-                    feed = Some((alerts, changed, rows));
+                    // Done at the next look (`feeds_owed`).
+                    Err(error) => this.feed_checked(&id, Some(&error), cx),
                 }
             }
             // Still signed in, whichever connection it has now.
@@ -3012,18 +3033,13 @@ impl Nimbra {
                     }
                 }
             }
-            if let Some((alerts, changed, rows)) = feed {
+            if caught_up {
                 if changed {
                     this.feed_changes += 1;
                 }
                 let now = changed && this.mail_brings_labels(&id);
                 if this.mailbox.is_every() && spaces::in_shown_space(&this.settings, &id) {
                     this.refresh_labels_of(&id, now, false, cx);
-                }
-                // In All inboxes first, so the notification opens a thread that is there.
-                this.arrived(&id, rows, cx);
-                if let Some((news, faces)) = alerts {
-                    this.tell_new_mail(&id, &news, &faces);
                 }
                 if changed && this.mailbox.is_every() && this.mailbox.base() != View::Search {
                     // Listed again once for the accounts whose answers come in together.
@@ -3032,6 +3048,32 @@ impl Nimbra {
                 }
             }
             cx.notify();
+        })
+        .ok();
+    }
+
+    /// `tell_new_mail`, once the senders' pictures are found (`FACE_WAIT` at most): the mail
+    /// is listed by then.
+    async fn tell_with_faces(
+        this: &gpui::WeakEntity<Self>,
+        cx: &mut gpui::AsyncApp,
+        account: &str,
+        news: nimbra_core::notifying::NewMail,
+        pictures: Option<NotificationPictures>,
+    ) {
+        if news.fresh.is_empty() {
+            return;
+        }
+        let (news, faces) = cx
+            .background_spawn(async move {
+                let faces = faces_by_thread(&news, pictures.as_ref());
+                (news, faces)
+            })
+            .await;
+        this.update(cx, |this, _| {
+            if this.client_for(Some(account)).is_some() {
+                this.tell_new_mail(account, &news, &faces);
+            }
         })
         .ok();
     }
@@ -6474,6 +6516,15 @@ fn code_in(mail: &mail::Summary) -> Option<String> {
     }
     let text = nimbra_core::rich::from_text(vec![start.to_string()]);
     nimbra_core::codes::offered(&mail.subject, &text, mail.authenticity, None, false)
+}
+
+/// What is left to do for an account not shown, its new mail listed (`feeds_owed`).
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Owed {
+    /// Its kept mail and its counts do not have the last changes.
+    pub(super) changed: bool,
+    /// What blocked senders left in its inbox is to be moved away.
+    pub(super) swept: bool,
 }
 
 /// Where notification pictures are looked up, and the sources to ask.
