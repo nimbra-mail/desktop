@@ -35,7 +35,9 @@ app-view-other = 其他
 app-view-starred = 已加星號
 app-view-snoozed = 已延後
 app-view-reminders = 提醒
+app-view-screener = Gatekeeper
 app-view-scheduled = 已排程
+app-view-files = 檔案
 app-view-drafts = 草稿
 app-view-sent = 寄件備份
 app-view-done = 完成
@@ -44,9 +46,16 @@ app-view-archive = 封存
 app-view-important = 重要郵件
 app-view-spam = 垃圾郵件
 app-view-trash = 垃圾桶
+# Settings › Appearance › Mailbox names: what Apple Mail (junk) and Outlook (the others) call
+# Spam, Sent and Trash. Use the words those apps have in your language.
+app-view-junk = 垃圾郵件
+app-view-junk-email = 垃圾郵件
+app-view-sent-items = 寄件備份
+app-view-deleted-items = 刪除的郵件
 app-view-search = 搜尋
 # A label whose name is not known yet.
 app-view-label = 標籤
+app-view-blocked = 已封鎖
 
 ## Search fields.
 
@@ -78,7 +87,7 @@ app-delete-forever-body = 它們會從伺服器上永久刪除。此動作無法
 app-delete-forever = 永久刪除
 # An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
 app-allow-assistant-title = 要允許 { $name } 嗎？
-app-allow-assistant-body = { $name } 想要使用 Nimbra 的助理工具。它只能存取你在「設定 › 助理 MCP」中開啟的帳號，而且在寄出任何郵件之前，Nimbra 都會先詢問你。它讀取的郵件會傳送給該助理的供應商。
+app-allow-assistant-body = { $name } 想要使用 Nimbra 的助理工具。它只能存取你在「設定 › MCP 助理」中開啟的帳號，而且在寄出任何郵件之前，Nimbra 都會先詢問你。它讀取的郵件會傳送給該助理的供應商。
 app-allow-assistant = 允許
 # An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
 app-assistant-send-title = 要代替 { $name } 寄出嗎？
@@ -92,8 +101,65 @@ app-assistant-send-cc = 副本
 app-assistant-send-bcc = 密件副本
 app-assistant-send-subject = 主旨
 app-assistant-send-files = 檔案
+app-assistant-delete-title = 刪除這份草稿？
+app-assistant-send-unknown = 你從未寫信給 { $people }。
+app-assistant-send-in = { $n } 秒後寄出
 app-assistant-sending = 正在代替 { $name } 寄出…
 app-assistant-unsent = 尚未寄出。草稿仍在「草稿」中。
+# Edit was pressed on an assistant's message while another one is being written in Nimbra.
+app-assistant-edit-busy = 請先完成或關閉 Nimbra 中打開的內容，再編輯這封郵件。
+# Edit was pressed on it, but its draft had been changed meanwhile: the composer shows that one.
+app-assistant-edit-changed = 此草稿在此期間已更改。這裡顯示的是目前版本，不包含你在對話中所做的更改。
+# In the command palette, while an assistant's question waits in its own window: goes to it.
+app-assistant-answer = 回答助理的問題
+# How many people a message goes to, over a list too long to show whole. { $n } is 4 or more.
+app-assistant-send-people =
+    { $n ->
+       *[other] { $n } 位收件人
+    }
+app-assistant-filter-title = 允許 { $name } 加入篩選器嗎？
+app-assistant-filter-body = { $name } 想為 { $account } 加入這個篩選器。從現在起，它會整理那裡的新郵件。你可以在「設定 › 篩選器」中更改。
+app-assistant-filter-delete-title = 允許 { $name } 刪除篩選器嗎？
+app-assistant-filter-delete-body = { $name } 想從 { $account } 刪除這個篩選器。已整理的郵件會留在原處。
+# An assistant asks to set up a smart mailbox or change a setting, which is shown below.
+# { $name } is the assistant.
+app-assistant-smart-title = 允許 { $name } 加入智慧型信箱嗎？
+app-assistant-smart-body = { $name } 想將這個智慧型信箱加入側邊欄。它只會列出郵件，不會移動任何內容。
+app-assistant-smart-add = 加入智慧型信箱
+app-assistant-smart-change-title = 允許 { $name } 變更智慧型信箱嗎？
+# { $mailbox } is the name it has now.
+app-assistant-smart-change-body = { $name } 想將「{ $mailbox }」變更為以下內容。
+app-assistant-smart-delete-title = 允許 { $name } 刪除智慧型信箱嗎？
+app-assistant-smart-delete-body = { $name } 想刪除這個智慧型信箱。其中列出的郵件會留在原處。
+# Before what else a smart mailbox lists: "Include messages from Trash".
+app-assistant-smart-also = 此外
+app-assistant-change = 變更
+app-assistant-setting-title = 允許 { $name } 變更設定嗎？
+app-assistant-setting-body = { $name } 想變更這項設定。你可以在「設定」中改回來。
+app-assistant-setting = 設定
+app-assistant-setting-now = 目前
+# Before the value the setting would have.
+app-assistant-setting-then = 變更為
+app-assistant-setting-on = 開啟
+app-assistant-setting-off = 關閉
+app-assistant-suggest-title = 允許 { $name } 對這份草稿提出修改建議嗎？
+app-assistant-suggest-body = { $name } 想對 { $account } 中的「{ $subject }」提出修改建議。你可以在郵件中接受或拒絕。在你結束 Nimbra 之前，它可以讀取你在這份草稿中輸入的內容，並再次提出建議。
+app-assistant-settings-title = { $n ->
+        [1] 允許 { $name } 變更設定嗎？
+       *[other] 允許 { $name } 變更 { $n } 項設定嗎？
+    }
+app-assistant-settings-body = { $n ->
+        [1] { $name } 想變更這項設定。你可以在「設定」中改回來。
+       *[other] { $name } 想一起變更這些設定。你可以在「設定」中改回來。
+    }
+# A setting's value now, then the one an assistant would give it: "Off → On".
+app-assistant-settings-change = { $from } → { $to }
+# In place of a value: there is none, such as an action with no keys.
+app-assistant-settings-none = 無
+# A keyboard shortcut an assistant would change. $action is what it does ("Archive").
+app-assistant-settings-shortcut = 快速鍵：{ $action }
+app-assistant-settings-hide-sidebar = 隱藏側邊欄
+app-assistant-settings-hidden-mailboxes = 已隱藏的信箱
 app-full-access-title = 還需要一項權限
 app-full-access-body = 永久刪除需要 Google 的完整郵件存取權，Nimbra 在需要之前不會要求此權限。Google 會在你的瀏覽器中打開以進行授權；在你允許之前，不會刪除任何郵件。
 app-full-access-continue = 在瀏覽器中繼續
@@ -121,6 +187,8 @@ app-empty-bin = { $bin ->
 app-delete-label-title = 要刪除「{ $name }」嗎？
 app-delete-folder-body = 這是此帳號伺服器上的資料夾：它會連同其中的郵件一起刪除。
 app-delete-label-body = 此標籤會從 Gmail 移除。原本套用此標籤的郵件會保留在原處。
+# A label of a JMAP account (Fastmail): its server, not Gmail. “Done” is app-view-done.
+app-delete-jmap-label-body = 此標籤會從你的郵件伺服器移除。只在此標籤下的郵件會移到「完成」，其餘郵件會保留在原處。
 app-delete-proton-label-body = 此標籤會從 Proton Mail 移除。原本套用此標籤的郵件會保留在原處。
 app-delete-proton-folder-body = 此資料夾會從 Proton Mail 移除。其中的郵件會保留在「所有郵件」中。
 # A tag of an IMAP account (a keyword on its messages).
@@ -178,9 +246,11 @@ app-mailbox-more-new = { $n ->
 # Notification titles for a snoozed conversation coming back.
 app-mailbox-no-reply-yet = 尚未收到回覆
 app-mailbox-back-from-snooze = 延後時間已到
-app-mailbox-not-checked = { $n ->
-       *[other] 有 { $n } 個帳號無法檢查；正在顯示其餘帳號。
-    }
+# An account whose server has stopped answering, or several ("Work, Home +1"); { $time }
+# is when it last answered: "9:41 PM", with the date when not today.
+app-mailbox-last-updated = { $account }：上次更新 { $time }
+# The same, when it has not answered since Nimbra started.
+app-mailbox-not-checked = { $account }：無法檢查新郵件
 # { $error } is what went wrong, as the engine or server said it.
 app-mailbox-draft-not-deleted = 草稿未刪除：{ $error }
 app-mailbox-account-offline = 該帳號目前離線。恢復連線後就會套用變更。
@@ -213,7 +283,7 @@ app-contacts-count = { $n ->
 ## Settings › Privacy, the hint under “Keep mail on this { -device } for”: how far the mail kept is filled in.
 
 # { $date } is a month and year ("March 2025").
-app-kept-through = 已保存至 { $date }
+app-kept-through = 已保存{ $date }以來的郵件
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
        *[other] 正在計算郵件：目前 { $count } 個對話
@@ -251,13 +321,14 @@ app-loading-slow = 郵件伺服器需要一些時間回應：大型信箱首次�
 app-loading-rate-limited = 郵件服務要求 Nimbra 暫時放慢速度。它會自動持續嘗試，你不需要做任何事。
 
 # The card at the bottom of the window while an account's mail service holds it back for
-# asking too much (Gmail's bandwidth limit). { $account } is its address.
-app-cooldown-card = { $account } 的同步已暫停：已達到郵件服務的限制
+# asking too much (Gmail's bandwidth limit), under app-cooldown-title. { $account } is its
+# address.
+app-cooldown-card = 已達到郵件服務的限制：{ $account }
 # Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
 app-cooldown-left = { $time } 後重試
 # The same, once the wait is over and it is being checked.
 app-cooldown-now = 正在重試…
-# The notification when that starts.
+# The card's title, and the notification when that starts.
 app-cooldown-title = 同步已暫停
 app-cooldown-body = { $account } 已達到其郵件服務的限制。Nimbra 會在 { $time } 後自動重試。
 
@@ -265,3 +336,4 @@ app-cooldown-body = { $account } 已達到其郵件服務的限制。Nimbra 會�
 
 # The list of conversations beside the sidebar.
 app-list-a11y = 對話
+app-file-window-failed = 無法開啟檔案視窗：{ $error }

@@ -31,7 +31,8 @@ list-mark-done = Označit jako hotové
 list-move-to-inbox = Přesunout do doručené pošty
 list-read-or-unread = Přečtené nebo nepřečtené
 list-star = Hvězdička
-list-label = Štítek
+# Over the dates, in the list's column titles (From, Subject, Received).
+list-column-received = Přijato
 list-move-to = Přesunout do
 list-snooze = Odložit
 list-spam = Spam
@@ -39,6 +40,8 @@ list-trash = Koš
 list-select = Vybrat
 list-deselect = Zrušit výběr
 list-saving-to-drafts = Ukládání do konceptů
+# Tooltip on a draft kept on this computer whose server has not taken it yet.
+list-saved-locally = Uloženo místně, čeká na synchronizaci
 list-scheduled-to-send = Naplánováno k odeslání
 list-remind-if-no-reply = Připomenout, když do 3 dnů nikdo neodpoví
 
@@ -63,10 +66,13 @@ list-new-message = Nová zpráva
 ## Empty mailboxes
 
 # { $mailbox } is the mailbox's name, such as Inbox.
+list-empty-unread-title = Ve schránce { $mailbox } není nic nepřečteného
+list-empty-unread-line = Přečtené zprávy tu pořád zůstávají.
 list-empty-search-title = Žádné výsledky
 # { $query } is what was searched for.
 list-empty-search-line = „{ $query }“ nic neodpovídá.
 list-search-for = Výsledky pro „{ $query }“
+list-create-filter = Vytvořit filtr
 list-search-count =
     { $n ->
         [one] { $count } výsledek
@@ -86,6 +92,9 @@ list-empty-unlisted-line = Zbytek nešlo zkontrolovat. Načti znovu a zkus to je
 # { $mailbox } is the mailbox's name, such as Snoozed.
 list-empty-title = Ve schránce { $mailbox } nic není
 list-empty-snoozed-line = Stiskni H na konverzaci a odlož ji na později.
+new-senders-show-all = Zobrazit vše ({ $n })
+list-empty-screener-title = Nikdo nečeká
+list-empty-screener-line = Pošta od lidí, které neznáš, tu čeká na tvou odpověď.
 list-empty-scheduled-line = Zprávy odeslané později tu čekají, než odejdou.
 list-empty-reminders-line = Stiskni H a vyber „Připomenout, když nikdo neodpoví“ a dostaneš upozornění, když se nikdo neozve.
 list-empty-line = Konverzace se zobrazí tady.
@@ -128,12 +137,13 @@ list-mailbox-done = Hotovo
 
 ## The list's sections
 
+list-section-senders = NOVÍ ODESÍLATELÉ
 list-section-starred = S HVĚZDIČKOU
 list-section-rest = VŠE OSTATNÍ
 
 ## Dragging threads
 
-list-drag-other-account = Tyto konverzace patří k jinému účtu.
+list-drag-other-account = Tyto konverzace patří k jinému účtu a tento je nemůže přijmout.
 list-drag-already-in-inbox = Už je v doručené poště.
 # The user, among the people a conversation names in the list ("Ana, Me").
 list-me = Já
@@ -161,6 +171,26 @@ list-row-messages-a11y =
         [many] { $n } zprávy
        *[other] { $n } zpráv
     }
+list-row-group-a11y = Skupina
+list-group-count-more-a11y = { $n } nebo více
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = Zpět do doručené pošty
+list-group-done-title =
+    { $n ->
+        [one] Označit { $n } konverzaci jako hotovou?
+        [few] Označit { $n } konverzace jako hotové?
+        [many] Označit { $n } konverzace jako hotové?
+       *[other] Označit { $n } konverzací jako hotové?
+    }
+list-group-trash-title =
+    { $n ->
+        [one] Přesunout { $n } konverzaci do koše?
+        [few] Přesunout { $n } konverzace do koše?
+        [many] Přesunout { $n } konverzace do koše?
+       *[other] Přesunout { $n } konverzací do koše?
+    }
+list-group-ask-starred = S hvězdičkou: { $n }.
+list-group-ask-older = Starší konverzace s tímto odesílatelem zůstanou.
 list-row-invite-a11y = Pozvánka
 list-row-attachments-a11y = Přílohy
 list-row-note-a11y = Poznámka: { $note }
@@ -168,3 +198,46 @@ list-loading-a11y = Načítání pošty
 list-loading-more-a11y = Načítání dalších konverzací
 
 list-duplicate-also-in = Také v { $accounts }
+
+## Files: every file attached to the mail kept on this device.
+
+files-all = Všechny soubory
+files-kind-image = Obrázky
+files-kind-pdf = PDF
+files-kind-document = Dokumenty
+files-kind-sheet = Tabulky
+files-kind-slides = Prezentace
+files-kind-video = Videa
+files-kind-audio = Zvuk
+files-kind-archive = Soubory ZIP
+files-kind-invite = Pozvánky
+files-kind-code = Kód
+files-kind-other = Ostatní soubory
+files-anyone = Kdokoli
+files-you = Já
+files-find = Najít soubor
+files-kinds-a11y = Typ souboru
+files-senders-a11y = Odesílatel
+files-since = Soubory od { $date }
+files-everything = Všechny soubory
+files-kept = Soubory z uchované pošty každého účtu
+files-keep-more = Uchovat starší poštu
+files-downloading = Starší pošta se ještě stahuje.
+files-empty = Zatím žádné soubory
+files-empty-line = Tvoje odeslané a přijaté soubory.
+files-empty-match = Žádné odpovídající soubory
+files-show-all = Zobrazit všechny soubory
+files-save-all = Uložit vše
+files-clear = Zrušit
+files-picked = { $n ->
+    [one] Vybrán 1 soubor
+    [few] Vybrány { $n } soubory
+    [many] Vybráno { $n } souboru
+   *[other] Vybráno { $n } souborů
+}
+files-saved = { $n ->
+    [one] 1 soubor uložen do složky { $folder }.
+    [few] { $n } soubory uloženy do složky { $folder }.
+    [many] { $n } souboru uloženo do složky { $folder }.
+   *[other] { $n } souborů uloženo do složky { $folder }.
+}

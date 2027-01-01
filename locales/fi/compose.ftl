@@ -18,6 +18,9 @@ compose-body-placeholder = Kirjoita viestisi…
 compose-cc-bcc = Kopiot
 compose-add-cc-bcc = Lisää kopio ja piilokopio
 compose-hide-cc-bcc = Piilota kopio ja piilokopio
+# The arrow that opens or folds a reply's From, To, Cc and Bcc.
+compose-show-addresses = Näytä osoitekentät
+compose-hide-addresses = Piilota osoitekentät
 compose-moving-attachments = Siirretään liitteitä…
 
 # The formatting toolbar (tooltips).
@@ -54,7 +57,11 @@ compose-paste-file-failed = Kopioitua tiedostoa ei voitu lukea.
 compose-status-sending = Lähetetään…
 compose-status-saving = Tallennetaan…
 compose-status-saved = Tallennettu luonnoksiin
+# The draft could not reach its server (offline, or no answer): kept on this computer for now.
+compose-status-saved-locally = Tallennettu paikallisesti
 compose-status-sample = Esittelytila: mitään ei lähetetä.
+# The account it would be sent from is signed out.
+compose-status-signed-out = Kirjaudu uudelleen lähettääksesi.
 compose-status-drop = Pudota tiedostot tähän liittääksesi ne.
 compose-discard-draft = Hylkää luonnos
 compose-send-later = Lähetä myöhemmin
@@ -175,6 +182,8 @@ compose-image-alt-edit = Muokkaa vaihtoehtoista tekstiä
 compose-image-alt-placeholder = Kuvaile kuva niille, jotka eivät näe sitä
 compose-image-remove = Poista
 compose-forgot-attachment = Kirjoitit ”{ $word }”, mutta mitään ei ole liitetty. Oliko tarkoitus liittää tiedostoja?
+compose-forgot-subject = Tällä viestillä ei ole aihetta.
+compose-add-subject = Lisää aihe
 compose-send-anyway = Lähetä silti
 compose-attachment-words = liitteenä, liite, liitteet, liitteessä, liitin
 compose-answer-reply = Vastaa
@@ -197,3 +206,31 @@ compose-quoted-a11y = Lainattu viesti
 # name and address (or the address alone), and its place in the list.
 compose-suggestion-a11y = { $name }, { $address }, { $position }/{ $count }
 compose-suggestion-address-a11y = { $address }, { $position }/{ $count }
+
+## Templates: saved messages to start from (the button beside Attach files)
+
+compose-templates = Mallipohjat
+compose-templates-search = Hae mallipohjia
+compose-templates-none = Ei tallennettuja mallipohjia
+compose-templates-none-yet = Ei vielä mallipohjia. Luo sellainen valinnalla ”Uusi mallipohja” kohdassa Asetukset › Kirjoittaminen tai valinnalla ”Tallenna mallipohjaksi”, kun kirjoitat viestiä.
+compose-templates-save = Tallenna mallipohjaksi…
+compose-templates-manage = Hallitse mallipohjia…
+compose-templates-save-title = Tallenna mallipohjaksi
+compose-templates-save-detail = Tallentaa aiheen ja viestin. Vastaanottajat, liitteet, allekirjoitus ja lainattu teksti eivät tallennu.
+compose-templates-name = Mallipohjan nimi
+# The name a template gets when none is typed.
+compose-templates-untitled = Nimetön
+compose-templates-replace = Korvaa
+compose-templates-do-save = Tallenna
+compose-templates-replaces = Tämänniminen mallipohja on jo olemassa. Korvataanko se?
+# Under the name field until a name already used is typed.
+compose-templates-replace-how = Korvaa olemassa oleva mallipohja kirjoittamalla sen nimi.
+compose-templates-saved = Tallennettu mallipohjaksi ”{ $name }”
+compose-templates-empty = Kirjoita viestiin jotain, jotta voit tallentaa sen mallipohjaksi.
+compose-templates-too-large = Liian suuri mallipohjaksi. Poista kuva ja yritä uudelleen.
+compose-templates-full = Mallipohjia voi olla enintään { $n }. Poista jokin kohdassa Asetukset › Kirjoittaminen.
+compose-templates-no-room = Mallipohjille ei ole enää tilaa. Poista jokin kohdassa Asetukset › Kirjoittaminen.
+compose-templates-taken = Toisella mallipohjalla on jo tämä nimi.
+scam-reply-note = Tämän viestin lähetti { $name } <{ $address }>, mutta vastaukset menevät osoitteeseen { $reply }, johon et ole koskaan kirjoittanut.
+scam-reply-warned = Sähköposti, johon vastaat, voi olla huijaus. Vastauksesi menisi osoitteeseen { $reply }, johon et ole koskaan kirjoittanut, ei osoitteeseen { $address }.
+scam-reply-instead = Vastaa sen sijaan osoitteeseen { $address }

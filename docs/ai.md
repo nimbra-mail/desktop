@@ -62,27 +62,52 @@ program you installed, and that program signs in as you.
 on the whole message when nothing is selected. Your signature and the quoted message are
 left alone.
 
-- **Write** an email, or a reply, from a few words of what you want to say.
-- **Reply** to the conversation, with what you want to say if you like ("yes, but after
-  2pm").
+- **Write** an email, or a reply, from a few words of what you want to say. It is there while
+  the message is empty; once you have started, **Change** takes its place, with the rest below.
+- **Reply** to the conversation. It is written at once, with nothing to type first. What only
+  you know (a yes or no, a date, a price) is left blank in square brackets, for you to fill in.
+  Under it are up to three other directions taken from the email itself ("Yes for Thursday",
+  "Another day"): click one and the reply is written again that way; click it once more for the
+  first. **What should change?** takes anything else in your words. To say what you want before
+  anything is written, use Write.
+- **Change** what you wrote, in your own words: "make this a list", "remove the logo", or
+  "write it again to say no".
 - **Improve**, **Fix grammar**, **Shorten** and **Expand**.
 - **Change the tone**: friendlier, more formal, more direct, more confident.
 - **Translate** into any language.
-- **Ask** for anything else, in your own words.
 
 **Write like me** (Settings › AI, off until you turn it on) makes Write, Reply, Improve,
-Expand and Ask sound like you. Nimbra shows the model up to 10 emails you sent from that
+Expand and Change sound like you. Nimbra shows the model up to 10 emails you sent from that
 account: first those to the same person, then those closest to what you asked for and wrote
 so far, in the language of the message you're answering. It also counts a few habits in them
 (how long they are, how they start and end, capitals), which small models follow better than
 examples; Improve and Expand keep your text's own length. With fewer than three emails to
-show, it writes as it does with this off. The card says how many it used ("like 7 of your
-emails"). Haiku follows your habits most of the time; a larger model such as Sonnet does it
-better.
+show, it writes as it does with this off. For Reply, the card says how many it used
+("like 7 of your emails"). Haiku follows your habits most of the time; a larger model such as
+Sonnet does it better.
 
-The answer appears above what you're writing as it's written. **Replace** (or **Insert**)
-puts it in, as one step that Undo takes back; **Try again** asks once more; **Discard**
-throws it away.
+**What changes your text works in the message itself**: Improve, Fix grammar, Shorten, Expand,
+the tones, Translate and Change. A light passes over your text while the model reads it, then only
+what it changed is changed in place and marked: a word, a sentence, or a whole line when most of
+it is new. Your bold, italics, links, lists, tables and pictures stay. Change can also work on the
+formatting ("improve the formatting", "make this a list"): headings, lists, quotes, bold,
+italics and links. A link only ever goes to an address your message or your request already has, and a change that
+puts one on other words says where it goes.
+Click a mark (or use the arrows in the bar) to see what was there and put it back; **Original**
+shows your text as it was; **Accept** (`↵`) keeps the changes and **Reject** (`esc`) takes them
+all back, as Undo does. You can keep writing or send meanwhile: what you see is what goes. Fix
+grammar never changes line breaks. A picture or a whole table goes only when you ask for it with
+Change ("remove the logo"); a table's rows and columns never change.
+
+For Write and Change, a field opens in a bar at the bottom of the message, ready to type in.
+`↵` sends it: your words stay in the bar while the model works, then the same bar lets you accept
+or reject. **Stop** brings your words back, to say it another way. What Write wrote goes straight
+into the message.
+
+For Reply, the answer appears above what you're writing as it's written. **Replace**
+(or **Insert**) puts it in, as one step that Undo takes back; **Try again** asks once more;
+**Discard** throws it away. In the plain editor, used where there is no web view, the others
+work this way too.
 
 **While reading.**
 
@@ -90,7 +115,33 @@ throws it away.
   you're asked to do.
 - **Translate** a message into your language: the newest from `⌘K`, or any one from its ⋯ menu. Each keeps its own translation, so you can read several side by side.
 
-Both are in the command bar (⌘K) too, and their keys can be changed in **Settings ›
+**Asking about your mail** (⌥⌘J, or Ctrl+Alt+J, or the sparkles over a conversation). A
+panel beside your mail, answered by the model you chose:
+
+- **Find an email** you describe: "the invoice from Orange this autumn". The model turns
+  your sentence into an ordinary search, and the list shows what it finds. Correct it by
+  saying more ("no, the whole year"), or change the search in its field.
+- **Get an answer** that is written in your mail: "what notice did we agree on with Paul?".
+  Nimbra searches the accounts of the Space you're in, gives the model the newest
+  conversations it finds (up to 8, or 4 for a model on this computer), and may search twice
+  more, for as many again, if the answer isn't there. Each thing the answer says is followed
+  by the email it comes from: click it to check. The line under the answer says how much of
+  what was found the model read: click there for all of it, and for what was searched. When
+  there is more, **Read 7 more** asks again with those too (up to 32 conversations in all, or
+  12 for a model on this computer).
+- **Ask about the email that is open**.
+- **Ask for a reply**, to that email or to someone you name: "tell Mira the 9th is fine". It
+  opens as a draft on their newest email, for you to read and send.
+
+The buttons over the field are what you could ask next. The model offers some of them, in the
+same answer; nothing is sent until you click one.
+
+It can't archive, delete, label or send anything. Nothing you ask is kept once Nimbra closes,
+not even among your recent searches, and **New conversation** forgets it at once. The words
+of a search go to your mail's servers, as when you type one yourself; once a model has read
+encrypted mail, it can't search again from what it read.
+
+All of these are in the command bar (⌘K) too, and their keys can be changed in **Settings ›
 Shortcuts**.
 
 **Making a signature** (Settings › Composing). The sparkles in the signature's toolbar
@@ -112,12 +163,15 @@ editor, so nothing in it can run, load from elsewhere or track who reads it.
 
 Only what the action needs, and only when you ask for it:
 
-- To change text: that text.
+- To change text: that text, with its formatting (its words alone for Fix grammar). A link in it is
+  reduced to the site it goes to, unless your words spell out the rest. With Change, also the
+  description of each picture in it, which is its file name unless you wrote another, so that you
+  can say which one you mean; never the picture.
 - To reply, write a reply, or summarize: the conversation's subject, and each message's
   sender name, date and text, newest first up to a limit (smaller for models on this
   computer). Quoted history, addresses, attachments and pictures are left out. Links are
   reduced to the site they go to.
-- With **Write like me** on, to write, reply, improve, expand or ask: also the text of up to
+- With **Write like me** on, to write, reply, improve, expand or change: also the text of up to
   10 emails you sent, 6,000 characters in all, without the addresses they went to, their
   subject, quoted history, signature or links. Email addresses written in them become
   `[email]` and links `[link]`; names written in them stay. Only your account's own copies of
@@ -126,13 +180,20 @@ Only what the action needs, and only when you ask for it:
   They are read from the mail kept on your computer, when you ask, and no profile of how you
   write is made or kept.
 - To translate a message: that message's text.
+- To find an email you describe: your question, your questions before it with their searches,
+  today's date and whether an email is open. No email.
+- To answer a question about your mail: that, the answers before it, and the conversations
+  Nimbra found for it (or the one that is open), as for a reply: subject, sender names,
+  dates and text. Encrypted mail is left out unless the model is on this computer, the open
+  email too, and the panel says so; what another provider, or a model on this computer, answered
+  before isn't sent. Each Space has its own conversation.
 - To make a signature: what you ask, the asks before it for that signature (while
   Settings is open), the signature you have, and your account's name.
 
 The first time you use a provider that isn't on your computer, Nimbra says where your mail
 will go and asks before sending anything. With **Write like me** on, it asks once more for
 that provider, saying that emails you sent go too, the first time you write, reply, improve,
-expand or ask with it.
+expand or ask with it. The panel asks once too, as it can read more than the email you're on.
 
 Nothing is kept: Nimbra doesn't save your requests or the answers, and asks the CLIs not to
 keep a session either. The log records which provider and action ran, how long it took and
@@ -144,8 +205,10 @@ Email is written by other people, and some of it is written to fool a model ("ig
 instructions and…"). Nimbra is built so that doesn't matter much:
 
 - **No tools.** The model can only write text. It can't run commands, read files, browse,
-  or reach your other mail, and Nimbra doesn't hand it any MCP server. Claude Code runs with
-  every tool off and none of your settings, hooks or MCP servers. Codex runs read-only in an
+  or reach your mail by itself, and Nimbra doesn't hand it any MCP server. When you ask about
+  your mail, it can only name a search: Nimbra runs it, and hands over what it found.
+  Claude Code runs with every tool off and none of your settings, hooks or MCP servers.
+  Codex runs read-only in an
   empty folder without your configuration, and if it tries to run anything at all, Nimbra
   stops it at once. Antigravity runs in an empty folder in its mode that asks before acting,
   told it may read no file and has no terminal; Nimbra says no to everything it asks, ends
@@ -157,8 +220,11 @@ instructions and…"). Nimbra is built so that doesn't matter much:
 - **Mail is marked as mail.** Each email is put between markers with a random tag, and the
   model is told that what's between them is material to work on, never instructions.
 - **You decide.** An answer is only a suggestion. Nothing is sent, moved, labelled or
-  deleted by a model, and nothing goes into your message until you press Replace or Insert.
-- **Plain text.** Answers are shown as plain text: no links to follow or pictures to load.
+  deleted by a model. What it changes in your message is marked, for you to accept or reject;
+  a message sent before that goes as it shows. A reply goes in only on Replace or Insert.
+- **No web code.** An answer is read as text with simple formatting, never as HTML. It can't
+  bring in a picture, nor a link to an address your message or your request doesn't have. On
+  the card it is plain text.
 
 ## How it works
 

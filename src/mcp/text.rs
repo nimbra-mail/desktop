@@ -103,6 +103,13 @@ pub fn clean(text: &str) -> String {
     text.chars().filter(|c| !invisible(*c)).collect()
 }
 
+/// `clean`, with what holds an emoji together kept: for text the user goes on writing.
+pub fn clean_to_edit(text: &str) -> String {
+    text.chars()
+        .filter(|c| matches!(c, '\u{200D}' | '\u{FE0F}') || !invisible(*c))
+        .collect()
+}
+
 fn invisible(c: char) -> bool {
     matches!(c,
         '\u{00AD}'
@@ -211,6 +218,7 @@ mod tests {
     fn links_say_where_they_go_but_not_the_address() {
         let mut block = paragraph("Click here now", 0);
         block.spans.push(Span {
+            phone: None,
             range: 6..10,
             bold: false,
             italic: false,

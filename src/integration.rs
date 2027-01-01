@@ -16,6 +16,9 @@ pub enum Event {
     OpenUrls(Vec<String>),
     /// A click on Nimbra's tray icon or an item of its menu (`tray`).
     Tray(crate::tray::Clicked),
+    /// The desktop's tray started (`tray::tray_came`).
+    #[cfg(target_os = "linux")]
+    TrayCame,
     /// A `mailto:` link clicked in a message, from the account it is in when known, and the
     /// window it was clicked in.
     Mailto {
@@ -23,16 +26,36 @@ pub enum Event {
         account: Option<String>,
         window: Option<gpui::AnyWindowHandle>,
     },
+    /// A web link clicked in an email's web view, for the same check as a click in the
+    /// reader's text before the browser opens it (`Nimbra::open_web_link`).
+    WebLink {
+        link: String,
+        account: Option<String>,
+        window: gpui::AnyWindowHandle,
+    },
+    /// An item of a picture's menu, picked in an email's web view (`image_menu`).
+    MailImage {
+        image: crate::app::image_menu::MailImage,
+        act: crate::app::image_menu::ImageAct,
+    },
     /// An answer to a notification. No account: the one shown (older notifications).
     Notification {
         account: Option<String>,
         thread: String,
         action: NoteAction,
     },
+    /// A click on Copy code, on the notification of mail with a verification code.
+    CopyCode {
+        account: Option<String>,
+        thread: String,
+        code: String,
+    },
     /// Quitting was put off: it would lose something (see `quitting`).
     QuitPutOff,
     Woke,
     Online,
+    /// The network is gone.
+    NoNetwork,
     /// Reduce Motion, Reduce Transparency, Increase Contrast or the system's text size
     /// changed (read them again: `read_display_options`).
     DisplayOptions,
@@ -66,6 +89,32 @@ pub enum Event {
     },
     /// An assistant asks to send one of its drafts: Nimbra shows it and asks the user.
     McpSend(Box<crate::mcp::SendAsked>),
+    /// The user opens an assistant's draft, shown in the conversation, in Nimbra.
+    McpOpenDraft(Box<crate::mcp::OpenAsked>),
+    /// The user opens Nimbra from the conversation, on this account's inbox if there is one.
+    McpOpen(Option<String>),
+    /// An assistant asks to make or delete a filter: Nimbra shows it and asks the user.
+    #[cfg_attr(test, allow(dead_code))]
+    McpFilter(Box<crate::mcp::FilterAsked>),
+    /// An assistant asks to set up a smart mailbox or change a setting: Nimbra asks the user.
+    #[cfg_attr(test, allow(dead_code))]
+    McpSetup(Box<crate::mcp::SetupAsked>),
+    /// An assistant suggests changes to a draft the user wrote: Nimbra asks, then marks them.
+    #[cfg_attr(test, allow(dead_code))]
+    McpSuggest(Box<crate::mcp::suggest::SuggestAsked>),
+    /// The assistants' server asks what the user typed in a draft since it was saved.
+    #[cfg_attr(test, allow(dead_code))]
+    McpTyped(Box<crate::mcp::suggest::TypedAsked>),
+    /// An assistant reads the settings, or asks what a change of them comes to.
+    #[cfg_attr(test, allow(dead_code))]
+    McpSettings(Box<crate::mcp::settings_json::SettingsAsked>),
+    /// An assistant snoozes threads, or cancels their snooze: the snoozed list is the app's.
+    #[cfg_attr(test, allow(dead_code))]
+    McpSnooze(Box<crate::mcp::show::SnoozeAsked>),
+    /// The user presses something in the emails shown in the conversation: Nimbra asks first.
+    McpChoice(Box<crate::mcp::choices::ChoiceAsked>),
+    /// The user opens a file shown in the conversation: Quick Look has it.
+    McpPreview(Box<crate::mcp::PreviewAsked>),
     /// An assistant connected, or its connection ended.
     McpConnected {
         client: String,
@@ -73,6 +122,12 @@ pub enum Event {
     },
     /// The conversations' notes were read, or one changed (`notes`).
     Notes,
+    /// The Reply later pile was read, or changed (`reply_later`).
+    ReplyLater,
+    /// The colour rules were read, or changed (`color_rules_kept`).
+    ColorRules,
+    /// The smart mailboxes were read, or changed (`smart_mailboxes`).
+    SmartMailboxes,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -139,6 +194,34 @@ pub fn mailto_from_mail(
         window,
     });
     true
+}
+
+/// Hands a web link clicked in an email's web view to the app (`Event::WebLink`). False when
+/// it is not a web link.
+pub fn web_link_from_mail(
+    link: &str,
+    account: Option<String>,
+    window: gpui::AnyWindowHandle,
+) -> bool {
+    let lower = link.trim_start().to_ascii_lowercase();
+    if !(lower.starts_with("https://") || lower.starts_with("http://")) {
+        return false;
+    }
+    post(Event::WebLink {
+        link: link.to_string(),
+        account,
+        window,
+    });
+    true
+}
+
+/// Hands what was picked in the menu of a picture in an email's web view to the app
+/// (`Event::MailImage`).
+pub fn image_from_mail(
+    image: crate::app::image_menu::MailImage,
+    act: crate::app::image_menu::ImageAct,
+) {
+    post(Event::MailImage { image, act });
 }
 
 pub struct Listener(mpsc::UnboundedReceiver<Event>);
@@ -346,6 +429,7 @@ mod platform {
     }
 
     const NW_PATH_STATUS_SATISFIED: i32 = 1;
+    const NW_PATH_STATUS_UNSATISFIED: i32 = 2;
     const UTF8: usize = 4;
 
     /// An autoreleased NSString. Main thread or inside an autorelease pool.
@@ -523,10 +607,11 @@ mod platform {
 
     /// Network.framework calls on its own queue with the current path at once, then on
     /// every change. Becoming usable again, or switching interfaces (Wi-Fi to Ethernet, or
-    /// turning a VPN on or off) while usable, posts `Event::Online`.
+    /// turning a VPN on or off) while usable, posts `Event::Online`; no usable path,
+    /// `Event::NoNetwork`.
     fn watch_network() {
         use std::sync::atomic::{AtomicU8, Ordering};
-        // u8::MAX: first callback (records the starting path without posting).
+        // u8::MAX: first callback (a network there from the start is not posted).
         // 0: offline. Otherwise bit 7 set plus a bit per active nw_interface_type_t (0..=4).
         const UNSET: u8 = u8::MAX;
         const ONLINE_BIT: u8 = 1 << 7;
@@ -548,6 +633,11 @@ mod platform {
             } else {
                 0
             };
+            // SAFETY: as above.
+            if !path.is_null() && unsafe { nw_path_get_status(path) } == NW_PATH_STATUS_UNSATISFIED
+            {
+                post(Event::NoNetwork);
+            }
             let prev = last.swap(state, Ordering::Relaxed);
             if prev != UNSET && (state & ONLINE_BIT != 0) && state != prev {
                 post(Event::Online);
@@ -592,8 +682,12 @@ mod platform {
     }
 
     /// `Some(dark)` makes the app's own panels, menus and window buttons light or dark;
-    /// `None` lets them follow the Mac again. Main thread.
+    /// `None` lets them follow the Mac again. Main thread. Not in tests, which have none of
+    /// them: asking for the app makes the test process known to the Mac as one.
     pub fn set_app_appearance(dark: Option<bool>) {
+        if cfg!(test) {
+            return;
+        }
         // SAFETY: main thread; NSApp and the named appearances live as long as the app.
         unsafe {
             let app: *mut AnyObject = msg_send![class!(NSApplication), sharedApplication];
@@ -649,8 +743,12 @@ mod platform {
     }
 
     /// Puts a check mark on the item titled `checked` in the menu bar submenu at `path`
-    /// (titles), and takes it off the others. Main thread.
+    /// (titles), and takes it off the others. Main thread. Not in tests, which have no menu
+    /// bar: asking for it would start AppKit's app in the test process.
     pub fn set_menu_check(path: &[&str], checked: &str) {
+        if cfg!(test) {
+            return;
+        }
         // SAFETY: main thread; every menu and item is checked for null before use, and
         // titles are compared as NSStrings made here.
         unsafe {
@@ -687,8 +785,15 @@ mod platform {
         }
     }
 
-    /// Thread-safe: `URLForApplicationToOpenURL:` may be called from any thread.
+    /// Thread-safe: `URLForApplicationToOpenURL:` may be called from any thread. Apple's in
+    /// tests, whatever this Mac's is.
     pub fn default_mail_app() -> Option<MailApp> {
+        if cfg!(test) {
+            return Some(MailApp {
+                ours: false,
+                name: "Mail".into(),
+            });
+        }
         objc2::rc::autoreleasepool(|_| {
             // SAFETY: inside an autorelease pool; each object is checked for null.
             unsafe {
@@ -806,7 +911,10 @@ mod platform {
         #[cfg(target_os = "linux")]
         crate::freedesktop::install();
         #[cfg(target_os = "windows")]
-        crate::display_windows::install();
+        {
+            crate::display_windows::install();
+            crate::network_windows::watch();
+        }
     }
 
     pub fn display_options() -> DisplayOptions {

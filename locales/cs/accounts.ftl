@@ -1,11 +1,11 @@
 # Accounts: signing in and out, adding and removing them, and their pictures.
 
 accounts-convert-jmap = Přepnout na JMAP
-accounts-convert-wait = Nejdříve dokončete koncepty a čekající změny.
-accounts-convert-later = Nejdříve odstraňte naplánované a odložené zprávy.
+accounts-convert-wait = Nejdříve dokonči koncepty a čekající změny.
+accounts-convert-later = Nejdříve odstraň naplánované a odložené zprávy.
 accounts-convert-failed = Přechod se nezdařil. IMAP zůstává beze změny.
-accounts-convert-busy = Předchozí přechod se ještě dokončuje. Zkuste to za chvíli znovu.
-accounts-convert-restart = Restartujte Nimbru, aby se předchozí přechod dokončil, a pak to zkuste znovu.
+accounts-convert-busy = Předchozí přechod se ještě dokončuje. Zkus to za chvíli znovu.
+accounts-convert-restart = Restartuj Nimbru, aby se předchozí přechod dokončil, a pak to zkus znovu.
 accounts-convert-save = Přechod byl přerušen. Data IMAP zůstala zachována.
 accounts-check-jmap = Zjistit JMAP
 accounts-checking-jmap = Zjišťování JMAP…
@@ -59,6 +59,8 @@ accounts-signed-out = Odhlášeno. Pošta uložená na { $os ->
     } byla odstraněna.
 accounts-picture-not-opened = Nimbra nemohla tento soubor otevřít. Vyber jiný obrázek.
 accounts-picture-not-read = Nimbra nemohla tento soubor přečíst. Vyber jiný obrázek.
+accounts-site-not-reached = Nimbra se nemohla spojit s webem { $site }. Zkus to za chvíli znovu.
+accounts-site-no-icon = Web { $site } nemá ikonu, kterou by Nimbra mohla použít. Klikni na obrázek účtu v Nastavení › Účty a vyber jiný.
 
 ## Adding an account, or signing in to one again: the cards and the form.
 

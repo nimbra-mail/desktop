@@ -18,6 +18,9 @@ compose-body-placeholder = Napisz wiadomość…
 compose-cc-bcc = DW UDW
 compose-add-cc-bcc = Dodaj DW i UDW
 compose-hide-cc-bcc = Ukryj DW i UDW
+# The arrow that opens or folds a reply's From, To, Cc and Bcc.
+compose-show-addresses = Pokaż pola adresów
+compose-hide-addresses = Ukryj pola adresów
 compose-moving-attachments = Przenoszenie załączników…
 
 # The formatting toolbar (tooltips).
@@ -54,7 +57,11 @@ compose-paste-file-failed = Nie udało się odczytać skopiowanego pliku.
 compose-status-sending = Wysyłanie…
 compose-status-saving = Zapisywanie…
 compose-status-saved = Zapisano w wersjach roboczych
+# The draft could not reach its server (offline, or no answer): kept on this computer for now.
+compose-status-saved-locally = Zapisano lokalnie
 compose-status-sample = Tryb przykładowy: nic nie jest wysyłane.
+# The account it would be sent from is signed out.
+compose-status-signed-out = Zaloguj się ponownie, aby wysłać.
 compose-status-drop = Upuść tu pliki, aby je załączyć.
 compose-discard-draft = Odrzuć wersję roboczą
 compose-send-later = Wyślij później
@@ -190,6 +197,8 @@ compose-image-alt-edit = Edytuj tekst alternatywny
 compose-image-alt-placeholder = Opisz obraz dla osób, które go nie widzą
 compose-image-remove = Usuń
 compose-forgot-attachment = Napisano „{ $word }”, ale nic nie jest załączone. Czy chcesz załączyć pliki?
+compose-forgot-subject = Ta wiadomość nie ma tematu.
+compose-add-subject = Dodaj temat
 compose-send-anyway = Wyślij mimo to
 compose-attachment-words = w załączniku, załącznik, załączniki, załączam, załączony, załączona
 compose-answer-reply = Odpowiedz
@@ -212,3 +221,31 @@ compose-quoted-a11y = Cytowana wiadomość
 # name and address (or the address alone), and its place in the list.
 compose-suggestion-a11y = { $name }, { $address }, { $position } z { $count }
 compose-suggestion-address-a11y = { $address }, { $position } z { $count }
+
+## Templates: saved messages to start from (the button beside Attach files)
+
+compose-templates = Szablony
+compose-templates-search = Szukaj szablonów
+compose-templates-none = Brak zapisanych szablonów
+compose-templates-none-yet = Nie ma jeszcze szablonów. Utwórz szablon przyciskiem „Nowy szablon” w Ustawieniach › Pisanie albo poleceniem „Zapisz jako szablon” podczas pisania wiadomości.
+compose-templates-save = Zapisz jako szablon…
+compose-templates-manage = Zarządzaj szablonami…
+compose-templates-save-title = Zapisz jako szablon
+compose-templates-save-detail = Zapisuje temat i treść wiadomości. Odbiorcy, załączniki, podpis i cytowany tekst nie są zapisywane.
+compose-templates-name = Nazwa szablonu
+# The name a template gets when none is typed.
+compose-templates-untitled = Bez nazwy
+compose-templates-replace = Zastąp
+compose-templates-do-save = Zapisz
+compose-templates-replaces = Szablon o tej nazwie już istnieje. Zastąpić go?
+# Under the name field until a name already used is typed.
+compose-templates-replace-how = Aby zastąpić istniejący szablon, wpisz jego nazwę.
+compose-templates-saved = Zapisano jako szablon „{ $name }”
+compose-templates-empty = Napisz coś w wiadomości, aby zapisać ją jako szablon.
+compose-templates-too-large = Za duże na szablon. Usuń obraz i spróbuj ponownie.
+compose-templates-full = Możesz mieć najwyżej { $n } szablonów. Usuń jeden w Ustawieniach › Pisanie.
+compose-templates-no-room = Brak miejsca na kolejne szablony. Usuń któryś w Ustawieniach › Pisanie.
+compose-templates-taken = Inny szablon ma już tę nazwę.
+scam-reply-note = Tę wiadomość wysłano od { $name } <{ $address }>, ale odpowiedzi trafiają na { $reply }, adres, na który nigdy nie pisano z tego konta.
+scam-reply-warned = Wiadomość, na którą odpowiadasz, może być oszustwem. Odpowiedź trafiłaby na { $reply }, adres, na który nigdy nie pisano z tego konta, a nie na { $address }.
+scam-reply-instead = Odpowiedz zamiast tego na { $address }

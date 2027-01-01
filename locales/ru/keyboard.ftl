@@ -16,7 +16,7 @@ keyboard-switch-account = Сменить аккаунт
 keyboard-back-forward = Назад / вперёд
 keyboard-mark-done = Отметить готовым
 keyboard-snooze = Отложить
-keyboard-move-to = Переместить в папку / добавить ярлык
+keyboard-move-to = Переместить в папку / ярлыки
 keyboard-star = Пометить / отметить непрочитанным
 keyboard-trash-spam = Переместить в корзину / сообщить о спаме
 keyboard-undo = Отменить
@@ -52,7 +52,7 @@ keyboard-zoom = Размер текста писем (добавьте { $os ->
         [macos] ⌥
        *[other] Alt
     }, чтобы масштабировать всё)
-keyboard-full-view = Читать во весь экран / назад к списку
+keyboard-full-view = Читать во всё окно / назад к списку
 keyboard-settings = Настройки / эти сочетания клавиш
 keyboard-close = Закрыть окно / выйти
 keyboard-minimise = Свернуть / скрыть Nimbra
@@ -61,3 +61,15 @@ keyboard-then = затем
 # An action with no key set.
 keyboard-no-key = нет клавиши
 keyboard-right-click = Правый клик
+keyboard-key-ctrl = Ctrl
+keyboard-key-shift = Shift
+keyboard-key-enter = Enter
+keyboard-key-backspace = Backspace
+keyboard-key-delete = Del
+keyboard-key-insert = Ins
+keyboard-key-home = Home
+keyboard-key-end = End
+keyboard-key-page-up = PgUp
+keyboard-key-page-down = PgDn
+keyboard-key-space = Пробел
+keyboard-key-escape = Esc

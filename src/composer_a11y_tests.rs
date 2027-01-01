@@ -4,6 +4,7 @@
 use super::{Field, Suggest};
 use crate::app::a11y_tests::{A11yTree, launched_accessible, press, redraw};
 use crate::app::app_tests::write_new;
+use gpui::Focusable as _;
 
 /// Opens a new message in the app's window, as `c` does.
 fn compose(cx: &mut gpui::VisualTestContext) -> A11yTree {
@@ -113,6 +114,43 @@ fn cc_and_bcc_open_as_named_fields() {
     tree.expect("TextInput", &t!("compose-bcc"));
     tree.expect("Button", &t!("compose-hide-cc-bcc"));
     assert!(tree.find("Button", &t!("compose-add-cc-bcc")).is_none());
+}
+
+#[test]
+fn an_address_typed_in_to_becomes_a_recipient_as_cc_and_bcc_open() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched_accessible(&mut app);
+    compose(cx);
+    cx.simulate_input("mira@example.com");
+    nimbra.update(cx, |n, cx| n.open_cc(cx));
+    redraw(cx);
+    nimbra.read_with(cx, |n, cx| {
+        let composer = n.compose.as_ref().expect("open");
+        assert_eq!(composer.chips[0], ["mira@example.com"]);
+        assert_eq!(composer.to.read(cx).text(), "");
+    });
+}
+
+#[test]
+fn an_address_typed_in_to_becomes_a_recipient_as_another_field_is_clicked() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched_accessible(&mut app);
+    cx.update(|window, _| window.activate_window());
+    compose(cx);
+    cx.simulate_input("mira@example.com");
+    redraw(cx);
+    // Focus moves as a click in Subject moves it, with neither Tab nor Return.
+    let subject = nimbra.read_with(cx, |n, _| n.compose.as_ref().expect("open").subject.clone());
+    cx.update(|window, cx| {
+        let focus = subject.read(cx).focus_handle(cx);
+        window.focus(&focus, cx);
+    });
+    redraw(cx);
+    nimbra.read_with(cx, |n, cx| {
+        let composer = n.compose.as_ref().expect("open");
+        assert_eq!(composer.chips[0], ["mira@example.com"]);
+        assert_eq!(composer.to.read(cx).text(), "");
+    });
 }
 
 #[test]
@@ -282,4 +320,53 @@ fn the_highlighted_suggestion_is_said_in_the_composer() {
     let tree = A11yTree::of(cx);
     tree.expect("TextInput", &t!("compose-to"));
     assert!(tree.find("EditableComboBox", &t!("compose-to")).is_none());
+}
+
+#[test]
+fn a_folded_reply_exposes_its_recipients_row_and_fold_button() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched_accessible(&mut app);
+    cx.run_until_parked();
+    // Open the first thread and start a reply.
+    cx.simulate_keystrokes("j");
+    redraw(cx);
+    cx.simulate_keystrokes("r");
+    redraw(cx);
+    assert!(nimbra.read_with(cx, |n, _| n.compose.as_ref().is_some_and(|c| c.folded)));
+
+    let tree = A11yTree::of(cx);
+    let to_text = nimbra.read_with(cx, |n, cx| {
+        n.compose
+            .as_ref()
+            .expect("a composer")
+            .recipients(Field::To, cx)
+    });
+    let expected_row = crate::a11y::spoken_sentences([crate::a11y::spoken_join([
+        t!("compose-to").as_ref(),
+        to_text.as_str(),
+    ])]);
+    let row = tree.expect("Button", &expected_row);
+    assert_eq!(row.expanded(), Some(false));
+    let fold = tree.expect("Button", &t!("compose-show-addresses"));
+    assert_eq!(fold.expanded(), Some(false));
+
+    // Pressing the fold button via a11y opens the address fields.
+    press(cx, &fold);
+    redraw(cx);
+    assert!(nimbra.read_with(cx, |n, _| n.compose.as_ref().is_some_and(|c| !c.folded)));
+    let tree = A11yTree::of(cx);
+    let hide = tree.expect("Button", &t!("compose-hide-addresses"));
+    assert_eq!(hide.expanded(), Some(true));
+
+    // Pressing it again folds the fields back into one row.
+    press(cx, &hide);
+    redraw(cx);
+    assert!(nimbra.read_with(cx, |n, _| n.compose.as_ref().is_some_and(|c| c.folded)));
+
+    // Pressing the recipients row via a11y opens the fields too.
+    let tree = A11yTree::of(cx);
+    let row = tree.expect("Button", &expected_row);
+    press(cx, &row);
+    redraw(cx);
+    assert!(nimbra.read_with(cx, |n, _| n.compose.as_ref().is_some_and(|c| !c.folded)));
 }

@@ -8,8 +8,13 @@ reading-delete = Удалить
 reading-mark-done = Отметить готовым
 reading-snooze = Отложить
 reading-star = Пометить
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = Прочитано
+reading-word-unread = Не прочитано
+reading-word-move = Переместить
 reading-remove-star = Снять пометку
-reading-add-label = Добавить ярлык
+reading-labels = Ярлыки
+reading-tags = Теги
 reading-move-to = Переместить
 reading-move-to-trash = Переместить в корзину
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = Изменить черновик
 reading-edit-draft-tip = Открыть этот черновик в редакторе
 reading-previous-thread = Предыдущая цепочка
 reading-next-thread = Следующая цепочка
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = Найти в этой цепочке
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } из { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } из { $total }+
+reading-find-none = Ничего не найдено
+reading-find-previous = Предыдущее совпадение
+reading-find-next = Следующее совпадение
+reading-find-close = Закрыть
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = Показать совпадения в свёрнутом тексте
 
 ## A message's header
 
@@ -79,6 +97,16 @@ reading-save-ask = Сохранить…
 # { $folder } is a folder's name, such as Downloads.
 reading-saved-to = Сохранено в папку «{ $folder }»
 reading-save-to = Сохранить в папку «{ $folder }»
+reading-save-all = Сохранить все
+reading-save-picked = Сохранить { $n }
+reading-files-dragged = { $n ->
+    [one] { $n } файл
+    [few] { $n } файла
+    [many] { $n } файлов
+   *[other] { $n } файла
+}
+reading-save-all-to = Сохранить все в «{ $folder }»
+reading-drag-not-ready = { $name } ещё загружается. Перетащите его снова через минуту.
 # An attachment's kind when its name has no extension.
 reading-attachment-kind-file = ФАЙЛ
 reading-attachments-need-account = Для вложений нужен подключённый аккаунт.
@@ -86,6 +114,7 @@ reading-preview-failed = Не удалось просмотреть файл: { 
 reading-save-failed = Не удалось сохранить вложение: { $error }
 reading-ask-save-failed = Не удалось спросить, куда сохранить: { $error }
 reading-download-failed = Не удалось получить вложение: { $error }
+reading-image-failed = Не удалось получить изображение: { $error }
 reading-open-not-what-it-says = Содержимое вложения не совпадает с его названием, поэтому оно не открыто.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = Папки «{ $folder }» нет, поэтому файл сохранён в «Загрузки».
@@ -93,6 +122,7 @@ reading-saved-to-downloads = Папки «{ $folder }» нет, поэтому �
 ## The thread
 
 reading-remove-label = Убрать ярлык
+reading-remove-tag = Убрать тег
 reading-in-trash-own-server = В корзине. Ваш почтовый сервер может удалить его через какое-то время.
 reading-in-trash-gmail = В корзине. Gmail удалит его навсегда через 30 дней.
 reading-restore = Восстановить
@@ -105,6 +135,10 @@ reading-unsubscribe-opens-page = Открывает страницу рассы�
 reading-unsubscribe-prepares = Готовит письмо об отписке, которое вы отправите
 reading-unsubscribe-invalid = Адрес для отписки от этой рассылки недействителен.
 reading-unsubscribe-busy = Допишите или закройте то, что пишете, и снова нажмите «Отписаться».
+reading-unsubscribe-asks = Просит { $host } отписать вас, не открывая страницу
+reading-unsubscribed = Вы отписаны
+reading-unsubscribe-sent = Запрос на отписку отправлен на { $host }.
+reading-unsubscribe-refused = { $host } не принимает запрос. Снова нажмите «Отписаться», чтобы открыть страницу.
 reading-expand-all = Развернуть все
 reading-collapse-all = Свернуть все
 # The button on a reply's quoted history.
@@ -189,6 +223,7 @@ reading-images-failed = Это письмо не прошло проверку �
 reading-image-alt = Изображение: { $alt }
 reading-no-content = Нет содержимого
 reading-load-failed = Не удалось загрузить это письмо.
+reading-message-gone = Этого письма больше нет на сервере.
 reading-show-failed = Не удалось показать это письмо.
 reading-try-again = Повторить
 # The AI summary over a thread, and how many messages it sums up.
@@ -289,6 +324,37 @@ notes-delete = Удалить заметку
 notes-deleted = Заметка удалена
 
 
+## Reply later (`reply_later_run.rs`): a pile of conversations to answer, one after another.
+# The pile's name in the sidebar, and what puts a conversation on it.
+reply-later-title = Ответить позже
+reply-later-remove = Убрать из «Ответить позже»
+reply-later-added = { $n ->
+    [one] Добавлено в «Ответить позже»
+    [few] Добавлено { $n } в «Ответить позже»
+    [many] Добавлено { $n } в «Ответить позже»
+   *[other] Добавлено { $n } в «Ответить позже»
+}
+reply-later-removed = { $n ->
+    [one] Убрано из «Ответить позже»
+    [few] Убрано { $n } из «Ответить позже»
+    [many] Убрано { $n } из «Ответить позже»
+   *[other] Убрано { $n } из «Ответить позже»
+}
+# Over the pile's list.
+reply-later-count = { $n ->
+    [one] { $n } ждёт ответа
+    [few] { $n } ждут ответа
+    [many] { $n } ждут ответа
+   *[other] { $n } ждут ответа
+}
+# Opens a reply to each in turn: sending one opens the next.
+reply-later-start = Ответить подряд
+reply-later-skip = Пропустить
+reply-later-stop = Остановить
+reply-later-all-answered = На всё отвечено
+reply-later-empty-title = Отвечать не на что
+reply-later-empty-line = Цепочки, которые вы добавите в «Ответить позже», будут ждать здесь.
+
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Письмо от { $sender }, { $when }
@@ -305,3 +371,64 @@ reading-more-files-a11y =
 reading-labels-a11y = Ярлыки
 
 reading-also-in = Также в { $accounts }
+
+screener-ask = { $name } пишет вам впервые. Принимать письма от этого отправителя?
+screener-yes = Принять
+screener-no = Заблокировать
+screener-yes-tip = Принять: письма этого отправителя будут приходить во входящие
+screener-no-tip = Заблокировать: письма этого отправителя будут попадать в «Заблокированные»
+screener-let-in = { $name } теперь может вам писать
+screener-offline = Нет подключения. Чтобы заблокировать отправителя, нужно подключение.
+screener-not-saved = Не удалось изменить эту настройку.
+scam-careful = Будьте осторожны с этим письмом.
+scam-title = Это письмо может быть мошенническим
+scam-title-company = Возможно, это письмо не от { $company }
+scam-look-alike = Письмо пришло с { $domain }. Это похоже на { $like }, но это другой сайт.
+scam-name-in-domain = Письмо пришло с { $domain }. Здесь используется название { $like }, но это другой сайт.
+scam-other-ending = Письмо пришло с { $domain }, а не с { $like }.
+scam-claims-company = Имя отправителя: «{ $name }», но письмо пришло с { $domain }.
+scam-personal-mailbox = Имя отправителя: «{ $name }», но письмо пришло с личного ящика { $address }.
+scam-unreadable-sender = Имя отправителя: «{ $name }», но его адрес невозможно прочитать.
+scam-hosted-page = Ссылка ведёт на { $opens }, сервис, где страницу может создать кто угодно.
+scam-link-mismatch = В ссылке указано { $shown }, но она открывает { $opens }.
+scam-link-look-alike = В ссылке указано { $shown }, но она открывает { $opens }, который лишь похож на тот же сайт.
+scam-opens-look-alike = Ссылка открывает { $opens }, сделанный похожим на { $like }.
+scam-number-link = Ссылка открывает адрес из одних цифр, { $opens }.
+scam-known-name = { $name } обычно пишет с { $usual }, а не с { $address }.
+scam-failed-checks = В письме указано, что оно с { $domain }, но оно не прошло проверки, которые бы это подтвердили.
+scam-address-in-name = В имени отправителя указан чужой адрес электронной почты: { $name }.
+scam-risky-file = Файл { $name } может навредить вашему компьютеру.
+scam-replies-elsewhere = Ответы уходят на другой адрес, { $address }.
+scam-first-from-domain = Обычно вам не приходят письма с { $domain }.
+scam-nameless = Письмо пришло с { $domain }, но его ссылки ведут на { $opens }, а в тексте не упомянуто ни то, ни другое.
+scam-hidden-text = В письме скрыто много текста, это уловка для обхода спам-фильтров.
+scam-impossible-address = Адрес отправителя { $address } не может быть настоящим.
+scam-odd-letters = В «{ $text }» скрыты невидимые или похожие на другие буквы.
+scam-your-name = В имени отправителя указано ваше имя, { $name }, но письмо пришло не с вашего адреса.
+scam-mailbox-notice = Письмо касается вашего почтового ящика, но ничто не указывает на то, что его отправил ваш почтовый провайдер.
+scam-greets-by-address = В письме к вам обращаются по адресу почты, а не по имени.
+scam-only-picture = Письмо состоит только из картинки, и ничто не подтверждает, кто его отправил.
+scam-to-spam = Переместить в спам
+scam-trust = Доверять отправителю
+scam-link-title = Эта ссылка ведёт в другое место
+scam-link-detail = В тексте указано { $shown }, но ссылка открывает { $opens }.
+scam-link-stay = Не открывать
+scam-link-open = Всё равно открыть
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = История переписки: { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Показать все
+reading-person-none = Других цепочек нет
+reading-person-about = Об отправителе
+reading-person-count =
+    { $n ->
+        [one] { $n } другая цепочка
+        [few] { $n } другие цепочки
+       *[other] { $n } других цепочек
+    }
+reading-person-count-over = Более { $n } других цепочек
+reading-person-show-in = Всегда показывать в
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

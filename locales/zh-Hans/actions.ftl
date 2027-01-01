@@ -29,8 +29,6 @@ actions-menu-version = Nimbra { $version }
 actions-menu-restart = 重新启动
 actions-menu-update = 更新
 actions-menu-updating = 正在更新到 Nimbra { $version }…
-# How much of the update was downloaded, in megabytes. { $size } is a number like 12.4.
-actions-menu-downloaded = { $size } MB
 actions-menu-checking = 正在检查 Nimbra { $version }…
 
 # Notices and the Undo pill.
@@ -50,6 +48,7 @@ actions-menu-no-matches = 无匹配项
 actions-menu-labels-need-account = 标签需要已连接的账户。
 actions-menu-one-account = 请选择同一账户中的对话。
 actions-menu-no-labels = 你还没有标签。
+actions-menu-no-tags = 你还没有标记。
 actions-menu-create-new = 新建…
 
 # Move to: the system mailboxes, then labels.
@@ -60,6 +59,9 @@ actions-menu-nowhere = 暂时没有可移到的位置。
 actions-menu-copy = 拷贝
 actions-menu-open-link = 打开链接
 actions-menu-copy-link = 拷贝链接
+actions-menu-save-image = 将图片存储为…
+actions-menu-copy-image = 拷贝图片
+actions-menu-open-image = 打开图片
 actions-menu-copy-nimbra-link = 拷贝 Nimbra 链接
 actions-link-copied = 已拷贝链接
 actions-address-copied = 已拷贝地址
@@ -80,6 +82,8 @@ actions-menu-delete-label = 删除标签…
 actions-menu-delete-tag = 删除标记…
 actions-menu-move-up = 上移
 actions-menu-move-down = 下移
+actions-menu-mute-notifications = 静音通知
+actions-menu-unmute-notifications = 取消静音通知
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = 在边栏中显示
@@ -92,6 +96,7 @@ actions-menu-reset-order =
     { $section ->
         [split] 重置收件箱类别顺序
         [labels] 重置标签顺序
+        [folders] 重置文件夹顺序
        *[other] 重置邮箱顺序
     }
 # Deletes everything in Trash or Spam for good. { $bin } is "spam" or "trash".
@@ -107,9 +112,13 @@ actions-menu-original = 原始视图
 actions-menu-forward-attachment = 作为附件转发
 actions-menu-print-conversation = 打印对话
 actions-menu-print = 打印
+actions-menu-save-all-attachments = 保存所有附件
 actions-menu-avatar-color = 头像颜色
 actions-menu-always-show-in = 始终显示在…
 actions-menu-category-automatic = 自动
+actions-menu-category-put = { $name } 将始终显示在{ $category }
+actions-menu-category-put-automatic = { $name } 已恢复自动分类
+actions-menu-filter-like-this = 过滤类似邮件
 actions-menu-block-name = 阻止{ $name }
 actions-menu-unblock-name = 取消阻止{ $name }
 actions-menu-delete-message = 删除此邮件
@@ -168,11 +177,19 @@ actions-snooze-next-week = 下周
 actions-snooze-no-reply-three-days = 如果 3 天内无回复则提醒我
 actions-snooze-no-reply-week = 如果一周内无回复则提醒我
 
-# After snoozing. { $when } is the date and time it comes back ("Fri, Nov 21, 9:41 PM").
+# After snoozing. { $when } is when it comes back, as said in a sentence: "today at 9:41 PM",
+# "tomorrow at 9:00 AM", "Mon 9:00 AM" or "Fri, Nov 21, 9:41 PM".
 actions-snoozed-reminder = 如果无人回复，我会在 { $when } 将它带回
 actions-snoozed-until = 已延后至 { $when }
 # The same, as a notice: { $said } is one of the two above.
 actions-snoozed-notice = { $said }。
+# The server refused a change (Archive, Star, a move). { $error } is its own explanation, often in
+# English; { $back } is "yes" when the conversation had left the list and is in it again.
+actions-change-refused =
+    { $back ->
+        [yes] “{ $subject }”无法更改，已放回列表：{ $error }
+       *[no] “{ $subject }”无法更改：{ $error }
+    }
 
 # A snoozed conversation coming back: the notification's title.
 actions-woke-no-reply = 尚无回复
@@ -228,7 +245,9 @@ actions-menu-appearance = 外观
 # right-click menu, a mailbox's, a label's).
 actions-menu-conversation-a11y = 对话操作
 actions-menu-mailbox-a11y = 邮箱操作
+actions-menu-account-a11y = 账户操作
 actions-menu-label-a11y = 标签操作
+actions-menu-image-a11y = 图片操作
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = 上个月
 actions-snooze-next-month-a11y = 下个月

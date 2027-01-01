@@ -21,7 +21,7 @@ ai-source-local = Tässä { -device }
 
 settings-tab-ai = Tekoäly
 settings-ai-on = Kirjoitusapu
-settings-ai-on-detail = Tiivistelmiä, käännöksiä ja muokkauksia valitsemaltasi mallilta. Nimbralla ei ole omaa palvelinta: pyynnöt menevät vain sinne, minkä valitset alla.
+settings-ai-on-detail = Tiivistelmiä, käännöksiä ja muokkauksia valitsemaltasi mallilta. Nimbralla ei ole omaa palvelinta: pyynnöt menevät vain sinne, minkä valitset.
 settings-ai-missing-model = Valitse malli alta. Siihen asti Kirjoitusapu pysyy piilossa sähköpostissasi.
 settings-ai-missing-key = Lisää API-avaimesi alle. Siihen asti Kirjoitusapu pysyy piilossa sähköpostissasi.
 settings-ai-missing-program = Ohjelmaa ei ole asennettu sinne, mistä Nimbra sitä etsii. Asenna se ja kirjaudu sisään tai valitse toinen palveluntarjoaja. Siihen asti Kirjoitusapu pysyy piilossa sähköpostissasi.
@@ -30,7 +30,7 @@ settings-ai-provider = Minne pyynnöt menevät
 settings-ai-provider-label = Palveluntarjoaja
 settings-ai-stays-local = Pysyy tässä { -device }: sähköpostiasi ei lähetetä minnekään.
 # { $provider }: a company ("Anthropic") or a service's address.
-settings-ai-sends-to = Lähettää viestit, joista kysyt, palveluun { $provider } sen ehdoin.
+settings-ai-sends-to = Lähettää viestit, joista kysyt, ja viestit, jotka Nimbra löytää kysymyksiisi vastaamiseksi, palveluun { $provider } sen ehdoin.
 settings-ai-voice = Kirjoita kuten minä
 settings-ai-voice-detail-local = Näyttää mallille enintään 10 lähettämääsi viestiä, jotta sen tekstit kuulostavat sinulta. Ne pysyvät tässä { -device }.
 # { $provider }: a company ("Anthropic") or a service's address.
@@ -95,7 +95,7 @@ settings-ai-try-worked = Toimii: ”{ $answer }”
 settings-ai-facts = Näin se toimii
 settings-ai-fact-server = Nimbralla ei ole tekoälypalvelua eikä välissä olevaa palvelinta: se keskustelee suoraan valitsemasi palveluntarjoajan kanssa omalla avaimellasi tai kirjautumisellasi.
 settings-ai-fact-review = Malli ei lähetä, siirrä tai muuta mitään. Näet jokaisen vastauksen ensin ja päätät, mitä pidät.
-settings-ai-fact-tools = Mallit saavat tekstin, josta kysyt, eivätkä mitään muuta: ei työkaluja, ei tiedostoja, ei muita viestejä.
+settings-ai-fact-tools = Mallit saavat tekstin, josta kysyt, tai viestit, jotka Nimbra löytää kysymykseesi vastaamiseksi, eivätkä mitään muuta: ei työkaluja, ei tiedostoja.
 
 ## The reader's card
 
@@ -129,9 +129,8 @@ ai-review-go = Aloita
 
 ai-compose-tip = Kirjoitusapu
 ai-menu-write = Kirjoita…
-ai-menu-reply = Vastaa…
 ai-menu-tone = Vaihda sävyä…
-ai-menu-ask = Kysy…
+ai-menu-ask = Muuta…
 ai-menu-back = Takaisin
 ai-action-write = Kirjoita
 ai-action-reply = Vastaa
@@ -139,19 +138,14 @@ ai-action-improve = Paranna
 ai-action-fix-grammar = Korjaa kielioppi
 ai-action-shorten = Lyhennä
 ai-action-expand = Laajenna
-ai-action-ask = Kysy
+ai-action-ask = Muuta
 ai-tone-friendlier = Ystävällisemmäksi
 ai-tone-more-formal = Muodollisemmaksi
 ai-tone-more-direct = Suoremmaksi
 ai-tone-more-confident = Varmemmaksi
 ai-card-title = Kirjoitusapu
 ai-ask-write = Mitä siinä pitäisi sanoa?
-ai-ask-reply = Mitä vastauksessa pitäisi sanoa? (valinnainen)
 ai-ask-ask = Mitä pitäisi muuttaa?
-# Quick answers for a reply: each is also what the model is told the reply should say.
-ai-chip-accept = Hyväksy
-ai-chip-decline = Kieltäydy kohteliaasti
-ai-chip-more-time = Pyydä lisäaikaa
 # { $provider }: a company ("Anthropic") or a service's address.
 ai-review-notice = Tämä lähettää kirjoittamasi tekstin ja keskustelun, johon vastaat, palveluun { $provider } sen ehdoin. Tätä kysytään vain kerran.
 # The same, with Settings › AI › Write like me on.
@@ -162,6 +156,36 @@ ai-review-insert = Lisää
 ai-review-apply-tip = Lisää viestiin
 ai-review-stop = Pysäytä
 ai-review-discard = Hylkää
+
+## Fix grammar, in the message itself: the bar over it, and each correction's own box
+
+ai-fix-word = Korjaus
+ai-fix-working = Korjataan…
+ai-fix-previous = Edellinen korjaus
+ai-fix-next = Seuraava korjaus
+ai-fix-original = Alkuperäinen
+ai-fix-reject = Hylkää
+ai-fix-accept = Hyväksy
+ai-fix-accepted = Korjaukset hyväksytty
+ai-fix-rejected = Tekstisi on palautettu
+ai-fix-none = Virheitä ei löytynyt
+ai-fix-put-back = Palauta
+ai-fix-correct = Korjaa
+ai-fix-count = { $count ->
+    [one] { $count } korjaus
+    *[other] { $count } korjausta
+}
+
+# The same, once writing help changed the message any other way (shorter, as asked, translated)
+ai-edit-word = Muutos
+ai-edit-previous = Edellinen muutos
+ai-edit-next = Seuraava muutos
+ai-edit-accepted = Muutokset hyväksytty
+ai-edit-none = Ei muutettavaa
+ai-edit-count = { $count ->
+    [one] { $count } muutos
+    *[other] { $count } muutosta
+}
 
 ## What went wrong (`AiError`)
 
@@ -187,3 +211,68 @@ ai-error-cancelled = Pysäytetty.
 # { $limit }: the limit in tokens, its thousands grouped ("10,000"); always a round number of thousands.
 ai-limit-reached = Vastaus saavutti { $limit } tokenin rajan ja loppui ennen kuin se oli valmis.
 ai-limit-change = Muuta rajaa
+
+## The panel beside the mail (ask_panel.rs)
+
+ask-title = Kysy
+ask-placeholder = Etsittävä viesti, kysymys…
+# The field once something was asked: a correction ("no, the whole year") or another question.
+ask-placeholder-next = Tarkenna tai kysy jotain muuta…
+# Over questions about the email that is open. { $subject }: its subject.
+ask-about-open = Viestistä ”{ $subject }”
+# Over questions about every email.
+ask-about-all = Kaikista viesteistäsi
+ask-new = Uusi keskustelu
+ask-send = Kysy
+ask-stopped = Pysäytetty.
+ask-suggest-find = Etsi viime kuun laskut
+ask-suggest-week = Mitä tärkeää tällä viikolla on tullut?
+ask-suggest-todo = Mitä minun pitää tehdä?
+ask-suggest-reply = Luonnostele vastaus
+ask-needs-model = Valitse vastaava malli kohdassa Asetukset › Tekoäly.
+# { $provider }: a company ("Anthropic") or a service's address.
+ask-notice = Kysymyksesi lähetetään palveluun { $provider } sen ehtojen mukaisesti. Jos vastaamiseen on luettava viestejä, nekin lähetetään sinne. Tätä kysytään vain kerran.
+ask-replying = Vastaus on auki. Ehdotettu teksti kirjoitetaan siihen: lue se ennen kuin lähetät.
+ask-reply-busy = Viimeistele tai sulje ensin viesti, jota kirjoitat.
+# The model's answer could not be used.
+ask-unclear = Malli ei ymmärtänyt. Yritä uudelleen tai sano se toisin.
+ask-looking = Etsitään…
+ask-found = { $n ->
+    [one] { $count } viesti löytyi. Se on luettelossa.
+   *[other] { $count } viestiä löytyi. Ne ovat luettelossa.
+}
+ask-found-about = Noin { $count } viestiä löytyi. Ne ovat luettelossa.
+ask-found-none = Viestejä ei löytynyt.
+ask-wider-dates = Etsi kaikilta päiviltä
+ask-wider-words = Etsi ilman sanoja
+ask-read = { $count ->
+    [0] Tekoäly ei lukenut yhtään viestiä
+    [one] Tekoäly luki { $count } viestin
+   *[other] Tekoäly luki { $count } viestiä
+}
+# When not all that was found was read. { $found }: how many were found.
+ask-read-of = Tekoälyn lukemat viestit: { $count } / { $found } löydettyä
+# { $found }: how many were counted, and there are more.
+ask-read-of-more = Tekoälyn lukemat viestit: { $count } / yli { $found } löydettyä
+# A button: has the AI read { $count } more of the emails found, and answer again.
+ask-read-more = Lue vielä { $count }
+# A button: opens a reply to { $name }, who wrote the email the answer comes from.
+ask-reply-to = Vastaa: { $name }
+# { $provider }: the company whose model was asked, such as Anthropic.
+ask-sealed = { $count ->
+    [one] Yksi löydetty viesti on salattu, joten sitä ei lähetetty palveluun { $provider }. Vastaus voi olla puutteellinen.
+   *[other] { $count } löydettyä viestiä on salattu, joten niitä ei lähetetty palveluun { $provider }. Vastaus voi olla puutteellinen.
+}
+# { $what }: what was looked for, as the ask-with- messages say it: "from Orange, “invoice”".
+ask-step-searched = Haku: { $what }
+ask-step-read = Luetaan ”{ $subject }”
+ask-with-word = ”{ $word }”
+ask-with-from = lähettäjä { $who }
+ask-with-to = vastaanottaja { $who }
+ask-with-person = osallisena { $who }
+ask-with-subject = aihe ”{ $word }”
+ask-with-attachment = sisältää liitteen
+ask-with-since = alkaen { $day }
+ask-with-before = ennen { $day }
+ask-with-not = ei { $what }
+ask-with-or = tai

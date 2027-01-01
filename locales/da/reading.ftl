@@ -8,8 +8,13 @@ reading-delete = Slet
 reading-mark-done = Marker som færdig
 reading-snooze = Udsæt
 reading-star = Stjernemarker
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = Læst
+reading-word-unread = Ulæst
+reading-word-move = Flyt
 reading-remove-star = Fjern stjerne
-reading-add-label = Tilføj en etiket
+reading-labels = Etiketter
+reading-tags = Tags
 reading-move-to = Flyt til
 reading-move-to-trash = Flyt til papirkurv
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = Rediger kladde
 reading-edit-draft-tip = Åbn denne kladde i editoren
 reading-previous-thread = Forrige samtale
 reading-next-thread = Næste samtale
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = Find i denne samtale
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } af { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } af { $total }+
+reading-find-none = Ingen resultater
+reading-find-previous = Forrige resultat
+reading-find-next = Næste resultat
+reading-find-close = Luk
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = Vis resultater i foldet tekst
 
 ## A message's header
 
@@ -79,6 +97,14 @@ reading-save-ask = Gem…
 # { $folder } is a folder's name, such as Downloads.
 reading-saved-to = Gemt i { $folder }
 reading-save-to = Gem i { $folder }
+reading-save-all = Gem alle
+reading-save-picked = Gem { $n }
+reading-files-dragged = { $n ->
+    [one] 1 fil
+   *[other] { $n } filer
+}
+reading-save-all-to = Gem alle i { $folder }
+reading-drag-not-ready = { $name } hentes stadig. Træk den ud igen om lidt.
 # An attachment's kind when its name has no extension.
 reading-attachment-kind-file = FIL
 reading-attachments-need-account = Bilag kræver en forbundet konto.
@@ -86,6 +112,7 @@ reading-preview-failed = Kunne ikke vise et eksempel på filen: { $error }
 reading-save-failed = Kunne ikke gemme bilaget: { $error }
 reading-ask-save-failed = Kunne ikke spørge, hvor der skal gemmes: { $error }
 reading-download-failed = Kunne ikke hente bilaget: { $error }
+reading-image-failed = Kunne ikke hente billedet: { $error }
 reading-open-not-what-it-says = Dette bilag er ikke det, navnet siger, så det blev ikke åbnet.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = { $folder } findes ikke, så det blev gemt i Overførsler.
@@ -93,6 +120,7 @@ reading-saved-to-downloads = { $folder } findes ikke, så det blev gemt i Overf�
 ## The thread
 
 reading-remove-label = Fjern etiket
+reading-remove-tag = Fjern tag
 reading-in-trash-own-server = I papirkurven. Din mailserver sletter den måske efter et stykke tid.
 reading-in-trash-gmail = I papirkurven. Gmail sletter den permanent efter 30 dage.
 reading-restore = Gendan
@@ -105,6 +133,10 @@ reading-unsubscribe-opens-page = Åbner listens side i din browser, så du kan a
 reading-unsubscribe-prepares = Gør en afmeldingsmail klar, som du kan sende
 reading-unsubscribe-invalid = Denne listes afmeldingsadresse er ikke gyldig.
 reading-unsubscribe-busy = Gør det, du skriver, færdigt, eller luk det, og klik så på Afmeld igen.
+reading-unsubscribe-asks = Beder { $host } om at afmelde dig uden at åbne siden
+reading-unsubscribed = Afmeldt
+reading-unsubscribe-sent = { $host } er blevet bedt om at afmelde dig.
+reading-unsubscribe-refused = { $host } accepterede ikke anmodningen. Klik på Afmeld igen for at åbne siden.
 reading-expand-all = Udvid alle
 reading-collapse-all = Skjul alle
 # The button on a reply's quoted history.
@@ -175,6 +207,7 @@ reading-images-failed = Denne e-mail bestod ikke afsenderens kontrol, så dens b
 reading-image-alt = Billede: { $alt }
 reading-no-content = Intet indhold
 reading-load-failed = Denne besked kunne ikke indlæses.
+reading-message-gone = Denne besked er ikke længere på serveren.
 reading-show-failed = Denne besked kunne ikke vises.
 reading-try-again = Prøv igen
 # The AI summary over a thread, and how many messages it sums up.
@@ -271,6 +304,31 @@ notes-delete = Slet note
 notes-deleted = Note slettet
 
 
+## Reply later (`reply_later_run.rs`): a pile of conversations to answer, one after another.
+# The pile's name in the sidebar, and what puts a conversation on it.
+reply-later-title = Svar senere
+reply-later-remove = Fjern fra Svar senere
+reply-later-added = { $n ->
+    [one] Føjet til Svar senere
+   *[other] { $n } føjet til Svar senere
+}
+reply-later-removed = { $n ->
+    [one] Fjernet fra Svar senere
+   *[other] { $n } fjernet fra Svar senere
+}
+# Over the pile's list.
+reply-later-count = { $n ->
+    [one] 1 at svare på
+   *[other] { $n } at svare på
+}
+# Opens a reply to each in turn: sending one opens the next.
+reply-later-start = Svar i træk
+reply-later-skip = Spring over
+reply-later-stop = Stop
+reply-later-all-answered = Alle besvaret
+reply-later-empty-title = Intet at svare på
+reply-later-empty-line = Samtaler, du lægger i Svar senere, venter her.
+
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Besked fra { $sender }, { $when }
@@ -285,3 +343,63 @@ reading-more-files-a11y =
 reading-labels-a11y = Etiketter
 
 reading-also-in = Også i { $accounts }
+
+screener-ask = { $name } skriver til dig for første gang. Vil du acceptere deres mail?
+screener-yes = Accepter
+screener-no = Bloker
+screener-yes-tip = Accepter: deres mail går til din indbakke fra nu af
+screener-no-tip = Bloker: deres mail går til Blokeret fra nu af
+screener-let-in = { $name } kan nu skrive til dig
+screener-offline = Du er offline. Det kræver forbindelse at blokere en afsender.
+screener-not-saved = Indstillingen kunne ikke ændres.
+scam-careful = Vær forsigtig med denne e-mail.
+scam-title = Denne besked kan være svindel
+scam-title-company = Denne er måske ikke fra { $company }
+scam-look-alike = Beskeden kom fra { $domain }, som ligner { $like }, men er et andet websted.
+scam-name-in-domain = Beskeden kom fra { $domain }, som bruger navnet på { $like }, men er et andet websted.
+scam-other-ending = Beskeden kom fra { $domain }, ikke { $like }.
+scam-claims-company = Afsenderens navn er “{ $name }”, men beskeden kom fra { $domain }.
+scam-personal-mailbox = Afsenderens navn er “{ $name }”, men beskeden kom fra en privat postkasse, { $address }.
+scam-unreadable-sender = Afsenderens navn er “{ $name }”, men adressen kan ikke læses.
+scam-hosted-page = Et link går til { $opens }, en tjeneste, hvor alle kan lave en side.
+scam-link-mismatch = Et link viser { $shown }, men åbner { $opens }.
+scam-link-look-alike = Et link viser { $shown }, men åbner { $opens }, som kun ligner det samme websted.
+scam-opens-look-alike = Et link åbner { $opens }, som er lavet til at ligne { $like }.
+scam-number-link = Et link åbner en ren taladresse, { $opens }.
+scam-known-name = { $name } skriver normalt fra { $usual }, ikke { $address }.
+scam-failed-checks = Beskeden siger, at den er fra { $domain }, men bestod ikke de kontroller, der ville bevise det.
+scam-address-in-name = Afsenderens navn viser en e-mailadresse, der ikke er afsenderens: { $name }.
+scam-risky-file = Filen { $name } kan skade din computer.
+scam-replies-elsewhere = Svar går til en anden adresse, { $address }.
+scam-first-from-domain = Du får normalt ikke e-mail fra { $domain }.
+scam-nameless = Beskeden kom fra { $domain }, men dens links går til { $opens }, og teksten nævner ingen af dem.
+scam-hidden-text = Beskeden skjuler en masse tekst, et trick for at komme forbi spamfiltre.
+scam-impossible-address = Afsenderens adresse, { $address }, kan ikke være ægte.
+scam-odd-letters = Der er skjult usynlige bogstaver eller bogstaver, der ligner andre, i “{ $text }”.
+scam-your-name = Afsenderens navn viser { $name }, som er dit, men beskeden kom et andet sted fra.
+scam-mailbox-notice = Beskeden handler om din postkasse, men intet viser, at din e-mailudbyder har sendt den.
+scam-greets-by-address = Beskeden tiltaler dig med din e-mailadresse, ikke dit navn.
+scam-only-picture = Beskeden er kun et billede, og intet beviser, hvem der har sendt den.
+scam-to-spam = Flyt til Spam
+scam-trust = Hav tillid til afsenderen
+scam-link-title = Dette link går et andet sted hen
+scam-link-detail = Teksten siger { $shown }, men linket åbner { $opens }.
+scam-link-stay = Åbn ikke
+scam-link-open = Åbn alligevel
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = Historik med { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Vis alle
+reading-person-none = Ingen andre samtaler
+reading-person-about = Om afsenderen
+reading-person-count =
+    { $n ->
+        [one] { $n } anden samtale
+       *[other] { $n } andre samtaler
+    }
+reading-person-count-over = Mere end { $n } andre samtaler
+reading-person-show-in = Vis altid i
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

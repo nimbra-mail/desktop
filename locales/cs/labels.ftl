@@ -27,7 +27,6 @@ labels-new-label = Nový štítek
 labels-edit-tag = Upravit značku
 labels-new-tag = Nová značka
 # The line under the sheet's fields, saying where the label or folder is made or changed.
-labels-sheet-rename-every = Přejmenuje se ve všech účtech, které ho mají, i na jejich poštovních serverech. Vnořené štítky se přesunou s ním.
 labels-sheet-new-every = Vytvoří se ve všech účtech, které ho ještě nemají: na jejich poštovních serverech i v Gmailu.
 labels-sheet-rename-folder = Přejmenuje a přesune se i na tvém poštovním serveru. Vnořené složky se přesunou s ní.
 labels-sheet-rename-server = Přejmenuje a přesune se i na tvém poštovním serveru. Vnořené štítky se přesunou s ním.
@@ -45,7 +44,7 @@ labels-create = Vytvořit
 labels-account = Účet
 labels-all-accounts = Všechny účty
 labels-color = Barva
-labels-color-kept-here = Jeho barva se ukládá na tomto počítači.
+labels-color-kept-here = Barva se ukládá na tomto počítači.
 labels-color-kept-partly = Gmail si barvu ukládá sám; ostatní účty ji ukládají na tomto počítači.
 labels-nest-under = Vnořit pod
 labels-no-parent-folder = Bez nadřazené složky
@@ -58,6 +57,7 @@ labels-proton-labels = Štítky
 labels-created = Vytvořeno: „{ $name }“.
 labels-moved = Přesunuto do „{ $name }“
 labels-labelled = Označeno štítkem „{ $name }“.
+labels-tagged = Označeno značkou „{ $name }“.
 labels-every-account-has = Všechny účty už „{ $name }“ mají.
 labels-created-everywhere = „{ $name }“ vytvořeno ve všech účtech.
 # { $refused } lists the accounts that refused it, each "address: the server's error".

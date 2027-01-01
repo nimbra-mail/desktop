@@ -49,6 +49,8 @@ pub enum EditorEvent {
     Send,
     SendLater,
     Attach,
+    /// The shortcut for Cc and Bcc, pressed in the editor.
+    ToggleCcBcc,
     /// ⇧⌘⌫ (or the key Settings gives Discard draft): the composer's Discard.
     Discard,
     Save,
@@ -105,9 +107,35 @@ pub enum EditorEvent {
     },
     /// ⌘J in the editor (or the key Settings gives it): writing help's menu.
     Ai,
+    /// About the proofread in composer `session`'s message (`proofread`).
+    Proofread {
+        session: u64,
+        asks: ProofreadAsks,
+    },
     /// A wheel turn the page had no room to scroll (pixels, down positive): for what holds
     /// the editor to scroll instead.
     Overscroll(f32),
+}
+
+/// What the page asks of the app during a proofread.
+#[derive(Debug, PartialEq, Eq)]
+pub enum ProofreadAsks {
+    /// The text to read: what was selected, or the whole message.
+    Read(String),
+    /// The same as lines with their formatting, for what changes more than letters.
+    Lines(Vec<crate::ai::rewrite::Line>),
+    /// Nothing to read: the message is written anew.
+    New,
+    /// What the user typed in the bar's field (`ask_words`).
+    Words(String),
+    Stop,
+    Again,
+    /// The answer couldn't be put in the message.
+    Unmade,
+    /// Whether a change is on its way, or waits for a yes.
+    Reviewing(bool),
+    /// Settings › AI.
+    Settings,
 }
 
 /// The largest message the page may send back (HTML of what the user wrote).
@@ -182,6 +210,14 @@ enum Raw {
         s: u64,
         text: String,
     },
+    Fix {
+        s: u64,
+        k: String,
+        #[serde(default)]
+        text: String,
+        #[serde(default)]
+        lines: Vec<crate::ai::rewrite::Line>,
+    },
 }
 
 /// Turns a message from the page into an event; anything unexpected is dropped.
@@ -231,6 +267,7 @@ fn parse(body: &str) -> Option<EditorEvent> {
             "save" => EditorEvent::Save,
             "later" => EditorEvent::SendLater,
             "attach" => EditorEvent::Attach,
+            "cc" => EditorEvent::ToggleCcBcc,
             "discard" => EditorEvent::Discard,
             "full" => EditorEvent::ToggleFull,
             "plain" => EditorEvent::PastePlain,
@@ -268,11 +305,27 @@ fn parse(body: &str) -> Option<EditorEvent> {
         }
         Raw::Paste { s } => EditorEvent::Paste { session: s },
         Raw::Sel { s, text } => EditorEvent::Selection { session: s, text },
+        Raw::Fix { s, k, text, lines } => EditorEvent::Proofread {
+            session: s,
+            asks: match k.as_str() {
+                "text" => ProofreadAsks::Read(text),
+                "lines" => ProofreadAsks::Lines(lines),
+                "words" => ProofreadAsks::Words(text),
+                "new" => ProofreadAsks::New,
+                "stop" => ProofreadAsks::Stop,
+                "again" => ProofreadAsks::Again,
+                "unmade" => ProofreadAsks::Unmade,
+                "busy" => ProofreadAsks::Reviewing(true),
+                "free" => ProofreadAsks::Reviewing(false),
+                "settings" => ProofreadAsks::Settings,
+                _ => return None,
+            },
+        },
     })
 }
 
 /// `text` safe inside the page's HTML, as an element's text or an attribute's value.
-fn html_escaped(text: &str) -> String {
+pub(crate) fn html_escaped(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
         match c {
@@ -401,11 +454,36 @@ fn page(nonce: &str) -> String {
             t!("compose-image-alt-placeholder"),
         ),
         ("__IMAGE_REMOVE__", t!("compose-image-remove")),
+        // The bar over a proofread message (writing help's Fix grammar).
+        ("__FIX_NAME__", t!("ai-action-fix-grammar")),
+        ("__FIX_WORD__", t!("ai-fix-word")),
+        ("__FIX_WORKING__", t!("ai-fix-working")),
+        ("__FIX_STOP__", t!("ai-review-stop")),
+        ("__FIX_PREVIOUS__", t!("ai-fix-previous")),
+        ("__FIX_NEXT__", t!("ai-fix-next")),
+        ("__FIX_ORIGINAL__", t!("ai-fix-original")),
+        ("__FIX_REFUSE__", t!("ai-fix-reject")),
+        ("__FIX_ACCEPT__", t!("ai-fix-accept")),
+        ("__FIX_ACCEPTED__", t!("ai-fix-accepted")),
+        ("__FIX_REFUSED__", t!("ai-fix-rejected")),
+        ("__FIX_NONE__", t!("ai-fix-none")),
+        ("__FIX_UNDO__", t!("compose-format-undo")),
+        ("__FIX_CLOSE__", t!("ai-card-close")),
+        ("__FIX_BACK__", t!("ai-fix-put-back")),
+        ("__FIX_AGAIN__", t!("ai-fix-correct")),
+        // The same bar over a message changed any other way.
+        ("__EDIT_NAME__", t!("ai-card-title")),
+        ("__EDIT_WORD__", t!("ai-edit-word")),
+        ("__EDIT_WORKING__", t!("ai-card-thinking")),
+        ("__EDIT_PREVIOUS__", t!("ai-edit-previous")),
+        ("__EDIT_NEXT__", t!("ai-edit-next")),
+        ("__EDIT_ACCEPTED__", t!("ai-edit-accepted")),
+        ("__EDIT_NONE__", t!("ai-edit-none")),
+        ("__EDIT_AGAIN__", t!("compose-format-redo")),
+        ("__EDIT_OUT__", t!("compose-image-remove")),
     ];
     let page = include_str!("editor.html")
         .replace("__NONCE__", nonce)
-        .replace("__REGULAR__", &STANDARD.encode(REGULAR))
-        .replace("__BOLD__", &STANDARD.encode(BOLD))
         .replace(
             "__MAC__",
             if cfg!(target_os = "macos") {
@@ -414,9 +492,13 @@ fn page(nonce: &str) -> String {
                 "false"
             },
         );
-    words.iter().fold(page, |page, (mark, text)| {
+    let page = words.iter().fold(page, |page, (mark, text)| {
         page.replace(mark, &html_escaped(text))
-    })
+    });
+    // The fonts after the words: each word is looked for in the whole page, which they make
+    // several times longer.
+    page.replace("__REGULAR__", &STANDARD.encode(REGULAR))
+        .replace("__BOLD__", &STANDARD.encode(BOLD))
 }
 
 // The HTML part sent and a draft's signature: the engine's (both apps send the same).
@@ -431,6 +513,12 @@ mod platform {
     use wry::{DragDropEvent, NewWindowResponse, Rect, WebView, WebViewBuilder};
 
     pub struct NativeEditor {
+        /// Files dropped on the text, taken from WebView2's own windows
+        /// (`crate::webview_drops`): wry alone missed the one the page is drawn in.
+        /// Before `view`, to be dropped first: its windows must still be there to take the
+        /// targets off them.
+        #[cfg(target_os = "windows")]
+        drops: crate::webview_drops::Drops,
         view: WebView,
         /// The window's scale (`set_scale`): Windows gives a drop's place in pixels.
         #[cfg(target_os = "windows")]
@@ -453,6 +541,8 @@ mod platform {
         pub fn new(window: &gpui::Window, events: UnboundedSender<EditorEvent>) -> Option<Self> {
             let nonce = nonce()?;
             let drops = events.clone();
+            #[cfg(target_os = "windows")]
+            let dropped = events.clone();
             // WebView2 starts the page as a data: URL, not about:blank: that first one only.
             #[cfg(target_os = "windows")]
             let first = std::sync::atomic::AtomicBool::new(true);
@@ -470,6 +560,9 @@ mod platform {
                 .with_incognito(true)
                 .with_devtools(false)
                 .with_visible(false)
+                // `focus` gives it the keyboard. On Windows it took it when made, from the To
+                // field being typed in.
+                .with_focused(false)
                 // No page colour of WebKit's own: where the page has not painted yet (the
                 // strip a resize uncovers, for a frame) the composer's card shows through,
                 // which is the page's colour, instead of a light flash.
@@ -517,10 +610,22 @@ mod platform {
                 // SAFETY: as above.
                 unsafe { crate::appkit::name_for_a11y(webview, "editor") }
             };
+            #[cfg(target_os = "windows")]
+            let drops = {
+                use wry::WebViewExtWindows as _;
+                crate::webview_drops::Drops::new(
+                    windows::Win32::Foundation::HWND(view.hwnd().0),
+                    std::rc::Rc::new(move |paths, at| {
+                        let _ = dropped.unbounded_send(EditorEvent::Dropped { paths, at });
+                    }),
+                )
+            };
             Some(Self {
                 #[cfg(target_os = "macos")]
                 a11y_id,
                 view,
+                #[cfg(target_os = "windows")]
+                drops,
                 #[cfg(target_os = "windows")]
                 scale: std::cell::Cell::new(1.),
                 zoom: std::cell::Cell::new(1.),
@@ -618,10 +723,15 @@ mod platform {
         }
 
         /// What a screen reader calls the editable text: the message's (`compose-body-a11y`)
-        /// unless given another, as Settings' signature editor would.
-        #[allow(dead_code)] // For a page that edits something else (Settings' signature).
+        /// unless given another, as Settings' signature editor does.
         pub fn label(&self, text: &str) {
             self.call("label", &[text.into()]);
+            // Its pane in UI Automation's tree too, named as the message's when it was made.
+            #[cfg(target_os = "windows")]
+            {
+                use wry::WebViewExtWindows as _;
+                crate::webview::name_for_screen_readers(self.view.hwnd(), text);
+            }
         }
 
         /// Keeps the selection as it is now (writing help's menu opening) for
@@ -640,6 +750,83 @@ mod platform {
         /// Puts `html` in place of everything written (not the signature or the quote).
         pub fn replace_body(&self, html: &str) {
             self.call("replaceBody", &[html.into()]);
+        }
+
+        /// Starts a proofread in the message: the page answers with the text to read
+        /// (`ProofreadAsks::Read`) and waits for one of the next two. `again`: of the same
+        /// text as the last one. `rewrite`: any other change, so with the text's formatting
+        /// (`ProofreadAsks::Lines`), and `rewrite_done` in place of `proofread_done`.
+        /// `words`: what the user asked for, which the bar shows. `anew`: nothing to read
+        /// (`ProofreadAsks::New`), and `written` in place of `proofread_done`.
+        pub fn proofread(&self, again: bool, rewrite: bool, words: &str, anew: bool) {
+            self.call(
+                "proofread",
+                &[again.into(), rewrite.into(), words.into(), anew.into()],
+            );
+        }
+
+        /// The same for a text an assistant suggests: for the whole message, whatever is
+        /// selected, and in none of what the page tells of it until the user accepts it.
+        pub fn suggest(&self, anew: bool) {
+            self.call(
+                "proofread",
+                &[
+                    false.into(),
+                    true.into(),
+                    "".into(),
+                    anew.into(),
+                    true.into(),
+                ],
+            );
+        }
+
+        /// The same bar, first, with a field for the user's words and the keyboard in it
+        /// (`ProofreadAsks::Words`). `hint` is the field's, `go` the button's.
+        pub fn ask_words(&self, hint: &str, go: &str) {
+            self.call("askWords", &[hint.into(), go.into()]);
+        }
+
+        /// Puts a message written anew in (`html`, made from plain text), to keep or not.
+        /// `note`: what the bar says of it, when it isn't all there.
+        pub fn written(&self, html: &str, note: &str) {
+            self.call("written", &[html.into(), note.into()]);
+        }
+
+        /// The change in the message waits for an answer before anything else.
+        pub fn proofread_first(&self) {
+            self.call("proofreadFirst", &[]);
+        }
+
+        /// Makes `edits` in the message, as `proofread_done` does.
+        pub fn rewrite_done(&self, edits: &[crate::ai::rewrite::Edit], counts: Vec<String>) {
+            self.call("rewriteDone", &[serde_json::json!(edits), counts.into()]);
+        }
+
+        /// Makes a proofread's `changes` in the message, marked and to accept or reject.
+        /// `counts` is how many corrections in words, for each number from none.
+        pub fn proofread_done(&self, changes: &[crate::ai::changes::Change], counts: Vec<String>) {
+            self.call(
+                "proofreadDone",
+                &[serde_json::json!(changes), counts.into()],
+            );
+        }
+
+        /// Ends a proofread with `text` in its bar, and what can be done about it: what the
+        /// page asks for then ("again", "settings") and its label.
+        pub fn proofread_says(&self, text: &str, buttons: Vec<(&str, String)>) {
+            self.call("proofreadSays", &[text.into(), serde_json::json!(buttons)]);
+        }
+
+        /// Ends a proofread with its changes kept, as something else is asked.
+        pub fn proofread_keep(&self) {
+            self.call("proofreadKeep", &[]);
+        }
+
+        /// Puts a template's `html` into the message: where its cursor was, or in place of a
+        /// message with nothing written. Never into the signature or the quote; one step
+        /// Undo takes back.
+        pub fn insert_template(&self, html: &str) {
+            self.call("insertTemplate", &[html.into()]);
         }
 
         /// Inserts `text` at the cursor as plain text, with no formatting.
@@ -767,6 +954,11 @@ mod platform {
         pub fn set_visible(&self, visible: bool) {
             self.shown.set(visible);
             let _ = self.view.set_visible(visible && !self.cut.get());
+            // By now WebView2 has made the window its page is drawn in.
+            #[cfg(target_os = "windows")]
+            if visible {
+                self.drops.take();
+            }
         }
 
         /// See-through (`false`) or not: the view stays on screen and keeps running (a
@@ -819,13 +1011,22 @@ mod platform {
         pub fn reveal(&self) {}
         pub fn source(&self, _: u64, _: &str) {}
         pub fn placeholder(&self, _: &str) {}
-        #[allow(dead_code)]
         pub fn label(&self, _: &str) {}
         pub fn exec(&self, _: &str) {}
         pub fn insert_plain(&self, _: &str) {}
         pub fn pin_selection(&self) {}
         pub fn replace_selection(&self, _: &str) {}
         pub fn replace_body(&self, _: &str) {}
+        pub fn proofread(&self, _: bool, _: bool, _: &str, _: bool) {}
+        pub fn suggest(&self, _: bool) {}
+        pub fn ask_words(&self, _: &str, _: &str) {}
+        pub fn written(&self, _: &str, _: &str) {}
+        pub fn proofread_first(&self) {}
+        pub fn rewrite_done(&self, _: &[crate::ai::rewrite::Edit], _: Vec<String>) {}
+        pub fn proofread_done(&self, _: &[crate::ai::changes::Change], _: Vec<String>) {}
+        pub fn proofread_says(&self, _: &str, _: Vec<(&str, String)>) {}
+        pub fn proofread_keep(&self) {}
+        pub fn insert_template(&self, _: &str) {}
         pub fn allow_images(&self, _: bool) {}
         pub fn signature_pictures(&self, _: bool) {}
         pub fn clear_images(&self) {}
@@ -947,8 +1148,7 @@ mod drawn {
         }
 
         /// What a screen reader calls the editable text: the message's (`compose-body-a11y`)
-        /// unless given another, as Settings' signature editor would.
-        #[allow(dead_code)] // For a page that edits something else (Settings' signature).
+        /// unless given another, as Settings' signature editor does.
         pub fn label(&self, text: &str) {
             self.call("label", &[text.into()]);
         }
@@ -963,6 +1163,80 @@ mod drawn {
 
         pub fn replace_body(&self, html: &str) {
             self.call("replaceBody", &[html.into()]);
+        }
+
+        /// Starts a proofread in the message: the page answers with the text to read
+        /// (`ProofreadAsks::Read`) and waits for one of the next two. `again`: of the same
+        /// text as the last one. `rewrite`: any other change, so with the text's formatting
+        /// (`ProofreadAsks::Lines`), and `rewrite_done` in place of `proofread_done`.
+        /// `words`: what the user asked for, which the bar shows. `anew`: nothing to read
+        /// (`ProofreadAsks::New`), and `written` in place of `proofread_done`.
+        pub fn proofread(&self, again: bool, rewrite: bool, words: &str, anew: bool) {
+            self.call(
+                "proofread",
+                &[again.into(), rewrite.into(), words.into(), anew.into()],
+            );
+        }
+
+        /// The same for a text an assistant suggests: for the whole message, whatever is
+        /// selected, and in none of what the page tells of it until the user accepts it.
+        pub fn suggest(&self, anew: bool) {
+            self.call(
+                "proofread",
+                &[
+                    false.into(),
+                    true.into(),
+                    "".into(),
+                    anew.into(),
+                    true.into(),
+                ],
+            );
+        }
+
+        /// The same bar, first, with a field for the user's words and the keyboard in it
+        /// (`ProofreadAsks::Words`). `hint` is the field's, `go` the button's.
+        pub fn ask_words(&self, hint: &str, go: &str) {
+            self.call("askWords", &[hint.into(), go.into()]);
+        }
+
+        /// Puts a message written anew in (`html`, made from plain text), to keep or not.
+        /// `note`: what the bar says of it, when it isn't all there.
+        pub fn written(&self, html: &str, note: &str) {
+            self.call("written", &[html.into(), note.into()]);
+        }
+
+        /// The change in the message waits for an answer before anything else.
+        pub fn proofread_first(&self) {
+            self.call("proofreadFirst", &[]);
+        }
+
+        /// Makes `edits` in the message, as `proofread_done` does.
+        pub fn rewrite_done(&self, edits: &[crate::ai::rewrite::Edit], counts: Vec<String>) {
+            self.call("rewriteDone", &[serde_json::json!(edits), counts.into()]);
+        }
+
+        /// Makes a proofread's `changes` in the message, marked and to accept or reject.
+        /// `counts` is how many corrections in words, for each number from none.
+        pub fn proofread_done(&self, changes: &[crate::ai::changes::Change], counts: Vec<String>) {
+            self.call(
+                "proofreadDone",
+                &[serde_json::json!(changes), counts.into()],
+            );
+        }
+
+        /// Ends a proofread with `text` in its bar, and what can be done about it: what the
+        /// page asks for then ("again", "settings") and its label.
+        pub fn proofread_says(&self, text: &str, buttons: Vec<(&str, String)>) {
+            self.call("proofreadSays", &[text.into(), serde_json::json!(buttons)]);
+        }
+
+        /// Ends a proofread with its changes kept, as something else is asked.
+        pub fn proofread_keep(&self) {
+            self.call("proofreadKeep", &[]);
+        }
+
+        pub fn insert_template(&self, html: &str) {
+            self.call("insertTemplate", &[html.into()]);
         }
 
         pub fn insert_plain(&self, text: &str) {
@@ -1118,6 +1392,33 @@ mod tests {
         assert!(page.contains(&format!("const MAC = {};", cfg!(target_os = "macos"))));
     }
 
+    /// Reads the page's source only: no web view runs in these tests.
+    #[test]
+    fn writing_help_reads_the_selection_line_by_line() {
+        let page = page("abc123");
+        let (_, report) = page
+            .split_once("function reportSelection() {")
+            .expect("the page reports its selection");
+        let (report, _) = report
+            .split_once("document.addEventListener('selectionchange'")
+            .expect("after each change");
+        // A range's own `toString` runs paragraphs, list items and <br> lines together.
+        assert!(report.contains("readText(aiRange).text"));
+        assert!(!report.contains("aiRange.toString()"));
+    }
+
+    /// Reads the page's source only, as above: a quote made again took the list in it along.
+    #[test]
+    fn a_changed_line_takes_nothing_else_with_it() {
+        let page = page("abc123");
+        let (_, slots) = page
+            .split_once("function lineSlots(")
+            .expect("the page makes lines");
+        let (slots, _) = slots.split_once("const lineFrom").expect("from pieces");
+        assert!(slots.contains("if (gone.some((node) => others(node, olds))) return [];"));
+        assert!(slots.contains("!others(box, olds)"));
+    }
+
     #[test]
     fn page_colour_is_read() {
         assert_eq!(rgba("rgba(22,21,28,1.000)"), Some((22, 21, 28, 255)));
@@ -1145,6 +1446,17 @@ mod tests {
         assert!(matches!(
             parse(r#"{"t":"ready"}"#),
             Some(EditorEvent::Ready)
+        ));
+        assert!(matches!(
+            parse(r#"{"t":"fix","s":2,"k":"text","text":"un chein"}"#),
+            Some(EditorEvent::Proofread { session: 2, asks: ProofreadAsks::Read(text) }) if text == "un chein"
+        ));
+        assert!(parse(r#"{"t":"fix","s":2,"k":"else"}"#).is_none());
+        let lines = r#"{"t":"fix","s":2,"k":"lines","lines":[{"kind":"h2","solo":true,"sel":[0,2],"runs":[{"t":"Hi","f":1,"a":null}]}]}"#;
+        assert!(matches!(
+            parse(lines),
+            Some(EditorEvent::Proofread { session: 2, asks: ProofreadAsks::Lines(lines) })
+                if lines[0].solo && lines[0].sel == Some((0, 2)) && lines[0].runs[0].t == "Hi"
         ));
         assert!(matches!(
             parse(r#"{"t":"change","s":3,"html":"<b>x</b>","text":"x"}"#),

@@ -13,6 +13,9 @@ pub(super) enum PaletteMode {
     Commands,
     /// The places the open or picked conversations can move to, in their own account.
     Move,
+    /// The folders of one other account (`palette_into`), to move them to: after a drop
+    /// on that account's row in the sidebar.
+    Into,
 }
 
 /// What a row does when it is picked.
@@ -32,11 +35,18 @@ pub(super) enum PaletteRun {
     Go(SidebarRow),
     /// Shows a Space, by id, as its button in the switcher does.
     GoSpace(String),
+    /// Runs the quick action with this id on the open or picked conversations.
+    Quick(String),
     /// New Space (`space_sheet.rs`).
     NewSpace,
+    NewSmart,
+    /// Gives an assistant's question the keyboard (`send_window`).
+    AnswerQuestion,
     /// The sample's next new mail, now (`sample_spaces.rs`): only in the sample with Spaces.
     DeliverSample,
     Move(MoveTarget),
+    /// Move into a folder of another account, or put a copy there (`move_across.rs`).
+    MoveAcross(super::move_across::Across),
     /// Move into a label made for it (the New label sheet).
     NewLabel,
     /// Edit or delete the open label, as its menu in the sidebar does.
@@ -73,25 +83,32 @@ pub(super) struct PaletteRow {
 const COMMANDS: &[(&str, &str, bool)] = &[
     ("mark-done", "done", true),
     ("snooze", "clock", true),
+    ("reply-later", "reply", true),
     ("move-to", "folder-input", true),
     ("label", "tag", true),
     ("reply", "reply", true),
     ("reply-all", "reply-all", true),
+    ("reply-with", "file-text", true),
     ("forward-message", "forward", true),
     ("toggle-star", "star", true),
     ("mark-unread", "mail", true),
     ("trash", "trash", true),
     ("report-spam", "ban", true),
     ("toggle-original", "eye", true),
+    ("find-in-message", "search", true),
     ("ai-summarize", "sparkles", true),
     ("ai-translate", "languages", true),
     ("ai-translate-to", "languages", true),
+    ("subscriptions", "news", false),
+    ("ai-ask", "wand-sparkles", false),
     ("open-in-window", "detach", true),
     ("print", "printer", true),
+    ("person", "user", true),
     ("find-from", "search", true),
     ("find-with", "users", true),
     ("find-subject", "file-text", true),
     ("copy-sender", "copy", true),
+    ("color-mail", "palette", true),
     ("reader-images", "image", true),
     // The menu a right-click on the open conversation's row opens, at the row.
     ("context-menu", "list", true),
@@ -117,9 +134,10 @@ const PALETTE_PAD: f32 = super::finder::FINDER_PAD;
 /// The height of a row of the bar.
 const PALETTE_ROW: f32 = 36.;
 
-/// How well `query` matches `text`: its characters in order, case aside, each one found
-/// as early as it can be. `None` when they are not all there; else a score (higher is
-/// better: runs of characters, the starts of words and an early first match count) and
+/// How well `query` matches `text`: its characters in order, case aside, from wherever in
+/// the text they match best ("personal" is the name in "Go to Space Personal", not the "p"
+/// of "Space" and what follows). `None` when they are not all there; else a score (higher
+/// is better: runs of characters, the starts of words and an early first match count) and
 /// the byte offsets of the characters matched.
 pub(super) fn fuzzy(query: &str, text: &str) -> Option<(i32, Vec<usize>)> {
     let wanted: Vec<char> = query
@@ -127,37 +145,51 @@ pub(super) fn fuzzy(query: &str, text: &str) -> Option<(i32, Vec<usize>)> {
         .filter(|c| !c.is_whitespace())
         .flat_map(char::to_lowercase)
         .collect();
-    if wanted.is_empty() {
+    let Some(first) = wanted.first() else {
         return Some((0, Vec::new()));
+    };
+    let mut best: Option<(i32, Vec<usize>)> = None;
+    for (start, ch) in text.chars().enumerate() {
+        if !ch.to_lowercase().eq(std::iter::once(*first)) {
+            continue;
+        }
+        // Not all there from here: nor from any place after it.
+        let Some(found) = fuzzy_from(&wanted, text, start) else {
+            break;
+        };
+        // As good from two places: the first.
+        if best.as_ref().is_none_or(|(score, _)| found.0 > *score) {
+            best = Some(found);
+        }
     }
+    best
+}
+
+/// `fuzzy` with the first character matched at the character `start` of `text`, and each
+/// after it as early as it can be.
+fn fuzzy_from(wanted: &[char], text: &str, start: usize) -> Option<(i32, Vec<usize>)> {
     let mut lit = Vec::with_capacity(wanted.len());
-    let mut score = 0;
-    let mut next = 0;
-    let mut previous: Option<(usize, char)> = None;
+    let mut score = -(start.min(20) as i32);
+    let mut previous: Option<char> = None;
     let mut last_lit: Option<usize> = None;
     for (index, (at, ch)) in text.char_indices().enumerate() {
-        if next == wanted.len() {
+        let Some(next) = wanted.get(lit.len()) else {
             break;
-        }
-        let starts_word = previous.is_none_or(|(_, p)| !p.is_alphanumeric());
-        if ch.to_lowercase().eq(std::iter::once(wanted[next])) {
+        };
+        if index >= start && ch.to_lowercase().eq(std::iter::once(*next)) {
             score += 1;
-            if starts_word {
+            if previous.is_none_or(|p| !p.is_alphanumeric()) {
                 score += 8;
             }
-            if last_lit == Some(index.wrapping_sub(1)) {
+            if last_lit.is_some_and(|last| last + 1 == index) {
                 score += 5;
-            }
-            if next == 0 {
-                score -= index.min(20) as i32;
             }
             lit.push(at);
             last_lit = Some(index);
-            next += 1;
         }
-        previous = Some((at, ch));
+        previous = Some(ch);
     }
-    (next == wanted.len()).then_some((score, lit))
+    (lit.len() == wanted.len()).then_some((score, lit))
 }
 
 /// `rows` that match `query`, best first (a stable sort: equal ones keep their order),
@@ -206,19 +238,29 @@ pub(super) fn view_icon(view: View) -> &'static str {
         }
         View::Reminders => "bell",
         View::Social => "news",
-        View::Starred => "star",
+        View::Starred => crate::flags::icon("star"),
         View::Important => "pulse",
         View::Snoozed => "clock",
         View::Scheduled => "clock-arrow-up",
+        View::Screener => "hat-glasses",
         View::Drafts => "draft",
         View::Sent => "send",
         View::Done => "done",
+        View::Files => "clip",
         View::AllMail => "archive",
         View::Spam => "ban",
         View::Trash => "trash",
         View::Label(_) => "tag",
         _ => "inbox",
     }
+}
+
+/// The name a new folder or label starts with: what was typed to find where to move the
+/// mail, unless that was the row's own words (`label`, "New folder…").
+fn name_typed<'a>(label: &str, typed: &'a str) -> &'a str {
+    let typed = typed.trim();
+    let own = format!(" {}", label.to_lowercase()).contains(&format!(" {}", typed.to_lowercase()));
+    if own { "" } else { typed }
 }
 
 impl Nimbra {
@@ -232,7 +274,7 @@ impl Nimbra {
             return;
         }
         // Move to is for conversations: none open, nothing to move.
-        if mode == PaletteMode::Move && (self.targets().is_empty() || self.in_scheduled()) {
+        if mode != PaletteMode::Commands && (self.targets().is_empty() || self.in_scheduled()) {
             return;
         }
         if self.finder_open {
@@ -241,7 +283,10 @@ impl Nimbra {
         self.menu = None;
         self.leave_sidebar(cx);
         self.palette = true;
+        self.palette_record = None;
+        self.palette_answered = None;
         self.palette_for = Some(self.meant_for(&self.targets()));
+        self.palette_copy = false;
         self.set_palette_mode(mode, cx);
         self.pending_focus = Some(self.palette_input.read(cx).focus_handle(cx));
         cx.notify();
@@ -250,19 +295,67 @@ impl Nimbra {
     pub(super) fn close_palette(&mut self, cx: &mut Context<Self>) {
         if self.palette {
             self.palette = false;
+            self.palette_record = None;
+            self.palette_answered = None;
             self.pending_focus = Some(self.focus.clone());
             cx.notify();
         }
     }
 
+    /// What its field says while it is empty.
+    fn palette_placeholder(&self) -> SharedString {
+        // How many are moving, now that the footer is the search panel's.
+        match (self.palette_mode, self.targets().len()) {
+            (PaletteMode::Commands, _) => t!("palette-placeholder"),
+            (PaletteMode::Move, n) if self.palette_copy => {
+                t!("palette-across-copy-placeholder", n = n)
+            }
+            (PaletteMode::Move, n) => t!("palette-move-placeholder", n = n),
+            (PaletteMode::Into, _) => {
+                let into = self.palette_into.as_deref().unwrap_or_default();
+                let account = self.email_of(into).unwrap_or_default();
+                t!(
+                    "palette-across-into-placeholder",
+                    account = account.as_str()
+                )
+            }
+        }
+    }
+
+    /// The same rows in the language now shown, with the same one lit.
+    pub(super) fn palette_language_changed(&mut self, cx: &mut Context<Self>) {
+        let placeholder = self.palette_placeholder();
+        self.palette_input
+            .update(cx, |input, cx| input.set_placeholder(&placeholder, cx));
+        // The words typed can find other rows now: no key is being typed for one.
+        if self.palette_record.take().is_some() {
+            self.pending_focus = Some(self.palette_input.read(cx).focus_handle(cx));
+        }
+        let lit = self.palette_sel;
+        self.palette_changed(cx);
+        self.light_palette_row(lit);
+    }
+
+    /// Lights the row `lit`, or the last when there are fewer.
+    pub(super) fn light_palette_row(&mut self, lit: usize) {
+        self.palette_sel = lit.min(self.palette_rows.len().saturating_sub(1));
+        super::finder::reveal_row(&self.palette_scroll, self.palette_sel, PALETTE_PAD);
+    }
+
     /// Lists another kind of row, from an empty field.
     fn set_palette_mode(&mut self, mode: PaletteMode, cx: &mut Context<Self>) {
+        if mode != PaletteMode::Into {
+            self.palette_into = None;
+        }
+        if mode == PaletteMode::Commands {
+            self.palette_copy = false;
+        }
         self.palette_mode = mode;
-        // How many are moving, now that the footer is the search panel's.
-        let placeholder = match (mode, self.targets().len()) {
-            (PaletteMode::Commands, _) => t!("palette-placeholder"),
-            (PaletteMode::Move, n) => t!("palette-move-placeholder", n = n),
-        };
+        // Move to clicked while a key was typed for a row: the words go in the field again.
+        if self.palette_record.take().is_some() {
+            self.pending_focus = Some(self.palette_input.read(cx).focus_handle(cx));
+        }
+        let placeholder = self.palette_placeholder();
         self.palette_input.update(cx, |input, cx| {
             input.set(String::new(), 0, cx);
             input.set_placeholder(&placeholder, cx);
@@ -272,6 +365,8 @@ impl Nimbra {
 
     /// The words changed: the rows are found again, and the first is lit.
     pub(super) fn palette_changed(&mut self, cx: &mut Context<Self>) {
+        // Pasted while a key was typed: it was for the row lit before.
+        self.palette_record = None;
         let query = self.palette_input.read(cx).text();
         // 1 to 3 typed first in Move to: the place moved to lately with that key.
         if self.palette_mode == PaletteMode::Move
@@ -286,17 +381,25 @@ impl Nimbra {
         }
         self.palette_rows = match self.palette_mode {
             PaletteMode::Commands => self.command_rows(&query),
+            PaletteMode::Move if self.palette_copy => self.across_rows(query.trim(), true, None),
             PaletteMode::Move => self.move_rows(&query),
+            PaletteMode::Into => {
+                let into = self.palette_into.clone();
+                self.across_rows(query.trim(), self.palette_copy, into.as_deref())
+            }
         };
         self.palette_sel = 0;
         super::finder::reveal_row(&self.palette_scroll, 0, PALETTE_PAD);
         cx.notify();
     }
 
-    /// Backspace in an empty field: from Move to, back to the commands.
+    /// Backspace in an empty field: from Move to, back to the commands; from one
+    /// account's folders, back to Move to.
     pub(super) fn palette_back(&mut self, cx: &mut Context<Self>) {
-        if self.palette_mode == PaletteMode::Move {
-            self.set_palette_mode(PaletteMode::Commands, cx);
+        match self.palette_mode {
+            PaletteMode::Move => self.set_palette_mode(PaletteMode::Commands, cx),
+            PaletteMode::Into => self.set_palette_mode(PaletteMode::Move, cx),
+            PaletteMode::Commands => {}
         }
     }
 
@@ -311,9 +414,27 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// The commands, mailboxes and labels `query` finds, and a search of mail for it.
-    fn command_rows(&self, query: &str) -> Vec<PaletteRow> {
-        let open = !self.targets().is_empty() && !self.in_scheduled();
+    /// The open conversation's message is one a server has the source of.
+    pub(super) fn can_view_source(&self) -> bool {
+        !self.is_demo()
+            && self.mailbox.base() != View::Drafts
+            && self
+                .mails
+                .get(self.selected)
+                .is_some_and(|m| !m.header.key.is_empty())
+    }
+
+    /// The commands, mailboxes and labels `query` finds, and a search of mail for it. With
+    /// nothing typed, where to go is what the sidebar shows; words find what is folded away
+    /// or hidden there too.
+    pub(super) fn command_rows(&self, query: &str) -> Vec<PaletteRow> {
+        let words = query.trim();
+        // As in the menu bar, not with a conversation only first in line, none open or lit,
+        // nor with a lit group's row, which is no conversation's.
+        let open = self.group_cursor.is_none()
+            && !self.aimless()
+            && !self.targets().is_empty()
+            && !self.in_scheduled();
         let folders = self.targets_in_folders();
         let ai_on = crate::ai::settings::load().ready();
         let row = |icon: &'static str, label: String, key: SharedString, run| PaletteRow {
@@ -331,13 +452,34 @@ impl Nimbra {
             .filter(|(_, _, conversation)| open || !conversation)
             // Where the mail is in folders, a label would only move it, as Move to does.
             .filter(|(id, _, _)| !(folders && *id == "label"))
+            // For mail received, not for a draft.
+            .filter(|(id, _, _)| {
+                !(self.in_drafts()
+                    && matches!(
+                        *id,
+                        "mark-done"
+                            | "snooze"
+                            | "reply-later"
+                            | "mark-unread"
+                            | "report-spam"
+                            | "unread-only"
+                    ))
+            })
             // Only with someone or a subject to go by.
             .filter(|(id, _, _)| {
                 let related = match *id {
                     "find-from" => super::finder::Related::From,
                     "find-with" => super::finder::Related::With,
                     "find-subject" => super::finder::Related::Subject,
-                    "copy-sender" => return self.sender_address_at(self.selected).is_some(),
+                    "copy-sender" | "person" => {
+                        return self.sender_address_at(self.selected).is_some();
+                    }
+                    // For one conversation, not several picked.
+                    "color-mail" => {
+                        return self
+                            .one_target()
+                            .is_some_and(|row| self.can_color_mail(row));
+                    }
                     _ => return true,
                 };
                 self.related_query_at(self.selected, related).is_some()
@@ -349,7 +491,10 @@ impl Nimbra {
             .filter_map(|&(id, icon, conversation)| {
                 let (name, run) = match id {
                     "move-to" => (t!("palette-move-to"), PaletteRun::MoveMode),
-                    "label" => (t!("palette-label"), PaletteRun::Labels),
+                    "label" => {
+                        let tags = self.targets_keep_tags();
+                        (super::menus::label_menu_words(tags), PaletteRun::Labels)
+                    }
                     "snooze" => (t!("palette-snooze"), PaletteRun::Command(id)),
                     // Says what it will do, by the setting it changes.
                     "reader-images" if self.settings.reader_images => {
@@ -359,17 +504,11 @@ impl Nimbra {
                     _ => (crate::shortcuts::find(id)?.name(), PaletteRun::Command(id)),
                 };
                 let key = crate::shortcuts::label(id);
+                let icon = crate::flags::icon(icon);
                 Some((conversation, row(icon, name.to_string(), key, run)))
             })
             .partition(|(conversation, _)| *conversation);
-        let can_view_source = open
-            && !self.is_demo()
-            && self.mailbox.base() != View::Drafts
-            && self
-                .mails
-                .get(self.selected)
-                .is_some_and(|m| !m.header.key.is_empty());
-        if can_view_source {
+        if open && self.can_view_source() {
             let at = this
                 .iter()
                 .position(|(_, r)| matches!(r.run, PaletteRun::Command("toggle-original")))
@@ -410,7 +549,7 @@ impl Nimbra {
                 let (icon, words, _) = self.side_item(menu, action, &t);
                 // "Edit…" alone would not say what it edits.
                 let words = match action {
-                    SideAction::Edit if self.shows_folders() && !self.is_tag_view(self.mailbox) => {
+                    SideAction::Edit if self.is_folder_view(self.mailbox) => {
                         t!("labels-edit-folder")
                     }
                     SideAction::Edit if self.is_tag_view(self.mailbox) => t!("labels-edit-tag"),
@@ -431,6 +570,15 @@ impl Nimbra {
                 ));
             }
         }
+        app.push((
+            false,
+            row(
+                "plus",
+                t!("smart-new").to_string(),
+                SharedString::default(),
+                PaletteRun::NewSmart,
+            ),
+        ));
         if !self.is_demo() {
             app.push((
                 false,
@@ -471,14 +619,30 @@ impl Nimbra {
                 ));
             }
         }
-        let (own, every) = (self.label_holders(false), self.label_holders(true));
-        for sidebar_row in self.sidebar_now().rows() {
+        let own = self.label_holders();
+        let sidebar = self.sidebar_now();
+        let places = if words.is_empty() {
+            sidebar.rows()
+        } else {
+            sidebar.every_row()
+        };
+        for sidebar_row in places {
             let (icon, label, hint) = match &sidebar_row {
                 SidebarRow::AllInboxes => (
                     "inbox",
                     t!("palette-all-inboxes").to_string(),
                     String::new(),
                 ),
+                SidebarRow::Smart(id) => {
+                    let mut all = crate::smart_mailboxes::all().into_iter();
+                    let Some(mailbox) = all.find(|m| m.id == *id) else {
+                        continue;
+                    };
+                    ("funnel", mailbox.name, String::new())
+                }
+                SidebarRow::ReplyLater => {
+                    ("reply", t!("reply-later-title").to_string(), String::new())
+                }
                 SidebarRow::Account(id) => (
                     "users",
                     self.account_address(id),
@@ -486,30 +650,29 @@ impl Nimbra {
                 ),
                 SidebarRow::Mailbox(view) => {
                     let title = match view.base() {
-                        View::Label(_) => {
-                            self.label_title(*view, if view.is_every() { every } else { own })
-                        }
+                        View::Label(_) => self.label_title(*view, own),
                         _ => self.title(*view),
                     };
                     let hint = match view.base() {
-                        View::Label(_) if !self.mailbox.is_every() => {
-                            self.account_address(&self.account_id)
+                        // Whose it is.
+                        View::Label(index) => {
+                            let of = self.every_labels.get(index).filter(|_| view.is_every());
+                            let of = of.and_then(|l| l.ids.first());
+                            self.account_address(of.map_or(&self.account_id, |(id, _)| id))
                         }
                         _ => String::new(),
                     };
                     let icon = match (view.base(), self.shared_role(*view)) {
                         // A shared mailbox's Inbox, Sent and the like, as the account's own.
                         (_, Some(role)) => view_icon(crate::keyboard::role_view(role)),
-                        (View::Label(_), None)
-                            if self.shows_folders() && !self.is_tag_view(*view) =>
-                        {
-                            "folder"
-                        }
+                        (View::Label(_), None) if self.is_folder_view(*view) => "folder",
                         _ => view_icon(*view),
                     };
                     (icon, title.to_string(), hint)
                 }
+                // Subscriptions has a command of its own.
                 SidebarRow::Search
+                | SidebarRow::Subscriptions
                 | SidebarRow::Spaces
                 | SidebarRow::Settings
                 | SidebarRow::Section(_) => continue,
@@ -527,7 +690,6 @@ impl Nimbra {
             go_row.hint = hint;
             go.push(go_row);
         }
-        let words = query.trim();
         let mut rows = Vec::new();
         // The notice's button, first while the notice shows (`notices`).
         let notice = self.shown_notice_action().map(|(text, action)| PaletteRow {
@@ -539,13 +701,42 @@ impl Nimbra {
                 PaletteRun::Notice(action),
             )
         });
+        // Before it, an assistant's question that waits.
+        let question = self.question_waits().then(|| {
+            row(
+                "bell",
+                t!("app-assistant-answer").to_string(),
+                SharedString::default(),
+                PaletteRun::AnswerQuestion,
+            )
+        });
+        let notice = question.into_iter().chain(notice);
+        let quick: Vec<PaletteRow> = match open && self.quick_ready() {
+            true => crate::quick_actions::current(),
+            false => Vec::new(),
+        }
+        .into_iter()
+        .map(|action| PaletteRow {
+            hint: short(&action.steps_line(), 48).to_string(),
+            ..row(
+                "zap",
+                action.name.clone(),
+                crate::quick_actions::key_of(&action)
+                    .map(|key| crate::shortcuts::glyph(&key).into())
+                    .unwrap_or_default(),
+                PaletteRun::Quick(action.id),
+            )
+        })
+        .collect();
         if words.is_empty() {
             rows.extend(notice);
             rows.extend(headed(strip(this), t!("palette-head-conversation")));
+            rows.extend(headed(quick, t!("settings-quick-actions")));
             rows.extend(headed(strip(app), t!("palette-head-commands")));
             rows.extend(headed(go, t!("palette-head-go-to")));
         } else {
-            let mut commands: Vec<PaletteRow> = notice.into_iter().collect();
+            let mut commands: Vec<PaletteRow> = notice.collect();
+            commands.extend(quick);
             commands.extend(strip(this));
             commands.extend(strip(app));
             rows.extend(headed(ranked(commands, words), t!("palette-head-commands")));
@@ -558,13 +749,14 @@ impl Nimbra {
             );
             rows.extend(headed(vec![search], t!("palette-head-mail")));
         }
+        self.show_given_keys(&mut rows);
         rows
     }
 
     /// The places the open or picked conversations can move to: those moved to lately
     /// first, then their account's labels (or folders), the inbox and Spam where they
-    /// are not already, and a new one. Only ever their own account's: a move between two
-    /// accounts would be a copy on one server and a delete on another.
+    /// are not already, and a new one. Then the other accounts' folders (`across_rows`),
+    /// last: a name typed for a new folder never takes mail to another account's.
     fn move_rows(&self, query: &str) -> Vec<PaletteRow> {
         let account = self.targets_account();
         // Only those of the shared mailbox they are in, or the account's own (`in_scope`),
@@ -678,7 +870,88 @@ impl Nimbra {
                 run: PaletteRun::NewLabel,
             });
         }
+        // Then the other accounts' folders, each account's under its address.
+        rows.extend(self.across_rows(words, false, None));
         rows
+    }
+
+    /// The other accounts' folders the open or picked conversations can go to
+    /// (`across_places`), each account's under its address, those `words` find; `copy` for
+    /// rows that put a copy there and leave the conversation where it is; with `only`,
+    /// that account's alone.
+    fn across_rows(&self, words: &str, copy: bool, only: Option<&str>) -> Vec<PaletteRow> {
+        let mut rows = Vec::new();
+        for (address, places) in self.across_places() {
+            if only.is_some_and(|only| places.iter().any(|place| place.account != only)) {
+                continue;
+            }
+            let across: Vec<PaletteRow> = places
+                .into_iter()
+                .map(|place| PaletteRow {
+                    head: None,
+                    icon: if place.label == "INBOX" {
+                        "inbox"
+                    } else {
+                        "folder"
+                    },
+                    path: place.name.rfind('/').map_or(0, |at| at + 1),
+                    label: place.name.clone(),
+                    lit: Vec::new(),
+                    hint: String::new(),
+                    key: SharedString::default(),
+                    run: PaletteRun::MoveAcross(super::move_across::Across { copy, ..place }),
+                })
+                .collect();
+            rows.extend(headed(ranked(across, words), address.into()));
+        }
+        rows
+    }
+
+    /// Move to or Copy to, the two at the top of the bar, the one clicked: with Copy to
+    /// only the other accounts' folders are listed, and the one picked gets a copy.
+    pub(super) fn set_palette_copy(&mut self, copy: bool, cx: &mut Context<Self>) {
+        if self.palette_mode == PaletteMode::Commands || self.palette_copy == copy {
+            return;
+        }
+        self.palette_copy = copy;
+        let placeholder = self.palette_placeholder();
+        self.palette_input
+            .update(cx, |input, cx| input.set_placeholder(&placeholder, cx));
+        self.palette_changed(cx);
+        self.pending_focus = Some(self.palette_input.read(cx).focus_handle(cx));
+        cx.notify();
+    }
+
+    /// Tab in the bar: in Move to, where another account can take the conversations, the
+    /// other of Move to and Copy to (`set_palette_copy`); else the next row, or with
+    /// `back` the one before.
+    pub(super) fn palette_tab(&mut self, back: bool, cx: &mut Context<Self>) {
+        if self.palette_mode != PaletteMode::Commands && !self.across_places().is_empty() {
+            self.set_palette_copy(!self.palette_copy, cx);
+        } else {
+            self.palette_step(if back { -1 } else { 1 }, cx);
+        }
+    }
+
+    /// Whether `account` can take the open or picked conversations (`across_places`).
+    pub(super) fn takes_across(&self, account: &str) -> bool {
+        self.across_places()
+            .iter()
+            .any(|(_, places)| places.iter().any(|place| place.account == account))
+    }
+
+    /// The bar with the folders of `account` alone, to move the open or picked
+    /// conversations of another account there. Whether that account can take them.
+    pub(super) fn open_palette_into(&mut self, account: &str, cx: &mut Context<Self>) -> bool {
+        if !self.takes_across(account) {
+            return false;
+        }
+        self.open_palette(PaletteMode::Move, cx);
+        if self.palette {
+            self.palette_into = Some(account.to_string());
+            self.set_palette_mode(PaletteMode::Into, cx);
+        }
+        self.palette
     }
 
     /// An account's address, as the sidebar shows it.
@@ -697,17 +970,28 @@ impl Nimbra {
             }
             return;
         }
+        let typed = self.palette_input.read(cx).text();
         self.close_palette(cx);
         // Whatever the bar was opened for may have moved or gone while it was open.
         let meant = self.palette_for.take();
         let for_threads = matches!(
             row.run,
-            PaletteRun::Move(_) | PaletteRun::NewLabel | PaletteRun::Labels
+            PaletteRun::Move(_)
+                | PaletteRun::MoveAcross(_)
+                | PaletteRun::NewLabel
+                | PaletteRun::Labels
+                | PaletteRun::Quick(_)
         );
         if for_threads && meant.is_some() && !self.still_meant(&meant, cx) {
             return;
         }
-        match row.run {
+        let name = name_typed(&row.label, &typed);
+        self.run_row(row.run, name, cx);
+    }
+
+    /// Does what a row does, the bar closed. `name`: what a new label starts with.
+    pub(super) fn run_row(&mut self, run: PaletteRun, name: &str, cx: &mut Context<Self>) {
+        match run {
             PaletteRun::Command(id) => {
                 let Some(shortcut) = crate::shortcuts::find(id) else {
                     return;
@@ -729,6 +1013,8 @@ impl Nimbra {
             PaletteRun::Go(sidebar_row) => self.go_to_row(sidebar_row, cx),
             PaletteRun::GoSpace(id) => self.switch_space(&id, cx),
             PaletteRun::NewSpace => self.open_space_sheet(None, cx),
+            PaletteRun::NewSmart => self.open_smart_sheet(None, cx),
+            PaletteRun::AnswerQuestion => self.answer_question(cx),
             PaletteRun::DeliverSample => {
                 self.deliver_sample_mail(cx);
             }
@@ -741,12 +1027,14 @@ impl Nimbra {
                 }
                 self.move_selected(target, cx)
             }
-            PaletteRun::NewLabel => self.open_new_label(true, cx),
+            PaletteRun::MoveAcross(to) => self.move_across(to, cx),
+            PaletteRun::NewLabel => self.open_new_label(true, name, cx),
             PaletteRun::Search(words) => {
                 self.focus_search(cx);
                 self.search_for(&words, None, cx);
             }
             PaletteRun::Notice(action) => self.notice_acted(action, cx),
+            PaletteRun::Quick(id) => self.run_quick_action(&id, cx),
             PaletteRun::MoveMode => {}
         }
         cx.notify();
@@ -783,11 +1071,18 @@ impl Nimbra {
             .role(gpui::Role::ListBoxOption)
             .aria_label(row.label.clone())
             .when(listening, |d| {
+                // Another account's folder says whose it is: the first by its heading.
+                let account = match &row.run {
+                    PaletteRun::MoveAcross(to) if row.head.is_none() => {
+                        self.account_address(&to.account)
+                    }
+                    _ => String::new(),
+                };
                 let said = crate::a11y::spoken_join(
                     row.head
                         .iter()
                         .map(|h| h.as_ref())
-                        .chain([row.hint.as_str()]),
+                        .chain([row.hint.as_str(), account.as_str()]),
                 );
                 d.when(!said.is_empty(), |d| d.aria_description(said))
                     .when(!row.key.is_empty(), |d| {
@@ -817,8 +1112,9 @@ impl Nimbra {
             }))
             .child(icon(row.icon, 16., if active { t.text } else { t.text2 }))
             .child(
+                // Gives way to the row's key, and to the one being typed.
                 div()
-                    .flex_none()
+                    .min_w_0()
                     .max_w(dp(380.))
                     .truncate()
                     .when(active, |d| d.font_weight(FontWeight::MEDIUM))
@@ -834,14 +1130,16 @@ impl Nimbra {
                         .child(meta(row.hint.clone(), t.text3)),
                 )
             })
-            .when(!row.key.is_empty(), |d| {
-                d.child(
+            .map(|d| match self.record_cap(t).filter(|_| active) {
+                Some(typing) => d.child(typing),
+                None if row.key.is_empty() => d,
+                None => d.child(
                     div()
                         .flex()
                         .flex_none()
                         .gap(dp(3.))
                         .children(row.key.split(' ').map(|k| kbd(t, k))),
-                )
+                ),
             });
         Some(line.into_any_element())
     }
@@ -878,13 +1176,59 @@ impl Nimbra {
             .collect::<Vec<_>>();
         let empty = self.palette_rows.is_empty();
         let panel_w = self.panel_width();
-        let moving = self.palette_mode == PaletteMode::Move;
+        let moving = self.palette_mode != PaletteMode::Commands;
         let enter = match self.palette_rows.get(self.palette_sel).map(|r| &r.run) {
-            Some(PaletteRun::Move(_)) => t!("palette-enter-move"),
+            Some(PaletteRun::MoveAcross(to)) if to.copy => t!("palette-across-enter-copy"),
+            Some(PaletteRun::Move(_) | PaletteRun::MoveAcross(_)) => t!("palette-enter-move"),
             Some(PaletteRun::Go(_) | PaletteRun::GoSpace(_)) => t!("palette-enter-open"),
             Some(PaletteRun::Search(_)) => t!("palette-enter-search"),
             _ => t!("palette-enter-run"),
         };
+
+        // Move to and, where another account can take them, Copy to: the one lit is what
+        // picking a folder does, the other a click away.
+        let (copy, can_copy) = (
+            self.palette_copy,
+            // Still shown lit once nothing can take a copy any more (an account gone).
+            moving && (self.palette_copy || !self.across_places().is_empty()),
+        );
+        let chip = |id: &'static str, label: SharedString, on: bool| {
+            div()
+                .id(id)
+                .role(gpui::Role::Button)
+                .aria_label(label.clone())
+                .aria_selected(on)
+                .flex_none()
+                .px(dp(8.))
+                .py(dp(3.))
+                .rounded(dp(6.))
+                .font_weight(FontWeight::MEDIUM)
+                .when(on, |d| {
+                    d.bg(Hsla {
+                        a: 0.16,
+                        ..t.violet
+                    })
+                    .text_color(t.violet)
+                })
+                .when(!on, |d| {
+                    d.text_color(t.text3)
+                        .cursor_pointer()
+                        .hover(|s| s.text_color(t.text))
+                })
+                .child(label)
+        };
+        let move_chip = chip("palette-move-chip", t!("palette-move-to-badge"), !copy).on_click(
+            cx.listener(|this, _, _, cx| {
+                cx.stop_propagation();
+                this.set_palette_copy(false, cx)
+            }),
+        );
+        let copy_chip = chip("palette-copy-chip", t!("palette-across-copy-badge"), copy).on_click(
+            cx.listener(|this, _, _, cx| {
+                cx.stop_propagation();
+                this.set_palette_copy(true, cx)
+            }),
+        );
 
         div()
             .id("scrim")
@@ -900,6 +1244,13 @@ impl Nimbra {
             .child(
                 super::finder::panel(t, panel_w)
                     .id("palette")
+                    .capture_key_up(cx.listener(|this, _, _, _| this.palette_answered = None))
+                    .key_context(super::palette_keys::PALETTE)
+                    .on_action(cx.listener(
+                        |this, _: &super::palette_keys::ChangeKey, window, cx| {
+                            this.start_record(window, cx)
+                        },
+                    ))
                     .role(gpui::Role::Dialog)
                     .aria_label(if moving {
                         t!("palette-move-to-badge")
@@ -924,20 +1275,7 @@ impl Nimbra {
                                 t.text3,
                             ))
                             .when(moving, |d| {
-                                d.child(
-                                    div()
-                                        .flex_none()
-                                        .px(dp(8.))
-                                        .py(dp(3.))
-                                        .rounded(dp(6.))
-                                        .bg(Hsla {
-                                            a: 0.16,
-                                            ..t.violet
-                                        })
-                                        .text_color(t.violet)
-                                        .font_weight(FontWeight::MEDIUM)
-                                        .child(t!("palette-move-to-badge")),
-                                )
+                                d.child(move_chip).when(can_copy, |d| d.child(copy_chip))
                             })
                             .child(
                                 div()
@@ -985,7 +1323,11 @@ impl Nimbra {
                             })
                             .children(rows),
                     )
+                    .children(self.record_note(t))
                     .child({
+                        let change_key = crate::shortcuts::glyph("cmd-enter");
+                        let change_keys = [change_key.as_str()];
+                        let change = t!("palette-hint-shortcut");
                         let (navigate, commands, close) = (
                             t!("palette-hint-navigate"),
                             t!("palette-hint-commands"),
@@ -993,11 +1335,31 @@ impl Nimbra {
                         );
                         let mut hints: Vec<(&[&str], &str)> =
                             vec![(&["↑", "↓"], &navigate), (&["↵"], &enter)];
-                        if moving {
-                            hints.push((&["⌫"], &commands));
+                        let other = match copy {
+                            true => t!("palette-move-to-badge"),
+                            false => t!("palette-across-copy-badge"),
+                        };
+                        if can_copy {
+                            hints.push((&["⇥"], &other));
+                        }
+                        let move_to = t!("palette-move-to-badge");
+                        match self.palette_mode {
+                            PaletteMode::Commands => {}
+                            PaletteMode::Move => hints.push((&["⌫"], &commands)),
+                            PaletteMode::Into => hints.push((&["⌫"], &move_to)),
+                        }
+                        if self.lit_row_id().is_some() {
+                            hints.push((&change_keys, &change));
                         }
                         hints.push((&["esc"], &close));
-                        super::finder::panel_footer(t, panel_w, &hints, cx)
+                        match self.record_hints() {
+                            Some(typing) => {
+                                let typing: Vec<(&[&str], &str)> =
+                                    typing.iter().map(|(k, l)| (&k[..], l.as_ref())).collect();
+                                super::finder::panel_footer(t, panel_w, &typing, cx)
+                            }
+                            None => super::finder::panel_footer(t, panel_w, &hints, cx),
+                        }
                     }),
             )
     }
@@ -1036,7 +1398,7 @@ mod window_tests;
 
 #[cfg(test)]
 mod tests {
-    use super::{PaletteRow, PaletteRun, fuzzy, quick_key, split_path};
+    use super::{PaletteRow, PaletteRun, fuzzy, name_typed, quick_key, split_path};
 
     fn place(name: &str) -> PaletteRow {
         PaletteRow {
@@ -1048,6 +1410,15 @@ mod tests {
             hint: String::new(),
             key: Default::default(),
             run: PaletteRun::MoveMode,
+        }
+    }
+
+    #[test]
+    fn a_new_folder_starts_with_the_name_typed_but_not_with_its_rows_words() {
+        assert_eq!(name_typed("New folder…", " Bills "), "Bills");
+        assert_eq!(name_typed("New folder…", "old"), "old");
+        for own in ["", "new", "New folder", "folder", "New folder…"] {
+            assert_eq!(name_typed("New folder…", own), "", "{own}");
         }
     }
 
@@ -1079,6 +1450,16 @@ mod tests {
         let early = fuzzy("in", "Inbox").unwrap().0;
         let late = fuzzy("in", "Move to inbox").unwrap().0;
         assert!(early > late);
+    }
+
+    #[test]
+    fn a_name_is_matched_where_it_is_not_from_a_letter_before_it() {
+        let (_, lit) = fuzzy("personal", "Go to Space Personal").unwrap();
+        assert_eq!(lit, (12..20).collect::<Vec<_>>());
+        // No better further on: the first.
+        assert_eq!(fuzzy("a", "xa xa").unwrap().1, vec![1]);
+        // Byte offsets, past letters of more than one.
+        assert_eq!(fuzzy("b", "éb").unwrap().1, vec![2]);
     }
 
     #[test]

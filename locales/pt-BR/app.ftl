@@ -35,7 +35,9 @@ app-view-other = Outros
 app-view-starred = Com estrela
 app-view-snoozed = Adiados
 app-view-reminders = Lembretes
+app-view-screener = Gatekeeper
 app-view-scheduled = Programados
+app-view-files = Arquivos
 app-view-drafts = Rascunhos
 app-view-sent = Enviados
 app-view-done = Concluídos
@@ -44,9 +46,16 @@ app-view-archive = Arquivo
 app-view-important = Importantes
 app-view-spam = Spam
 app-view-trash = Lixeira
+# Settings › Appearance › Mailbox names: what Apple Mail (junk) and Outlook (the others) call
+# Spam, Sent and Trash. Use the words those apps have in your language.
+app-view-junk = Lixo Eletrônico
+app-view-junk-email = Lixo Eletrônico
+app-view-sent-items = Itens Enviados
+app-view-deleted-items = Itens Excluídos
 app-view-search = Busca
 # A label whose name is not known yet.
 app-view-label = Marcador
+app-view-blocked = Bloqueados
 
 ## Search fields.
 
@@ -92,8 +101,58 @@ app-assistant-send-cc = Cc
 app-assistant-send-bcc = Cco
 app-assistant-send-subject = Assunto
 app-assistant-send-files = Arquivos
+app-assistant-delete-title = Excluir este rascunho?
+app-assistant-send-unknown = Você nunca escreveu para { $people }.
+app-assistant-send-in = Envio em { $n } s
 app-assistant-sending = Enviando por { $name }…
 app-assistant-unsent = Não enviado. O rascunho continua em Rascunhos.
+app-assistant-edit-busy = Termine ou feche primeiro o que está aberto no Nimbra e depois edite esta mensagem.
+app-assistant-edit-changed = Este rascunho mudou nesse meio-tempo. Esta é a versão atual, sem as alterações que você fez na conversa.
+app-assistant-answer = Responder à pergunta do assistente
+app-assistant-send-people = { $n } destinatários
+app-assistant-filter-title = Permitir que { $name } adicione um filtro?
+app-assistant-filter-body = { $name } quer adicionar este filtro a { $account }. A partir de agora, ele vai organizar os novos e-mails de lá. Você pode alterá-lo em Ajustes › Filtros.
+app-assistant-filter-delete-title = Permitir que { $name } exclua um filtro?
+app-assistant-filter-delete-body = { $name } quer excluir este filtro de { $account }. Os e-mails já organizados ficam onde estão.
+# An assistant asks to set up a smart mailbox or change a setting, which is shown below.
+# { $name } is the assistant.
+app-assistant-smart-title = Permitir que { $name } adicione uma caixa de correio inteligente?
+app-assistant-smart-body = { $name } quer adicionar esta caixa de correio inteligente à barra lateral. Ela só lista e-mails e não move nada.
+app-assistant-smart-add = Adicionar caixa de correio inteligente
+app-assistant-smart-change-title = Permitir que { $name } altere uma caixa de correio inteligente?
+# { $mailbox } is the name it has now.
+app-assistant-smart-change-body = { $name } quer alterar “{ $mailbox }” para o seguinte.
+app-assistant-smart-delete-title = Permitir que { $name } exclua uma caixa de correio inteligente?
+app-assistant-smart-delete-body = { $name } quer excluir esta caixa de correio inteligente. Os e-mails que ela lista ficam onde estão.
+# Before what else a smart mailbox lists: "Include messages from Trash".
+app-assistant-smart-also = Também
+app-assistant-change = Alterar
+app-assistant-setting-title = Permitir que { $name } altere um ajuste?
+app-assistant-setting-body = { $name } quer alterar este ajuste. Você pode desfazer a alteração em Ajustes.
+app-assistant-setting = Ajuste
+app-assistant-setting-now = Agora
+# Before the value the setting would have.
+app-assistant-setting-then = Muda para
+app-assistant-setting-on = Ativado
+app-assistant-setting-off = Desativado
+app-assistant-suggest-title = Permitir que { $name } sugira alterações neste rascunho?
+app-assistant-suggest-body = { $name } quer sugerir alterações em “{ $subject }”, em { $account }. Você as aceita ou rejeita na mensagem. Até você encerrar o Nimbra, ele pode ler o que você escreve neste rascunho e sugerir de novo.
+app-assistant-settings-title = { $n ->
+        [1] Permitir que { $name } altere um ajuste?
+       *[other] Permitir que { $name } altere { $n } ajustes?
+    }
+app-assistant-settings-body = { $n ->
+        [1] { $name } quer alterar este ajuste. Você pode desfazer a alteração em Ajustes.
+       *[other] { $name } quer alterar estes ajustes, todos de uma vez. Você pode desfazer as alterações em Ajustes.
+    }
+# A setting's value now, then the one an assistant would give it: "Off → On".
+app-assistant-settings-change = { $from } → { $to }
+# In place of a value: there is none, such as an action with no keys.
+app-assistant-settings-none = Nada
+# A keyboard shortcut an assistant would change. $action is what it does ("Archive").
+app-assistant-settings-shortcut = Atalho: { $action }
+app-assistant-settings-hide-sidebar = Ocultar a barra lateral
+app-assistant-settings-hidden-mailboxes = Caixas ocultas
 app-full-access-title = Mais uma permissão
 app-full-access-body = Excluir permanentemente exige o acesso completo do Google aos e-mails, que o Nimbra só pede quando precisa. O Google abre no seu navegador para permitir; nada é excluído até você permitir.
 app-full-access-continue = Continuar no navegador
@@ -121,6 +180,8 @@ app-empty-bin = { $bin ->
 app-delete-label-title = Excluir “{ $name }”?
 app-delete-folder-body = É uma pasta no servidor desta conta: ela é excluída com os e-mails que contém.
 app-delete-label-body = O marcador é removido do Gmail. Os e-mails que o tinham ficam onde estão.
+# A label of a JMAP account (Fastmail): its server, not Gmail. “Done” is app-view-done.
+app-delete-jmap-label-body = O marcador é removido do seu servidor de e-mail. Os e-mails que estão só nele vão para Concluídos; os demais ficam onde estão.
 app-delete-proton-label-body = O marcador é removido do Proton Mail. Os e-mails que o tinham ficam onde estão.
 app-delete-proton-folder-body = A pasta é removida do Proton Mail. Os e-mails nela ficam em “Todos os e-mails”.
 # A tag of an IMAP account (a keyword on its messages).
@@ -179,10 +240,11 @@ app-mailbox-more-new = { $n ->
 # Notification titles for a snoozed conversation coming back.
 app-mailbox-no-reply-yet = Ainda sem resposta
 app-mailbox-back-from-snooze = De volta do adiamento
-app-mailbox-not-checked = { $n ->
-        [one] { $n } conta não pôde ser verificada; mostrando as outras.
-       *[other] { $n } contas não puderam ser verificadas; mostrando as outras.
-    }
+# An account whose server has stopped answering, or several ("Work, Home +1"); { $time }
+# is when it last answered: "9:41 PM", with the date when not today.
+app-mailbox-last-updated = { $account }: última atualização { $time }
+# The same, when it has not answered since Nimbra started.
+app-mailbox-not-checked = { $account }: não foi possível verificar se há novos e-mails
 # { $error } is what went wrong, as the engine or server said it.
 app-mailbox-draft-not-deleted = O rascunho não foi excluído: { $error }
 app-mailbox-account-offline = Essa conta está offline. A alteração é feita quando ela voltar.
@@ -216,7 +278,7 @@ app-contacts-count = { $n ->
 ## Settings › Privacy, the hint under “Keep mail on this { -device } for”: how far the mail kept is filled in.
 
 # { $date } is a month and year ("March 2025").
-app-kept-through = Guardados até { $date }
+app-kept-through = Guardados desde { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
         [one] Contando e-mails: { $count } conversa até agora
@@ -254,13 +316,14 @@ app-loading-slow = O servidor de e-mail está demorando para responder: uma caix
 app-loading-rate-limited = O serviço de e-mail pediu ao Nimbra para ir mais devagar por um momento. Ele continua tentando sozinho; você não precisa fazer nada.
 
 # The card at the bottom of the window while an account's mail service holds it back for
-# asking too much (Gmail's bandwidth limit). { $account } is its address.
-app-cooldown-card = Sincronização pausada para { $account }: limite do serviço de e-mail atingido
+# asking too much (Gmail's bandwidth limit), under app-cooldown-title. { $account } is its
+# address.
+app-cooldown-card = Limite do serviço de e-mail atingido: { $account }
 # Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
 app-cooldown-left = Tentando de novo em { $time }
 # The same, once the wait is over and it is being checked.
 app-cooldown-now = Tentando de novo…
-# The notification when that starts.
+# The card's title, and the notification when that starts.
 app-cooldown-title = Sincronização pausada
 app-cooldown-body = { $account } atingiu o limite do seu serviço de e-mail. O Nimbra tenta de novo sozinho em { $time }.
 
@@ -268,3 +331,4 @@ app-cooldown-body = { $account } atingiu o limite do seu serviço de e-mail. O N
 
 # The list of conversations beside the sidebar.
 app-list-a11y = Conversas
+app-file-window-failed = Não foi possível abrir a janela de arquivos: { $error }

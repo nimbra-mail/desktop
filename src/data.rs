@@ -18,6 +18,8 @@ pub struct PrimaryFlags {
     pub timestamp_ms: i64,
     pub has_attachments: Option<bool>,
     pub has_invite: Option<bool>,
+    /// The primary copy's own `Mail::beyond`.
+    pub beyond: bool,
 }
 
 /// A list row as the Mac draws it: the engine's `Row` (what is stored), with its avatar,
@@ -41,6 +43,9 @@ pub struct Mail {
     /// The sample data's earlier messages: their avatar colour and time label, which real
     /// mail takes from the sender and the date.
     pub sample: Vec<(Tone, &'static str)>,
+    /// Listed for its sender's group (`sender_groups`), from the mail kept on this Mac:
+    /// further down than the list has loaded.
+    pub beyond: bool,
     /// Duplicate copies of this message from other accounts, grouped under this primary
     /// row when `ListLook::deduplicate_mail` is enabled in cross-account views. Never persisted.
     pub duplicates: Vec<Mail>,
@@ -183,7 +188,10 @@ impl Mail {
                 timestamp_ms: mail.timestamp_ms,
                 has_attachments: mail.has_attachments,
                 has_invite: mail.has_invite,
+                beyond: mail.beyond,
             });
+            // The list has come to the row once it has to one of its copies.
+            mail.beyond = raw.beyond && grouped.duplicates.iter().all(|copy| copy.beyond);
             let time_changed = mail.timestamp_ms != grouped.timestamp_ms;
             mail.unread = grouped.unread;
             mail.starred = grouped.starred;
@@ -201,6 +209,7 @@ impl Mail {
             mail.starred = raw.starred;
             mail.has_attachments = raw.has_attachments;
             mail.has_invite = raw.has_invite;
+            mail.beyond = raw.beyond;
             mail.timestamp_ms = raw.timestamp_ms;
             if time_changed {
                 mail.refresh_time();
@@ -219,6 +228,7 @@ impl Mail {
             self.starred = raw.starred;
             self.has_attachments = raw.has_attachments;
             self.has_invite = raw.has_invite;
+            self.beyond = raw.beyond;
             self.timestamp_ms = raw.timestamp_ms;
             if time_changed {
                 self.refresh_time();
@@ -237,6 +247,13 @@ impl Mail {
         self.clone().into_raw_copies()
     }
 
+    /// `raw_copies`, without those the list has not come to itself (`beyond`).
+    pub fn loaded_copies(&self) -> Vec<Mail> {
+        let mut copies = self.raw_copies();
+        copies.retain(|copy| !copy.beyond);
+        copies
+    }
+
     /// The primary row's unmerged copy without any grouped duplicates.
     pub fn raw_primary(&self) -> Mail {
         let mut primary = self.clone();
@@ -247,6 +264,7 @@ impl Mail {
             primary.starred = raw.starred;
             primary.has_attachments = raw.has_attachments;
             primary.has_invite = raw.has_invite;
+            primary.beyond = raw.beyond;
             primary.timestamp_ms = raw.timestamp_ms;
             if time_changed {
                 primary.refresh_time();
@@ -317,6 +335,30 @@ impl Mail {
             }
             _ => return,
         }
+        self.add_up_copies();
+    }
+
+    /// Makes `change` to the star or read state of one copy, here alone: the duplicate `at`,
+    /// or the row's own. The row then shows what its copies add up to.
+    pub fn flag_copy(&mut self, at: Option<usize>, change: mail::Change) {
+        let (starred, on) = match change {
+            mail::Change::Star => (true, true),
+            mail::Change::Unstar => (true, false),
+            mail::Change::MarkUnread => (false, true),
+            mail::Change::MarkRead => (false, false),
+            _ => return,
+        };
+        match at.map(|at| self.duplicates.get_mut(at)) {
+            Some(Some(copy)) if starred => copy.starred = on,
+            Some(Some(copy)) => copy.unread = on,
+            Some(None) => return,
+            None if starred => self.set_primary_starred(on),
+            None => self.set_primary_unread(on),
+        }
+        self.add_up_copies();
+    }
+
+    fn add_up_copies(&mut self) {
         if !self.duplicates.is_empty() {
             self.starred = self.raw_starred() || self.duplicates.iter().any(|m| m.starred);
             self.unread = self.raw_unread() || self.duplicates.iter().any(|m| m.unread);
@@ -365,6 +407,22 @@ impl Mail {
         match crate::when::sent(at, chrono::Local::now()) {
             sent if sent.is_empty() => self.time.clone(),
             sent => sent.into(),
+        }
+    }
+
+    /// When message `index` (0 the latest) came, as short as the list says it: for a header
+    /// with no room for all of it.
+    pub fn brief_time(&self, index: usize) -> SharedString {
+        let at = match index {
+            0 if self.header.date_ms == 0 => self.timestamp_ms,
+            0 => self.header.date_ms,
+            k if self.sample.get(k - 1).is_some() => 0,
+            k => self.earlier.get(k - 1).map_or(0, |e| e.header.date_ms),
+        };
+        match crate::when::sent_briefly(at, chrono::Local::now()) {
+            brief if !brief.is_empty() => brief.into(),
+            _ if index == 0 => self.latest_time(),
+            _ => self.earlier_look(index - 1).2,
         }
     }
 
@@ -551,7 +609,7 @@ pub fn tone_for(name: &str) -> Tone {
 }
 
 /// A short label for a time, as the Mac shows times (`when`), and how old it is.
-fn format_time(timestamp_ms: i64) -> (String, crate::when::Age) {
+pub(crate) fn format_time(timestamp_ms: i64) -> (String, crate::when::Age) {
     use chrono::{Local, TimeZone};
     let Some(when) = Local.timestamp_millis_opt(timestamp_ms).single() else {
         return (String::new(), crate::when::Age::Year(0));
@@ -759,9 +817,14 @@ fn sample_threads() -> Vec<Mail> {
                 date_ms: 0,
                 attachments: Vec::new(),
                 unsubscribe: None,
+                one_click: false,
                 message_id: String::new(),
                 references: Vec::new(),
                 authenticity: mail::Authenticity::Unknown,
+                signers: Vec::new(),
+                enforced: false,
+                proof: mail::Proof::Unread,
+                on_list: false,
                 key: String::new(),
                 own_copy: false,
                 delivered_to: Vec::new(),
@@ -1336,6 +1399,7 @@ pub fn sample_scheduled() -> Vec<(mail::Draft, i64, u32)> {
 const SAMPLE_DRAFT_LABEL: &str = "DRAFT";
 
 pub mod sample_accounts;
+pub mod sample_groups;
 
 #[cfg(test)]
 mod tests {

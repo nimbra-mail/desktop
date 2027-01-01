@@ -13,6 +13,12 @@ sidebar-offline = Offline
 # The Offline pill when changes or mail wait to go out; $n is how many.
 sidebar-offline-waiting = Offline · čekající akce: { $n }
 sidebar-offline-detail = Změny se uchovají a odešlou, až bude připojení zpět
+# The pill in place of Offline when the mail server is reached but slow; $name is the
+# service (Gmail) or the server's address.
+sidebar-slow = { $name } odpovídá pomalu
+# What waits to go out, alone or after sidebar-slow; $n is how many.
+sidebar-waiting = Čekající akce: { $n }
+sidebar-waiting-detail = Změny se uchovají a odešlou, jakmile server odpoví
 
 ## Search field
 
@@ -41,6 +47,10 @@ sidebar-hide-again = Znovu je skrýt
 sidebar-new-label = Nový štítek
 sidebar-new-folder = Nová složka
 sidebar-new-tag = Nová značka
+sidebar-account-folders-a11y = { $account }, složky
+sidebar-account-labels-a11y = { $account }, štítky
+sidebar-new-folder-in = Nová složka v účtu { $account }
+sidebar-new-label-in = Nový štítek v účtu { $account }
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = Zobrazit vnořené štítky
 sidebar-show-folders-inside = Zobrazit vnořené složky

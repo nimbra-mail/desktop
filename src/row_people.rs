@@ -6,6 +6,7 @@ use nimbra_core::accounts::Held;
 use nimbra_core::mail::{Authenticity, Person, View};
 
 use super::Nimbra;
+use super::finder::related_person;
 use super::pictures::held;
 use crate::data::{Mail, initials, tone_for};
 use crate::ui::dp;
@@ -89,7 +90,7 @@ fn stacked(front: AnyElement, back: AnyElement, size: f32, ring: Hsla) -> AnyEle
 
 impl Nimbra {
     /// Whether the open mailbox's rows name their recipients: Sent and Drafts.
-    fn lists_recipients(&self) -> bool {
+    pub(super) fn lists_recipients(&self) -> bool {
         matches!(self.mailbox.base(), View::Sent | View::Drafts)
     }
 
@@ -163,7 +164,17 @@ impl Nimbra {
     /// Row `m`'s avatar: the first person it names in front of the second, if there is
     /// one other than the user, parted by `ring`; the sender's alone on a row that names
     /// no one yet.
-    pub(super) fn row_faces(&self, m: &Mail, size: f32, ring: Hsla) -> AnyElement {
+    pub(super) fn row_faces(
+        &self,
+        t: &crate::theme::Theme,
+        m: &Mail,
+        size: f32,
+        ring: Hsla,
+    ) -> AnyElement {
+        // A strong scam warning shows in the list too, as a shield (`scam_card`).
+        if self.scam_warned(m) {
+            return super::scam_card::shield_face(t, size);
+        }
         let (mut named, _) = self.named(m);
         // The user's own face only when no one else is named: the row is about the others.
         if named.len() > 1 {
@@ -182,6 +193,38 @@ impl Nimbra {
                 )
             }
         }
+    }
+
+    /// Whom row `m`'s conversation is with (`related_person`), as its mail names them.
+    pub(super) fn row_person(&self, m: &Mail) -> Person {
+        let own = self.own_addresses(self.account_of(m));
+        let address = related_person(&m.row, &own).unwrap_or(m.sender_address.trim());
+        let wrote_it = address.eq_ignore_ascii_case(m.sender_address.trim());
+        let name = if wrote_it && m.names_someone() {
+            m.sender.trim()
+        } else {
+            m.header
+                .to
+                .iter()
+                .chain(&m.header.cc)
+                .chain(&m.cast.recipients)
+                .chain(&m.cast.senders)
+                .find(|p| p.address.trim().eq_ignore_ascii_case(address) && !p.name.is_empty())
+                .map_or("", |p| p.name.trim())
+        };
+        Person {
+            name: name.to_string(),
+            address: address.to_string(),
+        }
+    }
+
+    /// The face of `person`, whom row `m`'s conversation is with (`row_person`).
+    pub(super) fn person_face(&self, m: &Mail, person: &Person, size: f32) -> AnyElement {
+        let named = Named {
+            person: person.clone(),
+            own: false,
+        };
+        self.named_face(m, &named, size)
     }
 
     /// What row `m`'s sender line says (`names_of`): its sender's name on a row that names

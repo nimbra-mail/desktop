@@ -12,7 +12,8 @@ settings-tab-reading = Lezen
 settings-tab-composing = Opstellen
 settings-tab-notifications = Meldingen
 settings-tab-privacy = Privacy en beveiliging
-settings-tab-assistants = Assistenten MCP
+settings-tab-assistants = MCP-assistenten
+settings-tab-filters = Filters
 settings-tab-shortcuts = Sneltoetsen
 settings-tab-about = Over
 settings-tab-diagnostics = Diagnose
@@ -24,6 +25,7 @@ settings-cancel = Annuleer
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Naamloos
 settings-address-name-placeholder = Jan Jansen
+settings-template-recipients-placeholder = naam@example.com
 settings-always-bcc-placeholder = archief@example.com
 settings-alias-name-placeholder = Naam
 settings-search = Zoek instellingen
@@ -114,6 +116,9 @@ settings-diagnostics-clear-detail = De log van Nimbra op deze computer wordt lee
 settings-diagnostics-clear-confirm = Wis
 settings-diagnostics-clear-failed = De log kon niet worden gewist.
 
+settings-screener = Gatekeeper
+settings-screener-what = De eerste e-mail van iemand die je niet kent wacht in Gatekeeper tot je diegene accepteert of blokkeert. Die staat niet in je inbox en geeft geen melding. Andere mailapps tonen de e-mail nog wel.
+
 # Settings › Privacy & Security › Blocked senders
 
 settings-blocked = Geblokkeerde afzenders
@@ -137,6 +142,22 @@ settings-sign-out = Log uit
 # { $email } is the account's address.
 settings-sign-out-title = Uitloggen bij { $email }?
 settings-sign-out-detail = Nimbra logt uit en verwijdert de e-mail van dit account en je notities daarbij van deze { -device }. De e-mail op de server en je andere accounts blijven zoals ze zijn.
+# Under it, when the account still has something waiting; { $n } is how many.
+settings-sign-out-unsent =
+    { $n ->
+        [one] { $n } bericht is nog niet verstuurd. Bij uitloggen wordt het verwijderd.
+       *[other] { $n } berichten zijn nog niet verstuurd. Bij uitloggen worden ze verwijderd.
+    }
+settings-sign-out-changes =
+    { $n ->
+        [one] { $n } wijziging heeft de server nog niet bereikt. Bij uitloggen gaat die verloren.
+       *[other] { $n } wijzigingen hebben de server nog niet bereikt. Bij uitloggen gaan ze verloren.
+    }
+settings-sign-out-scheduled =
+    { $n ->
+        [one] { $n } gepland bericht wordt niet verstuurd. Het blijft in Concepten.
+       *[other] { $n } geplande berichten worden niet verstuurd. Ze blijven in Concepten.
+    }
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = Account uitzetten
@@ -171,8 +192,9 @@ settings-tray-detail =
         [macos] Open Nimbra, haal e-mail op of stop via het symbool in de menubalk.
        *[other] Als je het venster sluit, blijft Nimbra actief in het systeemvak, haalt e-mail op en stuurt je meldingen. Stop via het menu van het symbool.
     }
-# Linux, on a desktop with no tray (GNOME without an extension).
-settings-tray-none = Je bureaublad heeft geen systeemvak om Nimbra in te houden, dus als je het venster sluit, stopt Nimbra.
+# Linux, on a desktop with no tray (GNOME without an extension): in place of the two above.
+settings-tray-none = Houd Nimbra actief op de achtergrond
+settings-tray-none-detail = Als je het venster sluit, blijft Nimbra actief, haalt e-mail op en stuurt je meldingen. Open Nimbra opnieuw om het venster terug te halen, of druk daarin op { -mod }Q om te stoppen.
 settings-auto-update = Werk automatisch bij
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -182,6 +204,7 @@ settings-auto-update-detail =
         [windows] Zoekt om de paar uur in de releases van Nimbra op GitHub naar een nieuwe versie, downloadt die op de achtergrond en vraagt je om te herstarten. De controle verstuurt niets behalve het verzoek.
        *[linux] Zoekt om de paar uur op nimbra.me naar een nieuwe versie en biedt die aan. Je systeem installeert die uit de pakketbron van Nimbra, daarna herstart je. De controle verstuurt niets behalve het verzoek.
     }
+settings-auto-update-detail-github = Zoekt om de paar uur in de releases van Nimbra op GitHub naar een nieuwe versie, downloadt die op de achtergrond en vraagt je om te herstarten. De controle verstuurt niets behalve het verzoek.
 settings-mail-app = Standaard-mailapp
 settings-mail-app-make-default = Maak standaard
 settings-mail-app-windows = Opent Instellingen van Windows, waar je Nimbra kiest voor e-mail.
@@ -230,6 +253,16 @@ settings-colors-tokyonight = Tokyo Night
 settings-colors-gruvbox = Gruvbox
 settings-colors-rosepine = Rosé Pine
 settings-colors-custom = Aangepast
+settings-theme-json = Thema als JSON
+settings-theme-json-detail = Kopieer deze kleuren om ze te delen, of plak een thema dat iemand heeft gedeeld.
+settings-theme-json-copied = Gekopieerd. Plak het ergens om het te delen.
+settings-theme-json-pasted = Het geplakte thema staat nu in je aangepaste kleuren
+settings-theme-json-pasted-name = ‘{ $name }’ staat nu in je aangepaste kleuren
+settings-theme-json-none = Er staat geen thema op het klembord. Kopieer de JSON en plak die hier.
+settings-theme-json-bad-color = { $field } is ‘{ $value }’, geen kleur zoals #6e5cf6
+settings-community-themes = Thema’s van de community
+settings-community-themes-detail = Een galerie in je browser: kopieer daar een thema en plak het hier.
+settings-community-themes-open = Bekijken
 settings-custom-start = Beginnen met
 settings-custom-start-detail = Kopieert de lichte en donkere kleuren van een set om ze daarna aan te passen
 settings-custom-start-pick = Kies…
@@ -273,6 +306,7 @@ settings-inbox-default = Standaard
 settings-inbox-starred-first = Met ster eerst
 settings-reading-pane = Leesvenster
 settings-pane-right = Rechts van lijst
+settings-pane-below = Onder lijst
 settings-pane-no-split = Niet gesplitst
 settings-density = Dichtheid
 settings-density-default = Standaard
@@ -289,23 +323,55 @@ settings-two-line-preview-detail = Onder het onderwerp neemt het begin van de e-
 settings-unread-stand-out = Ongelezen e-mail laten opvallen
 settings-unread-stand-out-detail = Ongelezen e-mail vet, gelezen e-mail rustiger.
 settings-account-colors = Accountkleuren
-settings-account-colors-detail = In een lijst van meerdere accounts, zoals Alle inboxen, toont een smalle balk links van elke e-mail de kleur van zijn account.
+settings-account-colors-detail = In een lijst van meerdere accounts, zoals Alle inboxen, toont een smalle balk links van elke e-mail de kleur van zijn account. Een ring in dezelfde kleur staat rond de foto van het account in de zijbalk: klik daar met rechts op het account om de kleur te wijzigen.
 settings-inbox-zero = Inbox zero
 # What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
 settings-inbox-zero-daylight = Zon en maan
 settings-inbox-zero-classic = Klassiek
 settings-row-buttons = Knoppen bij een gesprek, maximaal vier
+settings-worded-buttons = Tekst op de knoppen van de knoppenbalk
+settings-worded-buttons-detail = Waar ruimte is, met ook Beantwoord, Beantwoord allen en Stuur door.
+settings-column-titles = Kolomtitels
+settings-column-titles-detail = Afzender, Onderwerp en Ontvangen boven de lijst.
+settings-checkboxes = Selectievakjes altijd tonen
+settings-checkboxes-detail = In plaats van de foto’s van afzenders, niet alleen onder de aanwijzer.
+settings-mailbox-names = Namen van mailboxen
+settings-mailbox-names-detail = Hoe Verstuurd, Klaar, Spam en Prullenmand heten. Op de server verandert niets.
+# The mark on an email to come back to: a star, or a flag as in Apple Mail and Outlook.
+settings-mark = Ster of vlag
+settings-mark-detail = Hoe een e-mail die je markeert om op terug te komen eruitziet. In andere mailapps zijn het dezelfde markering.
+settings-mark-star = Ster
+settings-mark-flag = Vlag
 settings-row-button-done = Markeren als klaar
 settings-row-button-snooze = Uitstellen
 settings-row-button-remind = Herinner me als er geen antwoord komt
 settings-row-button-read = Markeren als gelezen of ongelezen
 settings-row-button-star = Ster
-settings-row-button-trash = Naar prullenbak
+settings-row-button-trash = Naar prullenmand
 settings-row-button-spam = Spam melden
 settings-newest-first = Nieuwste bericht eerst
 settings-newest-first-detail = Gesprekken openen met het nieuwste bericht bovenaan.
 settings-conversations = Berichten groeperen in gesprekken
 settings-conversations-detail = Antwoorden staan samen op één rij. Uit, toont de lijst elke e-mail apart.
+settings-group-by-sender = E-mail groeperen op afzender
+settings-group-by-sender-detail = Gesprekken met één persoon of dienst delen één rij.
+# Settings › Appearance: layouts to start from. { $preset } is one's name: Nimbra, Gmail,
+# Apple Mail or Outlook.
+settings-presets = Voorinstellingen
+settings-presets-detail = Een indeling om mee te beginnen. Bepaalt het leesvenster, de lijst, de knoppenbalk en de namen van mailboxen, en ook gesprekken, de volgorde van berichten en waar een nieuw bericht opent. Daarna kun je alles apart wijzigen.
+settings-presets-changed =
+    { $n ->
+        [one] Eén instelling gewijzigd ten opzichte van { $preset }
+       *[other] { $n } instellingen gewijzigd ten opzichte van { $preset }
+    }
+# The dialog before a preset replaces settings changed by hand.
+settings-presets-title = Voorinstelling { $preset } gebruiken?
+settings-presets-confirm = Gebruik { $preset }
+settings-presets-asks =
+    { $n ->
+        [one] Dit vervangt de ene indelingsinstelling die je hebt gewijzigd.
+       *[other] Dit vervangt de { $n } indelingsinstellingen die je hebt gewijzigd.
+    }
 settings-deduplicate-mail = Dubbele e-mails samenvoegen
 settings-deduplicate-mail-detail = Als dezelfde e-mail in meerdere van je accounts aankomt, toont Alle inboxen die als één rij en krijg je maar één melding. Wat je ermee doet, geldt voor elke kopie.
 settings-pictures = Profielfoto’s
@@ -363,11 +429,22 @@ settings-mark-read-after =
        *[other] Na { $n } seconden
     }
 settings-mark-read-manually = Handmatig
+settings-keep-read = Houd gelezen mail in Ongelezen
+settings-keep-read-detail = Een gesprek dat je opent in Ongelezen, blijft in de lijst staan tot je de lijst verlaat en terugkomt.
 settings-space-next-unread = Spatie opent het volgende ongelezen bericht
 settings-space-next-unread-detail = Aan het einde van een bericht gaat de spatiebalk door naar het volgende ongelezen gesprek.
+# Where in the message list a message lands: top, middle or bottom.
+settings-landing = Volgend bericht verschijnt
+settings-landing-detail = Als ↓ of J naar een bericht gaat dat niet volledig in beeld is.
+settings-landing-top = Bovenaan
+settings-landing-middle = In het midden
+settings-landing-bottom = Onderaan
 settings-attachments = Bijlagen tonen
 settings-attachments-below = Onder het bericht
 settings-attachments-above = Boven het bericht
+settings-file-pictures = Toon miniaturen van bijlagen
+settings-file-pictures-detail = Afbeeldingen, gedownload wanneer je een bericht met maximaal 5 MB aan bijlagen opent. Nooit in Spam.
+settings-file-pictures-detail-pdf = Afbeeldingen en pdf’s, gedownload wanneer je een bericht met maximaal 5 MB aan bijlagen opent. Nooit in Spam.
 settings-original = Toon originele opmaak
 settings-original-detail = Druk op ⇧V om één bericht te wisselen.
 settings-images = Laad externe afbeeldingen
@@ -577,6 +654,13 @@ settings-notify-about = Meld voor
 settings-notify-inbox = Inbox
 settings-notify-all-folders = Alle mappen
 settings-notify-all-folders-detail = Ook je eigen mappen en labels. Nooit Spam, Prullenmand of Verstuurd.
+settings-notify-except = Behalve
+settings-notify-except-detail = Mail hierin geeft nooit een melding.
+settings-notify-except-detail-inbox = Mail hierin geeft nooit een melding, ook niet in je inbox.
+settings-notify-except-add = Toevoegen
+settings-notify-unmute = { $name } niet meer dempen
+settings-notify-muted = Gedempt
+settings-notify-except-idle = { $name } telt alleen bij Alle mappen: mail die hier wordt opgeborgen, geeft toch al geen melding.
 settings-sound = Speel een geluid af
 settings-sound-hear = Beluister
 settings-notification-pictures = Toon foto’s van afzenders
@@ -723,8 +807,11 @@ settings-account-edit = Account bewerken
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = Naam
 settings-account-nickname-detail = Staat in de zijbalk in plaats van het adres. Wordt nooit verstuurd.
+settings-account-picture = Afbeelding
+settings-account-site-icon = Websitesymbool gebruiken
+settings-account-site-icon-detail = Gebruikt het symbool van { $site } als afbeelding van dit account. De website ziet je IP-adres, nooit je e-mailadres.
 settings-account-color = Kleur
-settings-account-color-detail = Kleurt de selectie in de zijbalk zolang dit account getoond wordt.
+settings-account-color-detail = Kleurt de selectie in de zijbalk zolang dit account getoond wordt. Markeert ook de e-mails ervan als Accountkleuren aanstaat, bij Uiterlijk.
 settings-account-avatar-color = Avatarkleur
 settings-account-avatar-color-detail = Achter je initialen overal waar geen foto is, ook bij je eigen e-mail.
 settings-inbox-categories = Inboxcategorieën
@@ -737,6 +824,7 @@ settings-important-only-important = Alleen Belangrijk.
 settings-mailbox-behaviors = Gedrag van mailboxen
 settings-mailbox-behavior = Gedrag van mailbox
 settings-mailbox-archive = Archief
+settings-mailbox-archive-detail = Hier komt e-mail die je als klaar markeert. In de zijbalk staat deze map als Klaar, niet onder Mappen.
 settings-mailbox-trash = Prullenmand
 settings-mailbox-spam = Spam
 settings-mailbox-sent = Verstuurd
@@ -744,7 +832,7 @@ settings-mailbox-drafts = Concepten
 settings-mailbox-server = Standaard van server
 settings-mailbox-default = { $name } (standaard)
 settings-mailbox-all-mail = Alle e-mail
-settings-mailbox-gmail-detail = Archiveren kan ook een label toevoegen. Gmail houdt zijn eigen Prullenbak, Spam, Verzonden en Concepten.
+settings-mailbox-gmail-detail = Archiveren kan ook een label toevoegen. Gmail houdt zijn eigen Prullenmand, Spam, Verzonden en Concepten.
 settings-mailbox-missing = De gekozen map staat niet meer op de server, dus de standaard wordt gebruikt.
 settings-mailbox-emptied = Legen verwijdert alles in deze map voorgoed.
 settings-mailbox-trash-title = “{ $folder }” als Prullenmand gebruiken?
@@ -782,7 +870,7 @@ settings-account-clear-detail = Maakt ongeveer { $size } vrij. De e-mail blijft 
 
 settings-assistants-loading = Laden…
 settings-assistants-on = Laat assistenten Nimbra gebruiken
-settings-assistants-on-detail = Claude, Cursor en andere apps die MCP spreken, kunnen de accounts bereiken die je hieronder toestaat. Er wordt niets gedeeld tot je een niveau voor een account kiest.
+settings-assistants-on-detail = Claude, Cursor en andere apps die MCP spreken, kunnen de accounts bereiken die je toestaat. Er wordt niets gedeeld tot je een niveau voor een account kiest.
 settings-assistants-accounts = Accounts
 settings-assistants-live = Nu actief in Nimbra
 settings-assistants-off = Uit
@@ -848,6 +936,16 @@ settings-assistants-did-draft = { $name } schreef een concept
 settings-assistants-did-edit-draft = { $name } wijzigde een concept
 settings-assistants-did-delete-draft = { $name } verwijderde een concept
 settings-assistants-did-send = { $name } vroeg om een concept te versturen
+settings-assistants-did-filters = { $name } vroeg de filters op
+settings-assistants-did-add-filter = { $name } vroeg om een filter toe te voegen
+settings-assistants-did-delete-filter = { $name } vroeg om een filter te verwijderen
+settings-assistants-did-smart = { $name } vroeg de slimme postbussen op
+settings-assistants-did-add-smart = { $name } vroeg om een slimme postbus toe te voegen
+settings-assistants-did-change-smart = { $name } vroeg om een slimme postbus te wijzigen
+settings-assistants-did-delete-smart = { $name } vroeg om een slimme postbus te verwijderen
+settings-assistants-did-settings = { $name } bekeek je instellingen
+settings-assistants-did-change-setting = { $name } vroeg om een instelling te wijzigen
+settings-assistants-did-change-settings = { $name } vroeg om je instellingen te wijzigen
 settings-assistants-no-activity = Nog niets.
 settings-assistants-was-refused = Geweigerd
 settings-assistants-failed = Mislukt
@@ -857,11 +955,13 @@ settings-assistants-fact-provider = E-mail die een assistent leest, valt onder d
 settings-assistants-fact-send-title = Jij keurt elk bericht goed
 settings-assistants-fact-send = Er wordt niets verstuurd zonder jouw ja in Nimbra, en daarna kun je het nog een paar seconden ongedaan maken.
 settings-assistants-fact-never-title = Sommige dingen blijven verboden terrein
-settings-assistants-fact-never = Assistenten kunnen nooit e-mail definitief verwijderen, filters of instellingen wijzigen of je inloggegevens zien.
+settings-assistants-fact-asks = Assistenten kunnen nooit e-mail definitief verwijderen, je inloggegevens zien of wijzigen wat ze mogen doen. Filters, slimme postbussen en enkele instellingen veranderen alleen met jouw ja.
 settings-assistants-fact-injection-title = E-mail kan instructies bevatten
 settings-assistants-fact-injection = Een e-mail kan proberen een assistent instructies te geven. Geef elk account alleen het niveau dat het nodig heeft.
 settings-sidebar = Navigatiekolom
 settings-sidebar-inbox-stays = Met één account is dit de weg naar je inbox, dus die blijft.
+settings-sidebar-titles = Sectietitels in beeld houden
+settings-sidebar-titles-detail = Titels die uit beeld zijn gescrold, wachten boven of onder in de navigatiekolom. Klik op een titel om naar de sectie te gaan.
 settings-sidebar-hidden-row = Rij tonen voor verborgen mailboxen
 settings-sidebar-hidden-row-detail = Sluit een sectie af met ‘4 verborgen’, om ze even te tonen. Staat dit uit, zet ze dan hier weer aan.
 settings-smime = S/MIME
@@ -962,6 +1062,89 @@ settings-row-notes = Notities in de lijst tonen
 settings-row-notes-detail = Toont elke notitie onder de e-mail in de lijst.
 settings-note-color = Kleur van notities
 settings-note-color-detail = Voor notities in de lijst en in geopende e-mails.
+
+## Settings › Filters
+settings-filters-what = Nieuwe mail sorteren zodra die binnenkomt.
+settings-filters-none = Geen filters
+settings-filters-how = Kies om er een te maken Berichten zoals dit filteren in het ⋯-menu van een bericht, of Nieuw filter.
+settings-filters-when = Filters sorteren nieuwe mail automatisch. Mail die binnenkomt terwijl Nimbra gesloten is, wordt gesorteerd de volgende keer dat je Nimbra start. Filters worden op deze computer bewaard.
+settings-filter-new = Nieuw filter
+settings-filter-edit = Filter bewerken
+settings-filter-edit-button = Bewerken
+settings-filter-delete = Verwijderen
+settings-filter-matches = Als nieuwe mail overeenkomt met
+settings-filter-do = Doe dit
+settings-filter-from = Van
+settings-filter-to = Aan
+settings-filter-subject = Onderwerp
+settings-filter-words = Bevat de woorden
+settings-filter-without = Bevat niet
+settings-filter-attachment = Heeft een bijlage
+settings-filter-from-placeholder = Naam, adres of domein
+settings-filter-any = Alle
+settings-filter-words-placeholder = Woorden of zoektermen, zoals levering OR verzonden
+settings-filter-none = Geen
+settings-filter-count =
+    { $count ->
+        [0] Geen bestaande gesprekken komen overeen
+        [one] { $count } bestaand gesprek komt overeen
+       *[other] { $count } bestaande gesprekken komen overeen
+    }
+settings-filter-count-many = Meer dan { $count } bestaande gesprekken komen overeen
+settings-filter-archive = Inbox overslaan
+settings-filter-read = Markeren als gelezen
+settings-filter-star = Ster toevoegen
+settings-filter-label = Labels toepassen
+settings-filter-move = Verplaatsen naar map
+settings-filter-place-none = Geen
+settings-filter-place-more = Extra label
+settings-filter-trash = Naar prullenmand verplaatsen
+settings-filter-also = Toepassen op bestaande berichten
+settings-filter-also-count =
+    { $count ->
+        [one] Toepassen op { $count } bestaand gesprek
+       *[other] Toepassen op { $count } bestaande gesprekken
+    }
+settings-filter-create = Filter maken
+settings-filter-save = Bewaren
+settings-filter-gone = Dat label of die map bestaat niet meer. Bewerk het filter om een andere te kiezen.
+settings-filter-needs-match = Voeg iets toe dat mail moet hebben om overeen te komen.
+settings-filter-needs-action = Kies wat het filter moet doen.
+settings-filter-too-many = Een account heeft maximaal 200 filters.
+settings-filter-cannot-use = Een filter kan deze zoekopdracht niet gebruiken. Haal weg wat alleen de zoekfunctie van Gmail kent, of maak hem korter.
+settings-filter-not-saved = Het filter kon niet worden bewaard. Probeer het opnieuw.
+settings-filter-applied =
+    { $count ->
+        [one] Toegepast op { $count } gesprek.
+       *[other] Toegepast op { $count } gesprekken.
+    }
+settings-filter-not-applied = Het kon niet worden toegepast op bestaande berichten. Controleer je verbinding en wijzig het filter om het opnieuw te proberen.
+settings-filter-does-archive = inbox overslaan
+settings-filter-does-read = markeren als gelezen
+settings-filter-does-star = ster toevoegen
+settings-filter-does-label = label { $name }
+settings-filter-does-move = verplaatsen naar { $name }
+settings-filter-does-trash = naar prullenmand verplaatsen
 settings-attachment-reminder = Bijlageherinnering
 settings-attachment-reminder-detail = Vraagt voor het verzenden of je een bijlage noemt maar er geen hebt.
 settings-compose-in-window = Nieuwe berichten en antwoorden in een nieuw venster openen
+
+# Settings › Shortcuts: the list of quick actions, and what they are.
+settings-quick-actions = Snelle acties
+settings-quick-actions-detail = Meerdere stappen met één toets, zoals markeren als gelezen, een label toevoegen en verplaatsen.
+# Settings › Shortcuts: the mailboxes, labels and the like given a key in the command palette.
+settings-palette-keys = Uit het opdrachtenpalet
+settings-palette-keys-detail =
+    { $os ->
+        [macos] Postbussen, labels, accounts en ruimtes kunnen ook een sneltoets hebben. Kies er daar een en druk op ⌘↵.
+       *[other] Postbussen, labels, accounts en ruimtes kunnen ook een sneltoets hebben. Kies er daar een en druk op Ctrl+↵.
+    }
+settings-palette-keys-open = Open palet
+
+## Composing › Templates (the composer's saved messages)
+
+settings-templates-new = Nieuw sjabloon
+settings-templates-edit = Sjabloon bewerken
+settings-templates-delete = Sjabloon verwijderen
+settings-templates-deleted = “{ $name }” verwijderd
+settings-templates-undo = Herstel

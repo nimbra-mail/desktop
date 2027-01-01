@@ -8,8 +8,13 @@ reading-delete = Șterge
 reading-mark-done = Marchează ca finalizat
 reading-snooze = Amână
 reading-star = Adaugă stea
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = Citit
+reading-word-unread = Necitit
+reading-word-move = Mută
 reading-remove-star = Elimină steaua
-reading-add-label = Adaugă o etichetă
+reading-labels = Etichete
+reading-tags = Marcaje
 reading-move-to = Mută în
 reading-move-to-trash = Mută la coș
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = Editează ciorna
 reading-edit-draft-tip = Deschide această ciornă în editor
 reading-previous-thread = Conversația anterioară
 reading-next-thread = Conversația următoare
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = Caută în această conversație
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } din { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } din { $total }+
+reading-find-none = Niciun rezultat
+reading-find-previous = Rezultatul anterior
+reading-find-next = Rezultatul următor
+reading-find-close = Închide
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = Afișează rezultatele din textul restrâns
 
 ## A message's header
 
@@ -79,6 +97,15 @@ reading-save-ask = Salvează…
 # { $folder } is a folder's name, such as Downloads.
 reading-saved-to = Salvat în { $folder }
 reading-save-to = Salvează în { $folder }
+reading-save-all = Salvează tot
+reading-save-picked = Salvează { $n }
+reading-files-dragged = { $n ->
+    [one] 1 fișier
+    [few] { $n } fișiere
+   *[other] { $n } de fișiere
+}
+reading-save-all-to = Salvează tot în { $folder }
+reading-drag-not-ready = { $name } încă se descarcă. Trage-l din nou peste câteva momente.
 # An attachment's kind when its name has no extension.
 reading-attachment-kind-file = FIȘIER
 reading-attachments-need-account = Atașamentele necesită un cont conectat.
@@ -86,6 +113,7 @@ reading-preview-failed = Fișierul nu a putut fi previzualizat: { $error }
 reading-save-failed = Atașamentul nu a putut fi salvat: { $error }
 reading-ask-save-failed = Nu s-a putut întreba unde se salvează: { $error }
 reading-download-failed = Atașamentul nu a putut fi obținut: { $error }
+reading-image-failed = Imaginea nu a putut fi obținută: { $error }
 reading-open-not-what-it-says = Acest atașament nu este ceea ce spune numele său, așa că nu a fost deschis.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = { $folder } nu există, așa că s-a salvat în Descărcări.
@@ -93,6 +121,7 @@ reading-saved-to-downloads = { $folder } nu există, așa că s-a salvat în Des
 ## The thread
 
 reading-remove-label = Elimină eticheta
+reading-remove-tag = Elimină marcajul
 reading-in-trash-own-server = În coșul de gunoi. Serverul de e-mail îl poate șterge după un timp.
 reading-in-trash-gmail = În coșul de gunoi. Gmail îl șterge definitiv după 30 de zile.
 reading-restore = Restaurează
@@ -105,6 +134,10 @@ reading-unsubscribe-opens-page = Deschide pagina listei în browser pentru dezab
 reading-unsubscribe-prepares = Pregătește un e-mail de dezabonare pe care să-l trimiteți
 reading-unsubscribe-invalid = Adresa de dezabonare a acestei liste nu este validă.
 reading-unsubscribe-busy = Terminați sau închideți ce scrieți, apoi faceți din nou clic pe Dezabonare.
+reading-unsubscribe-asks = Cere către { $host } să vă dezaboneze, fără a deschide pagina
+reading-unsubscribed = Dezabonat
+reading-unsubscribe-sent = Cererea de dezabonare a fost trimisă către { $host }.
+reading-unsubscribe-refused = { $host } nu a acceptat cererea. Faceți din nou clic pe Dezabonare pentru a deschide pagina.
 reading-expand-all = Extinde tot
 reading-collapse-all = Restrânge tot
 # The button on a reply's quoted history.
@@ -182,6 +215,7 @@ reading-images-failed = Acest e-mail nu a trecut verificarea expeditorului, așa
 reading-image-alt = Imagine: { $alt }
 reading-no-content = Fără conținut
 reading-load-failed = Mesajul nu a putut fi încărcat.
+reading-message-gone = Mesajul nu mai este pe server.
 reading-show-failed = Mesajul nu a putut fi afișat.
 reading-try-again = Încearcă din nou
 # The AI summary over a thread, and how many messages it sums up.
@@ -268,17 +302,45 @@ reading-source-save-eml = Salvează sursa
 reading-source-loading = Se încarcă sursa…
 reading-source-unavailable = Sursa nu este disponibilă pentru acest mesaj.
 reading-source-failed = Nu s-a putut încărca sursa: { $error }
-reading-source-truncated = Se afișează primii 256 KB pentru a păstra vizualizarea rapidă. Folosește Copiază sursa sau Salvează sursa pentru mesajul complet.
-reading-source-too-large = Acest mesaj depășește 10 MB, așa că nu a fost copiat în clipboard. Folosește Salvează sursa.
+reading-source-truncated = Se afișează primii 256 KB pentru a păstra vizualizarea rapidă. Folosiți Copiază sursa sau Salvează sursa pentru mesajul complet.
+reading-source-too-large = Acest mesaj depășește 10 MB, așa că nu a fost copiat în clipboard. Folosiți Salvează sursa.
 reading-source-copied = Sursa a fost copiată
 reading-source-saved = Salvat: { $name }
 notes-add = Adaugă o notă
 notes-edit = Editează nota
-notes-placeholder = Scrie-ți o notă…
+notes-placeholder = Scrieți-vă o notă…
 notes-save = Salvează nota
 notes-delete = Șterge nota
 notes-deleted = Notă ștearsă
 
+
+## Reply later (`reply_later_run.rs`): a pile of conversations to answer, one after another.
+# The pile's name in the sidebar, and what puts a conversation on it.
+reply-later-title = Răspunde mai târziu
+reply-later-remove = Elimină din Răspunde mai târziu
+reply-later-added = { $n ->
+    [one] Adăugată la Răspunde mai târziu
+    [few] { $n } adăugate la Răspunde mai târziu
+   *[other] { $n } adăugate la Răspunde mai târziu
+}
+reply-later-removed = { $n ->
+    [one] Eliminată din Răspunde mai târziu
+    [few] { $n } eliminate din Răspunde mai târziu
+   *[other] { $n } eliminate din Răspunde mai târziu
+}
+# Over the pile's list.
+reply-later-count = { $n ->
+    [one] 1 de răspuns
+    [few] { $n } de răspuns
+   *[other] { $n } de răspuns
+}
+# Opens a reply to each in turn: sending one opens the next.
+reply-later-start = Răspunde la rând
+reply-later-skip = Omite
+reply-later-stop = Oprește
+reply-later-all-answered = Toate au primit răspuns
+reply-later-empty-title = Nimic de răspuns
+reply-later-empty-line = Conversațiile pe care le puneți în Răspunde mai târziu așteaptă aici.
 
 ## For screen readers (VoiceOver, Narrator, Orca)
 
@@ -295,3 +357,64 @@ reading-more-files-a11y =
 reading-labels-a11y = Etichete
 
 reading-also-in = Și în { $accounts }
+
+screener-ask = { $name } vă scrie pentru prima dată. Acceptați mesajele?
+screener-yes = Acceptă
+screener-no = Blochează
+screener-yes-tip = Acceptă: mesajele ajung de acum în Inbox
+screener-no-tip = Blochează: mesajele ajung de acum la Blocați
+screener-let-in = { $name } vă poate scrie acum
+screener-offline = Sunteți offline. Blocarea unui expeditor necesită o conexiune.
+screener-not-saved = Această setare nu a putut fi modificată.
+scam-careful = Aveți grijă cu acest e-mail.
+scam-title = Acest mesaj poate fi o înșelătorie
+scam-title-company = Este posibil ca mesajul să nu fie de la { $company }
+scam-look-alike = Mesajul a venit de la { $domain }, care seamănă cu { $like }, dar este alt site.
+scam-name-in-domain = Mesajul a venit de la { $domain }, care folosește numele { $like }, dar este alt site.
+scam-other-ending = Mesajul a venit de la { $domain }, nu de la { $like }.
+scam-claims-company = Numele expeditorului este „{ $name }”, dar mesajul a venit de la { $domain }.
+scam-personal-mailbox = Numele expeditorului este „{ $name }”, dar mesajul a venit dintr-o căsuță personală, { $address }.
+scam-unreadable-sender = Numele expeditorului este „{ $name }”, dar adresa lui nu poate fi citită.
+scam-hosted-page = Un link duce la { $opens }, un serviciu unde oricine poate crea o pagină.
+scam-link-mismatch = Un link arată { $shown }, dar deschide { $opens }.
+scam-link-look-alike = Un link arată { $shown }, dar deschide { $opens }, care doar pare același site.
+scam-opens-look-alike = Un link deschide { $opens }, făcut să semene cu { $like }.
+scam-number-link = Un link deschide o adresă formată doar din numere, { $opens }.
+scam-known-name = { $name } scrie de obicei de la { $usual }, nu de la { $address }.
+scam-failed-checks = Mesajul pretinde că este de la { $domain }, dar nu a trecut verificările care ar dovedi acest lucru.
+scam-address-in-name = Numele expeditorului arată o adresă de e-mail care nu este a lui: { $name }.
+scam-risky-file = Fișierul { $name } poate dăuna computerului.
+scam-replies-elsewhere = Răspunsurile ajung la altă adresă, { $address }.
+scam-first-from-domain = De obicei nu primiți e-mailuri de la { $domain }.
+scam-nameless = Mesajul a venit de la { $domain }, dar linkurile lui duc la { $opens }, iar textul nu pomenește niciunul dintre ele.
+scam-hidden-text = Mesajul ascunde mult text, un truc pentru a trece de filtrele de spam.
+scam-impossible-address = Adresa expeditorului, { $address }, nu poate fi reală.
+scam-odd-letters = În „{ $text }” sunt ascunse litere invizibile sau asemănătoare cu altele.
+scam-your-name = Numele expeditorului este { $name }, adică al dvs., dar mesajul a venit din altă parte.
+scam-mailbox-notice = Mesajul este despre căsuța dvs. poștală, dar nimic nu arată că l-a trimis furnizorul dvs. de e-mail.
+scam-greets-by-address = Mesajul vi se adresează cu adresa de e-mail, nu cu numele.
+scam-only-picture = Mesajul este doar o imagine și nimic nu dovedește cine l-a trimis.
+scam-to-spam = Mută în Spam
+scam-trust = Acordă încredere expeditorului
+scam-link-title = Acest link duce în altă parte
+scam-link-detail = Textul spune { $shown }, dar linkul deschide { $opens }.
+scam-link-stay = Nu deschide
+scam-link-open = Deschide oricum
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = Istoric cu { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Afișează tot
+reading-person-none = Nicio altă conversație
+reading-person-about = Despre expeditor
+reading-person-count =
+    { $n ->
+        [one] { $n } altă conversație
+        [few] { $n } alte conversații
+       *[other] { $n } de alte conversații
+    }
+reading-person-count-over = Peste { $n } de alte conversații
+reading-person-show-in = Afișează mereu în
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

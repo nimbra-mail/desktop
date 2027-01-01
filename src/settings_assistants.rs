@@ -388,8 +388,14 @@ impl SettingsWindow {
                     prompt: Some(t!("settings-assistants-files-choose")),
                 });
                 cx.spawn(async move |this, cx| {
-                    let Ok(Ok(Some(mut folders))) = picked.await else {
-                        return;
+                    let mut folders = match crate::picker::answer(picked.await) {
+                        Ok(Some(folders)) => folders,
+                        Ok(None) => return,
+                        Err(said) => {
+                            this.update(cx, |this, cx| this.reload_assistants(Some(said), cx))
+                                .ok();
+                            return;
+                        }
                     };
                     let Some(folder) = folders.pop().filter(|f| f.is_dir()) else {
                         return;
@@ -877,7 +883,7 @@ impl SettingsWindow {
                 fact(
                     "ban",
                     t!("settings-assistants-fact-never-title"),
-                    t!("settings-assistants-fact-never"),
+                    t!("settings-assistants-fact-asks"),
                 ),
                 fact(
                     "alert",
@@ -1075,7 +1081,7 @@ fn did(name: &str, tool: &str) -> String {
         "search_threads" => t!("settings-assistants-did-search", name = name),
         "read_thread" => t!("settings-assistants-did-read", name = name),
         "get_open" => t!("settings-assistants-did-open", name = name),
-        "list_attachments" | "get_attachment" => {
+        "list_attachments" | "get_attachment" | "search_files" => {
             t!("settings-assistants-did-attachments", name = name)
         }
         "change_threads" | "change_messages" | "label_threads" => {
@@ -1085,6 +1091,20 @@ fn did(name: &str, tool: &str) -> String {
         "update_draft" => t!("settings-assistants-did-edit-draft", name = name),
         "delete_draft" => t!("settings-assistants-did-delete-draft", name = name),
         "send_draft" => t!("settings-assistants-did-send", name = name),
+        "list_filters" => t!("settings-assistants-did-filters", name = name),
+        // Only the user's yes adds or deletes one.
+        "create_filter" => t!("settings-assistants-did-add-filter", name = name),
+        "delete_filter" => t!("settings-assistants-did-delete-filter", name = name),
+        "list_smart_mailboxes" => t!("settings-assistants-did-smart", name = name),
+        "list_settings" | "read_settings_json" => {
+            t!("settings-assistants-did-settings", name = name)
+        }
+        // Only the user's yes does these.
+        "create_smart_mailbox" => t!("settings-assistants-did-add-smart", name = name),
+        "update_smart_mailbox" => t!("settings-assistants-did-change-smart", name = name),
+        "delete_smart_mailbox" => t!("settings-assistants-did-delete-smart", name = name),
+        "change_setting" => t!("settings-assistants-did-change-setting", name = name),
+        "change_settings_json" => t!("settings-assistants-did-change-settings", name = name),
         _ => return format!("{name} · {tool}"),
     };
     said.to_string()

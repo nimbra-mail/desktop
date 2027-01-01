@@ -30,8 +30,6 @@ actions-menu-version = Nimbra { $version }
 actions-menu-restart = Yeniden başlat
 actions-menu-update = Güncelle
 actions-menu-updating = Nimbra { $version } sürümüne güncelleniyor…
-# How much of the update was downloaded, in megabytes. { $size } is a number like 12.4.
-actions-menu-downloaded = { $size } MB
 actions-menu-checking = Nimbra { $version } kontrol ediliyor…
 
 # Notices and the Undo pill.
@@ -51,6 +49,7 @@ actions-menu-no-matches = Eşleşme yok
 actions-menu-labels-need-account = Etiketler için bağlı bir hesap gerekir.
 actions-menu-one-account = Tek bir hesaptan görüşmeler seçin.
 actions-menu-no-labels = Henüz etiketiniz yok.
+actions-menu-no-tags = Henüz işaretiniz yok.
 actions-menu-create-new = Yeni oluştur…
 
 # Move to: the system mailboxes, then labels.
@@ -61,6 +60,9 @@ actions-menu-nowhere = Henüz taşınacak bir yer yok.
 actions-menu-copy = Kopyala
 actions-menu-open-link = Bağlantıyı aç
 actions-menu-copy-link = Bağlantıyı kopyala
+actions-menu-save-image = Resmi farklı kaydet…
+actions-menu-copy-image = Resmi kopyala
+actions-menu-open-image = Resmi aç
 actions-menu-copy-nimbra-link = Nimbra bağlantısını kopyala
 actions-link-copied = Bağlantı kopyalandı
 actions-address-copied = Adres kopyalandı
@@ -81,6 +83,8 @@ actions-menu-delete-label = Etiketi sil…
 actions-menu-delete-tag = İşareti sil…
 actions-menu-move-up = Yukarı taşı
 actions-menu-move-down = Aşağı taşı
+actions-menu-mute-notifications = Bildirimleri sessize al
+actions-menu-unmute-notifications = Bildirimlerin sesini aç
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Kenar çubuğunda göster
@@ -93,6 +97,7 @@ actions-menu-reset-order =
     { $section ->
         [split] Gelen kutusu kategorilerinin sırasını sıfırla
         [labels] Etiket sırasını sıfırla
+        [folders] Klasör sırasını sıfırla
        *[other] Posta kutusu sırasını sıfırla
     }
 # Deletes everything in Trash or Spam for good. { $bin } is "spam" or "trash".
@@ -108,9 +113,13 @@ actions-menu-original = Orijinal görünüm
 actions-menu-forward-attachment = Ek olarak ilet
 actions-menu-print-conversation = Görüşmeyi yazdır
 actions-menu-print = Yazdır
+actions-menu-save-all-attachments = Tüm ekleri kaydet
 actions-menu-avatar-color = Avatar rengi
 actions-menu-always-show-in = Her zaman şurada göster…
 actions-menu-category-automatic = Otomatik
+actions-menu-category-put = { $name } her zaman { $category } içinde gösterilecek
+actions-menu-category-put-automatic = { $name } yeniden otomatik sıralanıyor
+actions-menu-filter-like-this = Bunun gibi iletileri filtrele
 actions-menu-block-name = Engelle: { $name }
 actions-menu-unblock-name = Engeli kaldır: { $name }
 actions-menu-delete-message = Bu iletiyi sil
@@ -171,11 +180,19 @@ actions-snooze-next-week = Gelecek hafta
 actions-snooze-no-reply-three-days = 3 gün içinde yanıt gelmezse anımsat
 actions-snooze-no-reply-week = Bir hafta içinde yanıt gelmezse anımsat
 
-# After snoozing. { $when } is the date and time it comes back ("Fri, Nov 21, 9:41 PM").
+# After snoozing. { $when } is when it comes back, as said in a sentence: "today at 9:41 PM",
+# "tomorrow at 9:00 AM", "Mon 9:00 AM" or "Fri, Nov 21, 9:41 PM".
 actions-snoozed-reminder = Kimse yanıt vermezse şu tarihte geri getireceğim: { $when }
 actions-snoozed-until = Ertelendi: { $when }
 # The same, as a notice: { $said } is one of the two above.
 actions-snoozed-notice = { $said }.
+# The server refused a change (Archive, Star, a move). { $error } is its own explanation, often in
+# English; { $back } is "yes" when the conversation had left the list and is in it again.
+actions-change-refused =
+    { $back ->
+        [yes] “{ $subject }” değiştirilemedi ve listeye geri döndü: { $error }
+       *[no] “{ $subject }” değiştirilemedi: { $error }
+    }
 
 # A snoozed conversation coming back: the notification's title.
 actions-woke-no-reply = Henüz yanıt yok
@@ -232,7 +249,9 @@ actions-menu-appearance = Görünüm
 # right-click menu, a mailbox's, a label's).
 actions-menu-conversation-a11y = Görüşme eylemleri
 actions-menu-mailbox-a11y = Posta kutusu eylemleri
+actions-menu-account-a11y = Hesap eylemleri
 actions-menu-label-a11y = Etiket eylemleri
+actions-menu-image-a11y = Resim eylemleri
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = Önceki ay
 actions-snooze-next-month-a11y = Sonraki ay

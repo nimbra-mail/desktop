@@ -10,9 +10,9 @@ actions-menu-move-to-trash = Placer dans la corbeille
 actions-menu-delete-forever = Supprimer définitivement
 actions-menu-report-spam = Signaler comme spam
 actions-menu-open-in-gmail = Ouvrir dans Gmail
-actions-menu-find-from = Courriels de { $address }
-actions-menu-find-with = Tous les courriels avec { $address }
-actions-menu-find-subject = Courriels avec cet objet
+actions-menu-find-from = E-mails de { $address }
+actions-menu-find-with = Tous les e-mails avec { $address }
+actions-menu-find-subject = E-mails avec cet objet
 
 # The pill shown while an account's mail first loads. { $service } is the provider's name ("Gmail").
 actions-menu-first-sync = Premier chargement de { $service }…
@@ -30,8 +30,6 @@ actions-menu-version = Nimbra { $version }
 actions-menu-restart = Redémarrer
 actions-menu-update = Mettre à jour
 actions-menu-updating = Mise à jour vers Nimbra { $version }…
-# How much of the update was downloaded, in megabytes. { $size } is a number like 12.4.
-actions-menu-downloaded = { $size } Mo
 actions-menu-checking = Vérification de Nimbra { $version }…
 
 # Notices and the Undo pill.
@@ -51,6 +49,7 @@ actions-menu-no-matches = Aucun résultat
 actions-menu-labels-need-account = Les libellés nécessitent un compte connecté.
 actions-menu-one-account = Choisissez des conversations d’un seul compte.
 actions-menu-no-labels = Vous n’avez encore aucun libellé.
+actions-menu-no-tags = Vous n’avez encore aucune étiquette.
 actions-menu-create-new = Créer…
 
 # Move to: the system mailboxes, then labels.
@@ -61,6 +60,9 @@ actions-menu-nowhere = Aucun endroit où déplacer ceci pour l’instant.
 actions-menu-copy = Copier
 actions-menu-open-link = Ouvrir le lien
 actions-menu-copy-link = Copier le lien
+actions-menu-save-image = Enregistrer l’image sous…
+actions-menu-copy-image = Copier l’image
+actions-menu-open-image = Ouvrir l’image
 actions-menu-copy-nimbra-link = Copier le lien Nimbra
 actions-link-copied = Lien copié
 actions-address-copied = Adresse copiée
@@ -81,6 +83,8 @@ actions-menu-delete-label = Supprimer le libellé…
 actions-menu-delete-tag = Supprimer l’étiquette…
 actions-menu-move-up = Monter
 actions-menu-move-down = Descendre
+actions-menu-mute-notifications = Désactiver les notifications
+actions-menu-unmute-notifications = Réactiver les notifications
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Afficher dans la barre latérale
@@ -93,6 +97,7 @@ actions-menu-reset-order =
     { $section ->
         [split] Rétablir l’ordre des catégories de la boîte de réception
         [labels] Rétablir l’ordre des libellés
+        [folders] Rétablir l’ordre des dossiers
        *[other] Rétablir l’ordre des boîtes
     }
 # Deletes everything in Trash or Spam for good. { $bin } is "spam" or "trash".
@@ -108,9 +113,13 @@ actions-menu-original = Vue originale
 actions-menu-forward-attachment = Transférer en pièce jointe
 actions-menu-print-conversation = Imprimer la conversation
 actions-menu-print = Imprimer
+actions-menu-save-all-attachments = Enregistrer toutes les pièces jointes
 actions-menu-avatar-color = Couleur de l’avatar
 actions-menu-always-show-in = Toujours afficher dans…
 actions-menu-category-automatic = Automatique
+actions-menu-category-put = { $name } s’affichera toujours dans { $category }
+actions-menu-category-put-automatic = { $name } est de nouveau trié automatiquement
+actions-menu-filter-like-this = Filtrer les messages similaires
 actions-menu-block-name = Bloquer { $name }
 actions-menu-unblock-name = Débloquer { $name }
 actions-menu-delete-message = Supprimer ce message
@@ -149,7 +158,7 @@ actions-delete-other-account = Pour supprimer définitivement dans { $email }, o
 # The Undo pill after several picked conversations leave the list. { $n } is how many.
 actions-removed-many-discarded = { $n } supprimés
 actions-removed-many-trash = { $n } placés dans la corbeille
-actions-removed-many-inbox = { $n } déplacés vers la réception
+actions-removed-many-inbox = { $n } déplacés vers la boîte de réception
 actions-removed-many-spam = { $n } signalés comme spam
 actions-removed-many-restored = { $n } restaurés
 actions-removed-many-done = { $n } marqués comme terminés
@@ -157,7 +166,7 @@ actions-removed-many-done = { $n } marqués comme terminés
 # The Undo pill after one conversation leaves the list.
 actions-removed-discarded = Brouillon supprimé
 actions-removed-trash = Placé dans la corbeille
-actions-removed-inbox = Déplacé vers la réception
+actions-removed-inbox = Déplacé vers la boîte de réception
 actions-removed-spam = Signalé comme spam
 actions-removed-restored = Restauré
 actions-removed-done = Marqué comme terminé
@@ -171,11 +180,19 @@ actions-snooze-next-week = La semaine prochaine
 actions-snooze-no-reply-three-days = Me rappeler sans réponse sous 3 jours
 actions-snooze-no-reply-week = Me rappeler sans réponse sous une semaine
 
-# After snoozing. { $when } is the date and time it comes back ("Fri, Nov 21, 9:41 PM").
-actions-snoozed-reminder = Je le ferai revenir le { $when } si personne ne répond
-actions-snoozed-until = Reporté jusqu’à { $when }
+# After snoozing. { $when } is when it comes back, as said in a sentence: "today at 9:41 PM",
+# "tomorrow at 9:00 AM", "Mon 9:00 AM" or "Fri, Nov 21, 9:41 PM".
+actions-snoozed-reminder = Je le ferai revenir { $when } si personne ne répond
+actions-snoozed-until = Reporté : { $when }
 # The same, as a notice: { $said } is one of the two above.
 actions-snoozed-notice = { $said }.
+# The server refused a change (Archive, Star, a move). { $error } is its own explanation, often in
+# English; { $back } is "yes" when the conversation had left the list and is in it again.
+actions-change-refused =
+    { $back ->
+        [yes] « { $subject } » n’a pas pu être modifié et est revenu dans la liste : { $error }
+       *[no] « { $subject } » n’a pas pu être modifié : { $error }
+    }
 
 # A snoozed conversation coming back: the notification's title.
 actions-woke-no-reply = Pas encore de réponse
@@ -232,7 +249,9 @@ actions-menu-appearance = Apparence
 # right-click menu, a mailbox's, a label's).
 actions-menu-conversation-a11y = Actions sur la conversation
 actions-menu-mailbox-a11y = Actions sur la boîte
+actions-menu-account-a11y = Actions sur le compte
 actions-menu-label-a11y = Actions sur le libellé
+actions-menu-image-a11y = Actions sur l’image
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = Mois précédent
 actions-snooze-next-month-a11y = Mois suivant

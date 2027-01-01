@@ -27,7 +27,8 @@ list-mark-done = Marker som ferdig
 list-move-to-inbox = Flytt til innboksen
 list-read-or-unread = Lest eller ulest
 list-star = Stjernemerk
-list-label = Etikett
+# Over the dates, in the list's column titles (From, Subject, Received).
+list-column-received = Mottatt
 list-move-to = Flytt til
 list-snooze = Slumre
 list-spam = Søppelpost
@@ -35,6 +36,8 @@ list-trash = Papirkurv
 list-select = Velg
 list-deselect = Fjern valg
 list-saving-to-drafts = Lagrer i Utkast
+# Tooltip on a draft kept on this computer whose server has not taken it yet.
+list-saved-locally = Lagret lokalt, venter på synkronisering
 list-scheduled-to-send = Planlagt sending
 list-remind-if-no-reply = Påminn meg hvis ingen svar på 3 dager
 
@@ -59,10 +62,13 @@ list-new-message = Ny melding
 ## Empty mailboxes
 
 # { $mailbox } is the mailbox's name, such as Inbox.
+list-empty-unread-title = Ingenting ulest i { $mailbox }
+list-empty-unread-line = Det du har lest, er fortsatt her.
 list-empty-search-title = Ingen resultater
 # { $query } is what was searched for.
 list-empty-search-line = Ingenting samsvarer med «{ $query }».
 list-search-for = Resultater for «{ $query }»
+list-create-filter = Opprett filter
 list-search-count =
     { $n ->
         [one] { $count } resultat
@@ -78,6 +84,9 @@ list-empty-unlisted-line = Resten kunne ikke sjekkes. Last inn på nytt for å p
 # { $mailbox } is the mailbox's name, such as Snoozed.
 list-empty-title = Ingenting i { $mailbox }
 list-empty-snoozed-line = Trykk H på en samtale for å legge den bort til senere.
+new-senders-show-all = Vis alle ({ $n })
+list-empty-screener-title = Ingen venter
+list-empty-screener-line = E-post fra folk du ikke kjenner, venter her på svaret ditt.
 list-empty-scheduled-line = Meldinger du sender senere, venter her til de går.
 list-empty-reminders-line = Trykk H og velg «Påminn meg hvis ingen svar» for å få beskjed når ingen svarer.
 list-empty-line = Samtaler vises her.
@@ -118,12 +127,13 @@ list-mailbox-done = Ferdig
 
 ## The list's sections
 
+list-section-senders = NYE AVSENDERE
 list-section-starred = STJERNEMERKET
 list-section-rest = ALT ANNET
 
 ## Dragging threads
 
-list-drag-other-account = De samtalene hører til en annen konto.
+list-drag-other-account = De samtalene hører til en annen konto, og denne kan ikke ta imot dem.
 list-drag-already-in-inbox = Allerede i innboksen.
 # The user, among the people a conversation names in the list ("Ana, Me").
 list-me = Meg
@@ -147,6 +157,22 @@ list-row-messages-a11y =
         [one] { $n } melding
        *[other] { $n } meldinger
     }
+list-row-group-a11y = Gruppe
+list-group-count-more-a11y = { $n } eller flere
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = Tilbake til Innboks
+list-group-done-title =
+    { $n ->
+        [one] Vil du markere { $n } samtale som ferdig?
+       *[other] Vil du markere { $n } samtaler som ferdige?
+    }
+list-group-trash-title =
+    { $n ->
+        [one] Vil du flytte { $n } samtale til papirkurven?
+       *[other] Vil du flytte { $n } samtaler til papirkurven?
+    }
+list-group-ask-starred = { $n } av dem har stjerne.
+list-group-ask-older = Eldre samtaler med denne avsenderen blir værende.
 list-row-invite-a11y = Invitasjon
 list-row-attachments-a11y = Vedlegg
 list-row-note-a11y = Notat: { $note }
@@ -154,3 +180,42 @@ list-loading-a11y = Laster inn e-post
 list-loading-more-a11y = Laster inn flere samtaler
 
 list-duplicate-also-in = Også i { $accounts }
+
+## Files: every file attached to the mail kept on this device.
+
+files-all = Alle filer
+files-kind-image = Bilder
+files-kind-pdf = PDF-er
+files-kind-document = Dokumenter
+files-kind-sheet = Regneark
+files-kind-slides = Presentasjoner
+files-kind-video = Videoer
+files-kind-audio = Lyd
+files-kind-archive = ZIP-filer
+files-kind-invite = Invitasjoner
+files-kind-code = Kode
+files-kind-other = Andre filer
+files-anyone = Alle
+files-you = Meg
+files-find = Finn en fil
+files-kinds-a11y = Filtype
+files-senders-a11y = Sendt av
+files-since = Filer siden { $date }
+files-everything = Alle filer
+files-kept = Filer fra hver kontos lagrede e-post
+files-keep-more = Behold eldre e-post
+files-downloading = Eldre e-post lastes fortsatt ned.
+files-empty = Ingen filer ennå
+files-empty-line = Filer du har sendt og mottatt.
+files-empty-match = Ingen filer passer
+files-show-all = Vis alle filer
+files-save-all = Lagre alle
+files-clear = Fjern
+files-picked = { $n ->
+    [one] 1 fil valgt
+   *[other] { $n } filer valgt
+}
+files-saved = { $n ->
+    [one] Lagret 1 fil i { $folder }.
+   *[other] Lagret { $n } filer i { $folder }.
+}

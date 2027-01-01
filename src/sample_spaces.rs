@@ -45,7 +45,7 @@ impl Nimbra {
         if self.mailbox == View::Inbox {
             self.mailbox = mailbox;
         }
-        self.selected = self.visible().first().copied().unwrap_or(0);
+        self.select_first();
         self.start_sample_arrivals(cx);
     }
 
@@ -59,11 +59,11 @@ impl Nimbra {
         self.mails = sample_accounts::inboxes();
         self.done = vec![false; self.mails.len()];
         self.picked.clear();
-        self.history.clear();
+        self.forget_undo();
         let (account, mailbox) = self.sample_landing(self.settings.active_space_id());
         self.account_id = account;
         self.mailbox = mailbox;
-        self.selected = self.visible().first().copied().unwrap_or(0);
+        self.select_first();
     }
 
     pub(super) fn sample_with_spaces(&self) -> bool {
@@ -168,12 +168,12 @@ impl Nimbra {
         let same = id == self.account_id;
         self.account_id = id;
         if !same {
-            self.history.clear();
-            self.history_groups.clear();
+            self.forget_undo();
             self.picked.clear();
+            self.let_go_read();
         }
         if self.mailbox == View::Inbox {
-            self.selected = self.visible().first().copied().unwrap_or(0);
+            self.select_first();
             self.space_rows_stale = false;
             cx.notify();
         } else {
@@ -265,9 +265,12 @@ impl Nimbra {
             sender_address: row.sender_address.clone(),
             brand_domain: None,
             authenticity: row.authenticity,
+            proof: mail::Proof::Unread,
             subject: row.subject.clone(),
             snippet: row.snippet.clone(),
             timestamp_ms: row.timestamp_ms,
+            received_ms: None,
+            arrived_ms: None,
             message_count: 1,
             unread: true,
             starred: false,
@@ -324,7 +327,7 @@ impl Nimbra {
             crate::notify::show_from,
         );
         #[cfg(test)]
-        mailbox::deliver_new_mail(&self.settings, account, news, faces, |id, _, _, _, _| {
+        mailbox::deliver_new_mail(&self.settings, account, news, faces, |id, _, _, _, _, _| {
             TOLD.with(|told| told.borrow_mut().push(id.to_string()))
         });
     }

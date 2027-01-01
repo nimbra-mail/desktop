@@ -35,7 +35,9 @@ app-view-other = その他
 app-view-starred = スター付き
 app-view-snoozed = スヌーズ中
 app-view-reminders = リマインダー
+app-view-screener = Gatekeeper
 app-view-scheduled = 送信予定
+app-view-files = ファイル
 app-view-drafts = 下書き
 app-view-sent = 送信済み
 app-view-done = 完了
@@ -44,9 +46,16 @@ app-view-archive = アーカイブ
 app-view-important = 重要
 app-view-spam = 迷惑メール
 app-view-trash = ゴミ箱
+# Settings › Appearance › Mailbox names: what Apple Mail (junk) and Outlook (the others) call
+# Spam, Sent and Trash. Use the words those apps have in your language.
+app-view-junk = 迷惑メール
+app-view-junk-email = 迷惑メール
+app-view-sent-items = 送信済みアイテム
+app-view-deleted-items = 削除済みアイテム
 app-view-search = 検索
 # A label whose name is not known yet.
 app-view-label = ラベル
+app-view-blocked = ブロック中
 
 ## Search fields.
 
@@ -77,7 +86,7 @@ app-delete-forever-body = サーバーから完全に削除されます。この
 app-delete-forever = 完全に削除
 # An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
 app-allow-assistant-title = { $name }を許可しますか？
-app-allow-assistant-body = { $name }がNimbraのアシスタントツールを使おうとしています。アクセスできるのは「設定 › アシスタント MCP」でオンにしたアカウントだけで、何かを送信する前には必ずNimbraが確認します。読み取られたメールは、そのアシスタントの提供元に送られます。
+app-allow-assistant-body = { $name }がNimbraのアシスタントツールを使おうとしています。アクセスできるのは「設定 › MCPアシスタント」でオンにしたアカウントだけで、何かを送信する前には必ずNimbraが確認します。読み取られたメールは、そのアシスタントの提供元に送られます。
 app-allow-assistant = 許可
 # An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
 app-assistant-send-title = { $name }の代わりに送信しますか？
@@ -91,8 +100,65 @@ app-assistant-send-cc = Cc
 app-assistant-send-bcc = Bcc
 app-assistant-send-subject = 件名
 app-assistant-send-files = ファイル
+app-assistant-delete-title = この下書きを削除しますか？
+app-assistant-send-unknown = { $people } にメールを送ったことはありません。
+app-assistant-send-in = { $n } 秒後に送信
 app-assistant-sending = { $name }の代わりに送信中…
 app-assistant-unsent = 送信されていません。下書きは「下書き」に残っています。
+# Edit was pressed on an assistant's message while another one is being written in Nimbra.
+app-assistant-edit-busy = 先にNimbraで開いているものを終えるか閉じてから、このメッセージを編集してください。
+# Edit was pressed on it, but its draft had been changed meanwhile: the composer shows that one.
+app-assistant-edit-changed = この下書きは、その間に変更されました。表示しているのは現在の内容で、会話の中で加えた変更は含まれていません。
+# In the command palette, while an assistant's question waits in its own window: goes to it.
+app-assistant-answer = アシスタントの質問に答える
+# How many people a message goes to, over a list too long to show whole. { $n } is 4 or more.
+app-assistant-send-people =
+    { $n ->
+       *[other] 受信者{ $n }人
+    }
+app-assistant-filter-title = { $name }によるフィルタの追加を許可しますか？
+app-assistant-filter-body = { $name }が{ $account }にこのフィルタを追加しようとしています。今後、そこに届く新着メールを振り分けます。「設定 › フィルタ」で変更できます。
+app-assistant-filter-delete-title = { $name }によるフィルタの削除を許可しますか？
+app-assistant-filter-delete-body = { $name }が{ $account }からこのフィルタを削除しようとしています。振り分け済みのメールは今の場所に残ります。
+# An assistant asks to set up a smart mailbox or change a setting, which is shown below.
+# { $name } is the assistant.
+app-assistant-smart-title = { $name }によるスマートメールボックスの追加を許可しますか？
+app-assistant-smart-body = { $name }がサイドバーにこのスマートメールボックスを追加しようとしています。メールを一覧表示するだけで、何も移動しません。
+app-assistant-smart-add = スマートメールボックスを追加
+app-assistant-smart-change-title = { $name }によるスマートメールボックスの変更を許可しますか？
+# { $mailbox } is the name it has now.
+app-assistant-smart-change-body = { $name }が「{ $mailbox }」を次のように変更しようとしています。
+app-assistant-smart-delete-title = { $name }によるスマートメールボックスの削除を許可しますか？
+app-assistant-smart-delete-body = { $name }がこのスマートメールボックスを削除しようとしています。表示されているメールは今の場所に残ります。
+# Before what else a smart mailbox lists: "Include messages from Trash".
+app-assistant-smart-also = 追加条件
+app-assistant-change = 変更
+app-assistant-setting-title = { $name }による設定の変更を許可しますか？
+app-assistant-setting-body = { $name }がこの設定を変更しようとしています。「設定」で元に戻せます。
+app-assistant-setting = 設定
+app-assistant-setting-now = 現在
+# Before the value the setting would have.
+app-assistant-setting-then = 変更後
+app-assistant-setting-on = オン
+app-assistant-setting-off = オフ
+app-assistant-suggest-title = { $name }によるこの下書きへの変更の提案を許可しますか？
+app-assistant-suggest-body = { $name }が{ $account }の「{ $subject }」への変更を提案しようとしています。変更はメッセージの中で承認または却下できます。Nimbraを終了するまで、{ $name }はこの下書きに入力した内容を読み、再び提案できます。
+app-assistant-settings-title = { $n ->
+        [1] { $name }による設定の変更を許可しますか？
+       *[other] { $name }による { $n } 件の設定の変更を許可しますか？
+    }
+app-assistant-settings-body = { $n ->
+        [1] { $name }がこの設定を変更しようとしています。「設定」で元に戻せます。
+       *[other] { $name }がこれらの設定をまとめて変更しようとしています。「設定」で元に戻せます。
+    }
+# A setting's value now, then the one an assistant would give it: "Off → On".
+app-assistant-settings-change = { $from } → { $to }
+# In place of a value: there is none, such as an action with no keys.
+app-assistant-settings-none = なし
+# A keyboard shortcut an assistant would change. $action is what it does ("Archive").
+app-assistant-settings-shortcut = ショートカット：{ $action }
+app-assistant-settings-hide-sidebar = サイドバーを非表示
+app-assistant-settings-hidden-mailboxes = 非表示のメールボックス
 app-full-access-title = もう1つ許可が必要です
 app-full-access-body = 完全に削除するには、Googleのメールへのフルアクセスが必要です。Nimbraは必要になるまでこの許可を求めません。許可するためにブラウザでGoogleが開きます。許可するまで何も削除されません。
 app-full-access-continue = ブラウザで続ける
@@ -120,6 +186,8 @@ app-empty-bin = { $bin ->
 app-delete-label-title = 「{ $name }」を削除しますか？
 app-delete-folder-body = このアカウントのサーバー上のフォルダです。中のメールも一緒に削除されます。
 app-delete-label-body = ラベルはGmailから削除されます。ラベルが付いていたメールはそのまま残ります。
+# A label of a JMAP account (Fastmail): its server, not Gmail. “Done” is app-view-done.
+app-delete-jmap-label-body = ラベルはメールサーバーから削除されます。このラベルだけにあるメールは「完了」に移動し、それ以外はそのまま残ります。
 app-delete-proton-label-body = ラベルはProton Mailから削除されます。ラベルが付いていたメールはそのまま残ります。
 app-delete-proton-folder-body = フォルダはProton Mailから削除されます。中のメールは「すべてのメール」に残ります。
 # A tag of an IMAP account (a keyword on its messages).
@@ -177,9 +245,11 @@ app-mailbox-more-new = { $n ->
 # Notification titles for a snoozed conversation coming back.
 app-mailbox-no-reply-yet = まだ返信がありません
 app-mailbox-back-from-snooze = スヌーズから戻りました
-app-mailbox-not-checked = { $n ->
-       *[other] { $n }個のアカウントを確認できませんでした。残りを表示しています。
-    }
+# An account whose server has stopped answering, or several ("Work, Home +1"); { $time }
+# is when it last answered: "9:41 PM", with the date when not today.
+app-mailbox-last-updated = { $account }：最終更新 { $time }
+# The same, when it has not answered since Nimbra started.
+app-mailbox-not-checked = { $account }：新着メールを確認できませんでした
 # { $error } is what went wrong, as the engine or server said it.
 app-mailbox-draft-not-deleted = 下書きは削除されませんでした：{ $error }
 app-mailbox-account-offline = そのアカウントはオフラインです。オンラインに戻ると変更が反映されます。
@@ -212,7 +282,7 @@ app-contacts-count = { $n ->
 ## Settings › Privacy, the hint under “Keep mail on this { -device } for”: how far the mail kept is filled in.
 
 # { $date } is a month and year ("March 2025").
-app-kept-through = { $date }まで保存済み
+app-kept-through = { $date }以降を保存済み
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
        *[other] メールを数えています：これまでに{ $count }件の会話
@@ -247,13 +317,14 @@ app-loading-slow = メールサーバーの応答に時間がかかっていま�
 app-loading-rate-limited = メールサービスから、少し速度を落とすよう求められました。自動的に再試行するので、操作は必要ありません。
 
 # The card at the bottom of the window while an account's mail service holds it back for
-# asking too much (Gmail's bandwidth limit). { $account } is its address.
-app-cooldown-card = { $account } の同期を一時停止中：メールサービスの上限に達しました
+# asking too much (Gmail's bandwidth limit), under app-cooldown-title. { $account } is its
+# address.
+app-cooldown-card = メールサービスの上限に達しました：{ $account }
 # Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
 app-cooldown-left = { $time } 後に再試行
 # The same, once the wait is over and it is being checked.
 app-cooldown-now = 再試行中…
-# The notification when that starts.
+# The card's title, and the notification when that starts.
 app-cooldown-title = 同期を一時停止しました
 app-cooldown-body = { $account } がメールサービスの上限に達しました。Nimbraは { $time } 後に自動的に再試行します。
 
@@ -261,3 +332,4 @@ app-cooldown-body = { $account } がメールサービスの上限に達しま�
 
 # The list of conversations beside the sidebar.
 app-list-a11y = 会話
+app-file-window-failed = ファイルの選択画面を開けませんでした：{ $error }

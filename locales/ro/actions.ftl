@@ -31,8 +31,6 @@ actions-menu-version = Nimbra { $version }
 actions-menu-restart = Repornește
 actions-menu-update = Actualizează
 actions-menu-updating = Se actualizează la Nimbra { $version }…
-# How much of the update was downloaded, in megabytes. { $size } is a number like 12.4.
-actions-menu-downloaded = { $size } MB
 actions-menu-checking = Se verifică Nimbra { $version }…
 
 # Notices and the Undo pill.
@@ -52,6 +50,7 @@ actions-menu-no-matches = Niciun rezultat
 actions-menu-labels-need-account = Etichetele necesită un cont conectat.
 actions-menu-one-account = Alegeți conversații dintr-un singur cont.
 actions-menu-no-labels = Nu aveți încă etichete.
+actions-menu-no-tags = Nu aveți încă marcaje.
 actions-menu-create-new = Creează…
 
 # Move to: the system mailboxes, then labels.
@@ -62,6 +61,9 @@ actions-menu-nowhere = Încă nu există unde să mutați asta.
 actions-menu-copy = Copiază
 actions-menu-open-link = Deschide linkul
 actions-menu-copy-link = Copiază linkul
+actions-menu-save-image = Salvează imaginea ca…
+actions-menu-copy-image = Copiază imaginea
+actions-menu-open-image = Deschide imaginea
 actions-menu-copy-nimbra-link = Copiază linkul Nimbra
 actions-link-copied = Link copiat
 actions-address-copied = Adresă copiată
@@ -82,6 +84,8 @@ actions-menu-delete-label = Șterge eticheta…
 actions-menu-delete-tag = Șterge marcajul…
 actions-menu-move-up = Mută în sus
 actions-menu-move-down = Mută în jos
+actions-menu-mute-notifications = Dezactivează notificările
+actions-menu-unmute-notifications = Activează notificările
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Afișează în bara laterală
@@ -94,6 +98,7 @@ actions-menu-reset-order =
     { $section ->
         [split] Resetează ordinea categoriilor căsuței de intrare
         [labels] Resetează ordinea etichetelor
+        [folders] Resetează ordinea dosarelor
        *[other] Resetează ordinea căsuțelor
     }
 # Deletes everything in Trash or Spam for good. { $bin } is "spam" or "trash".
@@ -109,9 +114,13 @@ actions-menu-original = Vizualizare originală
 actions-menu-forward-attachment = Redirecționează ca atașament
 actions-menu-print-conversation = Tipărește conversația
 actions-menu-print = Tipărește
+actions-menu-save-all-attachments = Salvează toate atașamentele
 actions-menu-avatar-color = Culoarea avatarului
 actions-menu-always-show-in = Afișează mereu în…
 actions-menu-category-automatic = Automat
+actions-menu-category-put = { $name } va apărea mereu în { $category }
+actions-menu-category-put-automatic = { $name } este sortat din nou automat
+actions-menu-filter-like-this = Filtrează mesaje similare
 actions-menu-block-name = Blochează { $name }
 actions-menu-unblock-name = Deblochează { $name }
 actions-menu-delete-message = Șterge acest mesaj
@@ -174,11 +183,19 @@ actions-snooze-next-week = Săptămâna viitoare
 actions-snooze-no-reply-three-days = Amintește-mi dacă nu răspunde în 3 zile
 actions-snooze-no-reply-week = Amintește-mi dacă nu răspunde într-o săptămână
 
-# After snoozing. { $when } is the date and time it comes back ("Fri, Nov 21, 9:41 PM").
-actions-snoozed-reminder = O aduc înapoi pe { $when } dacă nu răspunde nimeni
-actions-snoozed-until = Amânată până pe { $when }
+# After snoozing. { $when } is when it comes back, as said in a sentence: "today at 9:41 PM",
+# "tomorrow at 9:00 AM", "Mon 9:00 AM" or "Fri, Nov 21, 9:41 PM".
+actions-snoozed-reminder = O aduc înapoi { $when } dacă nu răspunde nimeni
+actions-snoozed-until = Amânată până { $when }
 # The same, as a notice: { $said } is one of the two above.
 actions-snoozed-notice = { $said }.
+# The server refused a change (Archive, Star, a move). { $error } is its own explanation, often in
+# English; { $back } is "yes" when the conversation had left the list and is in it again.
+actions-change-refused =
+    { $back ->
+        [yes] „{ $subject }” nu a putut fi modificat și este din nou în listă: { $error }
+       *[no] „{ $subject }” nu a putut fi modificat: { $error }
+    }
 
 # A snoozed conversation coming back: the notification's title.
 actions-woke-no-reply = Încă niciun răspuns
@@ -236,7 +253,9 @@ actions-menu-appearance = Aspect
 # right-click menu, a mailbox's, a label's).
 actions-menu-conversation-a11y = Acțiuni pentru conversație
 actions-menu-mailbox-a11y = Acțiuni pentru căsuță
+actions-menu-account-a11y = Acțiuni pentru cont
 actions-menu-label-a11y = Acțiuni pentru etichetă
+actions-menu-image-a11y = Acțiuni pentru imagine
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = Luna anterioară
 actions-snooze-next-month-a11y = Luna următoare

@@ -27,7 +27,8 @@ list-mark-done = Concluir
 list-move-to-inbox = Mover para a Caixa de Entrada
 list-read-or-unread = Lida ou não lida
 list-star = Estrela
-list-label = Marcador
+# Over the dates, in the list's column titles (From, Subject, Received).
+list-column-received = Recebido
 list-move-to = Mover para
 list-snooze = Adiar
 list-spam = Spam
@@ -35,6 +36,8 @@ list-trash = Lixeira
 list-select = Selecionar
 list-deselect = Desmarcar
 list-saving-to-drafts = Salvando em Rascunhos
+# Tooltip on a draft kept on this computer whose server has not taken it yet.
+list-saved-locally = Salvo localmente, aguardando sincronização
 list-scheduled-to-send = Programada para envio
 list-remind-if-no-reply = Lembrar se não houver resposta em 3 dias
 
@@ -59,10 +62,13 @@ list-new-message = Nova mensagem
 ## Empty mailboxes
 
 # { $mailbox } is the mailbox's name, such as Inbox.
+list-empty-unread-title = Nada não lido em { $mailbox }
+list-empty-unread-line = O que você já leu continua aqui.
 list-empty-search-title = Nenhum resultado
 # { $query } is what was searched for.
 list-empty-search-line = Nada corresponde a “{ $query }”.
 list-search-for = Resultados para “{ $query }”
+list-create-filter = Criar filtro
 list-search-count =
     { $n ->
         [one] { $count } resultado
@@ -78,6 +84,9 @@ list-empty-unlisted-line = Não foi possível verificar o restante. Recarregue p
 # { $mailbox } is the mailbox's name, such as Snoozed.
 list-empty-title = Nada em { $mailbox }
 list-empty-snoozed-line = Pressione H em uma conversa para deixá-la para depois.
+new-senders-show-all = Mostrar tudo ({ $n })
+list-empty-screener-title = Ninguém está esperando
+list-empty-screener-line = Os e-mails de quem você não conhece esperam aqui pela sua resposta.
 list-empty-scheduled-line = As mensagens que você manda com Enviar mais tarde esperam aqui até sair.
 list-empty-reminders-line = Pressione H e escolha “Lembrar se não houver resposta” para ser avisado quando ninguém responder.
 list-empty-line = As conversas vão aparecer aqui.
@@ -118,12 +127,13 @@ list-mailbox-done = Concluídos
 
 ## The list's sections
 
+list-section-senders = NOVOS REMETENTES
 list-section-starred = COM ESTRELA
 list-section-rest = TODO O RESTO
 
 ## Dragging threads
 
-list-drag-other-account = Essas conversas pertencem a outra conta.
+list-drag-other-account = Essas conversas pertencem a outra conta, e esta não pode recebê-las.
 list-drag-already-in-inbox = Já está na Caixa de Entrada.
 # The user, among the people a conversation names in the list ("Ana, Me").
 list-me = Eu
@@ -147,6 +157,26 @@ list-row-messages-a11y =
         [one] { $n } mensagem
        *[other] { $n } mensagens
     }
+list-row-group-a11y = Grupo
+list-group-count-more-a11y = { $n } ou mais
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = Voltar para a Caixa de Entrada
+list-group-done-title =
+    { $n ->
+        [one] Concluir { $n } conversa?
+       *[other] Concluir { $n } conversas?
+    }
+list-group-trash-title =
+    { $n ->
+        [one] Mover { $n } conversa para a Lixeira?
+       *[other] Mover { $n } conversas para a Lixeira?
+    }
+list-group-ask-starred =
+    { $n ->
+        [one] { $n } delas está com estrela.
+       *[other] { $n } delas estão com estrela.
+    }
+list-group-ask-older = As conversas mais antigas com este remetente permanecem.
 list-row-invite-a11y = Convite
 list-row-attachments-a11y = Anexos
 list-row-note-a11y = Nota: { $note }
@@ -154,3 +184,42 @@ list-loading-a11y = Carregando e-mails
 list-loading-more-a11y = Carregando mais conversas
 
 list-duplicate-also-in = Também em { $accounts }
+
+## Files: every file attached to the mail kept on this device.
+
+files-all = Todos os arquivos
+files-kind-image = Imagens
+files-kind-pdf = PDFs
+files-kind-document = Documentos
+files-kind-sheet = Planilhas
+files-kind-slides = Apresentações
+files-kind-video = Vídeos
+files-kind-audio = Áudio
+files-kind-archive = Arquivos ZIP
+files-kind-invite = Convites
+files-kind-code = Código
+files-kind-other = Outros arquivos
+files-anyone = Qualquer pessoa
+files-you = Eu
+files-find = Encontrar um arquivo
+files-kinds-a11y = Tipo de arquivo
+files-senders-a11y = Enviado por
+files-since = Arquivos desde { $date }
+files-everything = Todos os arquivos
+files-kept = Arquivos dos e-mails guardados de cada conta
+files-keep-more = Guardar e-mails mais antigos
+files-downloading = E-mails mais antigos ainda estão sendo baixados.
+files-empty = Nenhum arquivo ainda
+files-empty-line = Arquivos que você enviou e recebeu.
+files-empty-match = Nenhum arquivo encontrado
+files-show-all = Mostrar todos os arquivos
+files-save-all = Salvar todos
+files-clear = Limpar
+files-picked = { $n ->
+    [one] 1 arquivo escolhido
+   *[other] { $n } arquivos escolhidos
+}
+files-saved = { $n ->
+    [one] 1 arquivo salvo em { $folder }.
+   *[other] { $n } arquivos salvos em { $folder }.
+}

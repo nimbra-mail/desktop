@@ -8,8 +8,13 @@ reading-delete = Видалити
 reading-mark-done = Позначити як готове
 reading-snooze = Відкласти
 reading-star = Позначити зірочкою
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = Прочитано
+reading-word-unread = Непрочитано
+reading-word-move = Перемістити
 reading-remove-star = Зняти зірочку
-reading-add-label = Додати мітку
+reading-labels = Мітки
+reading-tags = Теги
 reading-move-to = Перемістити
 reading-move-to-trash = Перемістити в кошик
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = Редагувати чернетку
 reading-edit-draft-tip = Відкрити цю чернетку в редакторі
 reading-previous-thread = Попередня розмова
 reading-next-thread = Наступна розмова
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = Знайти в цій розмові
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } з { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } з { $total }+
+reading-find-none = Немає збігів
+reading-find-previous = Попередній збіг
+reading-find-next = Наступний збіг
+reading-find-close = Закрити
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = Показати збіги у згорнутому тексті
 
 ## A message's header
 
@@ -79,6 +97,16 @@ reading-save-ask = Зберегти…
 # { $folder } is a folder's name, such as Downloads.
 reading-saved-to = Збережено в «{ $folder }»
 reading-save-to = Зберегти в «{ $folder }»
+reading-save-all = Зберегти всі
+reading-save-picked = Зберегти { $n }
+reading-files-dragged = { $n ->
+    [one] { $n } файл
+    [few] { $n } файли
+    [many] { $n } файлів
+   *[other] { $n } файлу
+}
+reading-save-all-to = Зберегти всі в «{ $folder }»
+reading-drag-not-ready = { $name } ще завантажується. Перетягніть його знову за мить.
 # An attachment's kind when its name has no extension.
 reading-attachment-kind-file = ФАЙЛ
 reading-attachments-need-account = Для вкладень потрібен підключений обліковий запис.
@@ -86,6 +114,7 @@ reading-preview-failed = Не вдалося переглянути файл: { 
 reading-save-failed = Не вдалося зберегти вкладення: { $error }
 reading-ask-save-failed = Не вдалося запитати, куди зберегти: { $error }
 reading-download-failed = Не вдалося отримати вкладення: { $error }
+reading-image-failed = Не вдалося отримати зображення: { $error }
 reading-open-not-what-it-says = Вміст вкладення не відповідає його назві, тому його не відкрито.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = Папки «{ $folder }» немає, тому файл збережено в «Завантаження».
@@ -93,6 +122,7 @@ reading-saved-to-downloads = Папки «{ $folder }» немає, тому ф�
 ## The thread
 
 reading-remove-label = Вилучити мітку
+reading-remove-tag = Вилучити тег
 reading-in-trash-own-server = У кошику. Ваш поштовий сервер може видалити його через деякий час.
 reading-in-trash-gmail = У кошику. Gmail остаточно видаляє його через 30 днів.
 reading-restore = Відновити
@@ -105,6 +135,10 @@ reading-unsubscribe-opens-page = Відкриває сторінку розси�
 reading-unsubscribe-prepares = Готує лист для відписки, який ви надішлете
 reading-unsubscribe-invalid = Адреса для відписки від цієї розсилки недійсна.
 reading-unsubscribe-busy = Завершіть або закрийте те, що пишете, а потім знову натисніть «Відписатися».
+reading-unsubscribe-asks = Просить { $host } відписати вас, не відкриваючи сторінку
+reading-unsubscribed = Вас відписано
+reading-unsubscribe-sent = Запит на відписку надіслано на { $host }.
+reading-unsubscribe-refused = { $host } не приймає запит. Знову натисніть «Відписатися», щоб відкрити сторінку.
 reading-expand-all = Розгорнути все
 reading-collapse-all = Згорнути все
 # The button on a reply's quoted history.
@@ -189,6 +223,7 @@ reading-images-failed = Цей лист не пройшов перевірку �
 reading-image-alt = Зображення: { $alt }
 reading-no-content = Немає вмісту
 reading-load-failed = Не вдалося завантажити цей лист.
+reading-message-gone = Цього листа більше немає на сервері.
 reading-show-failed = Не вдалося показати цей лист.
 reading-try-again = Спробувати ще раз
 # The AI summary over a thread, and how many messages it sums up.
@@ -289,6 +324,37 @@ notes-delete = Видалити нотатку
 notes-deleted = Нотатку видалено
 
 
+## Reply later (`reply_later_run.rs`): a pile of conversations to answer, one after another.
+# The pile's name in the sidebar, and what puts a conversation on it.
+reply-later-title = Відповісти пізніше
+reply-later-remove = Прибрати з «Відповісти пізніше»
+reply-later-added = { $n ->
+    [one] Додано до «Відповісти пізніше»
+    [few] Додано { $n } до «Відповісти пізніше»
+    [many] Додано { $n } до «Відповісти пізніше»
+   *[other] Додано { $n } до «Відповісти пізніше»
+}
+reply-later-removed = { $n ->
+    [one] Прибрано з «Відповісти пізніше»
+    [few] Прибрано { $n } з «Відповісти пізніше»
+    [many] Прибрано { $n } з «Відповісти пізніше»
+   *[other] Прибрано { $n } з «Відповісти пізніше»
+}
+# Over the pile's list.
+reply-later-count = { $n ->
+    [one] { $n } чекає відповіді
+    [few] { $n } чекають відповіді
+    [many] { $n } чекають відповіді
+   *[other] { $n } чекають відповіді
+}
+# Opens a reply to each in turn: sending one opens the next.
+reply-later-start = Відповісти по черзі
+reply-later-skip = Пропустити
+reply-later-stop = Зупинити
+reply-later-all-answered = На все відповіли
+reply-later-empty-title = Немає на що відповідати
+reply-later-empty-line = Розмови, які ви додаєте до «Відповісти пізніше», чекають тут.
+
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Лист від { $sender }, { $when }
@@ -305,3 +371,64 @@ reading-more-files-a11y =
 reading-labels-a11y = Мітки
 
 reading-also-in = Також у { $accounts }
+
+screener-ask = { $name } пише вам уперше. Приймати листи від цього відправника?
+screener-yes = Прийняти
+screener-no = Заблокувати
+screener-yes-tip = Прийняти: листи цього відправника надходитимуть у «Вхідні»
+screener-no-tip = Заблокувати: листи цього відправника потраплятимуть до «Заблоковані»
+screener-let-in = { $name } тепер може вам писати
+screener-offline = Немає з’єднання. Щоб заблокувати відправника, потрібне з’єднання.
+screener-not-saved = Не вдалося змінити це налаштування.
+scam-careful = Будьте обережні з цим листом.
+scam-title = Цей лист може бути шахрайським
+scam-title-company = Можливо, цей лист не від { $company }
+scam-look-alike = Лист надійшов із { $domain }. Це схоже на { $like }, але це інший сайт.
+scam-name-in-domain = Лист надійшов із { $domain }. Тут використано назву { $like }, але це інший сайт.
+scam-other-ending = Лист надійшов із { $domain }, а не з { $like }.
+scam-claims-company = Ім’я відправника: «{ $name }», але лист надійшов із { $domain }.
+scam-personal-mailbox = Ім’я відправника: «{ $name }», але лист надійшов з особистої скриньки { $address }.
+scam-unreadable-sender = Ім’я відправника: «{ $name }», але його адресу неможливо прочитати.
+scam-hosted-page = Посилання веде на { $opens }, сервіс, де сторінку може створити будь-хто.
+scam-link-mismatch = У посиланні вказано { $shown }, але воно відкриває { $opens }.
+scam-link-look-alike = У посиланні вказано { $shown }, але воно відкриває { $opens }, який лише схожий на той самий сайт.
+scam-opens-look-alike = Посилання відкриває { $opens }, зроблений схожим на { $like }.
+scam-number-link = Посилання відкриває адресу із самих цифр, { $opens }.
+scam-known-name = { $name } зазвичай пише з { $usual }, а не з { $address }.
+scam-failed-checks = У листі вказано, що він із { $domain }, але він не пройшов перевірок, які б це підтвердили.
+scam-address-in-name = В імені відправника вказано чужу адресу електронної пошти: { $name }.
+scam-risky-file = Файл { $name } може зашкодити вашому комп’ютеру.
+scam-replies-elsewhere = Відповіді надходять на іншу адресу, { $address }.
+scam-first-from-domain = Зазвичай ви не отримуєте листів із { $domain }.
+scam-nameless = Лист надійшов із { $domain }, але його посилання ведуть на { $opens }, а в тексті не згадано ні того, ні іншого.
+scam-hidden-text = У листі приховано багато тексту, це хитрість для обходу спам-фільтрів.
+scam-impossible-address = Адреса відправника { $address } не може бути справжньою.
+scam-odd-letters = У «{ $text }» приховано невидимі або схожі на інші літери.
+scam-your-name = В імені відправника вказано ваше ім’я, { $name }, але лист надійшов не з вашої адреси.
+scam-mailbox-notice = Лист стосується вашої поштової скриньки, але ніщо не вказує на те, що його надіслав ваш поштовий провайдер.
+scam-greets-by-address = У листі до вас звертаються за адресою пошти, а не на ім’я.
+scam-only-picture = Лист складається лише із зображення, і ніщо не підтверджує, хто його надіслав.
+scam-to-spam = Перемістити до спаму
+scam-trust = Довіряти відправнику
+scam-link-title = Це посилання веде в інше місце
+scam-link-detail = У тексті вказано { $shown }, але посилання відкриває { $opens }.
+scam-link-stay = Не відкривати
+scam-link-open = Усе одно відкрити
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = Історія листування: { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Показати всі
+reading-person-none = Інших розмов немає
+reading-person-about = Про відправника
+reading-person-count =
+    { $n ->
+        [one] { $n } інша розмова
+        [few] { $n } інші розмови
+       *[other] { $n } інших розмов
+    }
+reading-person-count-over = Понад { $n } інших розмов
+reading-person-show-in = Завжди показувати в
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

@@ -35,7 +35,9 @@ app-view-other = Andet
 app-view-starred = Stjernemarkeret
 app-view-snoozed = Udsat
 app-view-reminders = Påmindelser
+app-view-screener = Gatekeeper
 app-view-scheduled = Planlagt
+app-view-files = Filer
 app-view-drafts = Kladder
 app-view-sent = Sendt
 app-view-done = Færdig
@@ -44,9 +46,16 @@ app-view-archive = Arkiv
 app-view-important = Vigtigt
 app-view-spam = Spam
 app-view-trash = Papirkurv
+# Settings › Appearance › Mailbox names: what Apple Mail (junk) and Outlook (the others) call
+# Spam, Sent and Trash. Use the words those apps have in your language.
+app-view-junk = Reklame
+app-view-junk-email = Uønsket mail
+app-view-sent-items = Sendt post
+app-view-deleted-items = Slettet post
 app-view-search = Søg
 # A label whose name is not known yet.
 app-view-label = Etiket
+app-view-blocked = Blokeret
 
 ## Search fields.
 
@@ -78,7 +87,7 @@ app-delete-forever-body = De slettes permanent fra serveren. Det kan ikke fortry
 app-delete-forever = Slet permanent
 # An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
 app-allow-assistant-title = Tillad { $name }?
-app-allow-assistant-body = { $name } vil bruge Nimbras assistentværktøjer. Den kan kun nå de konti, du slår til i Indstillinger › Assistenter MCP, og Nimbra spørger dig, før noget sendes. Mail, den læser, går til assistentens udbyder.
+app-allow-assistant-body = { $name } vil bruge Nimbras assistentværktøjer. Den kan kun nå de konti, du slår til i Indstillinger › MCP-assistenter, og Nimbra spørger dig, før noget sendes. Mail, den læser, går til assistentens udbyder.
 app-allow-assistant = Tillad
 # An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
 app-assistant-send-title = Send for { $name }?
@@ -92,8 +101,62 @@ app-assistant-send-cc = Cc
 app-assistant-send-bcc = Bcc
 app-assistant-send-subject = Emne
 app-assistant-send-files = Filer
+app-assistant-delete-title = Slet denne kladde?
+app-assistant-send-unknown = Du har aldrig skrevet til { $people }.
+app-assistant-send-in = Sendes om { $n } s
 app-assistant-sending = Sender for { $name }…
 app-assistant-unsent = Ikke sendt. Kladden ligger stadig i Kladder.
+# Edit was pressed on an assistant's message while another one is being written in Nimbra.
+app-assistant-edit-busy = Gør først det færdigt, der er åbent i Nimbra, eller luk det, og rediger så denne besked.
+# Edit was pressed on it, but its draft had been changed meanwhile: the composer shows that one.
+app-assistant-edit-changed = Denne kladde er imens blevet ændret. Her er den, som den er nu, uden de ændringer, du lavede i samtalen.
+# In the command palette, while an assistant's question waits in its own window: goes to it.
+app-assistant-answer = Svar på assistentens spørgsmål
+# How many people a message goes to, over a list too long to show whole. { $n } is 4 or more.
+app-assistant-send-people = { $n } modtagere
+app-assistant-filter-title = Må { $name } tilføje et filter?
+app-assistant-filter-body = { $name } vil føje dette filter til { $account }. Det sorterer ny mail der fra nu af. Du kan ændre det i Indstillinger › Filtre.
+app-assistant-filter-delete-title = Må { $name } slette et filter?
+app-assistant-filter-delete-body = { $name } vil slette dette filter fra { $account }. Mail, det allerede har sorteret, bliver, hvor den er.
+# An assistant asks to set up a smart mailbox or change a setting, which is shown below.
+# { $name } is the assistant.
+app-assistant-smart-title = Må { $name } tilføje en smart postkasse?
+app-assistant-smart-body = { $name } vil føje denne smarte postkasse til indholdsoversigten. Den viser kun mail og flytter ikke noget.
+app-assistant-smart-add = Tilføj smart postkasse
+app-assistant-smart-change-title = Må { $name } ændre en smart postkasse?
+# { $mailbox } is the name it has now.
+app-assistant-smart-change-body = { $name } vil ændre “{ $mailbox }” til dette.
+app-assistant-smart-delete-title = Må { $name } slette en smart postkasse?
+app-assistant-smart-delete-body = { $name } vil slette denne smarte postkasse. Den mail, den viser, bliver, hvor den er.
+# Before what else a smart mailbox lists: "Include messages from Trash".
+app-assistant-smart-also = Også
+app-assistant-change = Ændr
+app-assistant-setting-title = Må { $name } ændre en indstilling?
+app-assistant-setting-body = { $name } vil ændre denne indstilling. Du kan ændre den tilbage i Indstillinger.
+app-assistant-setting = Indstilling
+app-assistant-setting-now = Nu
+# Before the value the setting would have.
+app-assistant-setting-then = Ændres til
+app-assistant-setting-on = Til
+app-assistant-setting-off = Fra
+app-assistant-suggest-title = Må { $name } foreslå ændringer til denne kladde?
+app-assistant-suggest-body = { $name } vil foreslå ændringer til “{ $subject }” i { $account }. Du accepterer eller afviser dem i beskeden. Indtil du afslutter Nimbra, kan den læse, hvad du skriver i denne kladde, og foreslå igen.
+app-assistant-settings-title = { $n ->
+        [1] Må { $name } ændre en indstilling?
+       *[other] Må { $name } ændre { $n } indstillinger?
+    }
+app-assistant-settings-body = { $n ->
+        [1] { $name } vil ændre denne indstilling. Du kan ændre den tilbage i Indstillinger.
+       *[other] { $name } vil ændre disse indstillinger, alle på én gang. Du kan ændre dem tilbage i Indstillinger.
+    }
+# A setting's value now, then the one an assistant would give it: "Off → On".
+app-assistant-settings-change = { $from } → { $to }
+# In place of a value: there is none, such as an action with no keys.
+app-assistant-settings-none = Ingen
+# A keyboard shortcut an assistant would change. $action is what it does ("Archive").
+app-assistant-settings-shortcut = Genvej: { $action }
+app-assistant-settings-hide-sidebar = Skjul indholdsoversigt
+app-assistant-settings-hidden-mailboxes = Skjulte postkasser
 app-full-access-title = Én tilladelse mere
 app-full-access-body = Permanent sletning kræver fuld adgang til din mail hos Google, og den beder Nimbra først om, når der er brug for den. Google åbner i din browser, så du kan give adgang; intet slettes, før du gør det.
 app-full-access-continue = Fortsæt i browseren
@@ -121,6 +184,8 @@ app-empty-bin = { $bin ->
 app-delete-label-title = Slet “{ $name }”?
 app-delete-folder-body = Det er en mappe på kontoens server: den slettes sammen med mailen i den.
 app-delete-label-body = Etiketten fjernes fra Gmail. Mailen, den sad på, bliver, hvor den er.
+# A label of a JMAP account (Fastmail): its server, not Gmail. “Done” is app-view-done.
+app-delete-jmap-label-body = Etiketten fjernes fra din mailserver. Mail, der kun ligger under den, flyttes til Færdig; resten bliver, hvor den er.
 app-delete-proton-label-body = Etiketten fjernes fra Proton Mail. Mailen, den sad på, bliver, hvor den er.
 app-delete-proton-folder-body = Mappen fjernes fra Proton Mail. Mailen i den bliver i “Alle mails”.
 # A tag of an IMAP account (a keyword on its messages).
@@ -179,10 +244,11 @@ app-mailbox-more-new = { $n ->
 # Notification titles for a snoozed conversation coming back.
 app-mailbox-no-reply-yet = Intet svar endnu
 app-mailbox-back-from-snooze = Tilbage fra udsættelse
-app-mailbox-not-checked = { $n ->
-        [one] { $n } konto kunne ikke tjekkes; resten vises.
-       *[other] { $n } konti kunne ikke tjekkes; resten vises.
-    }
+# An account whose server has stopped answering, or several ("Work, Home +1"); { $time }
+# is when it last answered: "9:41 PM", with the date when not today.
+app-mailbox-last-updated = { $account }: sidst opdateret { $time }
+# The same, when it has not answered since Nimbra started.
+app-mailbox-not-checked = { $account }: kunne ikke tjekkes for ny mail
 # { $error } is what went wrong, as the engine or server said it.
 app-mailbox-draft-not-deleted = Kladden blev ikke slettet: { $error }
 app-mailbox-account-offline = Den konto er offline. Ændringen foretages, når den er tilbage.
@@ -216,7 +282,7 @@ app-contacts-count = { $n ->
 ## Settings › Privacy, the hint under “Keep mail on this { -device } for”: how far the mail kept is filled in.
 
 # { $date } is a month and year ("March 2025").
-app-kept-through = Gemt til og med { $date }
+app-kept-through = Gemt fra og med { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
         [one] Tæller mail: { $count } samtale indtil videre
@@ -254,13 +320,14 @@ app-loading-slow = Mailserveren er længe om at svare: en stor postkasse kan tag
 app-loading-rate-limited = Mailtjenesten bad Nimbra om at sætte farten ned et øjeblik. Den bliver selv ved med at prøve; du skal ikke gøre noget.
 
 # The card at the bottom of the window while an account's mail service holds it back for
-# asking too much (Gmail's bandwidth limit). { $account } is its address.
-app-cooldown-card = Synkronisering sat på pause for { $account }: mailtjenestens grænse er nået
+# asking too much (Gmail's bandwidth limit), under app-cooldown-title. { $account } is its
+# address.
+app-cooldown-card = Mailtjenestens grænse er nået: { $account }
 # Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
 app-cooldown-left = Prøver igen om { $time }
 # The same, once the wait is over and it is being checked.
 app-cooldown-now = Prøver igen…
-# The notification when that starts.
+# The card's title, and the notification when that starts.
 app-cooldown-title = Synkronisering sat på pause
 app-cooldown-body = { $account } har nået sin mailtjenestes grænse. Nimbra prøver selv igen om { $time }.
 
@@ -268,3 +335,4 @@ app-cooldown-body = { $account } har nået sin mailtjenestes grænse. Nimbra pr�
 
 # The list of conversations beside the sidebar.
 app-list-a11y = Samtaler
+app-file-window-failed = Kunne ikke åbne filvinduet: { $error }

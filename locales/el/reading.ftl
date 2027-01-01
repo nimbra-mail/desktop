@@ -8,8 +8,13 @@ reading-delete = Διαγραφή
 reading-mark-done = Ολοκλήρωση
 reading-snooze = Αναβολή
 reading-star = Αστέρι
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = Αναγνωσμένο
+reading-word-unread = Μη αναγνωσμένο
+reading-word-move = Μετακίνηση
 reading-remove-star = Αφαίρεση αστεριού
-reading-add-label = Προσθήκη ετικέτας
+reading-labels = Ετικέτες
+reading-tags = Σημάνσεις
 reading-move-to = Μετακίνηση σε
 reading-move-to-trash = Μετακίνηση στον Κάδο
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = Επεξεργασία πρόχειρου
 reading-edit-draft-tip = Άνοιγμα αυτού του πρόχειρου στον επεξεργαστή
 reading-previous-thread = Προηγούμενη συζήτηση
 reading-next-thread = Επόμενη συζήτηση
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = Εύρεση σε αυτήν τη συζήτηση
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } από { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } από { $total }+
+reading-find-none = Κανένα αποτέλεσμα
+reading-find-previous = Προηγούμενο αποτέλεσμα
+reading-find-next = Επόμενο αποτέλεσμα
+reading-find-close = Κλείσιμο
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = Εμφάνιση αποτελεσμάτων στο συμπτυγμένο κείμενο
 
 ## A message's header
 
@@ -79,6 +97,14 @@ reading-save-ask = Αποθήκευση…
 # { $folder } is a folder's name, such as Downloads.
 reading-saved-to = Αποθηκεύτηκε σε: { $folder }
 reading-save-to = Αποθήκευση σε: { $folder }
+reading-save-all = Αποθήκευση όλων
+reading-save-picked = Αποθήκευση { $n }
+reading-files-dragged = { $n ->
+    [one] 1 αρχείο
+   *[other] { $n } αρχεία
+}
+reading-save-all-to = Αποθήκευση όλων στο { $folder }
+reading-drag-not-ready = Το { $name } κατεβαίνει ακόμα. Σύρετέ το ξανά σε λίγο.
 # An attachment's kind when its name has no extension.
 reading-attachment-kind-file = ΑΡΧΕΙΟ
 reading-attachments-need-account = Τα συνημμένα χρειάζονται συνδεδεμένο λογαριασμό.
@@ -86,6 +112,7 @@ reading-preview-failed = Δεν ήταν δυνατή η προεπισκόπη�
 reading-save-failed = Δεν ήταν δυνατή η αποθήκευση του συνημμένου: { $error }
 reading-ask-save-failed = Δεν ήταν δυνατή η ερώτηση για τη θέση αποθήκευσης: { $error }
 reading-download-failed = Δεν ήταν δυνατή η λήψη του συνημμένου: { $error }
+reading-image-failed = Δεν ήταν δυνατή η λήψη της εικόνας: { $error }
 reading-open-not-what-it-says = Αυτό το συνημμένο δεν είναι αυτό που λέει το όνομά του, γι’ αυτό δεν άνοιξε.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = Ο φάκελος «{ $folder }» δεν υπάρχει, οπότε αποθηκεύτηκε στις Λήψεις.
@@ -93,6 +120,7 @@ reading-saved-to-downloads = Ο φάκελος «{ $folder }» δεν υπάρχ
 ## The thread
 
 reading-remove-label = Αφαίρεση ετικέτας
+reading-remove-tag = Αφαίρεση σήμανσης
 reading-in-trash-own-server = Στον Κάδο. Ο διακομιστής αλληλογραφίας σας μπορεί να το διαγράψει μετά από λίγο καιρό.
 reading-in-trash-gmail = Στον Κάδο. Το Gmail το διαγράφει οριστικά μετά από 30 ημέρες.
 reading-restore = Επαναφορά
@@ -105,6 +133,10 @@ reading-unsubscribe-opens-page = Ανοίγει τη σελίδα της λίσ�
 reading-unsubscribe-prepares = Ετοιμάζει ένα email κατάργησης εγγραφής για να το στείλετε
 reading-unsubscribe-invalid = Η διεύθυνση κατάργησης εγγραφής αυτής της λίστας δεν είναι έγκυρη.
 reading-unsubscribe-busy = Ολοκληρώστε ή κλείστε ό,τι γράφετε και κάντε ξανά κλικ στην «Κατάργηση εγγραφής».
+reading-unsubscribe-asks = Ζητά από το { $host } να καταργήσει την εγγραφή σας, χωρίς να ανοίξει η σελίδα του
+reading-unsubscribed = Η εγγραφή καταργήθηκε
+reading-unsubscribe-sent = Ζητήθηκε από το { $host } να καταργήσει την εγγραφή σας.
+reading-unsubscribe-refused = Το { $host } δεν δέχτηκε το αίτημα. Κάντε ξανά κλικ στην «Κατάργηση εγγραφής» για να ανοίξει η σελίδα του.
 reading-expand-all = Ανάπτυξη όλων
 reading-collapse-all = Σύμπτυξη όλων
 # The button on a reply's quoted history.
@@ -175,6 +207,7 @@ reading-images-failed = Αυτό το email δεν πέρασε τον έλεγ�
 reading-image-alt = Εικόνα: { $alt }
 reading-no-content = Χωρίς περιεχόμενο
 reading-load-failed = Δεν ήταν δυνατή η φόρτωση αυτού του μηνύματος.
+reading-message-gone = Αυτό το μήνυμα δεν υπάρχει πλέον στον διακομιστή.
 reading-show-failed = Δεν ήταν δυνατή η εμφάνιση αυτού του μηνύματος.
 reading-try-again = Δοκιμάστε ξανά
 # The AI summary over a thread, and how many messages it sums up.
@@ -271,6 +304,31 @@ notes-delete = Διαγραφή σημείωσης
 notes-deleted = Η σημείωση διαγράφηκε
 
 
+## Reply later (`reply_later_run.rs`): a pile of conversations to answer, one after another.
+# The pile's name in the sidebar, and what puts a conversation on it.
+reply-later-title = Απάντηση αργότερα
+reply-later-remove = Αφαίρεση από «Απάντηση αργότερα»
+reply-later-added = { $n ->
+    [one] Προστέθηκε στην «Απάντηση αργότερα»
+   *[other] Προστέθηκαν { $n } στην «Απάντηση αργότερα»
+}
+reply-later-removed = { $n ->
+    [one] Αφαιρέθηκε από την «Απάντηση αργότερα»
+   *[other] Αφαιρέθηκαν { $n } από την «Απάντηση αργότερα»
+}
+# Over the pile's list.
+reply-later-count = { $n ->
+    [one] 1 προς απάντηση
+   *[other] { $n } προς απάντηση
+}
+# Opens a reply to each in turn: sending one opens the next.
+reply-later-start = Απάντηση στη σειρά
+reply-later-skip = Παράλειψη
+reply-later-stop = Διακοπή
+reply-later-all-answered = Απαντήθηκαν όλες
+reply-later-empty-title = Τίποτα προς απάντηση
+reply-later-empty-line = Οι συζητήσεις που βάζετε στην «Απάντηση αργότερα» περιμένουν εδώ.
+
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Μήνυμα από { $sender }, { $when }
@@ -285,3 +343,63 @@ reading-more-files-a11y =
 reading-labels-a11y = Ετικέτες
 
 reading-also-in = Επίσης σε { $accounts }
+
+screener-ask = { $name }: σας γράφει για πρώτη φορά. Αποδοχή των μηνυμάτων;
+screener-yes = Αποδοχή
+screener-no = Αποκλεισμός
+screener-yes-tip = Αποδοχή: τα μηνύματα θα πηγαίνουν στα Εισερχόμενα από εδώ και πέρα
+screener-no-tip = Αποκλεισμός: τα μηνύματα θα πηγαίνουν στους «Αποκλεισμένους» από εδώ και πέρα
+screener-let-in = { $name }: μπορεί πλέον να σας γράφει
+screener-offline = Είστε εκτός σύνδεσης. Ο αποκλεισμός αποστολέα χρειάζεται σύνδεση.
+screener-not-saved = Δεν ήταν δυνατή η αλλαγή αυτής της ρύθμισης.
+scam-careful = Προσέξτε αυτό το email.
+scam-title = Αυτό το μήνυμα μπορεί να είναι απάτη
+scam-title-company = Αυτό ίσως δεν είναι από { $company }
+scam-look-alike = Το μήνυμα ήρθε από { $domain }, που μοιάζει με { $like } αλλά είναι άλλος ιστότοπος.
+scam-name-in-domain = Το μήνυμα ήρθε από { $domain }, που χρησιμοποιεί το όνομα του { $like } αλλά είναι άλλος ιστότοπος.
+scam-other-ending = Το μήνυμα ήρθε από { $domain }, όχι από { $like }.
+scam-claims-company = Το όνομα του αποστολέα είναι «{ $name }», αλλά το μήνυμα ήρθε από { $domain }.
+scam-personal-mailbox = Το όνομα του αποστολέα είναι «{ $name }», αλλά το μήνυμα ήρθε από προσωπικό γραμματοκιβώτιο, { $address }.
+scam-unreadable-sender = Το όνομα του αποστολέα είναι «{ $name }», αλλά η διεύθυνσή του δεν μπορεί να διαβαστεί.
+scam-hosted-page = Ένας σύνδεσμος οδηγεί στο { $opens }, μια υπηρεσία όπου ο καθένας μπορεί να φτιάξει σελίδα.
+scam-link-mismatch = Ένας σύνδεσμος δείχνει { $shown } αλλά ανοίγει { $opens }.
+scam-link-look-alike = Ένας σύνδεσμος δείχνει { $shown } αλλά ανοίγει { $opens }, που απλώς μοιάζει με τον ίδιο ιστότοπο.
+scam-opens-look-alike = Ένας σύνδεσμος ανοίγει { $opens }, φτιαγμένο να μοιάζει με { $like }.
+scam-number-link = Ένας σύνδεσμος ανοίγει μια σκέτη αριθμητική διεύθυνση, { $opens }.
+scam-known-name = { $name }: συνήθως γράφει από { $usual }, όχι από { $address }.
+scam-failed-checks = Το μήνυμα ισχυρίζεται ότι είναι από { $domain }, αλλά απέτυχε στους ελέγχους που θα το αποδείκνυαν.
+scam-address-in-name = Το όνομα του αποστολέα δείχνει μια διεύθυνση email που δεν είναι δική του: { $name }.
+scam-risky-file = Το αρχείο { $name } μπορεί να βλάψει τον υπολογιστή σας.
+scam-replies-elsewhere = Οι απαντήσεις πηγαίνουν σε άλλη διεύθυνση, { $address }.
+scam-first-from-domain = Συνήθως δεν λαμβάνετε email από { $domain }.
+scam-nameless = Το μήνυμα ήρθε από { $domain }, αλλά οι σύνδεσμοί του οδηγούν στο { $opens } και το κείμενο δεν αναφέρει κανένα από τα δύο.
+scam-hidden-text = Το μήνυμα κρύβει πολύ κείμενο, ένα τέχνασμα για να περνά τα φίλτρα ανεπιθύμητων.
+scam-impossible-address = Η διεύθυνση του αποστολέα, { $address }, δεν μπορεί να είναι πραγματική.
+scam-odd-letters = Στο «{ $text }» κρύβονται αόρατα γράμματα ή γράμματα που μοιάζουν με άλλα.
+scam-your-name = Το όνομα του αποστολέα δείχνει { $name }, που είναι δικό σας, αλλά το μήνυμα ήρθε από αλλού.
+scam-mailbox-notice = Το μήνυμα αφορά το γραμματοκιβώτιό σας, αλλά τίποτα δεν δείχνει ότι το έστειλε ο πάροχος email σας.
+scam-greets-by-address = Το μήνυμα σας προσφωνεί με τη διεύθυνση email σας, όχι με το όνομά σας.
+scam-only-picture = Το μήνυμα είναι μόνο μια εικόνα και τίποτα δεν αποδεικνύει ποιος το έστειλε.
+scam-to-spam = Μετακίνηση στα Ανεπιθύμητα
+scam-trust = Εμπιστοσύνη στον αποστολέα
+scam-link-title = Αυτός ο σύνδεσμος οδηγεί αλλού
+scam-link-detail = Το κείμενο λέει { $shown }, αλλά ο σύνδεσμος ανοίγει { $opens }.
+scam-link-stay = Να μην ανοίξει
+scam-link-open = Άνοιγμα ούτως ή άλλως
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = Ιστορικό με { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Εμφάνιση όλων
+reading-person-none = Καμία άλλη συζήτηση
+reading-person-about = Σχετικά με τον αποστολέα
+reading-person-count =
+    { $n ->
+        [one] { $n } άλλη συζήτηση
+       *[other] { $n } άλλες συζητήσεις
+    }
+reading-person-count-over = Πάνω από { $n } άλλες συζητήσεις
+reading-person-show-in = Εμφάνιση πάντα σε
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

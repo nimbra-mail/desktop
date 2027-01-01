@@ -137,6 +137,10 @@ the old one left off. A new setting goes in that file in the same change:
   must never grant access to mail), Apple Contacts (each Mac's own permission), AI's local CLI paths and accepted
   notices (each computer's own), and state that isn't a setting, such as where windows sit.
 
+What the backup has is in the settings file (`preferences.json`) too, unless it belongs to an account or says who writes
+to someone: leave that out in `src/settings_file.rs`. An assistant can read and ask to change a setting only once it is
+in `OFFERED` in `src/assistant_settings.rs`.
+
 ### It's fast
 
 Nimbra opens into your mail from its local store and refreshes in the background. Don't add work to launch, to the
@@ -175,31 +179,31 @@ folder in [`locales/`](locales/), with one [Fluent](https://projectfluent.org) f
 <!-- i18n:start -->
 | Language | Translated | Coverage |
 | --- | --- | --- |
-| English (`en-US`) | 2881 of 2881 | 100% |
-| Deutsch (`de`) | 2881 of 2881 | 100% |
-| Français (`fr`) | 2881 of 2881 | 100% |
-| Español (`es`) | 2881 of 2881 | 100% |
-| Italiano (`it`) | 2881 of 2881 | 100% |
-| Português (Brasil) (`pt-BR`) | 2881 of 2881 | 100% |
-| Português (Portugal) (`pt-PT`) | 2881 of 2881 | 100% |
-| Shqip (`sq`) | 2881 of 2881 | 100% |
-| Nederlands (`nl`) | 2881 of 2881 | 100% |
-| Dansk (`da`) | 2881 of 2881 | 100% |
-| Svenska (`sv`) | 2881 of 2881 | 100% |
-| Norsk bokmål (`nb`) | 2881 of 2881 | 100% |
-| Polski (`pl`) | 2881 of 2881 | 100% |
-| Čeština (`cs`) | 2881 of 2881 | 100% |
-| Türkçe (`tr`) | 2881 of 2881 | 100% |
-| Русский (`ru`) | 2881 of 2881 | 100% |
-| Українська (`uk`) | 2881 of 2881 | 100% |
-| 日本語 (`ja`) | 2881 of 2881 | 100% |
-| 한국어 (`ko`) | 2881 of 2881 | 100% |
-| 简体中文 (`zh-Hans`) | 2881 of 2881 | 100% |
-| 繁體中文 (`zh-Hant`) | 2881 of 2881 | 100% |
-| Suomi (`fi`) | 2881 of 2881 | 100% |
-| Magyar (`hu`) | 2881 of 2881 | 100% |
-| Română (`ro`) | 2881 of 2881 | 100% |
-| Ελληνικά (`el`) | 2881 of 2881 | 100% |
+| English (`en-US`) | 3713 of 3713 | 100% |
+| Deutsch (`de`) | 3713 of 3713 | 100% |
+| Français (`fr`) | 3713 of 3713 | 100% |
+| Español (`es`) | 3713 of 3713 | 100% |
+| Italiano (`it`) | 3713 of 3713 | 100% |
+| Português (Brasil) (`pt-BR`) | 3713 of 3713 | 100% |
+| Português (Portugal) (`pt-PT`) | 3713 of 3713 | 100% |
+| Shqip (`sq`) | 3713 of 3713 | 100% |
+| Nederlands (`nl`) | 3713 of 3713 | 100% |
+| Dansk (`da`) | 3713 of 3713 | 100% |
+| Svenska (`sv`) | 3713 of 3713 | 100% |
+| Norsk bokmål (`nb`) | 3713 of 3713 | 100% |
+| Polski (`pl`) | 3713 of 3713 | 100% |
+| Čeština (`cs`) | 3713 of 3713 | 100% |
+| Türkçe (`tr`) | 3713 of 3713 | 100% |
+| Русский (`ru`) | 3713 of 3713 | 100% |
+| Українська (`uk`) | 3713 of 3713 | 100% |
+| 日本語 (`ja`) | 3713 of 3713 | 100% |
+| 한국어 (`ko`) | 3713 of 3713 | 100% |
+| 简体中文 (`zh-Hans`) | 3713 of 3713 | 100% |
+| 繁體中文 (`zh-Hant`) | 3713 of 3713 | 100% |
+| Suomi (`fi`) | 3713 of 3713 | 100% |
+| Magyar (`hu`) | 3713 of 3713 | 100% |
+| Română (`ro`) | 3713 of 3713 | 100% |
+| Ελληνικά (`el`) | 3713 of 3713 | 100% |
 <!-- i18n:end -->
 
 - **Changing copy?** Change the English message in `locales/en-US/` in the same pull request. A new message gets a

@@ -8,8 +8,13 @@ reading-delete = Verwijder
 reading-mark-done = Markeer als klaar
 reading-snooze = Stel uit
 reading-star = Markeer met ster
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = Gelezen
+reading-word-unread = Ongelezen
+reading-word-move = Verplaats
 reading-remove-star = Verwijder ster
-reading-add-label = Voeg een label toe
+reading-labels = Labels
+reading-tags = Tags
 reading-move-to = Verplaats naar
 reading-move-to-trash = Verplaats naar prullenmand
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = Wijzig concept
 reading-edit-draft-tip = Open dit concept in de editor
 reading-previous-thread = Vorig gesprek
 reading-next-thread = Volgend gesprek
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = Zoek in dit gesprek
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } van { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } van { $total }+
+reading-find-none = Geen overeenkomsten
+reading-find-previous = Vorige overeenkomst
+reading-find-next = Volgende overeenkomst
+reading-find-close = Sluit
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = Toon overeenkomsten in ingeklapte tekst
 
 ## A message's header
 
@@ -79,6 +97,14 @@ reading-save-ask = Bewaar…
 # { $folder } is a folder's name, such as Downloads.
 reading-saved-to = Bewaard in { $folder }
 reading-save-to = Bewaar in { $folder }
+reading-save-all = Alles bewaren
+reading-save-picked = { $n } bewaren
+reading-files-dragged = { $n ->
+    [one] 1 bestand
+   *[other] { $n } bestanden
+}
+reading-save-all-to = Alles bewaren in { $folder }
+reading-drag-not-ready = { $name } wordt nog gedownload. Sleep het zo meteen opnieuw.
 # An attachment's kind when its name has no extension.
 reading-attachment-kind-file = BESTAND
 reading-attachments-need-account = Bijlagen hebben een verbonden account nodig.
@@ -86,6 +112,7 @@ reading-preview-failed = Kan het bestand niet weergeven: { $error }
 reading-save-failed = Kan de bijlage niet bewaren: { $error }
 reading-ask-save-failed = Kan niet vragen waar het bewaard moet worden: { $error }
 reading-download-failed = Kan de bijlage niet ophalen: { $error }
+reading-image-failed = Kan de afbeelding niet ophalen: { $error }
 reading-open-not-what-it-says = Deze bijlage is niet wat de naam zegt, dus is ze niet geopend.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = { $folder } bestaat niet, dus het is bewaard in Downloads.
@@ -93,6 +120,7 @@ reading-saved-to-downloads = { $folder } bestaat niet, dus het is bewaard in Dow
 ## The thread
 
 reading-remove-label = Verwijder label
+reading-remove-tag = Verwijder tag
 reading-in-trash-own-server = In de prullenmand. Je mailserver kan het na een tijd verwijderen.
 reading-in-trash-gmail = In de prullenmand. Gmail verwijdert het na 30 dagen definitief.
 reading-restore = Zet terug
@@ -105,6 +133,10 @@ reading-unsubscribe-opens-page = Opent de pagina van de lijst in je browser om j
 reading-unsubscribe-prepares = Maakt een afmeldbericht klaar dat je kunt versturen
 reading-unsubscribe-invalid = Het afmeldadres van deze lijst is niet geldig.
 reading-unsubscribe-busy = Maak af of sluit wat je schrijft, en klik dan opnieuw op Meld af.
+reading-unsubscribe-asks = Vraagt { $host } om je af te melden, zonder de pagina te openen
+reading-unsubscribed = Afgemeld
+reading-unsubscribe-sent = { $host } is gevraagd je af te melden.
+reading-unsubscribe-refused = { $host } heeft het verzoek niet geaccepteerd. Klik opnieuw op Meld af om de pagina te openen.
 reading-expand-all = Vouw alles uit
 reading-collapse-all = Vouw alles in
 # The button on a reply's quoted history.
@@ -175,6 +207,7 @@ reading-images-failed = Deze e-mail is niet door de controle van de afzender gek
 reading-image-alt = Afbeelding: { $alt }
 reading-no-content = Geen inhoud
 reading-load-failed = Dit bericht kon niet worden geladen.
+reading-message-gone = Dit bericht staat niet meer op de server.
 reading-show-failed = Dit bericht kon niet worden getoond.
 reading-try-again = Probeer opnieuw
 # The AI summary over a thread, and how many messages it sums up.
@@ -271,6 +304,31 @@ notes-delete = Notitie verwijderen
 notes-deleted = Notitie verwijderd
 
 
+## Reply later (`reply_later_run.rs`): a pile of conversations to answer, one after another.
+# The pile's name in the sidebar, and what puts a conversation on it.
+reply-later-title = Later beantwoorden
+reply-later-remove = Verwijder uit Later beantwoorden
+reply-later-added = { $n ->
+    [one] Toegevoegd aan Later beantwoorden
+   *[other] { $n } toegevoegd aan Later beantwoorden
+}
+reply-later-removed = { $n ->
+    [one] Verwijderd uit Later beantwoorden
+   *[other] { $n } verwijderd uit Later beantwoorden
+}
+# Over the pile's list.
+reply-later-count = { $n ->
+    [one] 1 om te beantwoorden
+   *[other] { $n } om te beantwoorden
+}
+# Opens a reply to each in turn: sending one opens the next.
+reply-later-start = Achter elkaar beantwoorden
+reply-later-skip = Sla over
+reply-later-stop = Stop
+reply-later-all-answered = Alles beantwoord
+reply-later-empty-title = Niets om te beantwoorden
+reply-later-empty-line = Gesprekken die je in Later beantwoorden zet, wachten hier.
+
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Bericht van { $sender }, { $when }
@@ -285,3 +343,63 @@ reading-more-files-a11y =
 reading-labels-a11y = Labels
 
 reading-also-in = Ook in { $accounts }
+
+screener-ask = { $name } schrijft je voor het eerst. E-mail accepteren?
+screener-yes = Accepteren
+screener-no = Blokkeren
+screener-yes-tip = Accepteren: e-mail gaat voortaan naar je inbox
+screener-no-tip = Blokkeren: e-mail gaat voortaan naar Geblokkeerd
+screener-let-in = { $name } kan je nu schrijven
+screener-offline = Je bent offline. Een afzender blokkeren vraagt om een verbinding.
+screener-not-saved = Deze instelling kon niet worden gewijzigd.
+scam-careful = Wees voorzichtig met deze e-mail.
+scam-title = Dit bericht is mogelijk oplichting
+scam-title-company = Dit is misschien niet van { $company }
+scam-look-alike = Het bericht kwam van { $domain }, dat op { $like } lijkt maar een andere site is.
+scam-name-in-domain = Het bericht kwam van { $domain }, dat de naam van { $like } gebruikt maar een andere site is.
+scam-other-ending = Het bericht kwam van { $domain }, niet van { $like }.
+scam-claims-company = De naam van de afzender is ‘{ $name }’, maar het bericht kwam van { $domain }.
+scam-personal-mailbox = De naam van de afzender is ‘{ $name }’, maar het bericht kwam van een persoonlijke mailbox, { $address }.
+scam-unreadable-sender = De naam van de afzender is ‘{ $name }’, maar het adres is niet te lezen.
+scam-hosted-page = Een link gaat naar { $opens }, een dienst waar iedereen een pagina kan maken.
+scam-link-mismatch = Een link toont { $shown } maar opent { $opens }.
+scam-link-look-alike = Een link toont { $shown } maar opent { $opens }, dat alleen op dezelfde site lijkt.
+scam-opens-look-alike = Een link opent { $opens }, gemaakt om op { $like } te lijken.
+scam-number-link = Een link opent een kaal nummeradres, { $opens }.
+scam-known-name = { $name } schrijft meestal vanaf { $usual }, niet vanaf { $address }.
+scam-failed-checks = Het bericht zegt van { $domain } te komen, maar doorstond de controles niet die dat zouden bewijzen.
+scam-address-in-name = De naam van de afzender toont een e-mailadres dat niet van de afzender is: { $name }.
+scam-risky-file = Het bestand { $name } kan je computer beschadigen.
+scam-replies-elsewhere = Antwoorden gaan naar een ander adres, { $address }.
+scam-first-from-domain = Je krijgt meestal geen e-mail van { $domain }.
+scam-nameless = Het bericht kwam van { $domain }, maar de links gaan naar { $opens } en de tekst noemt geen van beide.
+scam-hidden-text = Het bericht verbergt veel tekst, een truc om langs spamfilters te komen.
+scam-impossible-address = Het adres van de afzender, { $address }, kan niet echt zijn.
+scam-odd-letters = In ‘{ $text }’ zitten onzichtbare of sterk lijkende letters verborgen.
+scam-your-name = De naam van de afzender is { $name }, die van jou, maar het bericht kwam ergens anders vandaan.
+scam-mailbox-notice = Het bericht gaat over je mailbox, maar niets laat zien dat je e-mailprovider het heeft gestuurd.
+scam-greets-by-address = Het bericht spreekt je aan met je e-mailadres, niet met je naam.
+scam-only-picture = Het bericht is alleen een afbeelding en niets bewijst wie het heeft gestuurd.
+scam-to-spam = Naar Spam verplaatsen
+scam-trust = Deze afzender vertrouwen
+scam-link-title = Deze link gaat ergens anders heen
+scam-link-detail = In de tekst staat { $shown }, maar de link opent { $opens }.
+scam-link-stay = Niet openen
+scam-link-open = Toch openen
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = Geschiedenis met { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Alles tonen
+reading-person-none = Geen andere gesprekken
+reading-person-about = Over de afzender
+reading-person-count =
+    { $n ->
+        [one] { $n } ander gesprek
+       *[other] { $n } andere gesprekken
+    }
+reading-person-count-over = Meer dan { $n } andere gesprekken
+reading-person-show-in = Altijd tonen in
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

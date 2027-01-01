@@ -36,7 +36,11 @@ app-view-other = Other
 app-view-starred = Starred
 app-view-snoozed = Snoozed
 app-view-reminders = Reminders
+# Gatekeeper is the feature's name, the same in every language: mail from people the user
+# does not know waits there for an answer.
+app-view-screener = Gatekeeper
 app-view-scheduled = Scheduled
+app-view-files = Files
 app-view-drafts = Drafts
 app-view-sent = Sent
 app-view-done = Done
@@ -46,9 +50,17 @@ app-view-archive = Archive
 app-view-important = Important
 app-view-spam = Spam
 app-view-trash = Trash
+# Settings › Appearance › Mailbox names: what Apple Mail (junk) and Outlook (the others) call
+# Spam, Sent and Trash. Use the words those apps have in your language.
+app-view-junk = Junk
+app-view-junk-email = Junk Email
+app-view-sent-items = Sent Items
+app-view-deleted-items = Deleted Items
 app-view-search = Search
 # A label whose name is not known yet.
 app-view-label = Label
+# The label Nimbra keeps the blocked senders' mail under. On the server it stays "Blocked".
+app-view-blocked = Blocked
 
 ## Search fields.
 
@@ -95,8 +107,70 @@ app-assistant-send-cc = Cc
 app-assistant-send-bcc = Bcc
 app-assistant-send-subject = Subject
 app-assistant-send-files = Files
+app-assistant-delete-title = Delete this draft?
+# { $people }: the addresses, with commas between them.
+app-assistant-send-unknown = You have never written to { $people }.
+# Counts down to the message going, beside Undo send. { $n } is the seconds left.
+app-assistant-send-in = Sending in { $n } s
 app-assistant-sending = Sending for { $name }…
 app-assistant-unsent = Not sent. The draft is still in Drafts.
+# Edit was pressed on an assistant's message while another one is being written in Nimbra.
+app-assistant-edit-busy = Finish or close what is open in Nimbra first, then edit this message.
+# Edit was pressed on it, but its draft had been changed meanwhile: the composer shows that one.
+app-assistant-edit-changed = This draft changed in the meantime. Here it is as it is now, without the changes you made in the conversation.
+# In the command palette, while an assistant's question waits in its own window: goes to it.
+app-assistant-answer = Answer the assistant’s question
+# How many people a message goes to, over a list too long to show whole. { $n } is 4 or more.
+app-assistant-send-people = { $n } recipients
+# An assistant asks to make or delete a filter, which is shown below. { $name } is the
+# assistant, { $account } the address.
+app-assistant-filter-title = Let { $name } add a filter?
+app-assistant-filter-body = { $name } wants to add this filter to { $account }. It sorts new mail there from now on. You can change it in Settings › Filters.
+app-assistant-filter-delete-title = Let { $name } delete a filter?
+app-assistant-filter-delete-body = { $name } wants to delete this filter from { $account }. Mail it already sorted stays where it is.
+# An assistant asks to set up a smart mailbox or change a setting, which is shown below.
+# { $name } is the assistant.
+app-assistant-smart-title = Let { $name } add a smart mailbox?
+app-assistant-smart-body = { $name } wants to add this smart mailbox to the sidebar. It only lists mail, and moves nothing.
+app-assistant-smart-add = Add smart mailbox
+app-assistant-smart-change-title = Let { $name } change a smart mailbox?
+# { $mailbox } is the name it has now.
+app-assistant-smart-change-body = { $name } wants to change “{ $mailbox }” to this.
+app-assistant-smart-delete-title = Let { $name } delete a smart mailbox?
+app-assistant-smart-delete-body = { $name } wants to delete this smart mailbox. The mail it lists stays where it is.
+# Before what else a smart mailbox lists: "Include messages from Trash".
+app-assistant-smart-also = Also
+app-assistant-change = Change
+app-assistant-setting-title = Let { $name } change a setting?
+app-assistant-setting-body = { $name } wants to change this setting. You can change it back in Settings.
+app-assistant-setting = Setting
+app-assistant-setting-now = Now
+# Before the value the setting would have.
+app-assistant-setting-then = Changes to
+app-assistant-setting-on = On
+app-assistant-setting-off = Off
+# An assistant asks to suggest changes to a draft the user wrote. { $name } is the assistant,
+# { $subject } the draft's subject, { $account } the address.
+app-assistant-suggest-title = Let { $name } suggest changes to this draft?
+app-assistant-suggest-body = { $name } wants to suggest changes to “{ $subject }” in { $account }. You accept or reject them in the message. Until you quit Nimbra, it can read what you type in this draft and suggest again.
+app-assistant-settings-title = { $n ->
+        [one] Let { $name } change a setting?
+       *[other] Let { $name } change { $n } settings?
+    }
+app-assistant-settings-body = { $n ->
+        [one] { $name } wants to change this setting. You can change it back in Settings.
+       *[other] { $name } wants to change these settings, all together. You can change them back in Settings.
+    }
+# A setting's value now, then the one an assistant would give it: "Off → On".
+app-assistant-settings-change = { $from } → { $to }
+# In place of a value: there is none, such as an action with no keys.
+app-assistant-settings-none = None
+# A keyboard shortcut an assistant would change. $action is what it does ("Archive").
+app-assistant-settings-shortcut = Shortcut: { $action }
+# Two settings an assistant would change, each On or Off or a list: the sidebar out of the way
+# until the pointer is at the window's edge, and the mailboxes it doesn't show.
+app-assistant-settings-hide-sidebar = Hide sidebar
+app-assistant-settings-hidden-mailboxes = Hidden mailboxes
 app-full-access-title = One more permission
 app-full-access-body = Deleting permanently needs Google’s full mail access, which Nimbra does not ask for until it is needed. Google opens in your browser to allow it; nothing is deleted until you do.
 app-full-access-continue = Continue in browser
@@ -124,6 +198,8 @@ app-empty-bin = { $bin ->
 app-delete-label-title = Delete “{ $name }”?
 app-delete-folder-body = It is a folder on this account's server: it is deleted with the mail in it.
 app-delete-label-body = The label is removed from Gmail. The mail it was on stays where it is.
+# A label of a JMAP account (Fastmail): its server, not Gmail. “Done” is app-view-done.
+app-delete-jmap-label-body = The label is removed from your mail server. Mail that is only in it moves to Done; the rest stays where it is.
 # A label of Proton Mail, through Proton Mail Bridge (not one of its folders).
 app-delete-proton-label-body = The label is removed from Proton Mail. The mail it was on stays where it is.
 # A folder of Proton Mail, through Proton Mail Bridge: its mail stays in Proton's All Mail.
@@ -184,10 +260,11 @@ app-mailbox-more-new = { $n ->
 # Notification titles for a snoozed conversation coming back.
 app-mailbox-no-reply-yet = No reply yet
 app-mailbox-back-from-snooze = Back from snooze
-app-mailbox-not-checked = { $n ->
-        [one] { $n } account could not be checked; showing the rest.
-       *[other] { $n } accounts could not be checked; showing the rest.
-    }
+# An account whose server has stopped answering, or several ("Work, Home +1"); { $time }
+# is when it last answered: "9:41 PM", with the date when not today.
+app-mailbox-last-updated = { $account }: last updated { $time }
+# The same, when it has not answered since Nimbra started.
+app-mailbox-not-checked = { $account }: could not be checked for new mail
 # { $error } is what went wrong, as the engine or server said it.
 app-mailbox-draft-not-deleted = The draft was not deleted: { $error }
 app-mailbox-account-offline = That account is offline. The change is made when it is back.
@@ -221,7 +298,7 @@ app-contacts-count = { $n ->
 ## Settings › Privacy, the hint under “Keep mail on this { -device } for”: how far the mail kept is filled in.
 
 # { $date } is a month and year ("March 2025").
-app-kept-through = Kept through { $date }
+app-kept-through = Kept since { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
         [one] Counting mail: { $count } conversation so far
@@ -265,13 +342,14 @@ app-loading-slow = The mail server is taking a while to answer: a large mailbox 
 app-loading-rate-limited = The mail service asked Nimbra to slow down for a moment. It keeps trying by itself; nothing is needed from you.
 
 # The card at the bottom of the window while an account's mail service holds it back for
-# asking too much (Gmail's bandwidth limit). { $account } is its address.
-app-cooldown-card = Sync paused for { $account }: mail service limit reached
+# asking too much (Gmail's bandwidth limit), under app-cooldown-title. { $account } is its
+# address.
+app-cooldown-card = Mail service limit reached: { $account }
 # Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
 app-cooldown-left = Retrying in { $time }
 # The same, once the wait is over and it is being checked.
 app-cooldown-now = Retrying…
-# The notification when that starts.
+# The card's title, and the notification when that starts.
 app-cooldown-title = Sync paused
 app-cooldown-body = { $account } reached its mail service's limit. Nimbra retries by itself in { $time }.
 
@@ -279,3 +357,5 @@ app-cooldown-body = { $account } reached its mail service's limit. Nimbra retrie
 
 # The list of conversations beside the sidebar.
 app-list-a11y = Conversations
+# The system's Open or Save window did not appear. { $error } is what the system said.
+app-file-window-failed = Could not open the file window: { $error }

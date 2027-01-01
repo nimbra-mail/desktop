@@ -8,8 +8,13 @@ reading-delete = 刪除
 reading-mark-done = 標示為完成
 reading-snooze = 延後
 reading-star = 加上星號
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = 已讀
+reading-word-unread = 未讀
+reading-word-move = 移動
 reading-remove-star = 移除星號
-reading-add-label = 加上標籤
+reading-labels = 標籤
+reading-tags = 標記
 reading-move-to = 移到
 reading-move-to-trash = 移到垃圾桶
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = 編輯草稿
 reading-edit-draft-tip = 在編輯器中打開此草稿
 reading-previous-thread = 上一個對話
 reading-next-thread = 下一個對話
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = 在此對話中尋找
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } / { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } / { $total }+
+reading-find-none = 沒有相符項目
+reading-find-previous = 上一個相符項目
+reading-find-next = 下一個相符項目
+reading-find-close = 關閉
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = 顯示摺疊文字中的相符項目
 
 ## A message's header
 
@@ -79,6 +97,13 @@ reading-save-ask = 儲存…
 # { $folder } is a folder's name, such as Downloads.
 reading-saved-to = 已儲存至「{ $folder }」
 reading-save-to = 儲存至「{ $folder }」
+reading-save-all = 全部儲存
+reading-save-picked = 儲存 { $n } 個
+reading-files-dragged = { $n ->
+   *[other] { $n } 個檔案
+}
+reading-save-all-to = 全部儲存至「{ $folder }」
+reading-drag-not-ready = { $name } 仍在下載。請稍後再拖曳出來。
 # An attachment's kind when its name has no extension.
 reading-attachment-kind-file = 檔案
 reading-attachments-need-account = 附件需要已連線的帳號。
@@ -86,6 +111,7 @@ reading-preview-failed = 無法預覽檔案：{ $error }
 reading-save-failed = 無法儲存附件：{ $error }
 reading-ask-save-failed = 無法詢問儲存位置：{ $error }
 reading-download-failed = 無法取得附件：{ $error }
+reading-image-failed = 無法取得圖片：{ $error }
 reading-open-not-what-it-says = 此附件的內容與其名稱不符，因此未開啟。
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = 找不到「{ $folder }」，因此已儲存至「下載項目」。
@@ -93,6 +119,7 @@ reading-saved-to-downloads = 找不到「{ $folder }」，因此已儲存至「�
 ## The thread
 
 reading-remove-label = 移除標籤
+reading-remove-tag = 移除標記
 reading-in-trash-own-server = 在垃圾桶中。你的郵件伺服器可能會在一段時間後將其刪除。
 reading-in-trash-gmail = 在垃圾桶中。Gmail 會在 30 天後將其永久刪除。
 reading-restore = 復原
@@ -105,6 +132,10 @@ reading-unsubscribe-opens-page = 在你的瀏覽器中打開郵件清單的頁�
 reading-unsubscribe-prepares = 為你準備一封取消訂閱的郵件以便寄出
 reading-unsubscribe-invalid = 此郵件清單的取消訂閱地址無效。
 reading-unsubscribe-busy = 請先完成或關閉你正在撰寫的內容，然後再按一次「取消訂閱」。
+reading-unsubscribe-asks = 請求 { $host } 為你取消訂閱，無需打開其頁面
+reading-unsubscribed = 已取消訂閱
+reading-unsubscribe-sent = 已請求 { $host } 為你取消訂閱。
+reading-unsubscribe-refused = { $host } 未接受請求。再按一次「取消訂閱」即可打開其頁面。
 reading-expand-all = 全部展開
 reading-collapse-all = 全部收合
 # The button on a reply's quoted history.
@@ -168,6 +199,7 @@ reading-images-failed = 此郵件未通過其寄件者的驗證，因此其圖�
 reading-image-alt = 圖片：{ $alt }
 reading-no-content = 沒有內容
 reading-load-failed = 無法載入此郵件。
+reading-message-gone = 此郵件已不在伺服器上。
 reading-show-failed = 無法顯示此郵件。
 reading-try-again = 再試一次
 # The AI summary over a thread, and how many messages it sums up.
@@ -262,6 +294,30 @@ notes-delete = 刪除備註
 notes-deleted = 已刪除備註
 
 
+## Reply later (`reply_later_run.rs`): a pile of conversations to answer, one after another.
+# The pile's name in the sidebar, and what puts a conversation on it.
+reply-later-title = 稍後回覆
+reply-later-remove = 從「稍後回覆」移除
+reply-later-added = { $n ->
+    [1] 已加入「稍後回覆」
+   *[other] 已將 { $n } 則加入「稍後回覆」
+}
+reply-later-removed = { $n ->
+    [1] 已從「稍後回覆」移除
+   *[other] 已將 { $n } 則從「稍後回覆」移除
+}
+# Over the pile's list.
+reply-later-count = { $n ->
+   *[other] { $n } 則待回覆
+}
+# Opens a reply to each in turn: sending one opens the next.
+reply-later-start = 依序回覆
+reply-later-skip = 略過
+reply-later-stop = 停止
+reply-later-all-answered = 已全部回覆
+reply-later-empty-title = 沒有待回覆的對話
+reply-later-empty-line = 你放入「稍後回覆」的對話會在這裡等候。
+
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = 來自 { $sender } 的郵件，{ $when }
@@ -275,3 +331,62 @@ reading-more-files-a11y =
 reading-labels-a11y = 標籤
 
 reading-also-in = 同時位於 { $accounts }
+
+screener-ask = { $name } 第一次寫信給你。要接受其郵件嗎？
+screener-yes = 接受
+screener-no = 封鎖
+screener-yes-tip = 接受：其郵件今後會進入收件匣
+screener-no-tip = 封鎖：其郵件今後會進入「已封鎖」
+screener-let-in = { $name } 現在可以寫信給你了
+screener-offline = 你已離線。封鎖寄件人需要網路連線。
+screener-not-saved = 無法更改此設定。
+scam-careful = 請小心這封郵件。
+scam-title = 此郵件可能是詐騙
+scam-title-company = 此郵件可能並非來自 { $company }
+scam-look-alike = 此郵件來自 { $domain }，看起來像 { $like }，但並不是同一個網站。
+scam-name-in-domain = 此郵件來自 { $domain }，使用了 { $like } 的名稱，但並不是同一個網站。
+scam-other-ending = 此郵件來自 { $domain }，而不是 { $like }。
+scam-claims-company = 寄件者名稱是「{ $name }」，但郵件來自 { $domain }。
+scam-personal-mailbox = 寄件者名稱是「{ $name }」，但郵件來自個人信箱 { $address }。
+scam-unreadable-sender = 寄件者名稱是「{ $name }」，但其地址無法讀取。
+scam-hosted-page = 有連結指向 { $opens }，任何人都可以在該服務上建立網頁。
+scam-link-mismatch = 有連結顯示為 { $shown }，但實際打開 { $opens }。
+scam-link-look-alike = 有連結顯示為 { $shown }，但實際打開 { $opens }，後者只是看起來像同一個網站。
+scam-opens-look-alike = 有連結打開 { $opens }，該網站被做成類似 { $like } 的樣子。
+scam-number-link = 有連結打開純數字地址 { $opens }。
+scam-known-name = { $name } 通常使用 { $usual } 寄信，而不是 { $address }。
+scam-failed-checks = 此郵件聲稱來自 { $domain }，但未通過可證明這一點的檢查。
+scam-address-in-name = 寄件者名稱中顯示了不屬於其本人的電子郵件地址：{ $name }。
+scam-risky-file = 檔案 { $name } 可能會損害你的電腦。
+scam-replies-elsewhere = 回覆會傳送到另一個地址 { $address }。
+scam-first-from-domain = 你通常不會收到來自 { $domain } 的郵件。
+scam-nameless = 此郵件來自 { $domain }，但其中的連結指向 { $opens }，而內文對兩者都沒有提及。
+scam-hidden-text = 此郵件隱藏了大量文字，這是繞過垃圾郵件過濾器的伎倆。
+scam-impossible-address = 寄件者地址 { $address } 不可能是真實地址。
+scam-odd-letters = 「{ $text }」中隱藏了看不見或形似的字元。
+scam-your-name = 寄件者名稱顯示為你的名字 { $name }，但郵件來自別處。
+scam-mailbox-notice = 此郵件與你的信箱有關，但沒有跡象顯示它由你的郵件服務供應商寄出。
+scam-greets-by-address = 此郵件用你的電子郵件地址而不是名字稱呼你。
+scam-only-picture = 此郵件只有一張圖片，無法證明是誰寄的。
+scam-to-spam = 移到垃圾郵件
+scam-trust = 信任此寄件者
+scam-link-title = 此連結會前往別處
+scam-link-detail = 文字顯示為 { $shown }，但連結打開的是 { $opens }。
+scam-link-stay = 不打開
+scam-link-open = 仍然打開
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = 與 { $name } 的往來記錄
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = 全部顯示
+reading-person-none = 沒有其他對話
+reading-person-about = 關於寄件人
+reading-person-count =
+    { $n ->
+       *[other] 另外 { $n } 個對話
+    }
+reading-person-count-over = 另外超過 { $n } 個對話
+reading-person-show-in = 一律顯示於
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }：{ $text }

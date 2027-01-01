@@ -31,7 +31,8 @@ list-mark-done = Oznacz jako gotowe
 list-move-to-inbox = Przenieś do Odebranych
 list-read-or-unread = Przeczytane lub nie
 list-star = Gwiazdka
-list-label = Etykieta
+# Over the dates, in the list's column titles (From, Subject, Received).
+list-column-received = Odebrano
 list-move-to = Przenieś do
 list-snooze = Odłóż
 list-spam = Spam
@@ -39,6 +40,8 @@ list-trash = Kosz
 list-select = Zaznacz
 list-deselect = Odznacz
 list-saving-to-drafts = Zapisywanie w wersjach roboczych
+# Tooltip on a draft kept on this computer whose server has not taken it yet.
+list-saved-locally = Zapisano lokalnie, czeka na synchronizację
 list-scheduled-to-send = Zaplanowano wysłanie
 list-remind-if-no-reply = Przypomnij, jeśli brak odpowiedzi w 3 dni
 
@@ -63,10 +66,13 @@ list-new-message = Nowa wiadomość
 ## Empty mailboxes
 
 # { $mailbox } is the mailbox's name, such as Inbox.
+list-empty-unread-title = Brak nieprzeczytanych: { $mailbox }
+list-empty-unread-line = Przeczytane wiadomości nadal tu są.
 list-empty-search-title = Brak wyników
 # { $query } is what was searched for.
 list-empty-search-line = Nic nie pasuje do „{ $query }”.
 list-search-for = Wyniki dla „{ $query }”
+list-create-filter = Utwórz filtr
 list-search-count =
     { $n ->
         [one] { $count } wynik
@@ -86,6 +92,9 @@ list-empty-unlisted-line = Reszty nie udało się sprawdzić. Odśwież, aby spr
 # { $mailbox } is the mailbox's name, such as Snoozed.
 list-empty-title = { $mailbox }: pusto
 list-empty-snoozed-line = Naciśnij H na wątku, aby odłożyć go na później.
+new-senders-show-all = Pokaż wszystko ({ $n })
+list-empty-screener-title = Nikt nie czeka
+list-empty-screener-line = Poczta od osób, których nie znasz, czeka tu na Twoją odpowiedź.
 list-empty-scheduled-line = Wiadomości wysyłane później czekają tu, aż wyjdą.
 list-empty-reminders-line = Naciśnij H i wybierz „Przypomnij, jeśli brak odpowiedzi”, aby dowiedzieć się, gdy nikt nie odpowie.
 list-empty-line = Tu pojawią się wątki.
@@ -128,12 +137,13 @@ list-mailbox-done = Gotowe
 
 ## The list's sections
 
+list-section-senders = NOWI NADAWCY
 list-section-starred = OZNACZONE GWIAZDKĄ
 list-section-rest = CAŁA RESZTA
 
 ## Dragging threads
 
-list-drag-other-account = Te wątki należą do innego konta.
+list-drag-other-account = Te wątki należą do innego konta, a to konto nie może ich przyjąć.
 list-drag-already-in-inbox = Już w Odebranych.
 # The user, among the people a conversation names in the list ("Ana, Me").
 list-me = Ja
@@ -161,6 +171,26 @@ list-row-messages-a11y =
         [many] { $n } wiadomości
        *[other] { $n } wiadomości
     }
+list-row-group-a11y = Grupa
+list-group-count-more-a11y = { $n } lub więcej
+# Above an open group's conversations: the button that goes back to the inbox.
+list-group-back = Wróć do Odebranych
+list-group-done-title =
+    { $n ->
+        [one] Oznaczyć { $n } wątek jako gotowy?
+        [few] Oznaczyć { $n } wątki jako gotowe?
+        [many] Oznaczyć { $n } wątków jako gotowe?
+       *[other] Oznaczyć { $n } wątku jako gotowe?
+    }
+list-group-trash-title =
+    { $n ->
+        [one] Przenieść { $n } wątek do kosza?
+        [few] Przenieść { $n } wątki do kosza?
+        [many] Przenieść { $n } wątków do kosza?
+       *[other] Przenieść { $n } wątku do kosza?
+    }
+list-group-ask-starred = Z gwiazdką: { $n }.
+list-group-ask-older = Starsze wątki z tym nadawcą zostaną.
 list-row-invite-a11y = Zaproszenie
 list-row-attachments-a11y = Załączniki
 list-row-note-a11y = Notatka: { $note }
@@ -168,3 +198,46 @@ list-loading-a11y = Wczytywanie poczty
 list-loading-more-a11y = Wczytywanie kolejnych wątków
 
 list-duplicate-also-in = Także w { $accounts }
+
+## Files: every file attached to the mail kept on this device.
+
+files-all = Wszystkie pliki
+files-kind-image = Obrazy
+files-kind-pdf = PDF-y
+files-kind-document = Dokumenty
+files-kind-sheet = Arkusze
+files-kind-slides = Prezentacje
+files-kind-video = Wideo
+files-kind-audio = Audio
+files-kind-archive = Pliki ZIP
+files-kind-invite = Zaproszenia
+files-kind-code = Kod
+files-kind-other = Inne pliki
+files-anyone = Ktokolwiek
+files-you = Ja
+files-find = Znajdź plik
+files-kinds-a11y = Typ pliku
+files-senders-a11y = Od
+files-since = Pliki od { $date }
+files-everything = Wszystkie pliki
+files-kept = Pliki z zachowanej poczty każdego konta
+files-keep-more = Zachowaj starszą pocztę
+files-downloading = Starsza poczta wciąż się pobiera.
+files-empty = Jeszcze nie ma plików
+files-empty-line = Pliki, które wysłano i odebrano.
+files-empty-match = Brak pasujących plików
+files-show-all = Pokaż wszystkie pliki
+files-save-all = Zapisz wszystkie
+files-clear = Wyczyść
+files-picked = { $n ->
+    [one] Wybrano 1 plik
+    [few] Wybrano { $n } pliki
+    [many] Wybrano { $n } plików
+   *[other] Wybrano { $n } pliku
+}
+files-saved = { $n ->
+    [one] Zapisano 1 plik w { $folder }.
+    [few] Zapisano { $n } pliki w { $folder }.
+    [many] Zapisano { $n } plików w { $folder }.
+   *[other] Zapisano { $n } pliku w { $folder }.
+}

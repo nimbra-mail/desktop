@@ -30,6 +30,11 @@ pub struct Note {
 pub struct Notes(HashMap<String, HashMap<String, Note>>);
 
 impl Notes {
+    /// Whether there is no note at all: a long list then asks about none of its rows.
+    pub fn is_empty(&self) -> bool {
+        self.0.values().all(HashMap::is_empty)
+    }
+
     pub fn get(&self, account: &str, thread: &str) -> Option<&Note> {
         self.0.get(account)?.get(thread)
     }
@@ -121,6 +126,47 @@ impl Notes {
             }
         }
         self.0.retain(|_, threads| !threads.is_empty());
+        changed
+    }
+
+    /// Moves the account's notes on conversations that have another id `now`
+    /// (`Provider::threads_now`) to it. Of two that meet on one, both texts are kept, the
+    /// newer first. Whether any moved.
+    fn moved(&mut self, account: &str, now: &HashMap<String, String>) -> bool {
+        let Some(threads) = self.0.get_mut(account) else {
+            return false;
+        };
+        let mut moving: Vec<(String, Note)> = Vec::new();
+        for id in threads.keys().cloned().collect::<Vec<_>>() {
+            let to = match crate::mail::message_row(&id) {
+                Some((thread, message)) => now
+                    .get(thread)
+                    .map(|to| crate::mail::message_row_id(to, message)),
+                None => now.get(&id).cloned(),
+            };
+            if let Some(to) = to
+                && let Some(note) = threads.remove(&id)
+            {
+                moving.push((to, note));
+            }
+        }
+        // The same whichever order the notes come in.
+        moving.sort_by(|a, b| (&a.0, a.1.at_ms, &a.1.text).cmp(&(&b.0, b.1.at_ms, &b.1.text)));
+        let changed = !moving.is_empty();
+        for (to, mut note) in moving {
+            if let Some(there) = threads.remove(&to) {
+                let (mut newer, older) = if there.at_ms > note.at_ms {
+                    (there, note)
+                } else {
+                    (note, there)
+                };
+                if newer.text != older.text {
+                    newer.text = format!("{}\n\n{}", newer.text, older.text);
+                }
+                note = newer;
+            }
+            threads.insert(to, note);
+        }
         changed
     }
 
@@ -224,8 +270,27 @@ pub fn get(account: &str, thread: &str) -> Option<Note> {
 /// Writes (or, blank, removes) the note on a conversation and keeps it; every window
 /// shows it. Whether it changed: never before the notes are read.
 pub fn set(account: &str, thread: &str, text: &str, subject: &str) -> bool {
-    let at_ms = chrono::Utc::now().timestamp_millis();
+    let at_ms = crate::when::now_ms();
     change(|notes| notes.set(account, thread, text, subject, at_ms))
+}
+
+/// Moves the notes on conversations of `account` that `client` knows by another id now to
+/// it, so they stay on their rows (Gmail over IMAP: conversations grouped again by Gmail's
+/// own number). After each look at the account; not the network, but off the main thread,
+/// as the client may be busy. Whether any moved.
+pub fn follow(client: &crate::mail::Client, account: &str) -> bool {
+    let ids: Vec<String> = read(|notes| {
+        let threads = notes.0.get(account).into_iter().flat_map(HashMap::keys);
+        threads
+            .map(|id| crate::mail::thread_of_row(id).to_string())
+            .collect()
+    })
+    .unwrap_or_default();
+    if ids.is_empty() {
+        return false;
+    }
+    let now = client.threads_now(&ids);
+    !now.is_empty() && change(|notes| notes.moved(account, &now))
 }
 
 /// A backup's notes, added to these (`Notes::merge`).
@@ -269,11 +334,16 @@ pub const HAS_NOTE: &str = "has:note";
 pub enum Asks {
     Only(String),
     Also(String),
+    /// The Reply later pile (`reply_later::SEARCH`), which no note or server answers.
+    Later,
     Nothing,
 }
 
 impl Asks {
     pub fn of(query: &str) -> Asks {
+        if query == crate::reply_later::SEARCH {
+            return Asks::Later;
+        }
         let mut only = false;
         let mut words = Vec::new();
         for word in query.split_whitespace() {
@@ -299,8 +369,13 @@ impl Asks {
     pub fn words(&self) -> Option<&str> {
         match self {
             Asks::Only(words) | Asks::Also(words) => Some(words),
-            Asks::Nothing => None,
+            Asks::Later | Asks::Nothing => None,
         }
+    }
+
+    /// Whether only what is kept on this computer answers it: the server is not asked.
+    pub fn alone(&self) -> bool {
+        matches!(self, Asks::Only(_) | Asks::Later)
     }
 }
 
@@ -314,6 +389,7 @@ pub fn found(
     let Some(words) = asks.words() else {
         return Vec::new();
     };
+    follow(client, account);
     let ids: Vec<String> = search(account, words)
         .into_iter()
         .map(|(id, _)| id)
@@ -325,6 +401,19 @@ pub fn found(
         .summaries(&ids, false)
         .map(|found| found.into_iter().flatten().collect())
         .unwrap_or_default()
+}
+
+/// What answers a search alone (`Asks::alone`), the server not asked for more. Blocking, as
+/// `found`.
+pub fn found_alone(
+    client: &crate::mail::Client,
+    account: &str,
+    asks: &Asks,
+) -> anyhow::Result<Vec<crate::mail::Summary>> {
+    match asks {
+        Asks::Later => crate::reply_later::found(client, account),
+        _ => Ok(found(client, account, asks)),
+    }
 }
 
 /// A search's results with those found by notes (`found`) among them, newest first.
@@ -467,6 +556,24 @@ mod tests {
         assert!(notes.set("a1", "t1", "   ", "Quote", 4));
         assert_eq!(notes, Notes::default());
         assert!(!notes.set("a1", "t1", "", "Quote", 5));
+    }
+
+    #[test]
+    fn notes_move_with_conversations_that_have_another_id() {
+        let mut notes = Notes::default();
+        notes.set("a1", "t1", "Older", "Quote", 1);
+        notes.set("a1", "t2", "Newer", "Quote", 2);
+        notes.set("a1", "t3", "Stays", "Roof", 3);
+        notes.set("a2", "t1", "Another account's", "Quote", 4);
+        let now: HashMap<String, String> = [("t1", "g9"), ("t2", "g9")]
+            .map(|(was, now)| (was.to_string(), now.to_string()))
+            .into();
+        assert!(notes.moved("a1", &now));
+        assert_eq!(notes.get("a1", "g9").unwrap().text, "Newer\n\nOlder");
+        assert!(notes.get("a1", "t1").is_none() && notes.get("a1", "t2").is_none());
+        assert_eq!(notes.get("a1", "t3").unwrap().text, "Stays");
+        assert_eq!(notes.get("a2", "t1").unwrap().text, "Another account's");
+        assert!(!notes.moved("a1", &now), "once");
     }
 
     #[test]

@@ -44,6 +44,8 @@ pub(super) struct MessageWindow {
     scrolled: crate::mail_views::Scrolled,
     /// A reply was just docked here (`reading::ToLatest`).
     to_latest: super::reading::ToLatest,
+    /// The bar that finds words in it, while it is open, and what it tells of.
+    find: Option<(Entity<super::find_bar::FindBar>, gpui::Subscription)>,
     /// What can be pressed in the conversation, for Tab (`reader_keys`).
     stops: super::reader_keys::Scope,
     /// Gives the keys back to the window when the stop that had them goes.
@@ -102,7 +104,7 @@ impl MessageWindow {
             while let Some(event) = events.next().await {
                 let changed = this
                     .update(cx, |this, cx| {
-                        if matches!(event, crate::mail_views::Event::Pressed) {
+                        if matches!(event, crate::mail_views::Event::Pressed(_)) {
                             this.owner.update(cx, |n, cx| n.clear_reader_selection(cx));
                         }
                         this.mail_views.handle(event)
@@ -117,7 +119,12 @@ impl MessageWindow {
         // A note being written here goes on in the main window's reader (`note_card.rs`).
         cx.on_release(|this, cx| {
             let place = this.place();
-            this.owner.update(cx, |n, cx| n.leave_note_in(&place, cx));
+            let mail = this.mail(cx);
+            this.owner.update(cx, |n, cx| {
+                n.leave_note_in(&place, cx);
+                let thread = n.thread_key(&mail);
+                n.leave_picks_in(&thread);
+            });
         })
         .detach();
         MessageWindow {
@@ -141,6 +148,7 @@ impl MessageWindow {
             scrolled: Default::default(),
             to_latest: Default::default(),
             stops: Default::default(),
+            find: None,
             _stop_lost: None,
             loading_line: Default::default(),
             line_timer: None,
@@ -239,6 +247,65 @@ impl MessageWindow {
         &self.account
     }
 
+    /// The mail it shows.
+    pub(super) fn shown_mail(&self) -> &Mail {
+        &self.last
+    }
+
+    /// The account the mail shown came from: none for a file on this computer.
+    pub(super) fn mail_account(&self) -> Option<&str> {
+        if self.from_file {
+            crate::eml_files::account_of(&self.key)
+        } else {
+            Some(&self.account)
+        }
+    }
+
+    /// Opens the bar that finds words in the conversation, or takes the keys back to it.
+    pub(super) fn find_in_mail(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        use super::find_bar::{FindBar, FindEvent};
+        if self.find.is_none() {
+            let t = self.owner.read(cx).theme();
+            let bar = FindBar::new(&t, cx);
+            let events = cx.subscribe_in(&bar, window, |this, bar, event, window, cx| {
+                match event {
+                    FindEvent::Moved => {}
+                    FindEvent::Unfold => {
+                        let words = bar.read(cx).words().to_string();
+                        let mail = this.mail(cx);
+                        this.owner.update(cx, |n, _| n.unfold_found(&mail, &words));
+                    }
+                    FindEvent::Closed => {
+                        this.find = None;
+                        window.focus(&this.focus, cx);
+                    }
+                }
+                cx.notify();
+            });
+            self.find = Some((bar, events));
+        }
+        if let Some((bar, _)) = &self.find {
+            let field = bar.update(cx, |bar, cx| bar.take_keys(cx));
+            window.focus(&field, cx);
+            self.mail_views.release_keyboard();
+        }
+        cx.notify();
+    }
+
+    fn find_step(&mut self, next: bool, window: &mut Window, cx: &mut Context<Self>) {
+        match &self.find {
+            Some((bar, _)) => bar.clone().update(cx, |bar, cx| bar.step(next, cx)),
+            None => self.find_in_mail(window, cx),
+        }
+    }
+
+    pub(super) fn toggle_original(&mut self, cx: &mut Context<Self>) {
+        if self.mail(cx).has_html() {
+            self.original = !self.original;
+            cx.notify();
+        }
+    }
+
     /// The thread's copy in the app, when it still has it.
     fn found<'a>(&self, n: &'a Nimbra) -> Option<&'a Mail> {
         n.mails
@@ -286,6 +353,16 @@ impl MessageWindow {
                 .update(cx, |n, cx| n.copy_selection(&place, &mail, cx));
         } else {
             self.mail_views.copy();
+        }
+    }
+
+    /// The text just picked in this window's reader, offered to the desktop
+    /// (`crate::primary`).
+    pub(super) fn offer_picked(&mut self, cx: &mut Context<Self>) {
+        let place = super::selection::Place::Window(self.key.clone());
+        let mail = self.mail(cx);
+        if let Some(text) = self.owner.read(cx).picked_text(&place, &mail) {
+            crate::primary::offer(text, cx);
         }
     }
 
@@ -360,6 +437,9 @@ impl MessageWindow {
             .update(cx, |n, cx| n.change_unlisted(&mail, &account, change, cx))
         {
             self.last.starred = !mail.starred;
+            self.owner.update(cx, |n, _| {
+                n.icon_moves.start(Act::Star, vec![(key, account)])
+            });
             cx.notify();
         }
     }
@@ -420,6 +500,15 @@ impl MessageWindow {
                 n.open_selected(cx);
             }
             act(n, window, cx);
+        });
+    }
+
+    /// The card of whoever wrote message `at` here (`person_card.rs`). Of this window's own
+    /// conversation, which the main window may not list: nothing is done to it.
+    pub(super) fn open_person(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let mail = self.mail(cx);
+        self.owner.update(cx, |n, cx| {
+            n.open_person_card(mail, at, None, window, cx);
         });
     }
 
@@ -569,7 +658,7 @@ impl Nimbra {
 /// padding, Done, Delete and Snooze (`worded`: with their words, `worded_action`, else
 /// icons), the five icons on the right, with the 2pt gaps between them. A narrower
 /// window drops the words, so nothing reaches its edge.
-fn toolbar_width(worded: bool, cx: &App) -> f32 {
+fn toolbar_width(done: &str, worded: bool, cx: &App) -> f32 {
     let action = |label: &str| {
         if worded {
             super::reading::worded_action(label, cx)
@@ -578,7 +667,7 @@ fn toolbar_width(worded: bool, cx: &App) -> f32 {
         }
     };
     84. + 14.
-        + action(&t!("reading-done"))
+        + action(done)
         + action(&t!("reading-delete"))
         + action(&t!("reading-snooze"))
         + 5. * 30.
@@ -616,15 +705,17 @@ impl Render for MessageWindow {
         self.fold_lead.set(None);
         let m = self.mail(cx);
         let bin = super::reading::in_bin(&m);
-        let (dark, darkened, images, text_scale, moving, folders) = {
+        let (dark, darkened, images, text_scale, moving, folders, tags) = {
             let n = self.owner.read(cx);
             (
                 n.dark,
                 n.darkens_mail(),
-                (n.settings.load_images && !self.from_file && !bin) || self.images_loaded,
+                (n.settings.load_images && !self.from_file && !super::reading::images_wait(&m))
+                    || self.images_loaded,
                 crate::webview::zoom_for(n.settings.reader_text),
                 n.folds_moving(),
                 n.only_folders(&self.account),
+                n.keeps_tags(&self.account),
             )
         };
         let t = Theme::of(dark);
@@ -647,7 +738,11 @@ impl Render for MessageWindow {
         let raw_source = self
             .owner
             .update(cx, |n, cx| n.hosted_raw_source(&t, window, cx));
-        let covered = full_reply || raw_source.is_some();
+        let asked = window.has_active_prompt();
+        if asked {
+            self.mail_views.release_keyboard();
+        }
+        let covered = full_reply || raw_source.is_some() || asked;
         let original = self.original && m.has_html() && m.loaded;
         let thread = self.thread();
         // The open messages' emails, shown, and the folded ones' loaded hidden, as in the
@@ -676,7 +771,7 @@ impl Render for MessageWindow {
         let look = crate::mail_views::Look {
             images,
             dark,
-            darkened,
+            darkened: darkened.then(crate::theme::Theme::dark_surface),
         };
         let cover = reply_rect
             .filter(|_| compose.is_some())
@@ -702,8 +797,10 @@ impl Render for MessageWindow {
             self.original = false;
             self.mail_views.clear();
         }
+        self.mail_views.settle_link(window, cx);
         // Each email shows once its text is laid out, without waiting for its images.
         self.mail_views.measure_waiting();
+        self.mail_views.follow_press(&self.scroll, window);
         // Pictures of the open emails, for while the conversation moves (`email_frame`).
         self.scrolled.note(self.scroll.offset());
         if self.scrolled.scrolling() {
@@ -711,8 +808,11 @@ impl Render for MessageWindow {
             // the pictures put off meanwhile.
             window.request_animation_frame();
         }
-        self.mail_views
-            .take_snapshots(moving || self.scrolled.scrolling(), window.scale_factor());
+        self.mail_views.take_snapshots(
+            moving || self.scrolled.scrolling(),
+            window.scale_factor(),
+            cx,
+        );
         // Its content, when the app does not have it (dropped since, or never fetched):
         // asked for here, as the main window only fetches the thread selected in it.
         let failed = self.fetch_if_missing(&m, cx);
@@ -729,11 +829,29 @@ impl Render for MessageWindow {
         let width = from_screen(crate::csd::content_size(window).width);
 
         // As the main window's toolbar (`reading.rs`): the actions as words, then icons.
-        let worded = width >= toolbar_width(true, cx);
+        let quick = self.owner.read(cx).quick_button();
+        // Done as the main window has it for this thread when listed (`done_instead`).
+        let instead = {
+            let n = self.owner.read(cx);
+            n.row_of(&self.key, &self.account)
+                .filter(|i| !n.done[*i])
+                .and_then(|i| n.done_instead(&[i]))
+        };
+        let (done_icon, done_word, done_tip) = match instead {
+            Some((icon, word)) => (icon, word.clone(), word),
+            None => ("done", t!("reading-done"), t!("reading-mark-done")),
+        };
+        let worded = width >= toolbar_width(&done_word, true, cx) + if quick { 32. } else { 0. };
         // Where this window's menu buttons are, for their menus to open under them.
         let anchors = self.owner.read(cx).menu_anchors.clone();
+        let (star_moves, clock_moves) = {
+            let thread = (self.key.clone(), self.account.clone());
+            let moves = &self.owner.read(cx).icon_moves;
+            (moves.on(Act::Star, &thread), moves.on(Act::Snooze, &thread))
+        };
         let action = |name: &'static str, word: SharedString, label: SharedString, id: usize| {
-            super::reading::action_button(&t, name, &word, worded)
+            let motion = clock_moves.filter(|_| name == "clock");
+            super::reading::action_button_moving(&t, name, &word, worded, motion)
                 .id(("message-window-action", id))
                 .press(&t)
                 .role(gpui::Role::Button)
@@ -771,13 +889,13 @@ impl Render for MessageWindow {
                 drag_or_zoom(event, window, cx)
             })
             .child(
-                action("done", t!("reading-done"), t!("reading-mark-done"), 3).on_click(
-                    cx.listener(|this, _, window, cx| {
+                action(done_icon, done_word, done_tip, 3).on_click(cx.listener(
+                    |this, _, window, cx| {
                         this.act(window, cx, mail::Change::Archive, |n, row, cx| {
-                            n.done_thread(row, cx)
+                            n.press_done_thread(row, cx)
                         })
-                    }),
-                ),
+                    },
+                )),
             )
             .child(
                 action(
@@ -836,23 +954,27 @@ impl Render for MessageWindow {
                     }))
             })
             .child(
-                icon_button(&t, if m.starred { "star-fill" } else { "star" })
-                    .id("message-window-star")
-                    .accessibility_id("message-window-star")
-                    .aria_toggled(if m.starred {
-                        gpui::Toggled::True
-                    } else {
-                        gpui::Toggled::False
-                    })
-                    .press(&t)
-                    .role(gpui::Role::Button)
-                    .labelled_tip(
-                        t.dark,
-                        t!("reading-star"),
-                        crate::shortcuts::label("toggle-star"),
-                    )
-                    .when(m.starred, |d| d.bg(t.selected))
-                    .on_click(cx.listener(|this, _, window, cx| this.star(window, cx))),
+                icon_button_moved(
+                    &t,
+                    crate::flags::icon(if m.starred { "star-fill" } else { "star" }),
+                    |glyph| with_motion(glyph, star_moves),
+                )
+                .id("message-window-star")
+                .accessibility_id("message-window-star")
+                .aria_toggled(if m.starred {
+                    gpui::Toggled::True
+                } else {
+                    gpui::Toggled::False
+                })
+                .press(&t)
+                .role(gpui::Role::Button)
+                .labelled_tip(
+                    t.dark,
+                    t!("reading-star"),
+                    crate::shortcuts::label("toggle-star"),
+                )
+                .when(m.starred, |d| d.bg(t.selected))
+                .on_click(cx.listener(|this, _, window, cx| this.star(window, cx))),
             )
             // No Label where the mail is in folders: there it would move it, as Move to does.
             .when(!folders, |d| {
@@ -866,7 +988,7 @@ impl Render for MessageWindow {
                         .role(gpui::Role::Button)
                         .labelled_tip(
                             t.dark,
-                            t!("reading-add-label"),
+                            menus::label_menu_words(tags),
                             crate::shortcuts::label("label"),
                         )
                         .on_click(cx.listener(|this, _, window, cx| {
@@ -884,13 +1006,34 @@ impl Render for MessageWindow {
                     .child(menus::anchor_for(&anchors, Menu::MoveTo))
                     .press(&t)
                     .role(gpui::Role::Button)
-                    .labelled_tip(t.dark, t!("reading-move-to"), "")
+                    .labelled_tip(
+                        t.dark,
+                        t!("reading-move-to"),
+                        crate::shortcuts::label("move-to"),
+                    )
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.on_thread(window, cx, |n, window, cx| {
                             n.toggle_menu(Menu::MoveTo, window, cx)
                         })
                     })),
             )
+            .when(quick, |d| {
+                d.child(
+                    icon_button(&t, "zap")
+                        .id("message-window-quick")
+                        .accessibility_id("message-window-quick")
+                        .relative()
+                        .child(menus::anchor_for(&anchors, Menu::Quick))
+                        .press(&t)
+                        .role(gpui::Role::Button)
+                        .labelled_tip(t.dark, t!("settings-quick-actions"), "")
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.on_thread(window, cx, |n, window, cx| {
+                                n.toggle_menu(Menu::Quick, window, cx)
+                            })
+                        })),
+                )
+            })
             .child(
                 icon_button(&t, "more")
                     .id("message-window-more")
@@ -974,7 +1117,8 @@ impl Render for MessageWindow {
             // Emails in their own formatting take the window's whole width; the reader
             // keeps its lines a comfortable length.
             let widest = (!original).then_some(super::reading::READER_WIDEST);
-            let conversation = super::reading::Conversation {
+            let mut conversation = super::reading::Conversation {
+                finding: None,
                 mail: &m,
                 emails: original.then_some((&self.mail_views, thread.as_str())),
                 selectable: &selectable,
@@ -982,13 +1126,17 @@ impl Render for MessageWindow {
                 widest,
                 lead: 0.,
                 fold_lead: &self.fold_lead,
-                scrolling: self.scrolled.moving(),
+                scrolling: self.scrolled.moving() && !self.mail_views.selecting(),
                 to_latest: (&self.scroll, &self.to_latest),
+                written: None,
                 stops: &self.stops,
             };
+            if let Some((bar, _)) = &self.find {
+                conversation.finding = self.owner.read(cx).find_in(bar, &conversation, cx);
+            }
             // Remote images held back: the buttons that load them here, or their sender's
             // from now on, as in the pane.
-            let mut under = Vec::new();
+            let mut over = Vec::new();
             let held = (original && !images)
                 .then(|| {
                     let images_from = &self.owner.read(cx).settings.images_from;
@@ -1016,7 +1164,7 @@ impl Render for MessageWindow {
                             }),
                         )
                     });
-                under.push(
+                over.push(
                     super::reading::images_hidden(
                         &t,
                         "message-window-load-images",
@@ -1033,8 +1181,8 @@ impl Render for MessageWindow {
             // The writing help's card asked for here, as the main window's reader has it.
             let here = Some(window.window_handle());
             let content = self.owner.update(cx, |n, cx| {
-                under.splice(0..0, n.ai_card_view(&t, &m, here, &selectable, cx));
-                n.conversation(&t, &conversation, under, None, cx)
+                over.splice(0..0, n.ai_card_view(&t, &m, here, &selectable, cx));
+                n.conversation(&t, &conversation, Vec::new(), over, None, cx)
             });
             let scroll = div()
                 .id("message-window-scroll")
@@ -1097,7 +1245,7 @@ impl Render for MessageWindow {
         }
         // Dragging to select follows the pointer over the whole window.
         let watch = self.owner.update(cx, |n, cx| {
-            n.selection_watch(self.layouts.clone(), cx)
+            n.selection_watch(self.layouts.clone(), self.scroll.clone(), cx)
                 .into_any_element()
         });
         // The notice over this window, said from here: its pop-up never has the focus
@@ -1113,6 +1261,7 @@ impl Render for MessageWindow {
             .role(gpui::Role::Group)
             // Its last pixels at a fractional scale (`ui::backdrop`).
             .children(crate::ui::backdrop(t.surface))
+            .children(crate::ui::title_band())
             .relative()
             .flex()
             .flex_col()
@@ -1129,6 +1278,21 @@ impl Render for MessageWindow {
                 "Mail"
             })
             .track_focus(&self.focus)
+            .on_action(cx.listener(|this, _: &ToggleOriginal, _, cx| this.toggle_original(cx)))
+            .on_action(
+                cx.listener(|this, _: &FindInMessage, window, cx| this.find_in_mail(window, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &MenuFindInMessage, window, cx| {
+                    this.find_in_mail(window, cx)
+                }),
+            )
+            .on_action(cx.listener(|this, _: &FindNext, window, cx| {
+                this.find_step(true, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &FindPrev, window, cx| {
+                this.find_step(false, window, cx);
+            }))
             // Tab into the conversation and through it, as in the main window
             // (`reader_keys`); Esc on a stop gives the keys back to the window.
             .on_action(
@@ -1166,14 +1330,21 @@ impl Render for MessageWindow {
                 }
             }))
             .on_action(cx.listener(|this, _: &Dismiss, window, cx| {
+                if this.find.take().is_some() {
+                    window.focus(&this.focus, cx);
+                    cx.notify();
+                    return;
+                }
                 let (here, place) = (window.window_handle(), this.place());
                 let stops = this.stops.clone();
+                let mail = this.mail(cx);
                 this.owner.update(cx, |n, cx| {
+                    let thread = n.thread_key(&mail);
                     if n.raw_source_in(here) {
                         n.close_raw_source(cx);
                     } else if n.note_has_keys(&place, &stops, window, cx) {
                         n.close_note(&place, cx);
-                    } else {
+                    } else if !n.clear_picked_attachments(&thread, cx) {
                         // The notice over this window (`menus::notices`).
                         n.dismiss_window_notice(here, cx);
                     }
@@ -1212,6 +1383,12 @@ impl Render for MessageWindow {
             }))
             .on_action(cx.listener(|this, _: &ForwardMessage, window, cx| {
                 this.reply(ComposeKind::Forward, window, cx)
+            }))
+            // T: the templates, to answer with one here.
+            .on_action(cx.listener(|this, _: &ReplyWith, window, cx| {
+                this.on_thread(window, cx, |n, window, cx| {
+                    n.pick_answer(Some(window.window_handle()), window, cx)
+                })
             }))
             .on_action(cx.listener(|this, _: &ToggleStar, window, cx| this.star(window, cx)))
             .on_action(cx.listener(|this, _: &MarkUnread, window, cx| this.unread(window, cx)))
@@ -1268,8 +1445,23 @@ impl Render for MessageWindow {
                     n.toggle_menu(Menu::Labels, window, cx)
                 })
             }))
+            // A quick action's own key, as its button's menu does it.
+            .on_action(cx.listener(
+                |this, run: &crate::quick_actions::RunQuickAction, window, cx| {
+                    this.on_thread(window, cx, |n, _, cx| n.run_quick_action(&run.0, cx))
+                },
+            ))
             // N: the conversation's note, written in this window.
             .on_action(cx.listener(|this, _: &AddNote, _, cx| this.edit_note(cx)))
+            // ⇧R: on the Reply later pile, or off it.
+            .on_action(cx.listener(|this, _: &ReplyLater, _, cx| {
+                if this.from_file {
+                    return;
+                }
+                let (account, key) = (this.account.clone(), this.key.clone());
+                this.owner
+                    .update(cx, |n, cx| n.toggle_later_key(&account, &key, cx));
+            }))
             // Z, ⌘Z and Edit › Undo, as in the main window: a reply discarded here comes back
             // here.
             .on_action(
@@ -1291,6 +1483,9 @@ impl Render for MessageWindow {
             .text_color(t.text)
             .child(toolbar)
             .child(self.loading_line.view(&t, "window-loading"))
+            .children(
+                (self.find.as_ref()).map(|(bar, _)| super::find_bar::FindBar::view(bar, &t, cx)),
+            )
             // Floating over the conversation, or docked under it (`hosted_compose`).
             .child(body)
             .children(compose)

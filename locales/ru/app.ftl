@@ -35,7 +35,9 @@ app-view-other = Другое
 app-view-starred = Помеченные
 app-view-snoozed = Отложенные
 app-view-reminders = Напоминания
+app-view-screener = Gatekeeper
 app-view-scheduled = Запланированные
+app-view-files = Файлы
 app-view-drafts = Черновики
 app-view-sent = Отправленные
 app-view-done = Готово
@@ -44,9 +46,16 @@ app-view-archive = Архив
 app-view-important = Важные
 app-view-spam = Спам
 app-view-trash = Корзина
+# Settings › Appearance › Mailbox names: what Apple Mail (junk) and Outlook (the others) call
+# Spam, Sent and Trash. Use the words those apps have in your language.
+app-view-junk = Нежелательные
+app-view-junk-email = Нежелательная почта
+app-view-sent-items = Отправленные
+app-view-deleted-items = Удаленные
 app-view-search = Поиск
 # A label whose name is not known yet.
 app-view-label = Ярлык
+app-view-blocked = Заблокированные
 
 ## Search fields.
 
@@ -95,8 +104,70 @@ app-assistant-send-cc = Копия
 app-assistant-send-bcc = Скрытая
 app-assistant-send-subject = Тема
 app-assistant-send-files = Файлы
+app-assistant-delete-title = Удалить этот черновик?
+app-assistant-send-unknown = Вы ещё никогда не писали на { $people }.
+app-assistant-send-in = Отправка через { $n } с
 app-assistant-sending = Отправка письма от ассистента { $name }…
 app-assistant-unsent = Не отправлено. Черновик остался в «Черновиках».
+# Edit was pressed on an assistant's message while another one is being written in Nimbra.
+app-assistant-edit-busy = Сначала закончите или закройте то, что открыто в Nimbra, а затем измените это письмо.
+# Edit was pressed on it, but its draft had been changed meanwhile: the composer shows that one.
+app-assistant-edit-changed = Тем временем этот черновик изменился. Здесь его текущая версия, без правок, которые вы внесли в разговоре.
+# In the command palette, while an assistant's question waits in its own window: goes to it.
+app-assistant-answer = Ответить на вопрос ассистента
+# How many people a message goes to, over a list too long to show whole. { $n } is 4 or more.
+app-assistant-send-people =
+    { $n ->
+        [one] { $n } получатель
+        [few] { $n } получателя
+        [many] { $n } получателей
+       *[other] { $n } получателя
+    }
+app-assistant-filter-title = Разрешить ассистенту { $name } добавить фильтр?
+app-assistant-filter-body = Ассистент { $name } хочет добавить этот фильтр в аккаунт { $account }. С этого момента он будет сортировать там новую почту. Изменить его можно в разделе «Настройки › Фильтры».
+app-assistant-filter-delete-title = Разрешить ассистенту { $name } удалить фильтр?
+app-assistant-filter-delete-body = Ассистент { $name } хочет удалить этот фильтр из аккаунта { $account }. Уже отсортированная почта останется на месте.
+# An assistant asks to set up a smart mailbox or change a setting, which is shown below.
+# { $name } is the assistant.
+app-assistant-smart-title = Разрешить ассистенту { $name } добавить смарт-ящик?
+app-assistant-smart-body = Ассистент { $name } хочет добавить этот смарт-ящик на боковую панель. Смарт-ящик только показывает письма и ничего не перемещает.
+app-assistant-smart-add = Добавить смарт-ящик
+app-assistant-smart-change-title = Разрешить ассистенту { $name } изменить смарт-ящик?
+# { $mailbox } is the name it has now.
+app-assistant-smart-change-body = Ассистент { $name } хочет изменить смарт-ящик «{ $mailbox }» следующим образом.
+app-assistant-smart-delete-title = Разрешить ассистенту { $name } удалить смарт-ящик?
+app-assistant-smart-delete-body = Ассистент { $name } хочет удалить этот смарт-ящик. Письма, которые в нём показаны, останутся на месте.
+# Before what else a smart mailbox lists: "Include messages from Trash".
+app-assistant-smart-also = Также
+app-assistant-change = Изменить
+app-assistant-setting-title = Разрешить ассистенту { $name } изменить настройку?
+app-assistant-setting-body = Ассистент { $name } хочет изменить эту настройку. Вернуть её можно в разделе «Настройки».
+app-assistant-setting = Настройка
+app-assistant-setting-now = Сейчас
+# Before the value the setting would have.
+app-assistant-setting-then = Станет
+app-assistant-setting-on = Включено
+app-assistant-setting-off = Выключено
+app-assistant-suggest-title = Разрешить ассистенту { $name } предлагать изменения в этом черновике?
+app-assistant-suggest-body = Ассистент { $name } хочет предложить изменения в письме «{ $subject }» в аккаунте { $account }. Принять или отклонить их можно прямо в письме. Пока вы не закроете Nimbra, он может читать то, что вы пишете в этом черновике, и предлагать новые изменения.
+app-assistant-settings-title = { $n ->
+        [1] Разрешить ассистенту { $name } изменить настройку?
+        [one] Разрешить ассистенту { $name } изменить { $n } настройку?
+        [few] Разрешить ассистенту { $name } изменить { $n } настройки?
+       *[other] Разрешить ассистенту { $name } изменить { $n } настроек?
+    }
+app-assistant-settings-body = { $n ->
+        [1] Ассистент { $name } хочет изменить эту настройку. Вернуть её можно в разделе «Настройки».
+       *[other] Ассистент { $name } хочет изменить эти настройки, все сразу. Вернуть их можно в разделе «Настройки».
+    }
+# A setting's value now, then the one an assistant would give it: "Off → On".
+app-assistant-settings-change = { $from } → { $to }
+# In place of a value: there is none, such as an action with no keys.
+app-assistant-settings-none = Ничего
+# A keyboard shortcut an assistant would change. $action is what it does ("Archive").
+app-assistant-settings-shortcut = Сочетание клавиш: { $action }
+app-assistant-settings-hide-sidebar = Скрыть боковую панель
+app-assistant-settings-hidden-mailboxes = Скрытые ящики
 app-full-access-title = Ещё одно разрешение
 app-full-access-body = Для удаления навсегда нужен полный доступ к почте Google, который Nimbra не запрашивает, пока он не понадобится. Google откроется в браузере, чтобы вы его разрешили; ничего не удаляется, пока вы этого не сделаете.
 app-full-access-continue = Продолжить в браузере
@@ -130,6 +201,8 @@ app-empty-bin = { $bin ->
 app-delete-label-title = Удалить «{ $name }»?
 app-delete-folder-body = Это папка на сервере этого аккаунта: она будет удалена вместе с почтой в ней.
 app-delete-label-body = Ярлык будет удалён из Gmail. Письма с ним останутся на своих местах.
+# A label of a JMAP account (Fastmail): its server, not Gmail. “Done” is app-view-done.
+app-delete-jmap-label-body = Ярлык будет удалён с вашего почтового сервера. Письма, которые есть только в нём, переместятся в «Готово», остальные останутся на своих местах.
 app-delete-proton-label-body = Ярлык будет удалён из Proton Mail. Письма с ним останутся на своих местах.
 app-delete-proton-folder-body = Папка будет удалена из Proton Mail. Письма в ней останутся во «Всей почте».
 # A tag of an IMAP account (a keyword on its messages).
@@ -193,12 +266,11 @@ app-mailbox-more-new = { $n ->
 # Notification titles for a snoozed conversation coming back.
 app-mailbox-no-reply-yet = Ответа пока нет
 app-mailbox-back-from-snooze = Вернулось из отложенных
-app-mailbox-not-checked = { $n ->
-        [one] Не удалось проверить { $n } аккаунт; показаны остальные.
-        [few] Не удалось проверить { $n } аккаунта; показаны остальные.
-        [many] Не удалось проверить { $n } аккаунтов; показаны остальные.
-       *[other] Не удалось проверить { $n } аккаунта; показаны остальные.
-    }
+# An account whose server has stopped answering, or several ("Work, Home +1"); { $time }
+# is when it last answered: "9:41 PM", with the date when not today.
+app-mailbox-last-updated = { $account }: последнее обновление { $time }
+# The same, when it has not answered since Nimbra started.
+app-mailbox-not-checked = { $account }: не удалось проверить новую почту
 # { $error } is what went wrong, as the engine or server said it.
 app-mailbox-draft-not-deleted = Черновик не удалён: { $error }
 app-mailbox-account-offline = Этот аккаунт не в сети. Изменение будет внесено, когда он вернётся.
@@ -278,13 +350,14 @@ app-loading-slow = Почтовый сервер долго отвечает: б
 app-loading-rate-limited = Почтовый сервис попросил Nimbra ненадолго притормозить. Попытки продолжаются сами, от вас ничего не требуется.
 
 # The card at the bottom of the window while an account's mail service holds it back for
-# asking too much (Gmail's bandwidth limit). { $account } is its address.
-app-cooldown-card = Синхронизация { $account } приостановлена: достигнут лимит почтового сервиса
+# asking too much (Gmail's bandwidth limit), under app-cooldown-title. { $account } is its
+# address.
+app-cooldown-card = Достигнут лимит почтового сервиса: { $account }
 # Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
 app-cooldown-left = Повтор через { $time }
 # The same, once the wait is over and it is being checked.
 app-cooldown-now = Повторная попытка…
-# The notification when that starts.
+# The card's title, and the notification when that starts.
 app-cooldown-title = Синхронизация приостановлена
 app-cooldown-body = { $account } достиг лимита своего почтового сервиса. Nimbra сама повторит попытку через { $time }.
 
@@ -292,3 +365,4 @@ app-cooldown-body = { $account } достиг лимита своего почт
 
 # The list of conversations beside the sidebar.
 app-list-a11y = Цепочки
+app-file-window-failed = Не удалось открыть окно выбора файлов: { $error }

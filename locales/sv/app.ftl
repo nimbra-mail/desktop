@@ -35,7 +35,9 @@ app-view-other = Övrigt
 app-view-starred = Stjärnmärkt
 app-view-snoozed = Snoozat
 app-view-reminders = Påminnelser
+app-view-screener = Gatekeeper
 app-view-scheduled = Schemalagt
+app-view-files = Filer
 app-view-drafts = Utkast
 app-view-sent = Skickat
 app-view-done = Klart
@@ -44,9 +46,16 @@ app-view-archive = Arkiv
 app-view-important = Viktigt
 app-view-spam = Skräppost
 app-view-trash = Papperskorg
+# Settings › Appearance › Mailbox names: what Apple Mail (junk) and Outlook (the others) call
+# Spam, Sent and Trash. Use the words those apps have in your language.
+app-view-junk = Skräp
+app-view-junk-email = Skräppost
+app-view-sent-items = Skickat
+app-view-deleted-items = Borttaget
 app-view-search = Sök
 # A label whose name is not known yet.
 app-view-label = Etikett
+app-view-blocked = Blockerat
 
 ## Search fields.
 
@@ -78,7 +87,7 @@ app-delete-forever-body = De raderas från servern för gott. Det går inte att 
 app-delete-forever = Radera för alltid
 # An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
 app-allow-assistant-title = Tillåt { $name }?
-app-allow-assistant-body = { $name } vill använda Nimbras assistentverktyg. Den når bara de konton du slår på i Inställningar › Assistenter MCP, och Nimbra frågar dig innan något skickas. E-post som den läser går till assistentens leverantör.
+app-allow-assistant-body = { $name } vill använda Nimbras assistentverktyg. Den når bara de konton du slår på i Inställningar › MCP-assistenter, och Nimbra frågar dig innan något skickas. E-post som den läser går till assistentens leverantör.
 app-allow-assistant = Tillåt
 # An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
 app-assistant-send-title = Skicka åt { $name }?
@@ -92,8 +101,62 @@ app-assistant-send-cc = Kopia
 app-assistant-send-bcc = Dold kopia
 app-assistant-send-subject = Ämne
 app-assistant-send-files = Filer
+app-assistant-delete-title = Ta bort det här utkastet?
+app-assistant-send-unknown = Du har aldrig skrivit till { $people }.
+app-assistant-send-in = Skickas om { $n } s
 app-assistant-sending = Skickar åt { $name }…
 app-assistant-unsent = Inte skickat. Utkastet finns kvar i Utkast.
+# Edit was pressed on an assistant's message while another one is being written in Nimbra.
+app-assistant-edit-busy = Avsluta eller stäng först det som är öppet i Nimbra och redigera sedan det här meddelandet.
+# Edit was pressed on it, but its draft had been changed meanwhile: the composer shows that one.
+app-assistant-edit-changed = Det här utkastet har ändrats under tiden. Här är det som det ser ut nu, utan ändringarna du gjorde i konversationen.
+# In the command palette, while an assistant's question waits in its own window: goes to it.
+app-assistant-answer = Svara på assistentens fråga
+# How many people a message goes to, over a list too long to show whole. { $n } is 4 or more.
+app-assistant-send-people = { $n } mottagare
+app-assistant-filter-title = Får { $name } lägga till ett filter?
+app-assistant-filter-body = { $name } vill lägga till det här filtret i { $account }. Det sorterar ny e-post där från och med nu. Du kan ändra det i Inställningar › Filter.
+app-assistant-filter-delete-title = Får { $name } radera ett filter?
+app-assistant-filter-delete-body = { $name } vill radera det här filtret från { $account }. E-post som det redan har sorterat ligger kvar där den är.
+# An assistant asks to set up a smart mailbox or change a setting, which is shown below.
+# { $name } is the assistant.
+app-assistant-smart-title = Får { $name } lägga till en smart brevlåda?
+app-assistant-smart-body = { $name } vill lägga till den här smarta brevlådan i sidofältet. Den listar bara e-post och flyttar ingenting.
+app-assistant-smart-add = Lägg till smart brevlåda
+app-assistant-smart-change-title = Får { $name } ändra en smart brevlåda?
+# { $mailbox } is the name it has now.
+app-assistant-smart-change-body = { $name } vill ändra ”{ $mailbox }” till det här.
+app-assistant-smart-delete-title = Får { $name } radera en smart brevlåda?
+app-assistant-smart-delete-body = { $name } vill radera den här smarta brevlådan. E-posten som den listar ligger kvar där den är.
+# Before what else a smart mailbox lists: "Include messages from Trash".
+app-assistant-smart-also = Även
+app-assistant-change = Ändra
+app-assistant-setting-title = Får { $name } ändra en inställning?
+app-assistant-setting-body = { $name } vill ändra den här inställningen. Du kan ändra tillbaka i Inställningar.
+app-assistant-setting = Inställning
+app-assistant-setting-now = Nu
+# Before the value the setting would have.
+app-assistant-setting-then = Ändras till
+app-assistant-setting-on = På
+app-assistant-setting-off = Av
+app-assistant-suggest-title = Får { $name } föreslå ändringar i det här utkastet?
+app-assistant-suggest-body = { $name } vill föreslå ändringar i ”{ $subject }” i { $account }. Du godkänner eller avvisar dem i meddelandet. Tills du avslutar Nimbra kan den läsa det du skriver i det här utkastet och föreslå igen.
+app-assistant-settings-title = { $n ->
+        [1] Får { $name } ändra en inställning?
+       *[other] Får { $name } ändra { $n } inställningar?
+    }
+app-assistant-settings-body = { $n ->
+        [1] { $name } vill ändra den här inställningen. Du kan ändra tillbaka i Inställningar.
+       *[other] { $name } vill ändra de här inställningarna, alla på en gång. Du kan ändra tillbaka dem i Inställningar.
+    }
+# A setting's value now, then the one an assistant would give it: "Off → On".
+app-assistant-settings-change = { $from } → { $to }
+# In place of a value: there is none, such as an action with no keys.
+app-assistant-settings-none = Inget
+# A keyboard shortcut an assistant would change. $action is what it does ("Archive").
+app-assistant-settings-shortcut = Kortkommando: { $action }
+app-assistant-settings-hide-sidebar = Göm sidofältet
+app-assistant-settings-hidden-mailboxes = Dolda brevlådor
 app-full-access-title = En behörighet till
 app-full-access-body = Att radera permanent kräver full åtkomst till din e-post hos Google, något Nimbra inte ber om förrän det behövs. Google öppnas i webbläsaren så att du kan tillåta det; inget raderas förrän du gör det.
 app-full-access-continue = Fortsätt i webbläsaren
@@ -121,6 +184,8 @@ app-empty-bin = { $bin ->
 app-delete-label-title = Radera ”{ $name }”?
 app-delete-folder-body = Det är en mapp på kontots server: den raderas tillsammans med e-posten i den.
 app-delete-label-body = Etiketten tas bort från Gmail. E-posten som hade den ligger kvar där den är.
+# A label of a JMAP account (Fastmail): its server, not Gmail. “Done” is app-view-done.
+app-delete-jmap-label-body = Etiketten tas bort från din e-postserver. E-post som bara ligger under den flyttas till Klart; resten ligger kvar där den är.
 app-delete-proton-label-body = Etiketten tas bort från Proton Mail. E-posten som hade den ligger kvar där den är.
 app-delete-proton-folder-body = Mappen tas bort från Proton Mail. E-posten i den ligger kvar i ”All post”.
 # A tag of an IMAP account (a keyword on its messages).
@@ -179,10 +244,11 @@ app-mailbox-more-new = { $n ->
 # Notification titles for a snoozed conversation coming back.
 app-mailbox-no-reply-yet = Inget svar än
 app-mailbox-back-from-snooze = Tillbaka från snooze
-app-mailbox-not-checked = { $n ->
-        [one] { $n } konto kunde inte kontrolleras; visar resten.
-       *[other] { $n } konton kunde inte kontrolleras; visar resten.
-    }
+# An account whose server has stopped answering, or several ("Work, Home +1"); { $time }
+# is when it last answered: "9:41 PM", with the date when not today.
+app-mailbox-last-updated = { $account }: senast uppdaterat { $time }
+# The same, when it has not answered since Nimbra started.
+app-mailbox-not-checked = { $account }: kunde inte kontrolleras för ny e-post
 # { $error } is what went wrong, as the engine or server said it.
 app-mailbox-draft-not-deleted = Utkastet raderades inte: { $error }
 app-mailbox-account-offline = Kontot är offline. Ändringen görs när det är tillbaka.
@@ -216,7 +282,7 @@ app-contacts-count = { $n ->
 ## Settings › Privacy, the hint under “Keep mail on this { -device } for”: how far the mail kept is filled in.
 
 # { $date } is a month and year ("March 2025").
-app-kept-through = Sparad till och med { $date }
+app-kept-through = Sparad från och med { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
         [one] Räknar e-post: { $count } konversation hittills
@@ -254,13 +320,14 @@ app-loading-slow = E-postservern tar tid på sig att svara: en stor brevlåda ka
 app-loading-rate-limited = E-posttjänsten bad Nimbra att sakta ner en stund. Appen fortsätter försöka själv; du behöver inte göra något.
 
 # The card at the bottom of the window while an account's mail service holds it back for
-# asking too much (Gmail's bandwidth limit). { $account } is its address.
-app-cooldown-card = Synkronisering pausad för { $account }: e-posttjänstens gräns är nådd
+# asking too much (Gmail's bandwidth limit), under app-cooldown-title. { $account } is its
+# address.
+app-cooldown-card = E-posttjänstens gräns är nådd: { $account }
 # Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
 app-cooldown-left = Försöker igen om { $time }
 # The same, once the wait is over and it is being checked.
 app-cooldown-now = Försöker igen…
-# The notification when that starts.
+# The card's title, and the notification when that starts.
 app-cooldown-title = Synkronisering pausad
 app-cooldown-body = { $account } har nått sin e-posttjänsts gräns. Nimbra försöker igen själv om { $time }.
 
@@ -268,3 +335,4 @@ app-cooldown-body = { $account } har nått sin e-posttjänsts gräns. Nimbra fö
 
 # The list of conversations beside the sidebar.
 app-list-a11y = Konversationer
+app-file-window-failed = Det gick inte att öppna filfönstret: { $error }

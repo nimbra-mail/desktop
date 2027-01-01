@@ -18,6 +18,9 @@ compose-body-placeholder = Skriv meldingen din…
 compose-cc-bcc = Kopi/blindkopi
 compose-add-cc-bcc = Legg til kopi og blindkopi
 compose-hide-cc-bcc = Skjul kopi og blindkopi
+# The arrow that opens or folds a reply's From, To, Cc and Bcc.
+compose-show-addresses = Vis adressefeltene
+compose-hide-addresses = Skjul adressefeltene
 compose-moving-attachments = Flytter vedleggene…
 
 # The formatting toolbar (tooltips).
@@ -54,7 +57,11 @@ compose-paste-file-failed = En kopiert fil kunne ikke leses.
 compose-status-sending = Sender…
 compose-status-saving = Lagrer…
 compose-status-saved = Lagret i Utkast
+# The draft could not reach its server (offline, or no answer): kept on this computer for now.
+compose-status-saved-locally = Lagret lokalt
 compose-status-sample = Eksempelmodus: ingenting sendes.
+# The account it would be sent from is signed out.
+compose-status-signed-out = Logg på igjen for å sende.
 compose-status-drop = Slipp filer her for å legge dem ved.
 compose-discard-draft = Forkast utkast
 compose-send-later = Send senere
@@ -175,6 +182,8 @@ compose-image-alt-edit = Rediger alternativ tekst
 compose-image-alt-placeholder = Beskriv bildet for dem som ikke kan se det
 compose-image-remove = Fjern
 compose-forgot-attachment = Du skrev «{ $word }», men ingenting er vedlagt. Ville du legge ved filer?
+compose-forgot-subject = Denne meldingen har ikke noe emne.
+compose-add-subject = Legg til et emne
 compose-send-anyway = Send likevel
 compose-attachment-words = vedlagt, vedlegg, vedlegget, legger ved, se vedlagt
 compose-answer-reply = Svar
@@ -197,3 +206,31 @@ compose-quoted-a11y = Sitert melding
 # name and address (or the address alone), and its place in the list.
 compose-suggestion-a11y = { $name }, { $address }, { $position } av { $count }
 compose-suggestion-address-a11y = { $address }, { $position } av { $count }
+
+## Templates: saved messages to start from (the button beside Attach files)
+
+compose-templates = Maler
+compose-templates-search = Søk i maler
+compose-templates-none = Ingen lagrede maler
+compose-templates-none-yet = Ingen maler ennå. Lag en med «Ny mal» i Innstillinger › Skriving, eller med «Lagre som mal» mens du skriver en melding.
+compose-templates-save = Lagre som mal …
+compose-templates-manage = Behandle maler …
+compose-templates-save-title = Lagre som mal
+compose-templates-save-detail = Lagrer emnet og meldingen. Mottakere, vedlegg, signaturen din og sitert tekst blir ikke med.
+compose-templates-name = Navn på malen
+# The name a template gets when none is typed.
+compose-templates-untitled = Uten navn
+compose-templates-replace = Erstatt
+compose-templates-do-save = Lagre
+compose-templates-replaces = Det finnes allerede en mal med dette navnet. Vil du erstatte den?
+# Under the name field until a name already used is typed.
+compose-templates-replace-how = Skriv inn navnet på en eksisterende mal for å erstatte den.
+compose-templates-saved = Lagret som malen «{ $name }»
+compose-templates-empty = Skriv noe i meldingen for å lagre den som mal.
+compose-templates-too-large = For stor for en mal. Fjern et bilde og prøv igjen.
+compose-templates-full = Du kan ha opptil { $n } maler. Slett en i Innstillinger › Skriving.
+compose-templates-no-room = Det er ikke plass til flere maler. Slett en i Innstillinger › Skriving.
+compose-templates-taken = En annen mal har allerede dette navnet.
+scam-reply-note = Denne meldingen ble sendt fra { $name } <{ $address }>, men svar går til { $reply }, en adresse du aldri har skrevet til.
+scam-reply-warned = E-posten du svarer på, kan være svindel. Svaret ditt ville gått til { $reply }, en adresse du aldri har skrevet til, ikke til { $address }.
+scam-reply-instead = Svar til { $address } i stedet

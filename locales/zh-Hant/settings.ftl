@@ -12,7 +12,8 @@ settings-tab-reading = 閱讀
 settings-tab-composing = 撰寫
 settings-tab-notifications = 通知
 settings-tab-privacy = 隱私權與安全性
-settings-tab-assistants = 助理 MCP
+settings-tab-assistants = MCP 助理
+settings-tab-filters = 篩選器
 settings-tab-shortcuts = 快速鍵
 settings-tab-about = 關於
 settings-tab-diagnostics = 診斷
@@ -24,6 +25,7 @@ settings-cancel = 取消
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = 未命名
 settings-address-name-placeholder = 王小明
+settings-template-recipients-placeholder = name@example.com
 settings-always-bcc-placeholder = archive@example.com
 settings-alias-name-placeholder = 名稱
 settings-search = 搜尋設定
@@ -109,6 +111,9 @@ settings-diagnostics-clear-detail = 這部電腦上的 Nimbra 記錄將被清空
 settings-diagnostics-clear-confirm = 清除
 settings-diagnostics-clear-failed = 無法清除記錄。
 
+settings-screener = Gatekeeper
+settings-screener-what = 陌生人的第一封郵件會在 Gatekeeper 中等待，直到你接受或封鎖對方。它不會顯示在收件匣中，也不會通知你。其他郵件 App 仍會顯示它。
+
 # Settings › Privacy & Security › Blocked senders
 
 settings-blocked = 已封鎖的寄件人
@@ -132,6 +137,10 @@ settings-sign-out = 登出
 # { $email } is the account's address.
 settings-sign-out-title = 要登出 { $email } 嗎？
 settings-sign-out-detail = Nimbra 會登出此帳號，並從這部{ -device }刪除其郵件和你為郵件新增的備註。伺服器上的郵件和你的其他帳號都會保持不變。
+# Under it, when the account still has something waiting; { $n } is how many.
+settings-sign-out-unsent = 有 { $n } 封郵件尚未寄出。登出後將被刪除。
+settings-sign-out-changes = 有 { $n } 項變更尚未同步到伺服器。登出後將會遺失。
+settings-sign-out-scheduled = 有 { $n } 封排程郵件不會寄出。它們會保留在草稿中。
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = 停用帳號
@@ -169,8 +178,9 @@ settings-tray-detail =
         [macos] 透過選單列中的圖像打開 Nimbra、收取郵件或結束。
        *[other] 關閉視窗後，Nimbra 會繼續在系統匣中執行，收取郵件並通知你。從系統匣圖像的選單中結束。
     }
-# Linux, on a desktop with no tray (GNOME without an extension).
-settings-tray-none = 你的桌面環境沒有可以保留 Nimbra 的系統匣，因此關閉視窗會結束 Nimbra。
+# Linux, on a desktop with no tray (GNOME without an extension): in place of the two above.
+settings-tray-none = 讓 Nimbra 在背景繼續執行
+settings-tray-none-detail = 關閉視窗後，Nimbra 會繼續執行，收取郵件並通知你。再次打開 Nimbra 可恢復視窗，在視窗中按 { -mod }Q 可結束。
 settings-auto-update = 自動更新
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -180,6 +190,7 @@ settings-auto-update-detail =
         [windows] 每隔幾小時在 GitHub 上的 Nimbra 版本頁面檢查新版本，在背景下載，並請你重新啟動。檢查時只會送出請求本身。
        *[linux] 每隔幾小時在 nimbra.me 檢查新版本並提示你。你的系統會從 Nimbra 的套件來源安裝，然後你再重新啟動。檢查時只會送出請求本身。
     }
+settings-auto-update-detail-github = 每隔幾小時在 GitHub 上的 Nimbra 版本頁面檢查新版本，在背景下載，並請你重新啟動。檢查時只會送出請求本身。
 settings-mail-app = 預設郵件應用程式
 settings-mail-app-make-default = 設為預設
 settings-mail-app-windows = 將開啟 Windows 設定，請在其中選擇 Nimbra 作為電子郵件應用程式。
@@ -228,6 +239,16 @@ settings-colors-tokyonight = Tokyo Night
 settings-colors-gruvbox = Gruvbox
 settings-colors-rosepine = Rosé Pine
 settings-colors-custom = 自訂
+settings-theme-json = JSON 主題
+settings-theme-json-detail = 拷貝這些顏色來分享，或貼上別人分享的主題。
+settings-theme-json-copied = 已拷貝。貼到任何地方即可分享。
+settings-theme-json-pasted = 貼上的主題現在是你的自訂顏色
+settings-theme-json-pasted-name = 「{ $name }」現在是你的自訂顏色
+settings-theme-json-none = 剪貼簿中沒有主題。請先拷貝它的 JSON，再貼到這裡。
+settings-theme-json-bad-color = { $field } 是「{ $value }」，不是 #6e5cf6 這樣的顏色
+settings-community-themes = 社群主題
+settings-community-themes-detail = 在瀏覽器中開啟的主題庫：在那裡拷貝主題，再貼到這裡。
+settings-community-themes-open = 瀏覽
 settings-custom-start = 起始配色
 settings-custom-start-detail = 複製某套配色的淺色和深色，再從那裡修改
 settings-custom-start-pick = 選擇…
@@ -271,6 +292,7 @@ settings-inbox-default = 預設
 settings-inbox-starred-first = 已加星號優先
 settings-reading-pane = 閱讀窗格
 settings-pane-right = 列表右側
+settings-pane-below = 列表下方
 settings-pane-no-split = 不分割
 settings-density = 密度
 settings-density-default = 預設
@@ -287,12 +309,25 @@ settings-two-line-preview-detail = 在主旨下方，郵件的開頭以一行的
 settings-unread-stand-out = 突顯未讀郵件
 settings-unread-stand-out-detail = 未讀郵件以粗體顯示，已讀郵件較淡。
 settings-account-colors = 帳號顏色
-settings-account-colors-detail = 在多個帳號的列表中（如所有收件匣），每封郵件左側的細條會顯示其帳號的顏色。
+settings-account-colors-detail = 在多個帳號的列表中（如所有收件匣），每封郵件左側的細條會顯示其帳號的顏色。側邊欄中帳號的照片也會圍上同色圓環：在那裡按右鍵點選帳號即可更改顏色。
 settings-inbox-zero = 收件匣清空
 # What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
 settings-inbox-zero-daylight = 太陽和月亮
 settings-inbox-zero-classic = 經典
 settings-row-buttons = 對話上的按鈕，最多四個
+settings-worded-buttons = 工具列按鈕顯示文字
+settings-worded-buttons-detail = 空間足夠時顯示，並包括回覆、全部回覆和轉寄。
+settings-column-titles = 欄標題
+settings-column-titles-detail = 在列表上方顯示寄件人、主旨和收到時間。
+settings-checkboxes = 一律顯示核取方塊
+settings-checkboxes-detail = 一律顯示在寄件人圖片的位置，而不只是在指標下。
+settings-mailbox-names = 信箱名稱
+settings-mailbox-names-detail = 寄件備份、完成、垃圾郵件和垃圾桶的稱呼。伺服器上不會有任何變更。
+# The mark on an email to come back to: a star, or a flag as in Apple Mail and Outlook.
+settings-mark = 星號或旗標
+settings-mark-detail = 你標記以便稍後查看的郵件如何顯示。在其他郵件 App 中，兩者是同一種標記。
+settings-mark-star = 星號
+settings-mark-flag = 旗標
 settings-row-button-done = 標示為已完成
 settings-row-button-snooze = 稍後提醒
 settings-row-button-remind = 無回覆時提醒我
@@ -304,6 +339,24 @@ settings-newest-first = 最新郵件優先
 settings-newest-first-detail = 打開對話時，最新的郵件會顯示在最上方。
 settings-conversations = 將郵件分組為對話
 settings-conversations-detail = 回覆會合併在同一列。關閉後，列表會個別顯示每封郵件。
+settings-group-by-sender = 依寄件者將郵件分組
+settings-group-by-sender-detail = 與同一個人或服務的對話合併為一列。
+# Settings › Appearance: layouts to start from. { $preset } is one's name: Nimbra, Gmail,
+# Apple Mail or Outlook.
+settings-presets = 預設組合
+settings-presets-detail = 可作為起點的版面配置。它會設定閱讀窗格、列表、工具列和信箱名稱，以及對話、郵件順序和新郵件的開啟位置。之後你可以逐項更改。
+settings-presets-changed =
+    { $n ->
+       *[other] 有 { $n } 項設定與 { $preset } 不同
+    }
+# The dialog before a preset replaces settings changed by hand.
+settings-presets-title = 要使用 { $preset } 預設組合嗎？
+settings-presets-confirm = 使用 { $preset }
+settings-presets-asks =
+    { $n ->
+        [1] 它會取代你更改過的那項版面設定。
+       *[other] 它會取代你更改過的 { $n } 項版面設定。
+    }
 settings-deduplicate-mail = 合併重複郵件
 settings-deduplicate-mail-detail = 同一封郵件送達您的多個帳號時，「所有收件匣」會將其顯示為一行，並僅通知一次。您對它的操作會套用到所有副本。
 settings-pictures = 個人資料圖片
@@ -360,11 +413,22 @@ settings-mark-read-after =
        *[other] { $n } 秒後
     }
 settings-mark-read-manually = 手動
+settings-keep-read = 在「未讀」中保留已讀郵件
+settings-keep-read-detail = 在「未讀」中打開的對話會留在列表中，直到你離開列表後再回來。
 settings-space-next-unread = 空白鍵開啟下一封未讀
 settings-space-next-unread-detail = 到達郵件結尾時，按空白鍵會前往下一個未讀對話。
+# Where in the message list a message lands: top, middle or bottom.
+settings-landing = 將下一封郵件捲動到
+settings-landing-detail = 按 ↓ 或 J 前往未完整顯示的郵件時。
+settings-landing-top = 最上方
+settings-landing-middle = 中間
+settings-landing-bottom = 最下方
 settings-attachments = 附件顯示位置
 settings-attachments-below = 郵件下方
 settings-attachments-above = 郵件上方
+settings-file-pictures = 顯示附件縮圖
+settings-file-pictures-detail = 適用於圖片，在你打開附件總計不超過 5 MB 的郵件時下載。垃圾郵件中一律不顯示。
+settings-file-pictures-detail-pdf = 適用於圖片和 PDF，在你打開附件總計不超過 5 MB 的郵件時下載。垃圾郵件中一律不顯示。
 settings-original = 顯示原始格式
 settings-original-detail = 按 ⇧V 可切換單封郵件。
 settings-images = 載入遠端圖片
@@ -544,7 +608,7 @@ settings-notification-send-test = 傳送測試
 settings-notification-testing = 正在等待系統…
 settings-notification-failed = 無法傳送通知。請檢查系統設定。
 settings-guide-ask = 允許新郵件通知
-settings-guide-ask-detail = 你的 { -device } 會詢問是否允許 Nimbra 傳送通知給你。
+settings-guide-ask-detail = 你的{ -device }會詢問是否允許 Nimbra 傳送通知給你。
 settings-guide-allow = 請求權限
 settings-guide-prompt = 正在等待權限
 settings-guide-prompt-detail = 在 { -os } 的通知請求中選擇「允許」。
@@ -552,7 +616,7 @@ settings-guide-checking = 正在檢查通知設定…
 settings-guide-bundle = 打開 Nimbra.app 以設定通知。
 settings-guide-unavailable = 無法存取通知設定
 settings-guide-manual = 打開「系統設定 › 通知 › Nimbra」，然後返回這裡。
-settings-guide-blocked = 此 { -device } 上的 Nimbra 通知已關閉
+settings-guide-blocked = 此{ -device }上的 Nimbra 通知已關閉
 settings-guide-still-blocked = 系統設定中的通知仍為關閉
 settings-guide-still-quiet = 系統設定中的橫幅仍為關閉
 settings-guide-allow-detail = 在「系統設定 › 通知 › Nimbra」中開啟「允許通知」。返回這裡進行測試。
@@ -573,6 +637,13 @@ settings-notify-about = 通知範圍
 settings-notify-inbox = 收件匣
 settings-notify-all-folders = 所有資料夾
 settings-notify-all-folders-detail = 也包括你自己的資料夾和標籤。不包括垃圾郵件、垃圾桶和寄件備份。
+settings-notify-except = 例外
+settings-notify-except-detail = 其中的郵件永遠不會通知你。
+settings-notify-except-detail-inbox = 其中的郵件永遠不會通知你，即使在收件匣中。
+settings-notify-except-add = 新增
+settings-notify-unmute = 取消靜音 { $name }
+settings-notify-muted = 已靜音
+settings-notify-except-idle = { $name } 僅在「所有資料夾」時有效：歸入此處的郵件本來就不會通知。
 settings-sound = 播放聲音
 settings-sound-hear = 試聽
 settings-notification-pictures = 顯示寄件人圖片
@@ -714,8 +785,11 @@ settings-account-edit = 編輯帳號
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = 名稱
 settings-account-nickname-detail = 在側邊欄中取代地址顯示。不會被寄出。
+settings-account-picture = 圖片
+settings-account-site-icon = 使用網站圖像
+settings-account-site-icon-detail = 將 { $site } 的圖像用作此帳號的圖片。該網站會看到你的 IP 位址，但不會看到你的電子郵件地址。
 settings-account-color = 顏色
-settings-account-color-detail = 顯示此帳號時，以此顏色標示側邊欄中的選取項目。
+settings-account-color-detail = 顯示此帳號時，以此顏色標示側邊欄中的選取項目。在外觀中開啟「帳號顏色」後，也會標示此帳號的郵件。
 settings-account-avatar-color = 頭像顏色
 settings-account-avatar-color-detail = 沒有照片時顯示在你的姓名首字母後方，你的郵件中也是如此。
 settings-inbox-categories = 收件匣類別
@@ -728,6 +802,7 @@ settings-important-only-important = 只限重要郵件。
 settings-mailbox-behaviors = 郵件匣行為
 settings-mailbox-behavior = 郵件匣行為
 settings-mailbox-archive = 封存
+settings-mailbox-archive-detail = 標示為完成的郵件會移到這裡。它在側邊欄中顯示為「完成」，不在「資料夾」下。
 settings-mailbox-trash = 垃圾桶
 settings-mailbox-spam = 垃圾郵件
 settings-mailbox-sent = 寄件備份
@@ -773,7 +848,7 @@ settings-account-clear-detail = 約可釋放 { $size }。郵件仍保留在伺�
 
 settings-assistants-loading = 正在載入…
 settings-assistants-on = 允許助理使用 Nimbra
-settings-assistants-on-detail = Claude、Cursor 和其他支援 MCP 的 App 可以存取你在下方允許的帳號。在你為帳號選擇權限等級之前，不會分享任何內容。
+settings-assistants-on-detail = Claude、Cursor 和其他支援 MCP 的 App 可以存取你允許的帳號。在你為帳號選擇權限等級之前，不會分享任何內容。
 settings-assistants-accounts = 帳號
 settings-assistants-live = 正在使用 Nimbra
 settings-assistants-off = 關閉
@@ -839,6 +914,16 @@ settings-assistants-did-draft = { $name } 撰寫了一份草稿
 settings-assistants-did-edit-draft = { $name } 編輯了一份草稿
 settings-assistants-did-delete-draft = { $name } 刪除了一份草稿
 settings-assistants-did-send = { $name } 要求寄出一份草稿
+settings-assistants-did-filters = { $name } 列出了篩選器
+settings-assistants-did-add-filter = { $name } 要求加入篩選器
+settings-assistants-did-delete-filter = { $name } 要求刪除篩選器
+settings-assistants-did-smart = { $name } 列出了智慧型信箱
+settings-assistants-did-add-smart = { $name } 要求加入智慧型信箱
+settings-assistants-did-change-smart = { $name } 要求變更智慧型信箱
+settings-assistants-did-delete-smart = { $name } 要求刪除智慧型信箱
+settings-assistants-did-settings = { $name } 查看了你的設定
+settings-assistants-did-change-setting = { $name } 要求變更設定
+settings-assistants-did-change-settings = { $name } 要求變更你的多項設定
 settings-assistants-no-activity = 目前沒有記錄。
 settings-assistants-was-refused = 已拒絕
 settings-assistants-failed = 失敗
@@ -848,11 +933,13 @@ settings-assistants-fact-provider = 助理讀取的郵件會依該供應商的�
 settings-assistants-fact-send-title = 每封郵件都由你核准
 settings-assistants-fact-send = 未經你在 Nimbra 中同意，不會寄出任何郵件；寄出後的幾秒內你仍可還原。
 settings-assistants-fact-never-title = 有些事永遠不允許
-settings-assistants-fact-never = 助理永遠無法永久刪除郵件、變更過濾規則或設定，也無法看到你的登入資訊。
+settings-assistants-fact-asks = 助理永遠無法永久刪除郵件、看到你的登入資訊，也無法變更自己的權限。只有經你同意，篩選器、智慧型信箱和部分設定才會變更。
 settings-assistants-fact-injection-title = 郵件可能夾帶指令
 settings-assistants-fact-injection = 電子郵件可能會試圖對助理下指令。每個帳號只給予所需的權限等級。
 settings-sidebar = 側邊欄
 settings-sidebar-inbox-stays = 只有一個帳號時，這是通往收件匣的路，所以會保留。
+settings-sidebar-titles = 一律顯示區段標題
+settings-sidebar-titles-detail = 捲動到視野外的標題會停留在側邊欄的頂部或底部。按一下標題即可前往對應的區段。
 settings-sidebar-hidden-row = 顯示已隱藏信箱的列
 settings-sidebar-hidden-row-detail = 在區段末尾顯示「4 個已隱藏」，以便暫時顯示它們。關閉後，可在這裡重新開啟。
 settings-smime = S/MIME
@@ -952,6 +1039,86 @@ settings-row-notes = 在列表中顯示備註
 settings-row-notes-detail = 在列表中每封郵件下方顯示其備註。
 settings-note-color = 備註顏色
 settings-note-color-detail = 用於列表和已開啟郵件中的備註。
+
+## Settings › Filters
+settings-filters-what = 在新郵件送達時加以整理。
+settings-filters-none = 沒有篩選器
+settings-filters-how = 若要建立篩選器，請在郵件的 ⋯ 選單中選擇「篩選類似郵件」，或選擇「新增篩選器」。
+settings-filters-when = 篩選器會自動整理新郵件。Nimbra 關閉期間收到的郵件會在下次啟動 Nimbra 時整理。篩選器儲存在這台電腦上。
+settings-filter-new = 新增篩選器
+settings-filter-edit = 編輯篩選器
+settings-filter-edit-button = 編輯
+settings-filter-delete = 刪除
+settings-filter-matches = 當新郵件符合以下條件時
+settings-filter-do = 執行動作
+settings-filter-from = 寄件者
+settings-filter-to = 收件者
+settings-filter-subject = 主旨
+settings-filter-words = 包含字詞
+settings-filter-without = 不包含
+settings-filter-attachment = 含附件
+settings-filter-from-placeholder = 名稱、地址或網域
+settings-filter-any = 任何
+settings-filter-words-placeholder = 字詞或搜尋字詞，例如 配送 OR 已出貨
+settings-filter-none = 無
+settings-filter-count =
+    { $count ->
+        [0] 沒有符合的現有對話
+       *[other] { $count } 個現有對話符合
+    }
+settings-filter-count-many = 超過 { $count } 個現有對話符合
+settings-filter-archive = 略過收件匣
+settings-filter-read = 標示為已讀
+settings-filter-star = 加上星號
+settings-filter-label = 套用標籤
+settings-filter-move = 移至資料夾
+settings-filter-place-none = 無
+settings-filter-place-more = 其他標籤
+settings-filter-trash = 移至垃圾桶
+settings-filter-also = 套用至現有郵件
+settings-filter-also-count =
+    { $count ->
+       *[other] 套用至 { $count } 個現有對話
+    }
+settings-filter-create = 建立篩選器
+settings-filter-save = 儲存
+settings-filter-gone = 該標籤或資料夾已不存在。請編輯篩選器另選一個。
+settings-filter-needs-match = 請加入郵件必須符合的條件。
+settings-filter-needs-action = 請選擇篩選器要執行的動作。
+settings-filter-too-many = 每個帳號最多 200 個篩選器。
+settings-filter-cannot-use = 篩選器無法使用此搜尋。請移除只有 Gmail 搜尋才支援的內容，或將其縮短。
+settings-filter-not-saved = 無法儲存篩選器。請再試一次。
+settings-filter-applied =
+    { $count ->
+       *[other] 已套用至 { $count } 個對話。
+    }
+settings-filter-not-applied = 無法套用到現有郵件。請檢查網路連線，然後編輯篩選器再試一次。
+settings-filter-does-archive = 略過收件匣
+settings-filter-does-read = 標示為已讀
+settings-filter-does-star = 加上星號
+settings-filter-does-label = 標籤 { $name }
+settings-filter-does-move = 移至 { $name }
+settings-filter-does-trash = 移至垃圾桶
 settings-attachment-reminder = 附件提醒
 settings-attachment-reminder-detail = 傳送前，如果郵件提到附件卻沒有附件，會先詢問。
 settings-compose-in-window = 在新視窗中打開新郵件和回覆
+
+# Settings › Shortcuts: the list of quick actions, and what they are.
+settings-quick-actions = 快速動作
+settings-quick-actions-detail = 用一個按鍵完成多個步驟，例如標示為已讀、加上標籤並移動。
+# Settings › Shortcuts: the mailboxes, labels and the like given a key in the command palette.
+settings-palette-keys = 來自指令面板
+settings-palette-keys-detail =
+    { $os ->
+        [macos] 信箱、標籤、帳號和空間也可以有快速鍵。在指令面板中選擇一項，然後按 ⌘↵。
+       *[other] 信箱、標籤、帳號和空間也可以有快速鍵。在指令面板中選擇一項，然後按 Ctrl+↵。
+    }
+settings-palette-keys-open = 開啟面板
+
+## Composing › Templates (the composer's saved messages)
+
+settings-templates-new = 新增範本
+settings-templates-edit = 編輯範本
+settings-templates-delete = 刪除範本
+settings-templates-deleted = 已刪除「{ $name }」
+settings-templates-undo = 復原

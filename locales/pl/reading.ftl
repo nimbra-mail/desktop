@@ -8,8 +8,13 @@ reading-delete = Usuń
 reading-mark-done = Oznacz jako gotowe
 reading-snooze = Odłóż
 reading-star = Oznacz gwiazdką
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = Przeczytane
+reading-word-unread = Nieprzeczytane
+reading-word-move = Przenieś
 reading-remove-star = Usuń gwiazdkę
-reading-add-label = Dodaj etykietę
+reading-labels = Etykiety
+reading-tags = Znaczniki
 reading-move-to = Przenieś do
 reading-move-to-trash = Przenieś do kosza
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = Edytuj wersję roboczą
 reading-edit-draft-tip = Otwórz tę wersję roboczą w edytorze
 reading-previous-thread = Poprzedni wątek
 reading-next-thread = Następny wątek
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = Znajdź w tym wątku
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } z { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } z { $total }+
+reading-find-none = Brak wyników
+reading-find-previous = Poprzedni wynik
+reading-find-next = Następny wynik
+reading-find-close = Zamknij
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = Pokaż wyniki w zwiniętym tekście
 
 ## A message's header
 
@@ -79,6 +97,16 @@ reading-save-ask = Zapisz…
 # { $folder } is a folder's name, such as Downloads.
 reading-saved-to = Zapisano w: { $folder }
 reading-save-to = Zapisz w: { $folder }
+reading-save-all = Zapisz wszystkie
+reading-save-picked = Zapisz { $n }
+reading-files-dragged = { $n ->
+    [one] 1 plik
+    [few] { $n } pliki
+    [many] { $n } plików
+   *[other] { $n } pliku
+}
+reading-save-all-to = Zapisz wszystkie w folderze { $folder }
+reading-drag-not-ready = { $name } wciąż się pobiera. Przeciągnij go ponownie za chwilę.
 # An attachment's kind when its name has no extension.
 reading-attachment-kind-file = PLIK
 reading-attachments-need-account = Załączniki wymagają połączonego konta.
@@ -86,6 +114,7 @@ reading-preview-failed = Nie udało się wyświetlić podglądu pliku: { $error 
 reading-save-failed = Nie udało się zapisać załącznika: { $error }
 reading-ask-save-failed = Nie udało się zapytać, gdzie zapisać: { $error }
 reading-download-failed = Nie udało się pobrać załącznika: { $error }
+reading-image-failed = Nie udało się pobrać obrazu: { $error }
 reading-open-not-what-it-says = Ten załącznik nie jest tym, na co wskazuje jego nazwa, więc nie został otwarty.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = Folder { $folder } nie istnieje, więc zapisano w Pobranych.
@@ -93,6 +122,7 @@ reading-saved-to-downloads = Folder { $folder } nie istnieje, więc zapisano w P
 ## The thread
 
 reading-remove-label = Usuń etykietę
+reading-remove-tag = Usuń znacznik
 reading-in-trash-own-server = W koszu. Twój serwer poczty może ją po pewnym czasie usunąć.
 reading-in-trash-gmail = W koszu. Gmail usunie ją trwale po 30 dniach.
 reading-restore = Przywróć
@@ -105,6 +135,10 @@ reading-unsubscribe-opens-page = Otwiera stronę listy w przeglądarce, aby wypi
 reading-unsubscribe-prepares = Przygotowuje wiadomość z prośbą o wypisanie do wysłania
 reading-unsubscribe-invalid = Adres wypisania z tej listy jest nieprawidłowy.
 reading-unsubscribe-busy = Dokończ lub zamknij to, co piszesz, i ponownie kliknij Wypisz się.
+reading-unsubscribe-asks = Prosi { $host } o wypisanie cię, bez otwierania strony
+reading-unsubscribed = Wypisano
+reading-unsubscribe-sent = Wysłano do { $host } prośbę o wypisanie cię.
+reading-unsubscribe-refused = { $host } nie przyjmuje tej prośby. Kliknij ponownie Wypisz się, aby otworzyć stronę.
 reading-expand-all = Rozwiń wszystko
 reading-collapse-all = Zwiń wszystko
 # The button on a reply's quoted history.
@@ -189,6 +223,7 @@ reading-images-failed = Ten e-mail nie przeszedł weryfikacji nadawcy, więc jeg
 reading-image-alt = Obraz: { $alt }
 reading-no-content = Brak treści
 reading-load-failed = Nie udało się wczytać tej wiadomości.
+reading-message-gone = Tej wiadomości nie ma już na serwerze.
 reading-show-failed = Nie udało się wyświetlić tej wiadomości.
 reading-try-again = Spróbuj ponownie
 # The AI summary over a thread, and how many messages it sums up.
@@ -289,6 +324,37 @@ notes-delete = Usuń notatkę
 notes-deleted = Notatka usunięta
 
 
+## Reply later (`reply_later_run.rs`): a pile of conversations to answer, one after another.
+# The pile's name in the sidebar, and what puts a conversation on it.
+reply-later-title = Odpowiedz później
+reply-later-remove = Usuń z Odpowiedz później
+reply-later-added = { $n ->
+    [one] Dodano do Odpowiedz później
+    [few] Dodano { $n } do Odpowiedz później
+    [many] Dodano { $n } do Odpowiedz później
+   *[other] Dodano { $n } do Odpowiedz później
+}
+reply-later-removed = { $n ->
+    [one] Usunięto z Odpowiedz później
+    [few] Usunięto { $n } z Odpowiedz później
+    [many] Usunięto { $n } z Odpowiedz później
+   *[other] Usunięto { $n } z Odpowiedz później
+}
+# Over the pile's list.
+reply-later-count = { $n ->
+    [one] 1 do odpowiedzi
+    [few] { $n } do odpowiedzi
+    [many] { $n } do odpowiedzi
+   *[other] { $n } do odpowiedzi
+}
+# Opens a reply to each in turn: sending one opens the next.
+reply-later-start = Odpowiadaj po kolei
+reply-later-skip = Pomiń
+reply-later-stop = Zatrzymaj
+reply-later-all-answered = Na wszystko odpowiedziano
+reply-later-empty-title = Nic do odpowiedzi
+reply-later-empty-line = Wątki dodane do Odpowiedz później czekają tutaj.
+
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Wiadomość od { $sender }, { $when }
@@ -305,3 +371,65 @@ reading-more-files-a11y =
 reading-labels-a11y = Etykiety
 
 reading-also-in = Także w { $accounts }
+
+screener-ask = { $name } pisze do Ciebie po raz pierwszy. Przyjmować pocztę od tego nadawcy?
+screener-yes = Przyjmij
+screener-no = Zablokuj
+screener-yes-tip = Przyjmij: poczta od tego nadawcy będzie trafiać do Odebranych
+screener-no-tip = Zablokuj: poczta od tego nadawcy będzie trafiać do Zablokowanych
+screener-let-in = { $name } może już do Ciebie pisać
+screener-offline = Jesteś offline. Zablokowanie nadawcy wymaga połączenia.
+screener-not-saved = Nie udało się zmienić tego ustawienia.
+scam-careful = Uważaj na tę wiadomość.
+scam-title = Ta wiadomość może być oszustwem
+scam-title-company = Ta wiadomość może nie być od { $company }
+scam-look-alike = Wiadomość przyszła z { $domain }. Wygląda to jak { $like }, ale to inna witryna.
+scam-name-in-domain = Wiadomość przyszła z { $domain }. Używa to nazwy { $like }, ale to inna witryna.
+scam-other-ending = Wiadomość przyszła z { $domain }, a nie z { $like }.
+scam-claims-company = Nazwa nadawcy to „{ $name }”, ale wiadomość przyszła z { $domain }.
+scam-personal-mailbox = Nazwa nadawcy to „{ $name }”, ale wiadomość przyszła z prywatnej skrzynki { $address }.
+scam-unreadable-sender = Nazwa nadawcy to „{ $name }”, ale jego adresu nie da się odczytać.
+scam-hosted-page = Link prowadzi do { $opens }, usługi, w której każdy może utworzyć stronę.
+scam-link-mismatch = Link pokazuje { $shown }, ale otwiera { $opens }.
+scam-link-look-alike = Link pokazuje { $shown }, ale otwiera { $opens }, co tylko wygląda jak ta sama witryna.
+scam-opens-look-alike = Link otwiera { $opens }, co ma przypominać { $like }.
+scam-number-link = Link otwiera sam adres liczbowy, { $opens }.
+scam-known-name = { $name } zwykle pisze z { $usual }, a nie z { $address }.
+scam-failed-checks = Wiadomość podaje się za wysłaną z { $domain }, ale nie przeszła kontroli, które by to potwierdziły.
+scam-address-in-name = Nazwa nadawcy pokazuje adres e-mail, który do niego nie należy: { $name }.
+scam-risky-file = Plik { $name } może zaszkodzić Twojemu komputerowi.
+scam-replies-elsewhere = Odpowiedzi trafiają na inny adres, { $address }.
+scam-first-from-domain = Zwykle nie dostajesz poczty z { $domain }.
+scam-nameless = Wiadomość przyszła z { $domain }, ale jej linki prowadzą do { $opens }, a treść nie wspomina o żadnym z nich.
+scam-hidden-text = Wiadomość ukrywa dużo tekstu, co jest sztuczką na ominięcie filtrów spamu.
+scam-impossible-address = Adres nadawcy, { $address }, nie może być prawdziwy.
+scam-odd-letters = W „{ $text }” ukryto niewidoczne lub łudząco podobne litery.
+scam-your-name = Nazwa nadawcy to { $name }, czyli Twoja, ale wiadomość przyszła skądinąd.
+scam-mailbox-notice = Wiadomość dotyczy Twojej skrzynki, ale nic nie wskazuje, że wysłał ją Twój dostawca poczty.
+scam-greets-by-address = Wiadomość zwraca się do Ciebie adresem e-mail, a nie imieniem.
+scam-only-picture = Wiadomość to tylko obraz i nic nie potwierdza, kto ją wysłał.
+scam-to-spam = Przenieś do spamu
+scam-trust = Ufaj temu nadawcy
+scam-link-title = Ten link prowadzi gdzie indziej
+scam-link-detail = W tekście jest { $shown }, ale link otwiera { $opens }.
+scam-link-stay = Nie otwieraj
+scam-link-open = Otwórz mimo to
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = Historia: { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Pokaż wszystkie
+reading-person-none = Brak innych wątków
+reading-person-about = O nadawcy
+reading-person-count =
+    { $n ->
+        [one] { $n } inny wątek
+        [few] { $n } inne wątki
+        [many] { $n } innych wątków
+       *[other] { $n } innego wątku
+    }
+reading-person-count-over = Ponad { $n } innych wątków
+reading-person-show-in = Zawsze pokazuj w
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

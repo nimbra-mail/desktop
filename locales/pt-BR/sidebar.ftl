@@ -17,6 +17,16 @@ sidebar-offline-waiting =
        *[other] Off-line · { $n } ações esperando
     }
 sidebar-offline-detail = As alterações ficam guardadas e são enviadas quando a conexão voltar
+# The pill in place of Offline when the mail server is reached but slow; $name is the
+# service (Gmail) or the server's address.
+sidebar-slow = { $name } está demorando para responder
+# What waits to go out, alone or after sidebar-slow; $n is how many.
+sidebar-waiting =
+    { $n ->
+        [one] { $n } ação esperando
+       *[other] { $n } ações esperando
+    }
+sidebar-waiting-detail = As alterações ficam guardadas e são enviadas assim que o servidor responder
 
 ## Search field
 
@@ -45,6 +55,10 @@ sidebar-hide-again = Ocultar de novo
 sidebar-new-label = Novo marcador
 sidebar-new-folder = Nova pasta
 sidebar-new-tag = Nova etiqueta
+sidebar-account-folders-a11y = { $account }, pastas
+sidebar-account-labels-a11y = { $account }, marcadores
+sidebar-new-folder-in = Nova pasta em { $account }
+sidebar-new-label-in = Novo marcador em { $account }
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = Mostrar marcadores internos
 sidebar-show-folders-inside = Mostrar pastas internas

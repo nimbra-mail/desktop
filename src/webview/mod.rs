@@ -62,9 +62,14 @@
 /// subject and sender above it have (in line with the toolbar's first icon), whatever margins the email sets (many set none, and
 /// their content would touch the edges). It is the page's padding, so the email's own
 /// background still fills the view (a body's background spreads to the whole page).
+///
+/// A list item holding a paragraph also wins over `white-space:pre`, which Google Docs mail
+/// sets on each one: the line breaks around the paragraph would be drawn, and the bullet
+/// would sit a line above its text. The words keep the spacing their own spans give them.
 const DEFAULTS: &str = ":where(html){font:14px/1.5 Geist,-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif}\
 html{padding:20px!important}body{margin:0!important}:where(body){display:flow-root}\
-:where(pre,code,tt){font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.92em}";
+:where(pre,code,tt){font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:0.92em}\
+li:has(>p){white-space:normal!important}";
 
 /// How much an email in its own formatting is zoomed at the mail text size: as much larger
 /// or smaller than Default as the reader's text is (1 at Default).
@@ -77,9 +82,13 @@ pub fn zoom_for(size: crate::settings::TextSize) -> f32 {
 /// that still runs past the view (something placed outside the body) is as tall as it
 /// scrolls. An email that makes its page or body as tall as the view (`height:100%`) is
 /// measured at its own height, or it could never get shorter than the view once was.
+/// It answers 0, no height yet, until the email's page is there and read to its end (its
+/// pictures may still be on their way): the empty page a new view starts with has a height
+/// too, but not the policy `document` gives every email.
 /// Run by the app, not the mail; fixed text.
 const MEASURE: &str = "(function(){var d=document.documentElement,b=document.body;\
-if(!b)return 0;var e=[d,b],k=['height','min-height'],o=e.map(function(n){\
+if(!b||document.readyState=='loading'||!d.querySelector('meta[http-equiv]'))return 0;\
+var e=[d,b],k=['height','min-height'],o=e.map(function(n){\
 return k.map(function(p){return [n.style.getPropertyValue(p),n.style.getPropertyPriority(p)];});});\
 e.forEach(function(n){k.forEach(function(p){n.style.setProperty(p,'auto','important');});});\
 var s=getComputedStyle(d),r=b.getBoundingClientRect(),y=window.scrollY;\
@@ -115,7 +124,7 @@ fn document_with(body: &str, images: bool, head: &str) -> String {
 }
 
 /// `document`, for an engine that has Geist without being given it (Blitz: `GEIST`).
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 pub(crate) fn document_without_fonts(body: &str, images: bool) -> String {
     page(body, images, "", "")
 }
@@ -284,11 +293,14 @@ fn navigation(link: &str, clicked: bool, loads: u32) -> Navigation {
 }
 
 /// A followed link: a `mailto:` one opens Nimbra's composer (from `account`, the mail's,
-/// in `window`), any other goes to the system's browser. Only for links `leaves_app` let
-/// through.
+/// in `window`), any other goes to the app, which checks it as a click in the reader's text
+/// is checked (`Event::WebLink`) before the system's browser opens it. Only for links
+/// `leaves_app` let through.
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 fn follow_link(link: &str, account: Option<String>, window: gpui::AnyWindowHandle) {
-    if !crate::integration::mailto_from_mail(link, account, Some(window)) {
+    if !crate::integration::mailto_from_mail(link, account.clone(), Some(window))
+        && !crate::integration::web_link_from_mail(link, account, window)
+    {
         open_in_browser(link);
     }
 }
@@ -333,20 +345,24 @@ fn visible_part(full: Bounds, clip: Bounds, left: f32) -> Bounds {
 }
 
 /// What every page this view shows has in its head, after the mail's defaults: the page
-/// never scrolls by itself (only `scroll_to` moves it), and `mark` when it is darkened.
+/// never scrolls by itself (only `scroll_to` moves it), and when it is darkened `mark` and
+/// the dark surface of the colours chosen, as the view may have been made in other ones.
 #[cfg(any(target_os = "windows", target_os = "linux", test))]
 fn head(mark: &str, darkened: bool) -> String {
     let mut head = String::from("<style>html{overflow-y:hidden!important}</style>");
     if darkened {
-        head.push_str(&format!("<meta name=\"nimbra-darken\" content=\"{mark}\">"));
+        let [r, g, b] = crate::theme::Theme::dark_surface();
+        head.push_str(&format!(
+            "<meta name=\"nimbra-darken\" content=\"{mark} {r} {g} {b}\">"
+        ));
     }
     head
 }
 
-/// `dark_mail.js`, made to darken only a page with `mark`.
+/// `dark_mail.js`, made to darken only a page with `mark`, in the colour beside it (`head`).
 #[cfg(any(target_os = "windows", target_os = "linux", test))]
 fn dark_script(mark: &str) -> String {
-    dark_mail().replacen(
+    DARK_MAIL.replacen(
         "const ONLY_WITH = null;",
         &format!("const ONLY_WITH = '{mark}';"),
         1,
@@ -354,12 +370,12 @@ fn dark_script(mark: &str) -> String {
 }
 
 /// `dark_mail.js` with the dark surface of the colours chosen.
-#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux", test))]
+#[cfg(target_os = "macos")]
 fn dark_mail() -> String {
     let [r, g, b] = crate::theme::Theme::dark_surface();
     DARK_MAIL.replacen(
-        "const SURFACE = [14, 14, 20];",
-        &format!("const SURFACE = [{r}, {g}, {b}];"),
+        "let SURFACE = [14, 14, 20];",
+        &format!("let SURFACE = [{r}, {g}, {b}];"),
         1,
     )
 }
@@ -402,7 +418,7 @@ fn anchor_for(current: f32, seen: Bounds, full: Bounds, view: f32) -> f32 {
 }
 
 /// x, y, width and height, in window points.
-type Bounds = (f32, f32, f32, f32);
+pub type Bounds = (f32, f32, f32, f32);
 
 /// Where `hole` (window points) is in a view placed at `frame`, from the view's top-left
 /// corner; `None` for no hole, an empty one or one wholly outside the view. A view that
@@ -427,9 +443,9 @@ pub fn moves_ahead_while_scrolling() -> bool {
 /// Whether a moved view reaches the screen a frame before the app's drawing around it, so
 /// it is placed where the next frame has the app while a panel slides or a message opens or
 /// folds (`App::pane_lead`, `FoldLead`). Not on the Mac, whose window presents a frame that
-/// moves a view in the commit that moves it.
+/// moves a view in the commit that moves it, nor on Linux, where the app draws the view.
 pub fn placed_a_frame_ahead() -> bool {
-    !cfg!(target_os = "macos")
+    cfg!(target_os = "windows")
 }
 
 // Tests run GPUI's test app off the main thread, where WebKit stops the process: there the
@@ -468,12 +484,7 @@ r.left+X,r.top+Y,r.width,r.height,i])}return JSON.stringify(o)})()";
 /// What `LINKS` answered, as links the keyboard may stop on: only web and mail links, cut
 /// to their limits again, at a place in the page. Anything else in the answer is dropped.
 pub fn page_links(answer: &str) -> Vec<PageLink> {
-    // A string the platform may hand back quoted (as JSON), or as it is.
-    let value: serde_json::Value = match serde_json::from_str(answer.trim()) {
-        Ok(serde_json::Value::String(inner)) => serde_json::from_str(&inner).unwrap_or_default(),
-        Ok(value) => value,
-        Err(_) => return Vec::new(),
-    };
+    let value = answered(answer);
     let Some(items) = value.as_array() else {
         return Vec::new();
     };
@@ -533,6 +544,80 @@ a.style.outline='2px solid rgb({r},{g},{b})';a.style.outlineOffset='2px'}})()"
     )
 }
 
+/// The most of the words looked for that are marked in one email (`find.js`).
+pub const MOST_FINDS: usize = 1000;
+
+/// `find.js`, run for `words` with the `lit`th marked strongest; no words takes the marks
+/// away. The words are the user's, and reach it as a string.
+pub fn find_script(words: &str, lit: Option<usize>) -> String {
+    let words = serde_json::Value::from(words);
+    let lit = lit.map_or(-1, |lit| lit as i64);
+    format!("{}({words},{lit})", include_str!("find.js").trim_end())
+}
+
+/// What `find.js` answered: how far down the page each one is, in CSS pixels. The page is
+/// the sender's: anything but numbers is dropped.
+pub fn finds(answer: &str) -> Vec<f32> {
+    answered(answer)
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|y| y.as_f64().map(|y| y as f32))
+        .filter(|y| y.is_finite() && y.abs() < 1e7)
+        .take(MOST_FINDS)
+        .collect()
+}
+
+/// What a page answered in JSON: a string the platform may hand back quoted (as JSON
+/// again), or as it is.
+fn answered(answer: &str) -> serde_json::Value {
+    match serde_json::from_str(answer.trim()) {
+        Ok(serde_json::Value::String(inner)) => serde_json::from_str(&inner).unwrap_or_default(),
+        Ok(value) => value,
+        Err(_) => serde_json::Value::Null,
+    }
+}
+
+/// Run as the button goes down in an email: what is selected there now, for `SELECTING`.
+/// Run by the app, not the mail; fixed text, as the two below but for their numbers.
+pub const HELD: &str = "(function(){var s=window.getSelection();window.__nimbraHeld=\
+s?[s.anchorNode,s.anchorOffset,s.focusNode,s.focusOffset]:[]})()";
+
+/// Whether the pointer held down since `HELD` is selecting text: 1 when some is selected and
+/// it is not what was then. A picture or link dragged, or the selection itself, answers 0.
+pub const SELECTING: &str = "(function(){var s=window.getSelection(),h=window.__nimbraHeld;\
+return h&&s&&!s.isCollapsed&&!(h[0]===s.anchorNode&&h[1]===s.anchorOffset\
+&&h[2]===s.focusNode&&h[3]===s.focusOffset)?1:0})()";
+
+/// Takes the email's selection on to the text at `x` across the view and `y` down the email
+/// (CSS pixels, `held_point`), as the page does by itself only when the pointer moves.
+pub fn select_to(x: f32, y: f32) -> String {
+    format!(
+        "(function(x,y){{var w=window,s=w.getSelection();if(!s||!s.rangeCount)return;\
+var r=document.caretRangeFromPoint(Math.max(1,Math.min(x,w.innerWidth-2)),\
+Math.max(1,Math.min(y-w.scrollY,w.innerHeight-2)));\
+if(r)s.extend(r.startContainer,r.startOffset)}})({x:.2},{y:.2})"
+    )
+}
+
+/// Where the pointer at `at` is in an email placed at `full` and shown inside `clip` (window
+/// points), for `select_to`: across the view and down the email, in CSS pixels at `zoom`.
+/// Off the part that shows, the nearest place in it.
+pub fn held_point(at: (f32, f32), full: Bounds, clip: Bounds, zoom: f32) -> (f32, f32) {
+    let within = |v: f32, from: f32, size: f32| v.min(from + size - 1.).max(from);
+    let seen = visible_part(full, clip, 0.);
+    let y = if seen.3 > 0. {
+        within(at.1, seen.1, seen.3)
+    } else {
+        at.1
+    };
+    let zoom = zoom.max(0.01);
+    (
+        (within(at.0, full.0, full.2) - full.0) / zoom,
+        (within(y, full.1, full.3) - full.1) / zoom,
+    )
+}
+
 /// A link the keyboard pressed in an email (Return on its stop): followed as a click on it
 /// is, only if it may leave the app (`leaves_app`).
 pub fn follow_pressed_link(link: &str, account: Option<String>, window: gpui::AnyWindowHandle) {
@@ -544,18 +629,21 @@ pub fn follow_pressed_link(link: &str, account: Option<String>, window: gpui::An
     }
 }
 
-/// Whether an email's web view is a native one that sits over everything the app draws, so it
-/// has to go for a sheet or menu to show. Not on Linux: the app draws the email itself
-/// (`wpe`), and what it draws after it is over it.
-pub const OVER_THE_APP: bool = !cfg!(target_os = "linux");
+/// Whether an email's view is a native one that sits over everything the app draws, so it has
+/// to go for a sheet or menu to show. Not on Linux, nor with Blitz on a Mac: the app draws the
+/// email itself, and what it draws after it is over it.
+pub fn over_the_app() -> bool {
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    return engines::over_the_app();
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    true
+}
 
 mod shallow;
 pub(crate) use shallow::shallow;
 
 #[cfg(all(target_os = "macos", not(test)))]
 mod macos;
-#[cfg(all(target_os = "macos", not(test)))]
-pub use macos::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, SNAPSHOT_FORMAT, TALLEST_PICTURE};
 
 #[cfg(target_os = "windows")]
 mod windows;
@@ -564,15 +652,15 @@ pub(crate) use windows::name_for_screen_readers;
 #[cfg(target_os = "windows")]
 pub use windows::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, SNAPSHOT_FORMAT, TALLEST_PICTURE};
 
-#[cfg(target_os = "linux")]
-pub(crate) mod linux;
-#[cfg(target_os = "linux")]
-pub use linux::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, SNAPSHOT_FORMAT, TALLEST_PICTURE};
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub(crate) mod engines;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub use engines::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, SNAPSHOT_FORMAT, TALLEST_PICTURE};
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 pub mod blitz;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 pub(crate) mod menu;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 pub(crate) mod tiles;
 #[cfg(target_os = "linux")]
 pub mod wpe;
@@ -582,15 +670,27 @@ pub mod wpe;
     not(any(target_os = "macos", target_os = "windows", target_os = "linux"))
 ))]
 mod other;
-#[cfg(any(
-    all(target_os = "macos", test),
-    not(any(target_os = "macos", target_os = "windows", target_os = "linux"))
-))]
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 pub use other::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, SNAPSHOT_FORMAT, TALLEST_PICTURE};
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_pointer_held_past_the_column_is_at_the_edge_of_what_shows() {
+        // An email 2000 tall scrolled 500 up, in a column from 100 to 700.
+        let (full, clip) = ((200., -400., 600., 2000.), (200., 100., 600., 600.));
+        assert_eq!(held_point((250., 300.), full, clip, 1.), (50., 700.));
+        assert_eq!(held_point((250., 900.), full, clip, 1.), (50., 1099.));
+        assert_eq!(held_point((100., 20.), full, clip, 1.), (0., 500.));
+        assert_eq!(held_point((250., 300.), full, clip, 2.), (25., 350.));
+        // Scrolled away above the pointer, or not reached yet: its end, or its start.
+        let above = (200., -2400., 600., 2000.);
+        assert_eq!(held_point((250., 300.), above, clip, 1.), (50., 1999.));
+        let below = (200., 900., 600., 2000.);
+        assert_eq!(held_point((250., 300.), below, clip, 1.), (50., 0.));
+    }
 
     #[test]
     fn a_hole_is_found_in_the_view_from_its_corner() {
@@ -640,15 +740,28 @@ mod tests {
         assert!(policy < blocked.find("<p>Hi</p>").unwrap());
         assert!(!blocked.contains("<body>"));
         // Our defaults never outrank the email's own styles or touch its layout, except for
-        // the space around it (the page's padding and the body's margin).
-        let space = ["html{padding:20px!important", "body{margin:0!important"];
+        // the space around it (the page's padding and the body's margin) and a list item's
+        // line breaks around its paragraph.
+        let own = [
+            "html{padding:20px!important",
+            "body{margin:0!important",
+            "li:has(>p){white-space:normal!important",
+        ];
         assert!(
             DEFAULTS
                 .split('}')
                 .filter(|rule| !rule.is_empty())
-                .all(|rule| rule.starts_with(":where(") || space.contains(&rule))
+                .all(|rule| rule.starts_with(":where(") || own.contains(&rule))
         );
         assert!(!DEFAULTS.contains("max-width") && !DEFAULTS.contains("overflow-wrap"));
+    }
+
+    /// Google Docs mail says `white-space:pre` on each list item, around a paragraph on a
+    /// line of its own: kept, those line breaks put the bullet a line above its text.
+    #[test]
+    fn a_list_items_paragraph_starts_beside_its_bullet() {
+        let mail = "<ul><li style=\"white-space:pre\">\n<p>Hi</p>\n</li></ul>";
+        assert!(document(mail, false).contains("li:has(>p){white-space:normal!important}"));
     }
 
     #[test]
@@ -659,6 +772,26 @@ mod tests {
         for bad in ["0", "-3", "null", "\"x\"", "NaN", "Infinity", ""] {
             assert_eq!(measured(bad, 1.), None, "{bad}");
         }
+    }
+
+    /// Without it an email would never get a height, nor show.
+    #[test]
+    fn what_a_page_answers_of_its_finds_is_only_places() {
+        assert_eq!(finds("\"[12.5,40]\""), [12.5, 40.]);
+        assert_eq!(finds("[1,\"x\",null,1e99,{\"y\":2}]"), [1.]);
+        assert!(finds("nonsense").is_empty());
+        let many = format!("[{}]", vec!["1"; MOST_FINDS + 5].join(","));
+        assert_eq!(finds(&many).len(), MOST_FINDS);
+        // What is typed reaches the page as a string, whatever it is.
+        let script = find_script("a\"),alert(1),(\"", Some(2));
+        assert!(script.ends_with(r#"("a\"),alert(1),(\"",2)"#));
+        assert!(find_script("", None).ends_with("(\"\",-1)"));
+    }
+
+    #[test]
+    fn an_emails_page_has_the_policy_its_height_waits_for() {
+        assert!(MEASURE.contains("!d.querySelector('meta[http-equiv]'))return 0;"));
+        assert!(document("", false).contains("<meta http-equiv="));
     }
 
     #[test]
@@ -698,10 +831,7 @@ mod tests {
         }
         assert!(!DARK_MAIL.contains('\0'));
         // The page it paints is the surface around it, in the colours chosen (`dark_mail`).
-        assert_eq!(
-            DARK_MAIL.matches("const SURFACE = [14, 14, 20];").count(),
-            1
-        );
+        assert_eq!(DARK_MAIL.matches("let SURFACE = [14, 14, 20];").count(), 1);
     }
 
     #[test]
@@ -911,7 +1041,7 @@ mod tests {
         assert!(!script.contains("const ONLY_WITH = null;"));
         assert_eq!(mark().len(), 32);
         assert_ne!(mark(), mark());
-        assert!(head("abc123", true).contains("content=\"abc123\""));
+        assert!(head("abc123", true).contains("content=\"abc123 "));
         assert!(!head("abc123", false).contains("abc123"));
     }
 }

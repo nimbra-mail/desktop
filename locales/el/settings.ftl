@@ -13,6 +13,7 @@ settings-tab-composing = Σύνταξη
 settings-tab-notifications = Γνωστοποιήσεις
 settings-tab-privacy = Απόρρητο και ασφάλεια
 settings-tab-assistants = Βοηθοί MCP
+settings-tab-filters = Φίλτρα
 settings-tab-shortcuts = Συντομεύσεις
 settings-tab-about = Πληροφορίες
 settings-tab-diagnostics = Διαγνωστικά
@@ -24,6 +25,7 @@ settings-cancel = Ακύρωση
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Χωρίς τίτλο
 settings-address-name-placeholder = Γιάννης Παπαδόπουλος
+settings-template-recipients-placeholder = name@example.com
 settings-always-bcc-placeholder = archive@example.com
 settings-alias-name-placeholder = Όνομα
 settings-search = Αναζήτηση ρυθμίσεων
@@ -114,6 +116,9 @@ settings-diagnostics-clear-detail = Το αρχείο καταγραφής το�
 settings-diagnostics-clear-confirm = Εκκαθάριση
 settings-diagnostics-clear-failed = Δεν ήταν δυνατή η εκκαθάριση του αρχείου καταγραφής.
 
+settings-screener = Gatekeeper
+settings-screener-what = Το πρώτο μήνυμα από κάποιον που δεν γνωρίζετε περιμένει στο Gatekeeper μέχρι να αποδεχτείτε ή να αποκλείσετε τον αποστολέα. Δεν εμφανίζεται στα Εισερχόμενα και δεν δίνει γνωστοποίηση. Οι άλλες εφαρμογές αλληλογραφίας συνεχίζουν να το εμφανίζουν.
+
 # Settings › Privacy & Security › Blocked senders
 
 settings-blocked = Αποκλεισμένοι αποστολείς
@@ -137,6 +142,22 @@ settings-sign-out = Αποσύνδεση
 # { $email } is the account's address.
 settings-sign-out-title = Αποσύνδεση από το { $email };
 settings-sign-out-detail = Το Nimbra αποσυνδέεται από αυτόν και διαγράφει τα μηνύματά του και τις σημειώσεις σας σε αυτά από αυτόν τον { -device }. Τα μηνύματά του στον διακομιστή και οι άλλοι λογαριασμοί σας μένουν όπως είναι.
+# Under it, when the account still has something waiting; { $n } is how many.
+settings-sign-out-unsent =
+    { $n ->
+        [one] { $n } μήνυμα δεν έχει σταλεί ακόμα. Με την αποσύνδεση διαγράφεται.
+       *[other] { $n } μηνύματα δεν έχουν σταλεί ακόμα. Με την αποσύνδεση διαγράφονται.
+    }
+settings-sign-out-changes =
+    { $n ->
+        [one] { $n } αλλαγή δεν έχει φτάσει ακόμα στον διακομιστή. Με την αποσύνδεση χάνεται.
+       *[other] { $n } αλλαγές δεν έχουν φτάσει ακόμα στον διακομιστή. Με την αποσύνδεση χάνονται.
+    }
+settings-sign-out-scheduled =
+    { $n ->
+        [one] { $n } προγραμματισμένο μήνυμα δεν θα σταλεί. Μένει στα Πρόχειρα.
+       *[other] { $n } προγραμματισμένα μηνύματα δεν θα σταλούν. Μένουν στα Πρόχειρα.
+    }
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = Απενεργοποίηση λογαριασμού
@@ -171,8 +192,9 @@ settings-tray-detail =
         [macos] Ανοίξτε το Nimbra, ελέγξτε για νέα μηνύματα ή κλείστε το από το εικονίδιό του στη γραμμή μενού.
        *[other] Όταν κλείνετε το παράθυρο, το Nimbra συνεχίζει να εκτελείται στην περιοχή ειδοποιήσεων, ελέγχει για νέα μηνύματα και σας ειδοποιεί. Για έξοδο, χρησιμοποιήστε το μενού του εικονιδίου.
     }
-# Linux, on a desktop with no tray (GNOME without an extension).
-settings-tray-none = Η επιφάνεια εργασίας σας δεν έχει περιοχή ειδοποιήσεων για το Nimbra, οπότε το κλείσιμο του παραθύρου κλείνει και το Nimbra.
+# Linux, on a desktop with no tray (GNOME without an extension): in place of the two above.
+settings-tray-none = Το Nimbra να συνεχίζει να εκτελείται στο παρασκήνιο
+settings-tray-none-detail = Όταν κλείνετε το παράθυρο, το Nimbra συνεχίζει να εκτελείται, ελέγχει για νέα μηνύματα και σας ειδοποιεί. Ανοίξτε ξανά το Nimbra για να επανέλθει το παράθυρο ή πατήστε { -mod }Q σε αυτό για έξοδο.
 settings-auto-update = Αυτόματη ενημέρωση
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -182,6 +204,7 @@ settings-auto-update-detail =
         [windows] Ελέγχει τις εκδόσεις του Nimbra στο GitHub για νέα έκδοση κάθε λίγες ώρες, τη λαμβάνει στο παρασκήνιο και σας ζητά επανεκκίνηση. Ο έλεγχος δεν στέλνει τίποτα πέρα από το αίτημα.
        *[linux] Ελέγχει το nimbra.me για νέα έκδοση κάθε λίγες ώρες και την προσφέρει. Το σύστημά σας την εγκαθιστά από την πηγή πακέτων του Nimbra και μετά κάνετε επανεκκίνηση. Ο έλεγχος δεν στέλνει τίποτα πέρα από το αίτημα.
     }
+settings-auto-update-detail-github = Ελέγχει τις εκδόσεις του Nimbra στο GitHub για νέα έκδοση κάθε λίγες ώρες, τη λαμβάνει στο παρασκήνιο και σας ζητά επανεκκίνηση. Ο έλεγχος δεν στέλνει τίποτα πέρα από το αίτημα.
 settings-mail-app = Προεπιλεγμένη εφαρμογή αλληλογραφίας
 settings-mail-app-make-default = Ορισμός ως προεπιλογής
 settings-mail-app-windows = Ανοίγει τις Ρυθμίσεις των Windows, όπου επιλέγετε το Nimbra για το email.
@@ -230,6 +253,16 @@ settings-colors-tokyonight = Tokyo Night
 settings-colors-gruvbox = Gruvbox
 settings-colors-rosepine = Rosé Pine
 settings-colors-custom = Προσαρμοσμένα
+settings-theme-json = Θέμα ως JSON
+settings-theme-json-detail = Αντιγράψτε αυτά τα χρώματα για να τα μοιραστείτε ή επικολλήστε ένα θέμα που μοιράστηκε κάποιος.
+settings-theme-json-copied = Αντιγράφηκε. Επικολλήστε το οπουδήποτε για να το μοιραστείτε.
+settings-theme-json-pasted = Το θέμα που επικολλήσατε είναι τώρα στα προσαρμοσμένα χρώματά σας
+settings-theme-json-pasted-name = Το «{ $name }» είναι τώρα στα προσαρμοσμένα χρώματά σας
+settings-theme-json-none = Δεν υπάρχει θέμα στο πρόχειρο. Αντιγράψτε το JSON του και επικολλήστε το εδώ.
+settings-theme-json-bad-color = Το { $field } είναι «{ $value }», όχι χρώμα όπως #6e5cf6
+settings-community-themes = Θέματα της κοινότητας
+settings-community-themes-detail = Μια συλλογή στο πρόγραμμα περιήγησής σας: αντιγράψτε εκεί ένα θέμα και επικολλήστε το εδώ.
+settings-community-themes-open = Περιήγηση
 settings-custom-start = Έναρξη από
 settings-custom-start-detail = Αντιγράφει τα φωτεινά και σκούρα χρώματα ενός σετ, για να τα αλλάξετε από εκεί
 settings-custom-start-pick = Επιλογή…
@@ -273,6 +306,7 @@ settings-inbox-default = Προεπιλογή
 settings-inbox-starred-first = Πρώτα με αστέρι
 settings-reading-pane = Πλαίσιο ανάγνωσης
 settings-pane-right = Δεξιά της λίστας
+settings-pane-below = Κάτω από τη λίστα
 settings-pane-no-split = Χωρίς διαχωρισμό
 settings-density = Πυκνότητα
 settings-density-default = Προεπιλογή
@@ -289,12 +323,25 @@ settings-two-line-preview-detail = Κάτω από το θέμα, η αρχή τ
 settings-unread-stand-out = Ανάδειξη μη αναγνωσμένων email
 settings-unread-stand-out-detail = Τα μη αναγνωσμένα με έντονα, τα αναγνωσμένα πιο διακριτικά.
 settings-account-colors = Χρώματα λογαριασμών
-settings-account-colors-detail = Σε λίστα πολλών λογαριασμών, όπως Όλα τα εισερχόμενα, μια λεπτή μπάρα στα αριστερά κάθε email δείχνει το χρώμα του λογαριασμού του.
+settings-account-colors-detail = Σε λίστα πολλών λογαριασμών, όπως Όλα τα εισερχόμενα, μια λεπτή μπάρα στα αριστερά κάθε email δείχνει το χρώμα του λογαριασμού του. Ένας δακτύλιος στο ίδιο χρώμα περιβάλλει τη φωτογραφία του λογαριασμού στην πλαϊνή στήλη: κάντε δεξί κλικ στον λογαριασμό για να αλλάξετε το χρώμα.
 settings-inbox-zero = Inbox Zero
 # What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
 settings-inbox-zero-daylight = Ήλιος και φεγγάρι
 settings-inbox-zero-classic = Κλασικό
 settings-row-buttons = Κουμπιά σε μια συζήτηση, έως τέσσερα
+settings-worded-buttons = Κείμενο στα κουμπιά της γραμμής εργαλείων
+settings-worded-buttons-detail = Όπου υπάρχει χώρος, μαζί με τα Απάντηση, Απάντηση σε όλους και Προώθηση.
+settings-column-titles = Τίτλοι στηλών
+settings-column-titles-detail = Από, Θέμα και Λήψη πάνω από τη λίστα.
+settings-checkboxes = Να εμφανίζονται πάντα τα πλαίσια επιλογής
+settings-checkboxes-detail = Στη θέση των εικόνων των αποστολέων, όχι μόνο κάτω από τον δείκτη.
+settings-mailbox-names = Ονόματα γραμματοκιβωτίων
+settings-mailbox-names-detail = Πώς λέγονται τα Απεσταλμένα, Ολοκληρωμένα, Ανεπιθύμητα και Κάδος. Στον διακομιστή δεν αλλάζει τίποτα.
+# The mark on an email to come back to: a star, or a flag as in Apple Mail and Outlook.
+settings-mark = Αστέρι ή σημαία
+settings-mark-detail = Πώς εμφανίζεται ένα email που σημειώνετε για να επιστρέψετε σε αυτό. Στις άλλες εφαρμογές email είναι η ίδια σήμανση.
+settings-mark-star = Αστέρι
+settings-mark-flag = Σημαία
 settings-row-button-done = Σήμανση ως ολοκληρωμένο
 settings-row-button-snooze = Αναβολή
 settings-row-button-remind = Υπενθύμιση αν δεν υπάρξει απάντηση
@@ -306,6 +353,25 @@ settings-newest-first = Πρώτα το νεότερο μήνυμα
 settings-newest-first-detail = Οι συζητήσεις ανοίγουν με το πιο πρόσφατο μήνυμα στην κορυφή.
 settings-conversations = Ομαδοποίηση μηνυμάτων σε συζητήσεις
 settings-conversations-detail = Οι απαντήσεις μένουν μαζί σε μία γραμμή. Όταν είναι ανενεργό, η λίστα δείχνει κάθε email χωριστά.
+settings-group-by-sender = Ομαδοποίηση email ανά αποστολέα
+settings-group-by-sender-detail = Οι συζητήσεις με ένα άτομο ή μια υπηρεσία μοιράζονται μία γραμμή.
+# Settings › Appearance: layouts to start from. { $preset } is one's name: Nimbra, Gmail,
+# Apple Mail or Outlook.
+settings-presets = Προεπιλογές
+settings-presets-detail = Μια διάταξη για αρχή. Ορίζει το πλαίσιο ανάγνωσης, τη λίστα, τη γραμμή εργαλείων και τα ονόματα των γραμματοκιβωτίων, καθώς και τις συζητήσεις, τη σειρά των μηνυμάτων και πού ανοίγει ένα νέο μήνυμα. Μετά μπορείτε να αλλάξετε την καθεμία.
+settings-presets-changed =
+    { $n ->
+        [one] Μία ρύθμιση άλλαξε σε σχέση με το { $preset }
+       *[other] { $n } ρυθμίσεις άλλαξαν σε σχέση με το { $preset }
+    }
+# The dialog before a preset replaces settings changed by hand.
+settings-presets-title = Χρήση της διάταξης { $preset };
+settings-presets-confirm = Χρήση { $preset }
+settings-presets-asks =
+    { $n ->
+        [one] Αντικαθιστά τη μία ρύθμιση διάταξης που αλλάξατε.
+       *[other] Αντικαθιστά τις { $n } ρυθμίσεις διάταξης που αλλάξατε.
+    }
 settings-deduplicate-mail = Συγχώνευση διπλότυπων email
 settings-deduplicate-mail-detail = Όταν το ίδιο email φτάνει σε πολλούς λογαριασμούς σας, στα «Όλα τα εισερχόμενα» εμφανίζεται ως μία γραμμή και ειδοποιείστε μόνο μία φορά. Ό,τι κάνετε σε αυτό ισχύει για κάθε αντίγραφο.
 settings-pictures = Εικόνες προφίλ
@@ -363,11 +429,22 @@ settings-mark-read-after =
        *[other] Μετά από { $n } δευτερόλεπτα
     }
 settings-mark-read-manually = Χειροκίνητα
+settings-keep-read = Τα αναγνωσμένα μένουν στα Μη αναγνωσμένα
+settings-keep-read-detail = Μια συζήτηση που ανοίγετε στα Μη αναγνωσμένα μένει εκεί μέχρι να φύγετε από τη λίστα και να επιστρέψετε.
 settings-space-next-unread = Το διάστημα ανοίγει το επόμενο μη αναγνωσμένο
-settings-space-next-unread-detail = Στο τέλος ενός μηνύματος, το πλήκτρο διαστήματος μεταβαίνει στην επόμενη μη αναγνωσμένη συνομιλία.
+settings-space-next-unread-detail = Στο τέλος ενός μηνύματος, το πλήκτρο διαστήματος μεταβαίνει στην επόμενη μη αναγνωσμένη συζήτηση.
+# Where in the message list a message lands: top, middle or bottom.
+settings-landing = Θέση του επόμενου μηνύματος
+settings-landing-detail = Όταν το ↓ ή το J μεταβαίνει σε μήνυμα που δεν φαίνεται ολόκληρο.
+settings-landing-top = Πάνω
+settings-landing-middle = Στη μέση
+settings-landing-bottom = Κάτω
 settings-attachments = Εμφάνιση συνημμένων
 settings-attachments-below = Κάτω από το μήνυμα
 settings-attachments-above = Πάνω από το μήνυμα
+settings-file-pictures = Εμφάνιση μικρογραφιών συνημμένων
+settings-file-pictures-detail = Εικόνες, που λαμβάνονται όταν ανοίγετε ένα μήνυμα με συνημμένα έως 5 MB συνολικά. Ποτέ στα Ανεπιθύμητα.
+settings-file-pictures-detail-pdf = Εικόνες και PDF, που λαμβάνονται όταν ανοίγετε ένα μήνυμα με συνημμένα έως 5 MB συνολικά. Ποτέ στα Ανεπιθύμητα.
 settings-original = Εμφάνιση αρχικής μορφοποίησης
 settings-original-detail = Πατήστε ⇧V για εναλλαγή σε ένα μήνυμα.
 settings-images = Φόρτωση απομακρυσμένων εικόνων
@@ -577,6 +654,13 @@ settings-notify-about = Γνωστοποίηση για
 settings-notify-inbox = Εισερχόμενα
 settings-notify-all-folders = Όλους τους φακέλους
 settings-notify-all-folders-detail = Και τους δικούς σας φακέλους και ετικέτες. Ποτέ τα Ανεπιθύμητα, τον Κάδο ή τα Απεσταλμένα.
+settings-notify-except = Εκτός από
+settings-notify-except-detail = Τα μηνύματα σε αυτά δεν σας ειδοποιούν ποτέ.
+settings-notify-except-detail-inbox = Τα μηνύματα σε αυτά δεν σας ειδοποιούν ποτέ, ούτε στα Εισερχόμενα.
+settings-notify-except-add = Προσθήκη
+settings-notify-unmute = Κατάργηση σίγασης για { $name }
+settings-notify-muted = Σε σίγαση
+settings-notify-except-idle = Το { $name } έχει σημασία μόνο με Όλους τους φακέλους: τα μηνύματα που μπαίνουν εδώ δεν ειδοποιούν έτσι κι αλλιώς.
 settings-sound = Αναπαραγωγή ήχου
 settings-sound-hear = Ακρόαση
 settings-notification-pictures = Εμφάνιση εικόνων αποστολέων
@@ -723,8 +807,11 @@ settings-account-edit = Επεξεργασία λογαριασμού
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = Όνομα
 settings-account-nickname-detail = Εμφανίζεται στην πλαϊνή στήλη αντί για τη διεύθυνση. Δεν αποστέλλεται ποτέ.
+settings-account-picture = Εικόνα
+settings-account-site-icon = Χρήση εικονιδίου ιστότοπου
+settings-account-site-icon-detail = Χρησιμοποιεί το εικονίδιο του { $site } ως εικόνα αυτού του λογαριασμού. Ο ιστότοπος βλέπει τη διεύθυνση IP σας, ποτέ τη διεύθυνση email σας.
 settings-account-color = Χρώμα
-settings-account-color-detail = Χρωματίζει την επιλογή στην πλαϊνή στήλη όσο εμφανίζεται αυτός ο λογαριασμός.
+settings-account-color-detail = Χρωματίζει την επιλογή στην πλαϊνή στήλη όσο εμφανίζεται αυτός ο λογαριασμός. Σημειώνει και τα email του όταν είναι ενεργή η ρύθμιση «Χρώματα λογαριασμών» στην εμφάνιση.
 settings-account-avatar-color = Χρώμα avatar
 settings-account-avatar-color-detail = Πίσω από τα αρχικά σας όπου δεν υπάρχει φωτογραφία, και στα δικά σας μηνύματα.
 settings-inbox-categories = Κατηγορίες εισερχομένων
@@ -737,6 +824,7 @@ settings-important-only-important = Μόνο Σημαντικά.
 settings-mailbox-behaviors = Συμπεριφορές γραμματοκιβωτίου
 settings-mailbox-behavior = Συμπεριφορά γραμματοκιβωτίου
 settings-mailbox-archive = Αρχείο
+settings-mailbox-archive-detail = Εδώ πηγαίνει η αλληλογραφία που ολοκληρώνετε. Στην πλαϊνή στήλη εμφανίζεται ως Ολοκληρωμένα, όχι στους Φακέλους.
 settings-mailbox-trash = Κάδος
 settings-mailbox-spam = Ανεπιθύμητα
 settings-mailbox-sent = Απεσταλμένα
@@ -782,7 +870,7 @@ settings-account-clear-detail = Απελευθερώνει περίπου { $siz
 
 settings-assistants-loading = Φόρτωση…
 settings-assistants-on = Να επιτρέπεται στους βοηθούς να χρησιμοποιούν το Nimbra
-settings-assistants-on-detail = Το Claude, το Cursor και άλλες εφαρμογές που μιλούν MCP έχουν πρόσβαση στους λογαριασμούς που επιτρέπετε παρακάτω. Τίποτα δεν κοινοποιείται μέχρι να επιλέξετε το επίπεδο ενός λογαριασμού.
+settings-assistants-on-detail = Το Claude, το Cursor και άλλες εφαρμογές που μιλούν MCP έχουν πρόσβαση στους λογαριασμούς που επιτρέπετε. Τίποτα δεν κοινοποιείται μέχρι να επιλέξετε το επίπεδο ενός λογαριασμού.
 settings-assistants-accounts = Λογαριασμοί
 settings-assistants-live = Χρησιμοποιούν τώρα το Nimbra
 settings-assistants-off = Ανενεργό
@@ -848,6 +936,16 @@ settings-assistants-did-draft = Το { $name } έγραψε ένα πρόχει�
 settings-assistants-did-edit-draft = Το { $name } επεξεργάστηκε ένα πρόχειρο
 settings-assistants-did-delete-draft = Το { $name } διέγραψε ένα πρόχειρο
 settings-assistants-did-send = Το { $name } ζήτησε να σταλεί ένα πρόχειρο
+settings-assistants-did-filters = Το { $name } εμφάνισε τα φίλτρα
+settings-assistants-did-add-filter = Το { $name } ζήτησε να προστεθεί ένα φίλτρο
+settings-assistants-did-delete-filter = Το { $name } ζήτησε να διαγραφεί ένα φίλτρο
+settings-assistants-did-smart = Το { $name } εμφάνισε τα έξυπνα γραμματοκιβώτια
+settings-assistants-did-add-smart = Το { $name } ζήτησε να προστεθεί ένα έξυπνο γραμματοκιβώτιο
+settings-assistants-did-change-smart = Το { $name } ζήτησε να αλλάξει ένα έξυπνο γραμματοκιβώτιο
+settings-assistants-did-delete-smart = Το { $name } ζήτησε να διαγραφεί ένα έξυπνο γραμματοκιβώτιο
+settings-assistants-did-settings = Το { $name } είδε τις ρυθμίσεις σας
+settings-assistants-did-change-setting = Το { $name } ζήτησε να αλλάξει μια ρύθμιση
+settings-assistants-did-change-settings = Το { $name } ζήτησε να αλλάξει τις ρυθμίσεις σας
 settings-assistants-no-activity = Τίποτα ακόμη.
 settings-assistants-was-refused = Απορρίφθηκε
 settings-assistants-failed = Απέτυχε
@@ -857,11 +955,13 @@ settings-assistants-fact-provider = Τα μηνύματα που διαβάζε�
 settings-assistants-fact-send-title = Εγκρίνετε κάθε μήνυμα
 settings-assistants-fact-send = Τίποτα δεν στέλνεται χωρίς το «ναι» σας στο Nimbra, και μπορείτε ακόμη να το αναιρέσετε για λίγα δευτερόλεπτα μετά.
 settings-assistants-fact-never-title = Ορισμένα πράγματα μένουν εκτός ορίων
-settings-assistants-fact-never = Οι βοηθοί δεν μπορούν ποτέ να διαγράψουν οριστικά μηνύματα, να αλλάξουν φίλτρα ή ρυθμίσεις, ούτε να δουν τις συνδέσεις σας.
+settings-assistants-fact-asks = Οι βοηθοί δεν μπορούν ποτέ να διαγράψουν οριστικά μηνύματα, να δουν τις συνδέσεις σας, ούτε να αλλάξουν όσα τους επιτρέπονται. Τα φίλτρα, τα έξυπνα γραμματοκιβώτια και λίγες ρυθμίσεις αλλάζουν μόνο με το «ναι» σας.
 settings-assistants-fact-injection-title = Τα μηνύματα μπορεί να περιέχουν οδηγίες
 settings-assistants-fact-injection = Ένα μήνυμα μπορεί να προσπαθήσει να δώσει οδηγίες σε έναν βοηθό. Δώστε σε κάθε λογαριασμό μόνο το επίπεδο που χρειάζεται.
 settings-sidebar = Πλαϊνή στήλη
 settings-sidebar-inbox-stays = Με έναν λογαριασμό, αυτός είναι ο δρόμος προς τα εισερχόμενά σας, γι’ αυτό μένει.
+settings-sidebar-titles = Οι τίτλοι των ενοτήτων μένουν ορατοί
+settings-sidebar-titles-detail = Όσοι βγαίνουν από την προβολή με την κύλιση περιμένουν στο πάνω ή στο κάτω μέρος της πλαϊνής στήλης. Κάντε κλικ σε έναν για να πάτε στην ενότητά του.
 settings-sidebar-hidden-row = Εμφάνιση γραμμής για κρυμμένα γραμματοκιβώτια
 settings-sidebar-hidden-row-detail = Κλείνει μια ενότητα με «Κρυμμένα: 4», για να τα εμφανίσετε προσωρινά. Όταν είναι ανενεργό, τα ενεργοποιείτε ξανά εδώ.
 settings-smime = S/MIME
@@ -978,6 +1078,89 @@ settings-row-notes = Εμφάνιση σημειώσεων στη λίστα
 settings-row-notes-detail = Δείχνει κάθε σημείωση κάτω από το email της στη λίστα.
 settings-note-color = Χρώμα σημειώσεων
 settings-note-color-detail = Για τις σημειώσεις στη λίστα και στα ανοιχτά email.
+
+## Settings › Filters
+settings-filters-what = Ταξινόμηση νέων μηνυμάτων κατά την άφιξή τους.
+settings-filters-none = Κανένα φίλτρο
+settings-filters-how = Για να δημιουργήσετε ένα, επιλέξτε Φιλτράρισμα παρόμοιων μηνυμάτων στο μενού ⋯ ενός μηνύματος ή Νέο φίλτρο.
+settings-filters-when = Τα φίλτρα ταξινομούν αυτόματα τα νέα μηνύματα. Τα μηνύματα που φτάνουν όσο το Nimbra είναι κλειστό ταξινομούνται την επόμενη φορά που θα ανοίξετε το Nimbra. Τα φίλτρα αποθηκεύονται σε αυτόν τον υπολογιστή.
+settings-filter-new = Νέο φίλτρο
+settings-filter-edit = Επεξεργασία φίλτρου
+settings-filter-edit-button = Επεξεργασία
+settings-filter-delete = Διαγραφή
+settings-filter-matches = Όταν νέο μήνυμα ταιριάζει με
+settings-filter-do = Ενέργειες
+settings-filter-from = Από
+settings-filter-to = Προς
+settings-filter-subject = Θέμα
+settings-filter-words = Περιέχει τις λέξεις
+settings-filter-without = Δεν περιέχει
+settings-filter-attachment = Έχει συνημμένο
+settings-filter-from-placeholder = Όνομα, διεύθυνση ή τομέας
+settings-filter-any = Οποιοδήποτε
+settings-filter-words-placeholder = Λέξεις ή όροι αναζήτησης, π.χ. παράδοση OR απεστάλη
+settings-filter-none = Κανένα
+settings-filter-count =
+    { $count ->
+        [0] Καμία υπάρχουσα συζήτηση δεν ταιριάζει
+        [one] Ταιριάζει { $count } υπάρχουσα συζήτηση
+       *[other] Ταιριάζουν { $count } υπάρχουσες συζητήσεις
+    }
+settings-filter-count-many = Ταιριάζουν πάνω από { $count } υπάρχουσες συζητήσεις
+settings-filter-archive = Παράλειψη εισερχομένων
+settings-filter-read = Σήμανση ως αναγνωσμένο
+settings-filter-star = Προσθήκη αστεριού
+settings-filter-label = Εφαρμογή ετικετών
+settings-filter-move = Μετακίνηση σε φάκελο
+settings-filter-place-none = Κανένας
+settings-filter-place-more = Πρόσθετη ετικέτα
+settings-filter-trash = Μετακίνηση στον κάδο
+settings-filter-also = Εφαρμογή σε υπάρχοντα μηνύματα
+settings-filter-also-count =
+    { $count ->
+        [one] Εφαρμογή σε { $count } υπάρχουσα συζήτηση
+       *[other] Εφαρμογή σε { $count } υπάρχουσες συζητήσεις
+    }
+settings-filter-create = Δημιουργία φίλτρου
+settings-filter-save = Αποθήκευση
+settings-filter-gone = Αυτή η ετικέτα ή ο φάκελος δεν υπάρχει πια. Επεξεργαστείτε το φίλτρο για να επιλέξετε άλλο.
+settings-filter-needs-match = Προσθέστε κάτι που πρέπει να έχει το μήνυμα για να ταιριάζει.
+settings-filter-needs-action = Επιλέξτε τι θα κάνει το φίλτρο.
+settings-filter-too-many = Ένας λογαριασμός έχει έως 200 φίλτρα.
+settings-filter-cannot-use = Ένα φίλτρο δεν μπορεί να χρησιμοποιήσει αυτή την αναζήτηση. Αφαιρέστε ό,τι γνωρίζει μόνο η αναζήτηση του Gmail ή κάντε την πιο σύντομη.
+settings-filter-not-saved = Δεν ήταν δυνατή η αποθήκευση του φίλτρου. Δοκιμάστε ξανά.
+settings-filter-applied =
+    { $count ->
+        [one] Εφαρμόστηκε σε { $count } συζήτηση.
+       *[other] Εφαρμόστηκε σε { $count } συζητήσεις.
+    }
+settings-filter-not-applied = Δεν ήταν δυνατό να εφαρμοστεί στα υπάρχοντα μηνύματα. Ελέγξτε τη σύνδεσή σας και επεξεργαστείτε το φίλτρο για να δοκιμάσετε ξανά.
+settings-filter-does-archive = παράλειψη εισερχομένων
+settings-filter-does-read = σήμανση ως αναγνωσμένο
+settings-filter-does-star = προσθήκη αστεριού
+settings-filter-does-label = ετικέτα { $name }
+settings-filter-does-move = μετακίνηση σε { $name }
+settings-filter-does-trash = μετακίνηση στον κάδο
 settings-attachment-reminder = Υπενθύμιση συνημμένου
 settings-attachment-reminder-detail = Πριν την αποστολή, ρωτά όταν το μήνυμα αναφέρει συνημμένο αλλά δεν έχει.
 settings-compose-in-window = Άνοιγμα νέων μηνυμάτων και απαντήσεων σε νέο παράθυρο
+
+# Settings › Shortcuts: the list of quick actions, and what they are.
+settings-quick-actions = Γρήγορες ενέργειες
+settings-quick-actions-detail = Πολλά βήματα με ένα πλήκτρο, όπως σήμανση ως αναγνωσμένου, προσθήκη ετικέτας και μετακίνηση.
+# Settings › Shortcuts: the mailboxes, labels and the like given a key in the command palette.
+settings-palette-keys = Από την παλέτα εντολών
+settings-palette-keys-detail =
+    { $os ->
+        [macos] Συντόμευση μπορούν να έχουν και τα γραμματοκιβώτια, οι ετικέτες, οι λογαριασμοί και οι χώροι. Επιλέξτε ένα στοιχείο εκεί και πατήστε ⌘↵.
+       *[other] Συντόμευση μπορούν να έχουν και τα γραμματοκιβώτια, οι ετικέτες, οι λογαριασμοί και οι χώροι. Επιλέξτε ένα στοιχείο εκεί και πατήστε Ctrl+↵.
+    }
+settings-palette-keys-open = Άνοιγμα παλέτας
+
+## Composing › Templates (the composer's saved messages)
+
+settings-templates-new = Νέο πρότυπο
+settings-templates-edit = Επεξεργασία προτύπου
+settings-templates-delete = Διαγραφή προτύπου
+settings-templates-deleted = Το «{ $name }» διαγράφηκε
+settings-templates-undo = Αναίρεση

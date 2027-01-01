@@ -35,7 +35,9 @@ app-view-other = Diğer
 app-view-starred = Yıldızlı
 app-view-snoozed = Ertelenenler
 app-view-reminders = Anımsatıcılar
+app-view-screener = Gatekeeper
 app-view-scheduled = Planlananlar
+app-view-files = Dosyalar
 app-view-drafts = Taslaklar
 app-view-sent = Gönderilenler
 app-view-done = Bitenler
@@ -44,9 +46,16 @@ app-view-archive = Arşiv
 app-view-important = Önemli
 app-view-spam = Spam
 app-view-trash = Çöp Kutusu
+# Settings › Appearance › Mailbox names: what Apple Mail (junk) and Outlook (the others) call
+# Spam, Sent and Trash. Use the words those apps have in your language.
+app-view-junk = İstenmeyen
+app-view-junk-email = Gereksiz E-posta
+app-view-sent-items = Gönderilmiş Öğeler
+app-view-deleted-items = Silinmiş Öğeler
 app-view-search = Arama
 # A label whose name is not known yet.
 app-view-label = Etiket
+app-view-blocked = Engellenenler
 
 ## Search fields.
 
@@ -78,7 +87,7 @@ app-delete-forever-body = Sunucudan kalıcı olarak silinirler. Bu işlem geri a
 app-delete-forever = Kalıcı olarak sil
 # An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
 app-allow-assistant-title = { $name } uygulamasına izin verilsin mi?
-app-allow-assistant-body = { $name }, Nimbra’nın asistan araçlarını kullanmak istiyor. Yalnızca Ayarlar › Asistanlar MCP bölümünde açtığınız hesaplara erişebilir ve bir şey gönderilmeden önce Nimbra size sorar. Okuduğu postalar o asistanın sağlayıcısına gider.
+app-allow-assistant-body = { $name }, Nimbra’nın asistan araçlarını kullanmak istiyor. Yalnızca Ayarlar › MCP asistanları bölümünde açtığınız hesaplara erişebilir ve bir şey gönderilmeden önce Nimbra size sorar. Okuduğu postalar o asistanın sağlayıcısına gider.
 app-allow-assistant = İzin ver
 # An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
 app-assistant-send-title = { $name } adına gönderilsin mi?
@@ -92,8 +101,62 @@ app-assistant-send-cc = Bilgi
 app-assistant-send-bcc = Gizli
 app-assistant-send-subject = Konu
 app-assistant-send-files = Dosyalar
+app-assistant-delete-title = Bu taslak silinsin mi?
+app-assistant-send-unknown = { $people } adresine daha önce hiç yazmadınız.
+app-assistant-send-in = { $n } sn içinde gönderiliyor
 app-assistant-sending = { $name } adına gönderiliyor…
 app-assistant-unsent = Gönderilmedi. Taslak hâlâ Taslaklar’da.
+# Edit was pressed on an assistant's message while another one is being written in Nimbra.
+app-assistant-edit-busy = Önce Nimbra’da açık olanı bitirin ya da kapatın, sonra bu iletiyi düzenleyin.
+# Edit was pressed on it, but its draft had been changed meanwhile: the composer shows that one.
+app-assistant-edit-changed = Bu taslak bu arada değişti. Şu anki hâli burada; sohbette yaptığınız değişiklikler yok.
+# In the command palette, while an assistant's question waits in its own window: goes to it.
+app-assistant-answer = Asistanın sorusunu yanıtla
+# How many people a message goes to, over a list too long to show whole. { $n } is 4 or more.
+app-assistant-send-people = { $n } alıcı
+app-assistant-filter-title = { $name } bir filtre ekleyebilsin mi?
+app-assistant-filter-body = { $name }, { $account } hesabına bu filtreyi eklemek istiyor. Bundan sonra oradaki yeni postaları düzenler. Ayarlar › Filtreler bölümünden değiştirebilirsiniz.
+app-assistant-filter-delete-title = { $name } bir filtreyi silebilsin mi?
+app-assistant-filter-delete-body = { $name }, { $account } hesabından bu filtreyi silmek istiyor. Zaten düzenlediği postalar oldukları yerde kalır.
+# An assistant asks to set up a smart mailbox or change a setting, which is shown below.
+# { $name } is the assistant.
+app-assistant-smart-title = { $name } bir akıllı posta kutusu ekleyebilsin mi?
+app-assistant-smart-body = { $name }, kenar çubuğuna bu akıllı posta kutusunu eklemek istiyor. Bu kutu postaları yalnızca listeler, hiçbir şeyi taşımaz.
+app-assistant-smart-add = Akıllı posta kutusu ekle
+app-assistant-smart-change-title = { $name } bir akıllı posta kutusunu değiştirebilsin mi?
+# { $mailbox } is the name it has now.
+app-assistant-smart-change-body = { $name }, “{ $mailbox }” kutusunu aşağıdaki gibi değiştirmek istiyor.
+app-assistant-smart-delete-title = { $name } bir akıllı posta kutusunu silebilsin mi?
+app-assistant-smart-delete-body = { $name } bu akıllı posta kutusunu silmek istiyor. Listelediği postalar oldukları yerde kalır.
+# Before what else a smart mailbox lists: "Include messages from Trash".
+app-assistant-smart-also = Ayrıca
+app-assistant-change = Değiştir
+app-assistant-setting-title = { $name } bir ayarı değiştirebilsin mi?
+app-assistant-setting-body = { $name } bu ayarı değiştirmek istiyor. Ayarlar bölümünden eski haline getirebilirsiniz.
+app-assistant-setting = Ayar
+app-assistant-setting-now = Şimdi
+# Before the value the setting would have.
+app-assistant-setting-then = Yeni değer
+app-assistant-setting-on = Açık
+app-assistant-setting-off = Kapalı
+app-assistant-suggest-title = { $name } bu taslakta değişiklik önerebilsin mi?
+app-assistant-suggest-body = { $name }, { $account } hesabındaki “{ $subject }” için değişiklik önermek istiyor. Değişiklikleri iletide kabul eder veya reddedersiniz. Nimbra’dan çıkana kadar bu taslağa yazdıklarınızı okuyabilir ve yeniden öneride bulunabilir.
+app-assistant-settings-title = { $n ->
+        [1] { $name } bir ayarı değiştirebilsin mi?
+       *[other] { $name } { $n } ayarı değiştirebilsin mi?
+    }
+app-assistant-settings-body = { $n ->
+        [1] { $name } bu ayarı değiştirmek istiyor. Ayarlar bölümünden eski haline getirebilirsiniz.
+       *[other] { $name } bu ayarların tümünü birlikte değiştirmek istiyor. Ayarlar bölümünden eski haline getirebilirsiniz.
+    }
+# A setting's value now, then the one an assistant would give it: "Off → On".
+app-assistant-settings-change = { $from } → { $to }
+# In place of a value: there is none, such as an action with no keys.
+app-assistant-settings-none = Hiçbiri
+# A keyboard shortcut an assistant would change. $action is what it does ("Archive").
+app-assistant-settings-shortcut = Kısayol: { $action }
+app-assistant-settings-hide-sidebar = Kenar çubuğunu gizle
+app-assistant-settings-hidden-mailboxes = Gizli posta kutuları
 app-full-access-title = Bir izin daha
 app-full-access-body = Kalıcı olarak silmek için Google’ın tam posta erişimi gerekir; Nimbra bunu gerekene kadar istemez. İzin vermeniz için Google tarayıcınızda açılır; siz izin verene kadar hiçbir şey silinmez.
 app-full-access-continue = Tarayıcıda devam et
@@ -121,6 +184,8 @@ app-empty-bin = { $bin ->
 app-delete-label-title = “{ $name }” silinsin mi?
 app-delete-folder-body = Bu, hesabın sunucusundaki bir klasör: içindeki postalarla birlikte silinir.
 app-delete-label-body = Etiket Gmail’den kaldırılır. Etiketin olduğu postalar yerinde kalır.
+# A label of a JMAP account (Fastmail): its server, not Gmail. “Done” is app-view-done.
+app-delete-jmap-label-body = Etiket posta sunucunuzdan kaldırılır. Yalnızca bu etikette olan postalar Bitenler’e taşınır; diğerleri yerinde kalır.
 app-delete-proton-label-body = Etiket Proton Mail’den kaldırılır. Etiketin olduğu postalar yerinde kalır.
 app-delete-proton-folder-body = Klasör Proton Mail’den kaldırılır. İçindeki postalar “Tüm Postalar”da kalır.
 # A tag of an IMAP account (a keyword on its messages).
@@ -179,10 +244,11 @@ app-mailbox-more-new = { $n ->
 # Notification titles for a snoozed conversation coming back.
 app-mailbox-no-reply-yet = Henüz yanıt yok
 app-mailbox-back-from-snooze = Ertelemeden döndü
-app-mailbox-not-checked = { $n ->
-        [one] { $n } hesap kontrol edilemedi; diğerleri gösteriliyor.
-       *[other] { $n } hesap kontrol edilemedi; diğerleri gösteriliyor.
-    }
+# An account whose server has stopped answering, or several ("Work, Home +1"); { $time }
+# is when it last answered: "9:41 PM", with the date when not today.
+app-mailbox-last-updated = { $account }: son güncelleme { $time }
+# The same, when it has not answered since Nimbra started.
+app-mailbox-not-checked = { $account }: yeni e-postalar denetlenemedi
 # { $error } is what went wrong, as the engine or server said it.
 app-mailbox-draft-not-deleted = Taslak silinmedi: { $error }
 app-mailbox-account-offline = Bu hesap çevrimdışı. Değişiklik, hesap geri geldiğinde yapılır.
@@ -254,13 +320,14 @@ app-loading-slow = Posta sunucusunun yanıtı biraz zaman alıyor: büyük bir p
 app-loading-rate-limited = Posta hizmeti, Nimbra’dan bir süre yavaşlamasını istedi. Kendiliğinden denemeye devam eder; sizin bir şey yapmanız gerekmez.
 
 # The card at the bottom of the window while an account's mail service holds it back for
-# asking too much (Gmail's bandwidth limit). { $account } is its address.
-app-cooldown-card = { $account } için eşitleme duraklatıldı: posta hizmetinin sınırına ulaşıldı
+# asking too much (Gmail's bandwidth limit), under app-cooldown-title. { $account } is its
+# address.
+app-cooldown-card = Posta hizmetinin sınırına ulaşıldı: { $account }
 # Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
 app-cooldown-left = { $time } sonra yeniden denenecek
 # The same, once the wait is over and it is being checked.
 app-cooldown-now = Yeniden deneniyor…
-# The notification when that starts.
+# The card's title, and the notification when that starts.
 app-cooldown-title = Eşitleme duraklatıldı
 app-cooldown-body = { $account } posta hizmetinin sınırına ulaştı. Nimbra { $time } sonra kendiliğinden yeniden dener.
 
@@ -268,3 +335,4 @@ app-cooldown-body = { $account } posta hizmetinin sınırına ulaştı. Nimbra {
 
 # The list of conversations beside the sidebar.
 app-list-a11y = Görüşmeler
+app-file-window-failed = Dosya penceresi açılamadı: { $error }

@@ -32,8 +32,6 @@ actions-menu-version = Nimbra { $version }
 actions-menu-restart = Uruchom ponownie
 actions-menu-update = Uaktualnij
 actions-menu-updating = Uaktualnianie do Nimbry { $version }…
-# How much of the update was downloaded, in megabytes. { $size } is a number like 12.4.
-actions-menu-downloaded = { $size } MB
 actions-menu-checking = Sprawdzanie Nimbry { $version }…
 
 # Notices and the Undo pill.
@@ -53,6 +51,7 @@ actions-menu-no-matches = Brak wyników
 actions-menu-labels-need-account = Etykiety wymagają połączonego konta.
 actions-menu-one-account = Wybierz wątki z jednego konta.
 actions-menu-no-labels = Nie masz jeszcze etykiet.
+actions-menu-no-tags = Nie masz jeszcze znaczników.
 actions-menu-create-new = Utwórz nową…
 
 # Move to: the system mailboxes, then labels.
@@ -63,6 +62,9 @@ actions-menu-nowhere = Na razie nie ma dokąd tego przenieść.
 actions-menu-copy = Kopiuj
 actions-menu-open-link = Otwórz link
 actions-menu-copy-link = Kopiuj link
+actions-menu-save-image = Zapisz obraz jako…
+actions-menu-copy-image = Kopiuj obraz
+actions-menu-open-image = Otwórz obraz
 actions-menu-copy-nimbra-link = Kopiuj link Nimbra
 actions-link-copied = Skopiowano link
 actions-address-copied = Skopiowano adres
@@ -83,6 +85,8 @@ actions-menu-delete-label = Usuń etykietę…
 actions-menu-delete-tag = Usuń znacznik…
 actions-menu-move-up = Przesuń w górę
 actions-menu-move-down = Przesuń w dół
+actions-menu-mute-notifications = Wycisz powiadomienia
+actions-menu-unmute-notifications = Wyłącz wyciszenie powiadomień
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Pokaż na pasku bocznym
@@ -95,6 +99,7 @@ actions-menu-reset-order =
     { $section ->
         [split] Przywróć kolejność kategorii odebranych
         [labels] Przywróć kolejność etykiet
+        [folders] Przywróć kolejność folderów
        *[other] Przywróć kolejność skrzynek
     }
 # Deletes everything in Trash or Spam for good. { $bin } is "spam" or "trash".
@@ -110,9 +115,13 @@ actions-menu-original = Widok oryginalny
 actions-menu-forward-attachment = Przekaż jako załącznik
 actions-menu-print-conversation = Drukuj wątek
 actions-menu-print = Drukuj
+actions-menu-save-all-attachments = Zapisz wszystkie załączniki
 actions-menu-avatar-color = Kolor awatara
 actions-menu-always-show-in = Zawsze pokazuj w…
 actions-menu-category-automatic = Automatycznie
+actions-menu-category-put = { $name }: zawsze w { $category }
+actions-menu-category-put-automatic = { $name }: znów sortowane automatycznie
+actions-menu-filter-like-this = Filtruj podobne wiadomości
 actions-menu-block-name = Zablokuj: { $name }
 actions-menu-unblock-name = Odblokuj: { $name }
 actions-menu-delete-message = Usuń tę wiadomość
@@ -177,11 +186,19 @@ actions-snooze-next-week = W przyszłym tygodniu
 actions-snooze-no-reply-three-days = Przypomnij, jeśli brak odpowiedzi w 3 dni
 actions-snooze-no-reply-week = Przypomnij, jeśli brak odpowiedzi w tydzień
 
-# After snoozing. { $when } is the date and time it comes back ("Fri, Nov 21, 9:41 PM").
+# After snoozing. { $when } is when it comes back, as said in a sentence: "today at 9:41 PM",
+# "tomorrow at 9:00 AM", "Mon 9:00 AM" or "Fri, Nov 21, 9:41 PM".
 actions-snoozed-reminder = Jeśli nikt nie odpowie, przywrócę go: { $when }
 actions-snoozed-until = Odłożono do: { $when }
 # The same, as a notice: { $said } is one of the two above.
 actions-snoozed-notice = { $said }.
+# The server refused a change (Archive, Star, a move). { $error } is its own explanation, often in
+# English; { $back } is "yes" when the conversation had left the list and is in it again.
+actions-change-refused =
+    { $back ->
+        [yes] Nie udało się zmienić wiadomości „{ $subject }” i wróciła na listę: { $error }
+       *[no] Nie udało się zmienić wiadomości „{ $subject }”: { $error }
+    }
 
 # A snoozed conversation coming back: the notification's title.
 actions-woke-no-reply = Jeszcze bez odpowiedzi
@@ -240,7 +257,9 @@ actions-menu-appearance = Wygląd
 # right-click menu, a mailbox's, a label's).
 actions-menu-conversation-a11y = Działania na wątku
 actions-menu-mailbox-a11y = Działania skrzynki
+actions-menu-account-a11y = Działania konta
 actions-menu-label-a11y = Działania etykiety
+actions-menu-image-a11y = Działania na obrazie
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = Poprzedni miesiąc
 actions-snooze-next-month-a11y = Następny miesiąc

@@ -2,6 +2,7 @@
 //! undoing it. Also picking several threads to act on at once.
 
 use super::*;
+use crate::data::Earlier;
 use crate::outbox;
 
 // A thread put away until later, kept with its account: the engine's, as both apps keep it.
@@ -16,6 +17,26 @@ pub(super) struct SnoozeChoice {
     pub(super) until_ms: i64,
     pub(super) no_reply: bool,
 }
+
+/// A draft discarded from its conversation (`Nimbra::discard_message`).
+pub(super) struct Discarded {
+    /// As it was shown there.
+    draft: Earlier,
+    /// The composer it was closed from, while it shows for a draft not saved yet.
+    serial: Option<u64>,
+    /// Its row in Drafts, by id, and as it was added there when it is made up.
+    row: String,
+    listed: Option<Mail>,
+}
+
+impl Discarded {
+    pub(super) fn serial(&self) -> Option<u64> {
+        self.serial
+    }
+}
+
+/// `Nimbra::undo_mark`.
+pub(super) type UndoMark = (usize, usize, usize);
 
 impl Nimbra {
     /// The thread left the undo history by itself (back with a newer message, or Gmail
@@ -90,8 +111,9 @@ impl Nimbra {
                 self.done[index] = true;
             }
             self.picked.clear();
-            let visible = self.visible();
-            select_listed(&mut self.selected, &visible);
+            if !self.visible().contains(&self.selected) {
+                self.select_first();
+            }
             self.load_selected(cx);
         }
         // All waiting for the connection: emptied once it is back.
@@ -102,7 +124,15 @@ impl Nimbra {
         self.notice = Some(t!("actions-emptying", name = &name));
         cx.notify();
         let working = self.writes.begin();
+        // After the changes on their way: one may be restoring what is in it.
+        let mut ahead = Vec::new();
+        for (account, _) in &clients {
+            for _ in 0..crate::turns::AT_ONCE {
+                ahead.push(self.turns.wait(account));
+            }
+        }
         cx.spawn(async move |this, cx| {
+            drop(futures::future::join_all(ahead).await);
             let write_down: Vec<_> = goings
                 .iter()
                 .map(super::mailbox::Going::write_down)
@@ -194,7 +224,11 @@ impl Nimbra {
         }
         // Asked from a message window, it need not be what is picked or shown here.
         let visible = self.visible();
-        settle_after_done(&self.done, &mut self.picked, &mut self.selected, &visible);
+        let moved = settle_after_done(&self.done, &mut self.picked, &mut self.selected, &visible);
+        // Nothing of a group opens by itself.
+        if moved && self.group_at(self.selected).is_some() {
+            self.select_first();
+        }
         self.load_selected(cx);
         cx.notify();
         // Each account's written down first, and kept for the connection when offline
@@ -233,7 +267,7 @@ impl Nimbra {
                     Ok(deleted) => {
                         this.notice = Some(t!("actions-deleted-forever", n = deleted));
                         for (id, account) in &ids {
-                            this.forget_kept(account, id, cx);
+                            this.forget_deleted(account, id, cx);
                         }
                         this.persist(cx);
                     }
@@ -271,12 +305,30 @@ impl Nimbra {
         clicks: usize,
         cx: &mut Context<Self>,
     ) {
-        // A draft being saved does not open until its save is answered.
-        if self.mails.get(i).is_some_and(|m| self.draft_saving(m)) {
+        // A draft being saved does not open until its save is answered. A double-click
+        // brings back the composer closed on it, its last edits still on their way
+        // (`open_draft`).
+        let again = clicks >= 2
+            && !modifiers.platform
+            && !modifiers.shift
+            && !modifiers.control
+            && self.mailbox.base() == View::Drafts
+            && !self.is_demo();
+        if self
+            .mails
+            .get(i)
+            .is_some_and(|m| self.draft_saving(m) && !(again && self.closing_on(m).is_some()))
+        {
+            return;
+        }
+        // The second click of the two that opened a group, or went back from it, lands on the
+        // list just put there: it chose nothing of it.
+        if std::mem::take(&mut self.list_swapped) && clicks >= 2 {
             return;
         }
         // A row chosen: a thread asked for earlier does not take over when it is listed.
         self.open_when_listed = None;
+        self.group_cursor = None;
         // A row open on its swipe buttons shuts.
         self.close_swipe(cx);
         if clicks >= 2 && !modifiers.platform && !modifiers.shift && !modifiers.control {
@@ -294,7 +346,7 @@ impl Nimbra {
         }
         if modifiers.platform || modifiers.control {
             // Beside the reader, the open thread is picked with it; with no split, none is.
-            if self.picked.is_empty() && !self.aimless() && self.visible().contains(&self.selected)
+            if self.picked.is_empty() && !self.aimless() && self.own_rows().contains(&self.selected)
             {
                 self.picked.insert(self.selected);
             }
@@ -303,12 +355,13 @@ impl Nimbra {
             if self.aimless() {
                 return self.toggle_pick(i, cx);
             }
-            let visible = self.visible();
+            let visible = self.own_rows();
             let (Some(a), Some(b)) = (
                 visible.iter().position(|x| *x == self.selected),
                 visible.iter().position(|x| *x == i),
             ) else {
-                return;
+                // The open one is in a group, which no range takes in.
+                return self.toggle_pick(i, cx);
             };
             // Added to those already picked, as a checkbox adds one.
             self.picked
@@ -364,7 +417,7 @@ impl Nimbra {
     /// With Space opens the next unread on, no thread is aimed at, so a row is lit for Space
     /// instead (`space_start`).
     pub(super) fn space_lights(&self) -> bool {
-        self.settings.space_next_unread && self.aimless()
+        self.settings.space_next_unread && self.group_cursor.is_none() && self.aimless()
     }
 
     /// With Space opens the next unread on and no thread aimed at, the first unread one
@@ -373,7 +426,7 @@ impl Nimbra {
         if !self.space_lights() {
             return None;
         }
-        self.space_start_in(&self.list_slots(&self.visible()))
+        self.space_start_in(&self.list_slots(&self.shown_rows()))
     }
 
     /// `space_start` among `slots`, the list as shown: the list builds them each frame
@@ -382,10 +435,19 @@ impl Nimbra {
         if !self.space_lights() {
             return None;
         }
-        slots.iter().find_map(|slot| match *slot {
+        let row = slots.iter().find_map(|slot| match *slot {
             super::list::Slot::Row(i) if self.mails[i].unread => Some(i),
             _ => None,
-        })
+        })?;
+        // None when a group above it has unread mail: Space stops there first.
+        let above = slots
+            .iter()
+            .take_while(|s| **s != super::list::Slot::Row(row));
+        let grouped = above
+            .into_iter()
+            .any(|s| matches!(s, super::list::Slot::Group(_)));
+        (!grouped || self.first_unread_in(&self.stops()) == Some(super::list::Slot::Row(row)))
+            .then_some(row)
     }
 
     /// Beside the list, the reader shows its idle pane: no thread is open in it.
@@ -396,19 +458,41 @@ impl Nimbra {
     /// A key that acts on the thread under the cursor, while none is aimed at, lights the
     /// row it would act on (as J does) instead. Whether the key goes on.
     pub(super) fn aim(&mut self, cx: &mut Context<Self>) -> bool {
+        // Subscriptions is over the list: nothing under it is meant. A group has no
+        // conversation to act on: its row stays lit.
+        if self.subscriptions.is_open() || self.group_cursor.is_some() {
+            return false;
+        }
         if !self.aimless() {
             return true;
+        }
+        if self.in_files() {
+            self.aim_in_files(cx);
+            return false;
+        }
+        // Nothing listed under Unread: nothing to light, or to act on.
+        if self.unread_empty() {
+            return false;
+        }
+        if self.aim_at_group() {
+            cx.notify();
+            return false;
         }
         // The row already lit for Space (`space_start`), else the top one beside the reader.
         let start = self.space_start();
         if let Some(start) = start {
             self.selected = start;
+        } else if !self.is_visible(self.selected)
+            && let Some(&first) = self.visible().first()
+        {
+            // The one opened last is no longer listed (read, under Unread).
+            self.selected = first;
         }
         self.list_cursor = true;
         self.reveal_row.set(true);
         // Beside the reader, the thread opens, so what a key acts on is seen first.
         if !self.list_fills()
-            && let Some(row) = start.or_else(|| self.visible().first().copied())
+            && let Some(row) = start.or_else(|| self.own_rows().first().copied())
         {
             self.selected = row;
             self.open_selected(cx);
@@ -436,6 +520,7 @@ impl Nimbra {
             && targets
                 .iter()
                 .any(|&index| self.blocked_to_leave(index).is_some());
+        self.put_quick_behind();
         // Sent together, a batch at a time, not a request each (`gather`).
         self.gather(cx, |this, cx| {
             for &index in &targets {
@@ -457,9 +542,13 @@ impl Nimbra {
         self.history_groups.push(targets.len());
         self.undo_in_place = None;
         self.undo_nested = None;
-        self.picked.clear();
-        self.selected = self.visible().first().copied().unwrap_or(0);
-        self.after_removed(cx);
+        if self.acts_on_group() {
+            self.group_removed(&targets, cx);
+        } else {
+            self.picked.clear();
+            self.select_first();
+            self.after_removed(cx);
+        }
         // With how many, as one Undo brings them all back.
         let n = targets.len();
         let did = match change {
@@ -491,7 +580,7 @@ impl Nimbra {
         let label = |when: chrono::DateTime<chrono::Local>| {
             crate::when::local(when, crate::when::WEEKDAY_DAY_TIME)
         };
-        nimbra_core::snooze::menu_times(chrono::Local::now())
+        nimbra_core::snooze::menu_times(super::composer::now_local())
             .into_iter()
             .map(|(kind, when)| {
                 let (icon, name) = match kind {
@@ -533,46 +622,21 @@ impl Nimbra {
         if targets.len() >= 2 {
             self.picked = targets.iter().copied().collect();
         }
-        let mut new: Vec<(String, Snooze)> = Vec::new();
-        for &index in &targets {
-            let mail = &self.mails[index];
-            let Some(id) = mail.id.as_deref() else {
-                continue;
-            };
-            let account = self.account_of(mail).to_string();
-            let thread = mail::thread_of_row(id);
-            if new
-                .iter()
-                .any(|(a, s)| *a == account && s.thread_id == thread)
-            {
-                continue;
-            }
-            let mut row = mail.row.clone();
-            row.id = Some(thread.to_string());
-            row.message = None;
-            new.push((account, Snooze::new(&row, choice.until_ms, choice.no_reply)));
-        }
-        let owners: std::collections::BTreeSet<String> =
-            new.iter().map(|(owner, _)| owner.clone()).collect();
-        for owner in owners {
-            let theirs: Vec<Snooze> = new
-                .iter()
-                .filter(|(o, _)| *o == owner)
-                .map(|(_, snooze)| snooze.clone())
-                .collect();
-            // Its own account's list, or the shown one's until that one's store is open
-            // (`refile_snoozes` moves it there then).
-            let keeper = self.keeper_of(&owner);
-            let kept_by = keeper.clone();
-            self.change_snoozed_in(&keeper, move |list| put_owned(list, &kept_by, &theirs));
-        }
+        self.put_snoozes(&targets, choice.until_ms, choice.no_reply);
         self.watch_schedule(cx);
+        // As a sentence says it ("today at 7:29 PM"), not as the menu does.
+        let when = chrono::TimeZone::timestamp_millis_opt(&chrono::Local, choice.until_ms)
+            .single()
+            .map_or_else(
+                || choice.hint.clone(),
+                |until| crate::when::soon(until, super::composer::now_local()),
+            );
         let said = if choice.no_reply {
-            t!("actions-snoozed-reminder", when = &choice.hint).to_string()
+            t!("actions-snoozed-reminder", when = when).to_string()
         } else {
-            t!("actions-snoozed-until", when = &choice.hint).to_string()
+            t!("actions-snoozed-until", when = when).to_string()
         };
-        if inbox_like(self.mailbox) {
+        if inbox_like(self.mailbox) || self.in_screener() {
             // Non-destructive snooze: only archive the primary copy so secondary accounts
             // (for example, a forwarded copy in Gmail web) remain untouched in their inboxes.
             self.remove_selected_with(mail::Change::Archive, false, cx);
@@ -612,12 +676,16 @@ impl Nimbra {
             }
             self.picked.clear();
             if self.done.get(self.selected) == Some(&true) {
-                self.selected = self.visible().first().copied().unwrap_or(0);
-                self.open_selected(cx);
+                if self.select_first() {
+                    self.open_selected(cx);
+                } else {
+                    self.load_selected(cx);
+                }
             }
             // Undo cancels the snooze and puts back in the inbox what was there.
             if !in_place.is_empty() {
                 self.undo_in_place = Some(in_place);
+                self.put_quick_behind();
                 self.undo_nested = None;
                 self.offer_undo(said, cx);
                 cx.notify();
@@ -626,6 +694,102 @@ impl Nimbra {
         }
         self.notice = Some(t!("actions-snoozed-notice", said = &said));
         cx.notify();
+    }
+
+    /// Writes down that the conversations in these rows come back at `until_ms`, each in its
+    /// own account's list, in place of an earlier snooze.
+    pub(super) fn put_snoozes(&mut self, targets: &[usize], until_ms: i64, no_reply: bool) {
+        let mut new: Vec<(String, Snooze)> = Vec::new();
+        for &index in targets {
+            let mail = &self.mails[index];
+            let Some(id) = mail.id.as_deref() else {
+                continue;
+            };
+            let account = self.account_of(mail).to_string();
+            let thread = mail::thread_of_row(id);
+            if new
+                .iter()
+                .any(|(a, s)| *a == account && s.thread_id == thread)
+            {
+                continue;
+            }
+            let mut row = mail.row.clone();
+            row.id = Some(thread.to_string());
+            row.message = None;
+            new.push((account, Snooze::new(&row, until_ms, no_reply)));
+        }
+        let owners: std::collections::BTreeSet<String> =
+            new.iter().map(|(owner, _)| owner.clone()).collect();
+        for owner in owners {
+            let theirs: Vec<Snooze> = new
+                .iter()
+                .filter(|(o, _)| *o == owner)
+                .map(|(_, snooze)| snooze.clone())
+                .collect();
+            // Its own account's list, or the shown one's until that one's store is open
+            // (`refile_snoozes` moves it there then).
+            let keeper = self.keeper_of(&owner);
+            let kept_by = keeper.clone();
+            self.change_snoozed_in(&keeper, move |list| put_owned(list, &kept_by, &theirs));
+        }
+    }
+
+    /// An assistant snoozes threads of an account, or cancels their snooze: written down here
+    /// as the user's own are. The server (`mcp::show`) moves the mail itself.
+    pub(super) fn snooze_for_assistant(
+        &mut self,
+        asked: crate::mcp::show::SnoozeAsked,
+        cx: &mut Context<Self>,
+    ) {
+        use crate::mcp::show::SnoozeChange;
+        if self.store.is_none() {
+            // It would leave the Inbox with nothing to bring it back.
+            let _ = asked.answer.send(Err(
+                "Nimbra can't keep a snooze right now: try again in a moment".into(),
+            ));
+            return;
+        }
+        let mut before = Vec::new();
+        let put = match asked.change {
+            SnoozeChange::Put(rows, until_ms) => {
+                before = rows
+                    .iter()
+                    .filter_map(|row| self.kept_snooze(&asked.account, row.id.as_deref()?))
+                    .collect();
+                rows.iter()
+                    .map(|row| Snooze::new(row, until_ms, false))
+                    .collect()
+            }
+            SnoozeChange::Back(snoozes) => snoozes,
+            SnoozeChange::Forget(ids) => {
+                let threads: Vec<(String, String)> = ids
+                    .into_iter()
+                    .map(|id| (asked.account.clone(), id))
+                    .collect();
+                self.forget_snoozes_of(&threads);
+                Vec::new()
+            }
+        };
+        if !put.is_empty() {
+            let keeper = self.keeper_of(&asked.account);
+            let kept_by = keeper.clone();
+            self.change_snoozed_in(&keeper, move |list| put_owned(list, &kept_by, &put));
+        }
+        self.watch_schedule(cx);
+        cx.notify();
+        let _ = asked.answer.send(Ok(before));
+    }
+
+    /// The snooze of this account's thread, in whichever list has it.
+    pub(super) fn kept_snooze(&self, account: &str, thread_id: &str) -> Option<Snooze> {
+        let away = self.snoozed_away.iter().map(|(k, (_, list))| (k, list));
+        std::iter::once((&self.account_id, &self.snoozed))
+            .chain(away)
+            .find_map(|(keeper, list)| {
+                let mut list = list.iter();
+                list.find(|s| is_snooze_of(s, keeper, account, thread_id))
+            })
+            .cloned()
     }
 
     /// Undo for threads snoozed where they stay listed (`undo_in_place`): the snooze is
@@ -684,7 +848,7 @@ impl Nimbra {
 
     /// The same for the list `keeper` keeps: the shown account's as above, another's in its
     /// own store.
-    fn change_snoozed_in(
+    pub(super) fn change_snoozed_in(
         &mut self,
         keeper: &str,
         change: impl Fn(&mut Vec<Snooze>) + Send + Sync + 'static,
@@ -903,18 +1067,22 @@ impl Nimbra {
     /// One that could not be woken (offline, the server refusing) is tried again later
     /// and later (`wake_backoff`), not at every check.
     pub(super) fn wake_due(&mut self, cx: &mut Context<Self>) {
-        if self.connection.is_none() {
+        // Not before what waits to go out is read as the account opens (`outbox_read`): the
+        // change that put one away may be in it.
+        if self.connection.is_none() || self.outbox_pending.is_some() {
             return;
         }
         let keeper = self.account_id.clone();
-        let due = due_to_wake(
+        let mut due = due_to_wake(
             &self.snoozed,
             &keeper,
-            chrono::Utc::now().timestamp_millis(),
+            super::composer::now_ms(),
             &self.waking,
             &self.wake_failures,
             std::time::Instant::now(),
         );
+        // Not before the change that put it away went out, which would do so again.
+        due.retain(|item| !still_to_go(&self.outbox.changes, &item.thread_id));
         for item in due {
             let whose = owner_of(&item, &keeper).to_string();
             // Woken in its own account (a snooze set from All inboxes may be another one's).
@@ -924,6 +1092,8 @@ impl Nimbra {
             let key = (item.thread_id.clone(), whose.clone());
             self.waking.insert(key.clone());
             let (keeper, store) = (keeper.clone(), self.store.clone());
+            // Another account's changes wait in its own store.
+            let theirs = (whose != keeper).then(|| self.store_of(&whose)).flatten();
             let working = self.writes.begin();
             cx.spawn(async move |this, cx| {
                 let kept = item.clone();
@@ -932,7 +1102,14 @@ impl Nimbra {
                     .background_executor()
                     .spawn(async move {
                         let _working = working;
-                        let woken = wake(&*client, &kept.thread_id, kept.since_ms, kept.no_reply);
+                        let waits = theirs
+                            .and_then(|store| store.load::<outbox::Outbox>("outbox"))
+                            .is_some_and(|theirs| still_to_go(&theirs.changes, &kept.thread_id));
+                        let woken = if waits {
+                            Err(mail::Offline.into())
+                        } else {
+                            wake(&*client, &kept.thread_id, kept.since_ms, kept.no_reply)
+                        };
                         // Out of its list here, whichever account is shown by now, once it
                         // is done with: only that snooze, of that account, at that time.
                         if woken.as_ref().map_or_else(mail::is_gone, |_| true)
@@ -1180,6 +1357,227 @@ impl Nimbra {
         }
     }
 
+    /// Whether Discard on draft `at` of conversation `mail` is sure to delete that one: it is
+    /// kept on this computer, or is the only draft there is. The server finds a draft by its
+    /// conversation, so with another one beside it that could be the one deleted, for good.
+    pub(super) fn discards(&self, mail: &Mail, at: usize) -> bool {
+        let headers =
+            || std::iter::once(&mail.header).chain(mail.earlier.iter().map(|e| &e.header));
+        let serial = headers().nth(at).and_then(super::outgoing::stand_in_for);
+        if serial.is_some_and(|serial| self.local_by(serial).is_some()) {
+            return true;
+        }
+        let written_here = self.composers().any(|c| {
+            let of = c.account.as_deref().unwrap_or(&self.account_id);
+            of == self.account_of(mail) && c.draft_thread().as_ref() == mail.id.as_ref()
+        });
+        let drafts = headers().filter(|h| h.draft && h.bin.is_none()).count();
+        drafts == 1 && !written_here && !self.local_draft_in(mail)
+    }
+
+    /// A draft's own Discard, wherever its conversation is listed: deleted for good once
+    /// Undo is over, as Discard in the composer and Delete in Drafts do, never to Trash. It
+    /// leaves the conversation at once; the rest of it stays. In Drafts it goes as Delete
+    /// does there (`sync`).
+    pub(super) fn discard_message(&mut self, at: usize, cx: &mut Context<Self>) {
+        let index = self.selected;
+        let Some(mail) = self.mails.get(index) else {
+            return;
+        };
+        if self.in_drafts() {
+            return self.trash(cx);
+        }
+        let sure = self
+            .open_mail()
+            .is_some_and(|open| self.discards(&open, at));
+        if mail.earlier.is_empty() || !sure {
+            return self.delete_message(at, cx);
+        }
+        let (Some(header), Some(id)) = (self.message_header_at(at), mail.id.clone()) else {
+            return;
+        };
+        let key = (id, self.account_of(mail).to_string());
+        let client = self.client_at(index);
+        let serial = super::outgoing::stand_in_for(&header);
+        let local = serial.and_then(|serial| self.local_by(serial));
+        if local.is_none() && client.is_none() {
+            return;
+        }
+        let Some(draft) = self.take_message(&key, &header, None, cx) else {
+            return;
+        };
+        // Out of Drafts' list and count until Undo, as there (`sync`). One kept on this
+        // computer has a row of its own there, and is not saved meanwhile.
+        let row = local.map_or(key.0.clone(), |at| self.local_drafts[at].row.clone());
+        let listed = self.pending.rows_of(&key.1, &row).next().cloned();
+        self.pending.remove(View::Drafts, &key.1, &row);
+        self.shift_counts(&key.1, &[("DRAFT".to_string(), 0, -1)]);
+        if local.is_some() {
+            self.trash_local(&row, &key.1);
+        } else {
+            self.discarding.insert(key.clone());
+        }
+        let discarded = Discarded {
+            draft,
+            serial,
+            row,
+            listed,
+        };
+        self.discarded.insert(key.clone(), discarded);
+        self.offer_undo(t!("actions-removed-discarded"), cx);
+        self.undo_discard = Some(key.clone());
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(UNDO_DELAY).await;
+            this.update(cx, |this, cx| this.discard_over(client, key, cx))
+                .ok();
+        })
+        .detach();
+    }
+
+    /// The time to undo a draft's own Discard is over: it is deleted. Its pill goes with it,
+    /// or Undo there would bring back something else.
+    fn discard_over(
+        &mut self,
+        client: Option<Arc<mail::Client>>,
+        key: ThreadKey,
+        cx: &mut Context<Self>,
+    ) {
+        if self.undo_discard.take_if(|of| *of == key).is_some() {
+            self.close_undo(cx);
+        }
+        let Some(serial) = self.discarded.get(&key).map(|d| d.serial) else {
+            return; // undone
+        };
+        // Kept on this computer, since then too: its save was on its way.
+        if serial.is_some_and(|serial| self.drop_local_by(serial, cx)) {
+            self.discarding.remove(&key);
+            return;
+        }
+        if let Some(client) = client {
+            self.discard_listed(client, key, cx);
+        }
+        if let Some(serial) = serial {
+            self.drop_on_its_way(serial, cx);
+        }
+    }
+
+    /// Undo of a draft's own Discard: kept, and back in its conversation.
+    pub(super) fn undo_discard_message(&mut self, key: ThreadKey, cx: &mut Context<Self>) {
+        let Some(gone) = self.discarded.remove(&key) else {
+            return;
+        };
+        self.discarding.remove(&key);
+        self.pending.forget(View::Drafts, &key.1, &gone.row);
+        self.untrash_local(&gone.row, &key.1, gone.listed.as_ref(), cx);
+        self.shift_counts(&key.1, &[("DRAFT".to_string(), 0, 1)]);
+        let header = gone.draft.header.clone();
+        self.take_message(&key, &header, Some(gone.draft), cx);
+    }
+
+    /// The server did not delete the draft discarded from the conversation `key`: it shows
+    /// there again.
+    pub(super) fn keep_discarded(&mut self, key: &ThreadKey, cx: &mut Context<Self>) {
+        if let Some(gone) = self.discarded.remove(key) {
+            let header = gone.draft.header.clone();
+            self.take_message(key, &header, Some(gone.draft), cx);
+        }
+    }
+
+    /// Leaves out of the conversation `key`, just read, a draft discarded from it that the
+    /// server or this computer's copy still has.
+    pub(super) fn leave_out_discarded(&self, key: &ThreadKey, messages: &mut Vec<mail::Message>) {
+        if let Some(gone) = self.discarded.get(key).map(|d| &d.draft.header.key)
+            && !gone.is_empty()
+            && messages.iter().any(|m| m.key != *gone)
+        {
+            messages.retain(|m| m.key != *gone);
+        }
+    }
+
+    /// The same, in a conversation just filled.
+    pub(super) fn hide_discarded(&mut self, key: &ThreadKey, cx: &mut Context<Self>) {
+        if let Some(gone) = self.discarded.get(key) {
+            let header = gone.draft.header.clone();
+            self.take_message(key, &header, None, cx);
+        }
+    }
+
+    /// Takes the message `message` out of the conversation `key` wherever it is loaded (the
+    /// list shown and those kept for a return), or puts `back` in again; what was taken.
+    pub(super) fn take_message(
+        &mut self,
+        key: &ThreadKey,
+        message: &crate::data::Header,
+        back: Option<Earlier>,
+        cx: &mut Context<Self>,
+    ) -> Option<Earlier> {
+        let shown = self.account_id.clone();
+        // One shown for a draft still being saved has no key (`outgoing::ON_ITS_WAY`).
+        let is_it = |m: &Earlier| match message.key.as_str() {
+            "" => m.header.message_id == message.message_id,
+            key => m.header.key == key,
+        };
+        // The server's count and labels have none for that one.
+        let counted = super::outgoing::stand_in_for(message).is_none();
+        let mut taken = None;
+        for row in self
+            .mails
+            .iter_mut()
+            .chain(self.cache.values_mut().flatten())
+            .filter(|m| {
+                m.loaded
+                    && m.id.as_deref() == Some(key.0.as_str())
+                    && m.account.as_deref().unwrap_or(&shown) == key.1
+            })
+        {
+            let mut messages = row.messages();
+            match &back {
+                Some(draft) => {
+                    if messages.iter().any(is_it) {
+                        continue;
+                    }
+                    let at = messages.partition_point(|m| m.header.date_ms <= draft.header.date_ms);
+                    messages.insert(at, draft.clone());
+                    if counted {
+                        if row.message_labels.len() == row.message_count {
+                            let at = at.min(row.message_labels.len());
+                            row.message_labels.insert(at, vec!["DRAFT".into()]);
+                        }
+                        row.message_count += 1;
+                    }
+                }
+                None => {
+                    let Some(at) = messages.iter().position(is_it) else {
+                        continue;
+                    };
+                    let gone = messages.remove(at);
+                    if counted {
+                        if row.message_labels.len() == row.message_count
+                            && at < row.message_labels.len()
+                        {
+                            row.message_labels.remove(at);
+                        }
+                        row.message_count = row.message_count.saturating_sub(1);
+                    }
+                    taken.get_or_insert(gone);
+                }
+            }
+            let shown = messages
+                .iter()
+                .filter(|m| m.header.bin == row.listed_in)
+                .count();
+            row.thread = (shown > 1).then(|| shown.to_string());
+            row.fill(
+                messages
+                    .into_iter()
+                    .map(super::outgoing::as_message)
+                    .collect(),
+            );
+        }
+        cx.notify();
+        taken
+    }
+
     /// A deleted message's own Restore: back where it was, among the others.
     pub(super) fn restore_message(&mut self, at: usize, cx: &mut Context<Self>) {
         if let Some(header) = self.message_header_at(at) {
@@ -1387,6 +1785,7 @@ impl Nimbra {
             labels.push("SPAM".into());
         }
         let account = self.account_of(mail).to_string();
+        self.changed_waiting(&account, mail, change);
         let folders = self.not_gmail(&account);
         let mut moves = crate::tally::moves(&labels, messages, mail.unread, inbox, folders, change);
         if let Some(drafts) = drafts {
@@ -1461,45 +1860,62 @@ impl Nimbra {
 
     /// Marks a thread (and any grouped duplicate copies) read or unread, here and on servers.
     pub(super) fn set_unread(&mut self, index: usize, unread: bool, cx: &mut Context<Self>) {
-        if index == self.selected {
-            self.kept_unread = if unread {
-                self.mails.get(index).and_then(|m| m.id.clone())
-            } else {
-                None
-            };
-        }
         if self.is_visible(index) {
-            let change = if unread {
-                mail::Change::MarkUnread
-            } else {
-                mail::Change::MarkRead
-            };
-            let mut changed = false;
-            if self.mails[index].raw_unread() != unread {
-                let raw_primary = self.mails[index].raw_primary();
-                self.recount_mail(&raw_primary, change);
-                self.mails[index].set_primary_unread(unread);
-                self.sync(index, change, false, cx);
-                changed = true;
-            }
-            if !self.mails[index].duplicates.is_empty() {
-                for at in 0..self.mails[index].duplicates.len() {
-                    let copy = self.mails[index].duplicates[at].clone();
-                    if copy.unread != unread && self.change_copy(&copy, change, cx) {
-                        self.mails[index].duplicates[at].unread = unread;
-                        changed = true;
-                    }
-                }
-                self.mails[index].unread = unread;
-                if self.mailbox == View::ALL_INBOXES {
-                    self.refresh_duplicate_overlap();
-                }
-            }
-            if changed {
-                self.mails[index].unread = unread;
-            }
+            self.put_unread(index, unread, cx);
+        } else if index == self.selected {
+            self.keep_unread(unread);
         }
         cx.notify();
+    }
+
+    /// The open thread, marked unread, stays so while it is open.
+    pub(super) fn keep_unread(&mut self, unread: bool) {
+        self.kept_unread = if unread {
+            self.mails.get(self.selected).and_then(|m| m.id.clone())
+        } else {
+            None
+        };
+    }
+
+    /// `set_unread` for a row whether the list shows it or not (Unread shows no read ones).
+    pub(super) fn put_unread(&mut self, index: usize, unread: bool, cx: &mut Context<Self>) {
+        if index == self.selected {
+            self.keep_unread(unread);
+            self.hold_open();
+        }
+        let change = if unread {
+            mail::Change::MarkUnread
+        } else {
+            mail::Change::MarkRead
+        };
+        let mut changed = false;
+        if self.mails[index].raw_unread() != unread {
+            let raw_primary = self.mails[index].raw_primary();
+            self.recount_mail(&raw_primary, change);
+            self.mails[index].set_primary_unread(unread);
+            self.sync(index, change, false, cx);
+            changed = true;
+        }
+        if !self.mails[index].duplicates.is_empty() {
+            for at in 0..self.mails[index].duplicates.len() {
+                let copy = self.mails[index].duplicates[at].clone();
+                if copy.unread != unread && self.change_copy(&copy, change, cx) {
+                    self.mails[index].duplicates[at].unread = unread;
+                    changed = true;
+                }
+            }
+            self.mails[index].unread = unread;
+            if self.mailbox == View::ALL_INBOXES {
+                self.refresh_duplicate_overlap();
+            }
+        }
+        if changed {
+            self.mails[index].unread = unread;
+            if self.unread_only && !unread {
+                let (read, account) = self.thread_key(&self.mails[index]);
+                self.read_here.entry(account).or_default().insert(read);
+            }
+        }
     }
 
     pub(super) fn open_in_gmail(&mut self, cx: &mut Context<Self>) {
@@ -1550,7 +1966,14 @@ impl Nimbra {
 
     /// X: the open thread in or out of the picked ones.
     pub(super) fn pick_thread(&mut self, cx: &mut Context<Self>) {
-        if self.palette || !self.visible().contains(&self.selected) {
+        if self.in_files() && !self.palette {
+            return self.files_pick_one(cx);
+        }
+        if self.palette
+            || self.group_cursor.is_some()
+            || !self.visible().contains(&self.selected)
+            || self.folded_dates().open == Some(self.selected)
+        {
             return;
         }
         if !self.picked.remove(&self.selected) {
@@ -1563,10 +1986,17 @@ impl Nimbra {
 
     /// Shift with Up or Down: picks from the open thread to one further along.
     pub(super) fn pick_more(&mut self, delta: isize, cx: &mut Context<Self>) {
-        if self.palette || self.pane == Pane::Sidebar {
+        if self.palette
+            || self.pane == Pane::Sidebar
+            || self.subscriptions.is_open()
+            || self.group_cursor.is_some()
+        {
             return;
         }
-        let visible = self.visible();
+        if self.in_files() {
+            return self.files_pick_more(delta, cx);
+        }
+        let visible = self.own_rows();
         let Some(open) = visible.iter().position(|i| *i == self.selected) else {
             return;
         };
@@ -1590,9 +2020,13 @@ impl Nimbra {
             return;
         }
         let Some(change) = self.done_change() else {
-            self.done_in_place(&self.targets(), cx);
+            let targets = self.targets();
+            if self.done_in_place(&targets, cx) {
+                self.move_icons(Act::Done, &targets, cx);
+            }
             return;
         };
+        self.move_icons(Act::Done, &self.targets(), cx);
         if matches!(self.mailbox.base(), View::Snoozed | View::Reminders) {
             self.forget_snoozes(&self.targets());
         }
@@ -1713,10 +2147,89 @@ impl Nimbra {
                 .is_some_and(|m| m.labels.iter().any(|l| l == "INBOX"))
     }
 
+    /// The toolbar's Done where it would not archive: what it does instead, as its icon
+    /// and word. In Done, Snoozed and Reminders it moves to the inbox, in Spam it is Not
+    /// spam, in Trash Restore (`done_change`); elsewhere threads already out of the inbox
+    /// are moved back to it (`back_to_inbox`). `None` where Done archives.
+    pub(super) fn done_instead(&self, rows: &[usize]) -> Option<(&'static str, SharedString)> {
+        match self.done_change() {
+            Some(mail::Change::Unarchive) => Some(("inbox", t!("actions-menu-move-to-inbox"))),
+            Some(mail::Change::NotSpam) => Some(("inbox", t!("reading-not-spam"))),
+            Some(mail::Change::Untrash) => Some(("undo", t!("reading-restore"))),
+            Some(_) => None,
+            None => self
+                .back_to_inbox(rows)
+                .then(|| ("inbox", t!("actions-menu-move-to-inbox"))),
+        }
+    }
+
+    /// The toolbar's Done as a word, for the open thread or the picked ones
+    /// (`done_instead`): how wide the toolbar is with it.
+    pub(super) fn done_word(&self) -> SharedString {
+        self.done_instead(&self.targets())
+            .map_or_else(|| self.done_said(), |(_, word)| word)
+    }
+
+    /// Done's word on the toolbar: Archive with another mail app's names, which have that
+    /// for the mailbox it goes to.
+    pub(super) fn done_said(&self) -> SharedString {
+        self.look
+            .names
+            .called(View::Done)
+            .unwrap_or_else(|| t!("reading-done"))
+    }
+
+    /// Whether Done, for these rows, moves them to the inbox (`move_to_inbox`) instead of
+    /// saying they are done already: where the open mailbox gives Done no meaning, all are
+    /// out of the inbox. Not in Sent or Drafts, nor for mail that was only sent or written,
+    /// which need never have been in it; nor for what a search finds in Trash or Spam.
+    pub(super) fn back_to_inbox(&self, rows: &[usize]) -> bool {
+        self.done_change().is_none()
+            && !rows.is_empty()
+            && !matches!(
+                self.mailbox.base(),
+                View::Sent | View::Drafts | View::Scheduled
+            )
+            && rows.iter().all(|&i| {
+                let has = |ids: &[&str]| {
+                    let labels = &self.mails[i].labels;
+                    labels.iter().any(|l| ids.contains(&l.as_str()))
+                };
+                let only_ours = || {
+                    let mut labels = self.mails[i].labels.iter();
+                    labels.all(|l| l == "SENT" || l == "DRAFT") && has(&["SENT", "DRAFT"])
+                };
+                i < self.mails.len()
+                    && !self.can_mark_done(i)
+                    && !has(&["TRASH", "SPAM"])
+                    && !only_ours()
+            })
+    }
+
+    /// The toolbar's Done (`done_instead`).
+    pub(super) fn press_done(&mut self, cx: &mut Context<Self>) {
+        if self.back_to_inbox(&self.targets()) {
+            self.move_to_inbox(cx);
+        } else {
+            self.mark_done(cx);
+        }
+    }
+
+    /// The same button in a message window, for its thread. Whether it did anything.
+    pub(super) fn press_done_thread(&mut self, index: usize, cx: &mut Context<Self>) -> bool {
+        if !self.back_to_inbox(&[index]) {
+            return self.done_thread(index, cx);
+        }
+        let before = self.targets_for.replace(vec![index]);
+        self.move_to_inbox(cx);
+        self.targets_for = before;
+        true
+    }
+
     /// What Done does in the open mailbox.
     pub(super) fn done_change(&self) -> Option<mail::Change> {
         Some(match self.mailbox.base() {
-            view if inbox_like(view) => mail::Change::Archive,
+            view if inbox_like(view) || view.base() == View::Screener => mail::Change::Archive,
             // A shared mailbox's Inbox: archived within that mailbox.
             _ if self.in_shared_inbox() => mail::Change::Archive,
             View::Done => mail::Change::Unarchive,
@@ -1742,8 +2255,8 @@ impl Nimbra {
     }
 
     /// These rows, and for each message listed on its own (`mail::message_row_id`) the other
-    /// visible rows of its conversation, of its account, in the list's order.
-    fn with_their_conversations(&self, rows: Vec<usize>) -> Vec<usize> {
+    /// listed rows of its conversation, of its account, in the list's order.
+    pub(super) fn with_their_conversations(&self, rows: Vec<usize>) -> Vec<usize> {
         let threads: Vec<(String, String)> = rows
             .iter()
             .filter_map(|&i| {
@@ -1758,7 +2271,7 @@ impl Nimbra {
         if threads.is_empty() {
             return rows;
         }
-        self.visible()
+        self.all_listed()
             .into_iter()
             .filter(|i| {
                 rows.contains(i) || {
@@ -1811,11 +2324,13 @@ impl Nimbra {
             }
             return;
         }
+        self.move_icons(Act::Trash, &self.targets(), cx);
         self.remove_selected(mail::Change::Trash, cx);
     }
 
     /// What Report spam (`!`) does in the open mailbox: Spam, or Not spam in Spam itself.
-    /// Nothing in Trash, in Scheduled (drafts), or in the demo, which has no server.
+    /// Nothing in Trash, in Drafts and Scheduled (your own), or in the demo, which has no
+    /// server.
     pub(super) fn spam_change(&self) -> Option<mail::Change> {
         if self.is_demo() || self.in_scheduled() {
             return None;
@@ -1825,6 +2340,11 @@ impl Nimbra {
             View::Trash | View::Drafts => None,
             _ => Some(mail::Change::Spam),
         }
+    }
+
+    /// Whether the menus and buttons offer Report spam in the open mailbox.
+    pub(super) fn reports_spam(&self) -> bool {
+        self.spam_change() == Some(mail::Change::Spam)
     }
 
     /// Reports the open (or picked) threads as spam, or, in Spam, moves them back to the
@@ -1862,7 +2382,7 @@ impl Nimbra {
         if self.in_scheduled() {
             return;
         }
-        if self.picked.len() >= 2 {
+        if self.acts_on_many() {
             self.remove_picked_with(change, sync_duplicates, cx);
             return;
         }
@@ -1880,6 +2400,17 @@ impl Nimbra {
     /// and acted on), it stays that way: the next thread is neither opened nor read, as
     /// nobody opened it.
     pub(super) fn after_removed(&mut self, cx: &mut Context<Self>) {
+        // Only groups are left, and nothing of a group opens by itself. Nor does anything
+        // when the one done had no row in the list: none takes its place.
+        if self.look.group_by_sender
+            && self.done.get(self.selected) == Some(&true)
+            && self.any_visible()
+        {
+            let off = self.off_the_list();
+            self.leave_gone_group();
+            self.select_first();
+            self.reader_idle |= off;
+        }
         if self.no_split() {
             self.show_list(true, cx);
             self.load_selected(cx);
@@ -1906,6 +2437,33 @@ impl Nimbra {
         }
     }
 
+    /// Takes `rows` off the list and to Trash, as one Undo, once they are in another account
+    /// (`move_across.rs`). In their own account alone: another account's copy that a row
+    /// stands for may be the one just put there. They are no longer picked; what is open
+    /// stays, unless it was one of them.
+    pub(super) fn trash_moved(&mut self, rows: &[usize], cx: &mut Context<Self>) {
+        if rows.is_empty() {
+            return;
+        }
+        let picked = self.picked.len();
+        self.picked.retain(|row| !rows.contains(row));
+        if self.picked.len() < 2 {
+            self.picked.clear();
+        }
+        let shown = rows.contains(&self.selected) || self.picked.len() != picked;
+        match rows {
+            [row] => self.remove_row_with(*row, mail::Change::Trash, false, cx),
+            _ => {
+                self.targets_for = Some(rows.to_vec());
+                self.remove_picked_with(mail::Change::Trash, false, cx);
+                self.targets_for = None;
+            }
+        }
+        if shown {
+            self.load_selected(cx);
+        }
+    }
+
     /// Takes one thread off the list and sends the change. Opens nothing.
     fn remove_row(&mut self, index: usize, change: mail::Change, cx: &mut Context<Self>) {
         self.remove_row_with(index, change, true, cx);
@@ -1921,6 +2479,15 @@ impl Nimbra {
         // Out of Blocked, its sender is unblocked too (`leave_label`): the pill says so.
         let unblocks = change == mail::Change::Unarchive && self.blocked_to_leave(index).is_some();
         let drafts = self.mailbox.base() == View::Drafts;
+        // The draft being written: discarded as from its composer, which closes, rather than
+        // staying open on a draft that is gone. Undo brings both back.
+        if drafts
+            && change == mail::Change::Trash
+            && self.mails.get(index).is_some_and(|m| self.composes_row(m))
+        {
+            self.discard_compose(cx);
+            return;
+        }
         // Out of the inbox into a label (`move_selected`): said as the move it is.
         let moving = match &self.jobs.naming {
             Some(super::queue::Kind::Move { name, .. }) => Some(name.clone()),
@@ -1971,7 +2538,7 @@ impl Nimbra {
 
     /// Applies `change` to the other accounts' copies that row `index` stands for, kept
     /// under `record_for` so that its Undo restores them too.
-    fn sync_duplicate_copies(
+    pub(super) fn sync_duplicate_copies(
         &mut self,
         index: usize,
         change: mail::Change,
@@ -2008,8 +2575,8 @@ impl Nimbra {
 
     /// `take_out_row` without its counts (the caller moves them).
     pub(super) fn lift_row(&mut self, index: usize, change: mail::Change) {
-        let visible = self.visible();
-        self.done[index] = true;
+        self.put_quick_behind();
+        self.hide_row(index);
         self.history.push(index);
         self.history_groups.push(1);
         self.undo_in_place = None;
@@ -2017,13 +2584,16 @@ impl Nimbra {
         if let Some(key) = self.undo_key(index) {
             self.removed_by.insert(key, change);
         }
+    }
+
+    /// Row `index` off the list, the next one selected in its place.
+    fn hide_row(&mut self, index: usize) {
+        let next = self.row_after(index);
+        self.done[index] = true;
         if index == self.selected
-            && let Some(pos) = visible.iter().position(|i| *i == index)
-            && let Some(next) = visible
-                .get(pos + 1)
-                .or(pos.checked_sub(1).map(|p| &visible[p]))
+            && let Some(next) = next
         {
-            self.selected = *next;
+            self.selected = next;
         }
         self.picked.remove(&index);
         if self.picked.len() < 2 {
@@ -2033,13 +2603,22 @@ impl Nimbra {
 
     /// The message being sent or the discarded draft that `Z` would bring back.
     fn held_back(&self) -> Option<u64> {
+        // With another one open, only the one the pill on screen is about.
         if self.compose.is_some() {
-            return None;
+            let offered = self.undo_sending.or(self.undo_discarded)?;
+            let there = |(kind, c): &(Parked, Composer)| {
+                c.serial == offered
+                    && (*kind == Parked::Discarded || *kind == Parked::Sending && !c.going)
+            };
+            return self.parked.iter().any(there).then_some(offered);
         }
         self.parked
             .iter()
             .rev()
-            .find(|(kind, _)| matches!(kind, Parked::Sending | Parked::Discarded))
+            .find(|(kind, c)| match kind {
+                Parked::Sending => !c.going,
+                kind => *kind == Parked::Discarded,
+            })
             .map(|(_, c)| c.serial)
     }
 
@@ -2047,24 +2626,65 @@ impl Nimbra {
     pub(super) fn can_undo(&self) -> bool {
         // With the composer in this window, Z is a letter.
         let typing = self.compose.is_some() && self.compose_host.is_none();
-        !typing
-            && (self.held_back().is_some()
-                || self.replaced.is_some()
-                || self.assistant_send_held()
-                || self.undo_unscheduled.is_some()
-                || self.undo_in_place.is_some()
-                || self.undo_nested.is_some()
-                || !self.history.is_empty())
+        !typing && (self.own_to_undo() || self.assistant_held.is_some())
+    }
+
+    /// Something the user did in Nimbra can be undone (not what an assistant sends).
+    fn own_to_undo(&self) -> bool {
+        self.held_back().is_some()
+            || self.replaced.is_some()
+            || self.undo_unscheduled.is_some()
+            || self.undo_answered.is_some()
+            || self.undo_category.is_some()
+            || self.undo_in_place.is_some()
+            || self.undo_quick.is_some()
+            || self.undo_nested.is_some()
+            || self.undo_message.is_some()
+            || self.undo_discard.is_some()
+            || !self.undo_away.is_empty()
+            || !self.history.is_empty()
+    }
+
+    /// Tells whether the user did something to undo since: each offers a pill, or is in one
+    /// of these lists.
+    pub(super) fn undo_mark(&self) -> UndoMark {
+        (self.undo_gen, self.history.len(), self.undo_away.len())
+    }
+
+    /// Whether Undo here is for the assistant's message that waits to go: nothing the user
+    /// did here is newer. The pill on screen decides: anything of theirs offered since is in
+    /// its place, while their older changes may be put away under it (another mailbox opened).
+    fn undo_is_assistants(&self) -> bool {
+        let Some(held) = &self.assistant_held else {
+            return false;
+        };
+        let pill = self.undo_window.is_some();
+        if pill && self.undo_sending == Some(held.serial) {
+            return true;
+        }
+        let own = self.own_to_undo();
+        let others_pill = pill && (own || self.undo_sending.is_some());
+        !others_pill && (!own || held.mark == self.undo_mark())
     }
 
     /// `Z`: brings back the last thread that was archived, moved or trashed.
     pub(super) fn undo(&mut self, cx: &mut Context<Self>) {
         // An assistant's message still waiting to go: it stays in Drafts.
-        if self.undo_assistant_send(cx) {
+        if self.undo_is_assistants() && self.undo_assistant_send(cx) {
             return;
         }
+        // Known before the pill, which may say which one, is put away.
+        let held = self.held_back();
         // A schedule just cancelled is scheduled again.
-        if self.held_back().is_none() && self.undo_cancel_schedule(cx) {
+        if held.is_none() && self.undo_cancel_schedule(cx) {
+            self.close_undo(cx);
+            return;
+        }
+        if held.is_none() && self.undo_answer(cx) {
+            self.close_undo(cx);
+            return;
+        }
+        if held.is_none() && self.undo_category_put(cx) {
             self.close_undo(cx);
             return;
         }
@@ -2074,7 +2694,7 @@ impl Nimbra {
             return;
         }
         // A message being sent or a discarded draft comes back first.
-        if let Some(serial) = self.held_back() {
+        if let Some(serial) = held {
             if let Some(at) = self.sends.iter().position(|j| j.composer == Some(serial)) {
                 self.sends.remove(at).forget();
             }
@@ -2082,7 +2702,19 @@ impl Nimbra {
                 composer.error = None;
             }
             self.drop_on_its_way(serial, cx);
-            self.unpark(serial, cx);
+            if self.compose.is_some() {
+                // In the main window, the message open there put away for it.
+                self.on_desk(None, cx, |this, cx| {
+                    let was_running = this.later_running();
+                    this.replace_compose(cx);
+                    if was_running {
+                        this.resume_later_run();
+                    }
+                    this.unpark(serial, cx);
+                });
+            } else {
+                self.unpark(serial, cx);
+            }
             return;
         }
         // A label dropped in another goes back where it was.
@@ -2095,11 +2727,30 @@ impl Nimbra {
             self.undo_delete_message(message, cx);
             return;
         }
+        if let Some(key) = self.undo_discard.take() {
+            self.undo_discard_message(key, cx);
+            return;
+        }
         // Threads snoozed where they stay listed: the snooze is cancelled.
         if let Some(list) = self.undo_in_place.take() {
             self.undo_snooze_in_place(list, cx);
             return;
         }
+        // Done in another mailbox than the one listed now.
+        if self.history.is_empty() && self.undo_quick.is_none() && !self.undo_away.is_empty() {
+            self.history_groups.pop();
+            self.undo_from_away(cx);
+            return;
+        }
+        // A quick action that took nothing off the list: its steps alone.
+        let quick = self.undo_quick.take();
+        let quick = match quick {
+            Some(quick) if !self.quick_took_rows(&quick) => {
+                self.undo_quick_steps(quick, |_, _| None, cx);
+                return;
+            }
+            quick => quick,
+        };
         // A batch (several threads at once) comes back together.
         let group = self
             .history_groups
@@ -2110,32 +2761,180 @@ impl Nimbra {
             .history
             .split_off(self.history.len().saturating_sub(group));
         rows.reverse();
+        let quick = quick.or_else(|| self.take_quick_behind(&rows));
         // Undoing a snooze cancels it: before anything goes back, and all of them at once,
         // as their list is written each time.
         self.forget_snoozes(&rows);
         // Sent back together too, a batch at a time (`gather`).
-        self.gather(cx, |this, cx| {
+        let after = quick.as_ref().map(|q| q.over.clone()).unwrap_or_default();
+        // Off the list as the open label came off: the action's steps put all of it back.
+        let steps_only = |row: &usize| {
+            let quick = quick.as_ref().zip(self.undo_key(*row));
+            quick.is_some_and(|(quick, key)| quick.unlabelled(&key))
+        };
+        let unlabelled: Vec<usize> = rows.iter().copied().filter(steps_only).collect();
+        let back = |this: &mut Self, cx: &mut Context<Self>| {
+            let (done, over) = super::mailbox::over();
+            let done = std::rc::Rc::new(done);
             for &index in &rows {
-                this.undo_one(index, cx);
+                match unlabelled.contains(&index) {
+                    true => this.done[index] = false,
+                    false => this.undo_one(index, &after, &done, cx),
+                }
+            }
+            if let Some(&index) = rows.last()
+                && !this.group_came_back(&rows)
+            {
+                this.selected = index;
+            }
+            // Folders on their way back: what else is undone follows them.
+            (std::rc::Rc::strong_count(&done) > 1).then_some(over)
+        };
+        match quick {
+            Some(quick) => self.undo_quick_steps(quick, back, cx),
+            None => self.gather(cx, |this, cx| {
+                back(this, cx);
+            }),
+        }
+        if rows.is_empty() {
+            return;
+        }
+        self.load_selected(cx);
+        // Its files are listed again, as the filter has it now.
+        if self.in_files() {
+            self.load_files(cx);
+        }
+        cx.notify();
+    }
+
+    /// Keeps the last change Undo can take back as the list goes to another mailbox
+    /// (`enter_mailbox`, a search), by thread, for `undo_from_away`. What was kept before
+    /// goes once there is something newer, also when that cannot be kept: a quick action,
+    /// or what stayed listed.
+    pub(super) fn keep_undo_away(&mut self) {
+        // The sample mail is one list, whose rows Undo still has.
+        if self.is_demo() {
+            return;
+        }
+        let in_place =
+            self.undo_quick.is_some() || self.undo_in_place.is_some() || self.undo_nested.is_some();
+        if self.history.is_empty() && !in_place {
+            return;
+        }
+        self.undo_away.clear();
+        if in_place {
+            return;
+        }
+        let group = self.history_groups.last().copied().unwrap_or(1);
+        let rows = self.history[self.history.len().saturating_sub(group)..].to_vec();
+        for row in rows {
+            let Some(key) = self.undo_key(row).filter(|key| !self.quick_took(key)) else {
+                continue;
+            };
+            let Some(change) = self.removed_by.get(&key).copied() else {
+                continue;
+            };
+            let mut mail = self.mails[row].clone();
+            // What its own mailbox says of it (`recount_with`), which another one does not.
+            let own = match self.mailbox.base() {
+                View::Drafts => Some("DRAFT"),
+                View::Spam => Some("SPAM"),
+                _ if mail.labels.is_empty() && inbox_like(self.mailbox) => Some("INBOX"),
+                _ => None,
+            };
+            if let Some(own) = own.filter(|own| !mail.labels.iter().any(|l| l == own)) {
+                mail.labels.push(own.into());
+            }
+            self.undo_away.push(Away { key, mail, change });
+        }
+    }
+
+    /// Undo of what `keep_undo_away` kept, from the mailbox listed now: its rows are listed
+    /// again for as long as it takes to undo them as anywhere (`undo_one`). Then a thread
+    /// that is no longer in this mailbox leaves it, and one that is back in it is read.
+    fn undo_from_away(&mut self, cx: &mut Context<Self>) {
+        let listed = self.mails.len();
+        let mut changes = Vec::new();
+        for Away { key, mail, change } in std::mem::take(&mut self.undo_away) {
+            if self.thread_key(&mail) != key {
+                continue;
+            }
+            self.removed_by.insert(key, change);
+            self.mails.push(mail);
+            self.done.push(true);
+            changes.push(change);
+        }
+        let rows: Vec<usize> = (listed..self.mails.len()).collect();
+        self.forget_snoozes(&rows);
+        self.gather(cx, |this, cx| {
+            let done = std::rc::Rc::new(super::mailbox::over().0);
+            for &row in &rows {
+                this.undo_one(row, &HashMap::new(), &done, cx);
             }
         });
-        let Some(&index) = rows.last() else {
-            return;
-        };
-        self.selected = index;
-        self.load_selected(cx);
+        self.done.truncate(listed);
+        let open = self.mails.get(self.selected).map(|m| self.thread_key(m));
+        let mut missing = false;
+        for (mail, change) in self.mails.split_off(listed).into_iter().zip(changes) {
+            let key = self.thread_key(&mail);
+            let row = (0..listed)
+                .find(|&row| !self.done[row] && self.thread_key(&self.mails[row]) == key);
+            let Some(row) = row else {
+                missing = true;
+                continue;
+            };
+            if self.undone_leaves(&mail, change) {
+                self.hide_row(row);
+            } else {
+                self.mails[row].labels = mail.labels.clone();
+            }
+        }
+        if self.mailbox == View::ALL_INBOXES {
+            self.refresh_duplicate_overlap();
+        }
+        if self.mails.get(self.selected).map(|m| self.thread_key(m)) != open {
+            self.load_selected(cx);
+        }
+        // Its files are listed again too, out of Trash, say.
+        if self.in_files() {
+            self.load_files(cx);
+        }
+        if missing {
+            self.refresh(cx);
+        }
         cx.notify();
+    }
+
+    /// Whether `mail`, as it is with `change` undone, is no longer in the open mailbox.
+    fn undone_leaves(&self, mail: &Mail, change: mail::Change) -> bool {
+        match self.mailbox.base() {
+            View::Label(_) => self
+                .open_label(self.account_of(mail))
+                .is_some_and(|open| !mail.labels.iter().any(|l| l == open)),
+            View::Snoozed | View::Reminders => self.snooze_of(mail).is_none(),
+            base => change
+                .inverse()
+                .is_some_and(|back| super::mailbox::reflected(back).1.contains(&base)),
+        }
     }
 
     /// What Undo knows the thread in row `index` by: its id, and its own account (in All
     /// inboxes, two accounts can have a thread of the same id).
     pub(super) fn undo_key(&self, index: usize) -> Option<ThreadKey> {
         let mail = self.mails.get(index)?;
-        Some((mail.id.clone()?, self.account_of(mail).to_string()))
+        Some(self.thread_key(mail))
     }
 
-    /// Puts one removed thread back, its snooze forgotten already (`undo`).
-    fn undo_one(&mut self, index: usize, cx: &mut Context<Self>) {
+    /// Puts one removed thread back, its snooze forgotten already (`undo`). `after` is what
+    /// each account still sends of the quick action undone, which goes first; `done` is held
+    /// until a folder it goes back to has its answer.
+    fn undo_one(
+        &mut self,
+        index: usize,
+        after: &HashMap<String, super::mailbox::Over>,
+        done: &std::rc::Rc<super::mailbox::Ends>,
+        cx: &mut Context<Self>,
+    ) {
         if index >= self.mails.len() {
             return;
         }
@@ -2151,18 +2950,24 @@ impl Nimbra {
             && let Some(to) = self.moved.remove(key)
         {
             let (thread, account) = key.clone();
+            // Some of it was there before: the thread keeps that label too.
+            let part = self.moved_part.remove(key).flatten();
             let mail = &mut self.mails[index];
-            mail.labels.retain(|l| *l != to);
+            if part.is_none() {
+                mail.labels.retain(|l| *l != to);
+            }
             if !mail.labels.contains(&from) {
                 mail.labels.push(from.clone());
             }
-            if mail.unread {
-                self.shift_counts(&account, &[(to.clone(), -1, 0), (from.clone(), 1, 0)]);
+            let now = mail.clone();
+            if self.counts_in_labels(&now) {
+                let mut back = vec![(from.clone(), 1, 0)];
+                back.extend(part.is_none().then(|| (to.clone(), -1, 0)));
+                self.shift_counts(&account, &back);
             }
             if account == self.account_id {
-                let now = self.mails[index].clone();
                 let at = |label: &str| self.labels.iter().position(|l| l.id == label);
-                if let Some(position) = at(&to) {
+                if let Some(position) = at(&to).filter(|_| part.is_none()) {
                     self.pending
                         .remove(View::Label(position), &account, &thread);
                 }
@@ -2170,7 +2975,25 @@ impl Nimbra {
                     self.pending.add(View::Label(position), &account, &now);
                 }
             }
-            self.relabel_on_server(&account, thread, from, to, cx);
+            let several = self
+                .client_for(Some(&account))
+                .is_some_and(|client| !client.folders_only());
+            if several && let Some(db) = self.db_of(&account) {
+                let off = part.is_none().then(|| to.clone()).into_iter().collect();
+                db.relabel_soon(&thread, vec![from.clone()], off);
+            }
+            let mut order = (after.get(&account).cloned(), Some(done.clone()));
+            // All of it left the folder, with what was in the other one before: that goes
+            // back too, and only what the move put there comes out again.
+            if several && part.is_some() {
+                let (id, from) = (thread.clone(), from.clone());
+                let back = self.relabel_on_server(&account, id, from, None, order, cx);
+                order = (Some(back), Some(done.clone()));
+            }
+            for id in part.unwrap_or_else(|| vec![thread]) {
+                let (from, to, order) = (from.clone(), to.clone(), order.clone());
+                drop(self.relabel_on_server(&account, id, from, Some(to), order, cx));
+            }
             return;
         }
         // The label it was moved to comes off here first: going back to its mailbox (`sync`
@@ -2183,16 +3006,26 @@ impl Nimbra {
         {
             let (thread, account) = key.clone();
             self.undo_block(index, &label, cx);
-            self.mails[index].labels.retain(|id| *id != label);
+            // Some of it was there before: the thread keeps the label, here and there. Not
+            // known yet which, that is read once it is (`unlabel_undone`).
+            let partly = self.moved_part.contains_key(key);
+            let part = match self.moved_part.get(key) {
+                Some(Some(_)) => self.moved_part.remove(key).flatten(),
+                _ => None,
+            };
+            if !partly {
+                self.mails[index].labels.retain(|id| *id != label);
+            }
             // Out of the label's mailbox again too, where the move put it (`label_row`).
-            if account == self.account_id
+            if !partly
+                && account == self.account_id
                 && let Some(position) = self.labels.iter().position(|l| l.id == label)
             {
                 self.pending
                     .remove(View::Label(position), &account, &thread);
             }
             // The thread's own account: in All inboxes it may be another than the one shown.
-            self.unlabelling.insert((thread, account), label);
+            self.unlabelling.insert((thread, account), (label, part));
         }
         // Moved out of a label to the inbox (`leave_label`): back in the label. Not what was
         // archived or moved since: that goes back to the inbox.
@@ -2234,6 +3067,7 @@ impl Nimbra {
         if self.picked.len() >= 2 {
             let targets = self.targets();
             let starred = !targets.iter().all(|i| self.mails[*i].starred);
+            self.move_icons(Act::Star, &targets, cx);
             self.gather(cx, |this, cx| {
                 for index in targets {
                     this.set_row_starred(index, starred, cx);
@@ -2248,6 +3082,7 @@ impl Nimbra {
         }
         let starred = !self.mails[index].starred;
         self.set_row_starred(index, starred, cx);
+        self.move_icons(Act::Star, &[index], cx);
         // Starred first moves its row to the other section: kept in view.
         self.reveal_row.set(true);
         cx.notify();
@@ -2273,64 +3108,155 @@ impl Nimbra {
         self.mails[index].starred = starred;
     }
 
-    /// Unread showed nothing (the open thread, read already, left out) and unread mail has
-    /// come in: the first of it opens, as if Unread had opened it, so back in All the
-    /// thread from before is open again.
-    pub(super) fn open_new_unread(&mut self, cx: &mut Context<Self>) {
-        if !self.unread_only || self.unread_left_out.is_none() {
+    /// Under Unread, the open thread stays listed once it is read (`unread_held`).
+    fn hold_open(&mut self) {
+        if self.unread_only && !self.aimless() {
+            self.unread_held = self.mails.get(self.selected).map(|m| self.thread_key(m));
+        }
+    }
+
+    /// The list is left or come back to: with `keep_read`, what was read under Unread goes,
+    /// the open thread too.
+    pub(super) fn let_go_read(&mut self) {
+        self.read_here.clear();
+        if self.look.keep_read {
+            self.unread_held = None;
+        }
+    }
+
+    /// Unread picked, and nothing unread listed or looked for further down: the list says so
+    /// under its filters. Not where every thread was cleared (Inbox zero, an empty mailbox).
+    pub(super) fn unread_empty(&self) -> bool {
+        self.unread_only
+            && matches!(self.status, Status::Demo | Status::Ready)
+            && !self.in_files()
+            && !self.all_cleared()
+            && !self.any_listed()
+            && !self.seeking_unread()
+    }
+
+    /// Whether the list has a row, or an open group may get one from its older mail.
+    fn any_listed(&self) -> bool {
+        match self.open_group {
+            Some(_) => {
+                self.more_older()
+                    || !self.shown_rows().is_empty()
+                    || !self.folded_dates().ages.is_empty()
+            }
+            None => self.any_visible(),
+        }
+    }
+
+    /// Unread kept in step with what is unread, before each frame. Unread mail that comes in
+    /// is selected, as if Unread had opened it, so back in All the thread from before is open
+    /// again. With nothing left, nothing stays open (`rest_unread`).
+    pub(super) fn settle_unread(&mut self, cx: &mut Context<Self>) {
+        if !self.unread_only {
             return;
         }
+        if self.mails.get(self.selected).is_some_and(|m| m.unread) {
+            self.hold_open();
+        }
+        // The last one, read and then left: no longer listed.
+        if self.unread_held.is_some() && self.aimless() && self.unread_listed() == 0 {
+            self.unread_held = None;
+        }
         let visible = self.visible();
-        let Some(&first) = visible.first() else {
+        if self.open_group.is_some() && self.unread_empty() {
+            self.rest_unread_soon(cx);
             return;
-        };
+        }
+        if visible.iter().any(|&i| self.mails[i].unread) {
+            self.unread_in = Some((self.account_id.clone(), self.mailbox));
+        }
         if visible.contains(&self.selected) {
             return;
         }
-        self.selected = first;
-        let picked = self.thread_key(&self.mails[first]);
-        if let Some((_, was)) = &mut self.unread_return
-            && was.is_none()
-        {
-            *was = Some(picked);
+        // Nothing of a group is selected by itself.
+        if let Some(&first) = self.own_rows().first() {
+            self.selected = first;
+            let picked = self.thread_key(&self.mails[first]);
+            if let Some((_, was)) = &mut self.unread_return
+                && was.is_none()
+            {
+                *was = Some(picked);
+            }
+            self.load_selected(cx);
+        } else if self.unread_empty() {
+            self.rest_unread_soon(cx);
         }
-        self.load_selected(cx);
+    }
+
+    /// `rest_unread`, not while drawing: the panes are drawn anew for it.
+    fn rest_unread_soon(&self, cx: &mut Context<Self>) {
+        let this = cx.entity().downgrade();
+        cx.defer(move |cx| {
+            this.update(cx, |this, cx| this.rest_unread(cx)).ok();
+        });
+    }
+
+    /// Nothing is unread: Unread stays, with nothing open or picked for a key to act on by
+    /// accident. In a mailbox only just shown, or where the unread that the count told of
+    /// was not found (`seeking_unread`), it goes back to All, where the mail is. So it does
+    /// in an open group, whose mailbox may have unread mail yet.
+    fn rest_unread(&mut self, cx: &mut Context<Self>) {
+        if !self.unread_empty() {
+            return;
+        }
+        let here = (self.account_id.clone(), self.mailbox);
+        if self.open_group.is_some() || self.unread_in.as_ref() != Some(&here) {
+            self.set_unread_only(false, cx);
+        } else if !self.reader_idle || self.list_cursor || !self.picked.is_empty() {
+            self.unread_idled
+                .get_or_insert((self.reader_idle, self.list_cursor));
+            self.picked.clear();
+            self.pick_end = None;
+            self.reader_idle = true;
+            self.list_cursor = false;
+            self.show_list(true, cx);
+            cx.notify();
+        }
     }
 
     pub(super) fn set_unread_only(&mut self, unread_only: bool, cx: &mut Context<Self>) {
         let switched = self.unread_only != unread_only;
+        // Come back to, or picked again: only what is unread now.
+        self.let_go_read();
         if switched {
             self.filter_gen += 1;
             self.filter_switched = Some(std::time::Instant::now());
+            if self.list_smart_unread(unread_only, cx) {
+                return;
+            }
         }
         let open = self.mails.get(self.selected).map(|m| self.thread_key(m));
         if switched && unread_only {
-            // A thread read already is not unread: it is not listed there, and with nothing
-            // unread nothing is open (the "Nothing unread" screen).
-            self.unread_left_out = self
-                .mails
-                .get(self.selected)
-                .filter(|m| !m.unread)
-                .map(|m| self.thread_key(m));
+            // A thread read already is not unread: it is not listed there.
+            self.unread_held = None;
+            self.unread_idled = None;
+            // Picked with nothing unread, it stays. With a count that says there is some,
+            // only once some is listed.
+            self.unread_in =
+                (self.unread_shown() == 0).then(|| (self.account_id.clone(), self.mailbox));
         }
         self.unread_only = unread_only;
-        let visible = self.visible();
-        if !visible.contains(&self.selected) {
+        let nothing = self.shown_rows().is_empty();
+        if !self.visible().contains(&self.selected) {
             // Kept as it is when nothing is listed, to open again back in All.
-            if let Some(&first) = visible.first() {
-                self.selected = first;
+            if !nothing {
+                self.select_first();
             }
         }
         let now = self.mails.get(self.selected).map(|m| self.thread_key(m));
         if switched && unread_only {
             self.unread_return = open.map(|before| {
-                let picked = (now.as_ref() != Some(&before) && !visible.is_empty())
+                let picked = (now.as_ref() != Some(&before) && !nothing)
                     .then(|| now.clone())
                     .flatten();
                 (before, picked)
             });
         } else if switched {
-            self.unread_left_out = None;
+            let idled = self.unread_idled.take();
             // Back in All: the thread that was open before Unread, unless another was
             // opened there.
             if let Some((before, picked)) = self.unread_return.take()
@@ -2340,6 +3266,10 @@ impl Nimbra {
                 && self.visible().contains(&index)
             {
                 self.selected = index;
+                if let Some((idle, cursor)) = idled {
+                    self.reader_idle = idle;
+                    self.list_cursor = cursor;
+                }
             }
         }
         self.load_selected(cx);
@@ -2354,7 +3284,7 @@ pub(super) fn snooze_time(until_ms: i64) -> SharedString {
         return SharedString::default();
     };
     let when = when.with_timezone(&chrono::Local);
-    let soon = when - chrono::Local::now() < chrono::Duration::days(6);
+    let soon = when - super::composer::now_local() < chrono::Duration::days(6);
     crate::when::local(
         when,
         if soon {
@@ -2368,6 +3298,7 @@ pub(super) fn snooze_time(until_ms: i64) -> SharedString {
 
 /// A snoozed thread's chip: a clock (a bell for a reminder) and when it comes back, in amber.
 pub(super) fn snooze_chip(t: &Theme, name: &'static str, when: SharedString) -> Div {
+    let (fill, words) = t.snooze();
     div()
         .flex()
         .flex_none()
@@ -2376,9 +3307,9 @@ pub(super) fn snooze_chip(t: &Theme, name: &'static str, when: SharedString) -> 
         .px(dp(6.))
         .h(dp(18.))
         .rounded(dp(5.))
-        .bg(t.amber.opacity(0.14))
-        .child(icon(name, 11., t.amber))
-        .child(mono(when, t.amber))
+        .bg(fill)
+        .child(icon(name, 11., words))
+        .child(mono(when, words))
 }
 
 /// The snooze of the thread with this id in `account`, if one is kept here: its chip's icon
@@ -2407,7 +3338,7 @@ pub(super) fn snooze_day(until_ms: i64) -> SharedString {
         return SharedString::default();
     };
     let when = when.with_timezone(&chrono::Local);
-    let today = when.date_naive() == chrono::Local::now().date_naive();
+    let today = when.date_naive() == super::composer::now_local().date_naive();
     crate::when::local(
         when,
         if today {
@@ -2421,6 +3352,14 @@ pub(super) fn snooze_day(until_ms: i64) -> SharedString {
 
 // `wake` moved to the core, with the snoozes the iOS app keeps.
 pub(super) use nimbra_core::snooze::wake;
+
+/// A thread changed in a mailbox that is not listed any more (`Nimbra::undo_away`): the row
+/// as it was, and what was done to it.
+pub(super) struct Away {
+    pub(super) key: ThreadKey,
+    mail: Mail,
+    change: mail::Change,
+}
 
 /// A thread snoozed where it stays listed (`Nimbra::undo_in_place`): Undo cancels its
 /// snooze and, if it was in its inbox, puts it back there.
@@ -2547,6 +3486,15 @@ pub(super) fn delete_each<C>(
         }
     }
     Ok(deleted)
+}
+
+/// Whether `changes`, waiting to go out, have one to the conversation `thread` or to one of
+/// its messages.
+fn still_to_go(changes: &[(String, outbox::Action)], thread: &str) -> bool {
+    let thread = mail::thread_of_row(thread);
+    changes
+        .iter()
+        .any(|(id, _)| mail::thread_of_row(id) == thread)
 }
 
 /// The snoozes in `keeper`'s list due at `now_ms` that may be woken now: not being woken

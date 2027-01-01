@@ -8,8 +8,13 @@ reading-delete = Fshi
 reading-mark-done = Shëno si të kryer
 reading-snooze = Shtyj
 reading-star = Shëno me yll
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = E lexuar
+reading-word-unread = E palexuar
+reading-word-move = Zhvendos
 reading-remove-star = Hiq yllin
-reading-add-label = Shto një etiketë
+reading-labels = Etiketat
+reading-tags = Shenjat
 reading-move-to = Zhvendos te
 reading-move-to-trash = Zhvendos në kosh
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = Redakto skicën
 reading-edit-draft-tip = Hape këtë skicë në redaktues
 reading-previous-thread = Biseda e mëparshme
 reading-next-thread = Biseda e radhës
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = Gjej në këtë bisedë
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } nga { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } nga { $total }+
+reading-find-none = Asnjë përputhje
+reading-find-previous = Përputhja e mëparshme
+reading-find-next = Përputhja e radhës
+reading-find-close = Mbyll
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = Shfaq përputhjet në tekstin e palosur
 
 ## A message's header
 
@@ -79,6 +97,14 @@ reading-save-ask = Ruaj…
 # { $folder } is a folder's name, such as Downloads.
 reading-saved-to = U ruajt te { $folder }
 reading-save-to = Ruaj te { $folder }
+reading-save-all = Ruaji të gjitha
+reading-save-picked = Ruaj { $n }
+reading-files-dragged = { $n ->
+    [one] 1 skedar
+   *[other] { $n } skedarë
+}
+reading-save-all-to = Ruaji të gjitha te { $folder }
+reading-drag-not-ready = { $name } po shkarkohet ende. Tërhiqeni sërish pas pak.
 # An attachment's kind when its name has no extension.
 reading-attachment-kind-file = SKEDAR
 reading-attachments-need-account = Bashkëngjitjet kërkojnë një llogari të lidhur.
@@ -86,6 +112,7 @@ reading-preview-failed = Skedari nuk u parapa dot: { $error }
 reading-save-failed = Bashkëngjitja nuk u ruajt dot: { $error }
 reading-ask-save-failed = Nuk u pyet dot ku të ruhet: { $error }
 reading-download-failed = Bashkëngjitja nuk u mor dot: { $error }
+reading-image-failed = Imazhi nuk u mor dot: { $error }
 reading-open-not-what-it-says = Kjo bashkëngjitje nuk është ajo që thotë emri i saj, ndaj nuk u hap.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = { $folder } nuk ekziston, ndaj u ruajt te { $os ->
@@ -96,6 +123,7 @@ reading-saved-to-downloads = { $folder } nuk ekziston, ndaj u ruajt te { $os ->
 ## The thread
 
 reading-remove-label = Hiq etiketën
+reading-remove-tag = Hiq shenjën
 reading-in-trash-own-server = Në kosh. Serveri juaj i postës mund ta fshijë pas një kohe.
 reading-in-trash-gmail = Në kosh. Gmail e fshin përgjithmonë pas 30 ditësh.
 reading-restore = Rikthe
@@ -108,6 +136,10 @@ reading-unsubscribe-opens-page = Hap faqen e listës në shfletues për t’u ç
 reading-unsubscribe-prepares = Përgatit një email çabonimi që ta dërgoni ju
 reading-unsubscribe-invalid = Adresa e çabonimit e kësaj liste nuk është e vlefshme.
 reading-unsubscribe-busy = Përfundoni ose mbyllni atë që po shkruani, pastaj klikoni sërish Çabonohu.
+reading-unsubscribe-asks = I kërkon { $host } t’ju çabonojë, pa hapur faqen e tij
+reading-unsubscribed = U çabonuat
+reading-unsubscribe-sent = Iu kërkua { $host } t’ju çabonojë.
+reading-unsubscribe-refused = { $host } nuk e pranoi kërkesën. Klikoni sërish Çabonohu për të hapur faqen e tij.
 reading-expand-all = Zgjeroji të gjitha
 reading-collapse-all = Palosi të gjitha
 # The button on a reply's quoted history.
@@ -178,6 +210,7 @@ reading-images-failed = Ky email nuk e kaloi kontrollin e dërguesit të tij, nd
 reading-image-alt = Imazh: { $alt }
 reading-no-content = Pa përmbajtje
 reading-load-failed = Ky mesazh nuk u ngarkua dot.
+reading-message-gone = Ky mesazh nuk është më në server.
 reading-show-failed = Ky mesazh nuk u shfaq dot.
 reading-try-again = Provo përsëri
 # The AI summary over a thread, and how many messages it sums up.
@@ -274,6 +307,31 @@ notes-delete = Fshi shënimin
 notes-deleted = Shënimi u fshi
 
 
+## Reply later (`reply_later_run.rs`): a pile of conversations to answer, one after another.
+# The pile's name in the sidebar, and what puts a conversation on it.
+reply-later-title = Përgjigju më vonë
+reply-later-remove = Hiq nga Përgjigju më vonë
+reply-later-added = { $n ->
+    [one] U shtua te Përgjigju më vonë
+   *[other] { $n } u shtuan te Përgjigju më vonë
+}
+reply-later-removed = { $n ->
+    [one] U hoq nga Përgjigju më vonë
+   *[other] { $n } u hoqën nga Përgjigju më vonë
+}
+# Over the pile's list.
+reply-later-count = { $n ->
+    [one] 1 për t’u përgjigjur
+   *[other] { $n } për t’u përgjigjur
+}
+# Opens a reply to each in turn: sending one opens the next.
+reply-later-start = Përgjigju me radhë
+reply-later-skip = Anashkalo
+reply-later-stop = Ndalo
+reply-later-all-answered = Të gjitha u përgjigjën
+reply-later-empty-title = Asgjë për t’u përgjigjur
+reply-later-empty-line = Bisedat që i vendos te Përgjigju më vonë presin këtu.
+
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Mesazh nga { $sender }, { $when }
@@ -288,3 +346,63 @@ reading-more-files-a11y =
 reading-labels-a11y = Etiketat
 
 reading-also-in = Edhe në { $accounts }
+
+screener-ask = { $name } po të shkruan për herë të parë. Ta pranosh postën?
+screener-yes = Prano
+screener-no = Blloko
+screener-yes-tip = Prano: posta shkon te kutia hyrëse tani e tutje
+screener-no-tip = Blloko: posta shkon te Të bllokuarat tani e tutje
+screener-let-in = { $name } tani mund të të shkruajë
+screener-offline = Je jashtë linje. Bllokimi i një dërguesi kërkon lidhje.
+screener-not-saved = Ky cilësim nuk u ndryshua dot.
+scam-careful = Kini kujdes me këtë email.
+scam-title = Ky mesazh mund të jetë mashtrim
+scam-title-company = Ky mund të mos jetë nga { $company }
+scam-look-alike = Mesazhi erdhi nga { $domain }, që ngjan me { $like }, por është një sajt tjetër.
+scam-name-in-domain = Mesazhi erdhi nga { $domain }, që përdor emrin e { $like }, por është një sajt tjetër.
+scam-other-ending = Mesazhi erdhi nga { $domain }, jo nga { $like }.
+scam-claims-company = Emri i dërguesit është “{ $name }”, por mesazhi erdhi nga { $domain }.
+scam-personal-mailbox = Emri i dërguesit është “{ $name }”, por mesazhi erdhi nga një kuti postare personale, { $address }.
+scam-unreadable-sender = Emri i dërguesit është “{ $name }”, por adresa e tij nuk lexohet.
+scam-hosted-page = Një lidhje çon te { $opens }, një shërbim ku kushdo mund të krijojë një faqe.
+scam-link-mismatch = Një lidhje tregon { $shown }, por hap { $opens }.
+scam-link-look-alike = Një lidhje tregon { $shown }, por hap { $opens }, që vetëm duket si i njëjti sajt.
+scam-opens-look-alike = Një lidhje hap { $opens }, e bërë që të ngjajë me { $like }.
+scam-number-link = Një lidhje hap një adresë vetëm me numra, { $opens }.
+scam-known-name = { $name } zakonisht shkruan nga { $usual }, jo nga { $address }.
+scam-failed-checks = Mesazhi pretendon se është nga { $domain }, por nuk i kaloi kontrollet që do ta vërtetonin këtë.
+scam-address-in-name = Emri i dërguesit tregon një adresë emaili që nuk është e tij: { $name }.
+scam-risky-file = Skedari { $name } mund të dëmtojë kompjuterin tuaj.
+scam-replies-elsewhere = Përgjigjet shkojnë te një adresë tjetër, { $address }.
+scam-first-from-domain = Zakonisht nuk merrni email nga { $domain }.
+scam-nameless = Mesazhi erdhi nga { $domain }, por lidhjet e tij çojnë te { $opens }, dhe teksti nuk përmend asnjërën.
+scam-hidden-text = Mesazhi fsheh shumë tekst, një truk për të kaluar filtrat e spamit.
+scam-impossible-address = Adresa e dërguesit, { $address }, nuk mund të jetë e vërtetë.
+scam-odd-letters = Te “{ $text }” janë fshehur shkronja të padukshme ose që ngjajnë me të tjera.
+scam-your-name = Emri i dërguesit tregon { $name }, që është i juaji, por mesazhi erdhi nga diku tjetër.
+scam-mailbox-notice = Mesazhi flet për kutinë tuaj postare, por asgjë nuk tregon se e dërgoi ofruesi juaj i emailit.
+scam-greets-by-address = Mesazhi ju drejtohet me adresën e emailit, jo me emër.
+scam-only-picture = Mesazhi është vetëm një figurë, dhe asgjë nuk vërteton kush e dërgoi.
+scam-to-spam = Zhvendos te Spam
+scam-trust = Beso këtë dërgues
+scam-link-title = Kjo lidhje çon diku tjetër
+scam-link-detail = Teksti thotë { $shown }, por lidhja hap { $opens }.
+scam-link-stay = Mos e hap
+scam-link-open = Hape gjithsesi
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = Historiku me { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Shfaqi të gjitha
+reading-person-none = Asnjë bisedë tjetër
+reading-person-about = Rreth dërguesit
+reading-person-count =
+    { $n ->
+        [one] { $n } bisedë tjetër
+       *[other] { $n } biseda të tjera
+    }
+reading-person-count-over = Më shumë se { $n } biseda të tjera
+reading-person-show-in = Shfaq gjithmonë te
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

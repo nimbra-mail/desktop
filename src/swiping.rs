@@ -45,6 +45,11 @@ impl Swiping {
     pub(super) fn swiped_by_mouse(&self) -> bool {
         self.press.is_some_and(|(press, _)| press.swiped())
     }
+
+    /// The mouse's press was not for the row under it: moving on does not swipe that row.
+    pub(super) fn forget_press(&mut self) {
+        self.press = None;
+    }
 }
 
 struct Slid {
@@ -152,7 +157,8 @@ struct Button {
 
 /// The buttons for `mail`, swiped through `actions` (from the row out) in the mailbox
 /// `base`. Only what does something there: Done where the thread can be done (`can_done`)
-/// or moved back to the inbox, none in Scheduled (its messages are not threads).
+/// or moved back to the inbox, none in Scheduled (its messages are not threads), and in
+/// Drafts only Discard and Star, the others being for mail received.
 fn buttons_for(
     t: &Theme,
     actions: Vec<SwipeAction>,
@@ -168,9 +174,11 @@ fn buttons_for(
         View::Done | View::Spam | View::Trash | View::Snoozed | View::Reminders
     );
     let in_trash = base == View::Trash;
+    let in_drafts = base == View::Drafts;
     actions
         .into_iter()
         .filter(|a| *a != SwipeAction::Done || can_done)
+        .filter(|a| !in_drafts || matches!(a, SwipeAction::Trash | SwipeAction::Star))
         .map(|action| match action {
             SwipeAction::Done if back_to_inbox => Button {
                 action,
@@ -204,6 +212,14 @@ fn buttons_for(
                 shortcut: "trash",
                 color: t.rose,
             },
+            SwipeAction::Trash if in_drafts => Button {
+                action,
+                icon: "trash",
+                label: t!("compose-discard"),
+                name: t!("reading-discard-draft"),
+                shortcut: "trash",
+                color: t.rose,
+            },
             SwipeAction::Trash => Button {
                 action,
                 icon: "trash",
@@ -230,7 +246,7 @@ fn buttons_for(
             },
             SwipeAction::Star => Button {
                 action,
-                icon: if mail.starred { "star-minus" } else { "star" },
+                icon: crate::flags::icon(if mail.starred { "star-minus" } else { "star" }),
                 label: if mail.starred {
                     t!("actions-swipe-button-unstar")
                 } else {
@@ -328,7 +344,7 @@ impl Nimbra {
         let phase = match event.touch_phase {
             gpui::TouchPhase::Started => Phase::Started,
             gpui::TouchPhase::Moved => Phase::Moved,
-            // Fingers the system took away count as lifted.
+            // Fingers the system took away end the gesture too, but run nothing (below).
             gpui::TouchPhase::Ended | gpui::TouchPhase::Cancelled => Phase::Ended,
         };
         let (dx, dy) = (from_screen(delta.x), from_screen(delta.y));
@@ -357,6 +373,11 @@ impl Nimbra {
                 true
             }
             Step::Scroll(y) => {
+                // On macOS, Began after MayBegin (or a first event with dy >= LOCK_AFTER)
+                // resolves directly to Scroll; let pull-to-refresh hear the gesture start.
+                if phase == Phase::Started {
+                    self.pull_list(event, cx);
+                }
                 self.close_swipe(cx);
                 // What was held back (this event's too), as the list would have scrolled.
                 let at = self.list_scroll.offset();
@@ -374,6 +395,12 @@ impl Nimbra {
             Step::Track(dx) => {
                 let hint = self.swiping.under.map_or(0, |(hint, _)| hint);
                 self.track_held(hint, dx, event.position, now, cx);
+                true
+            }
+            Step::End if event.touch_phase == gpui::TouchPhase::Cancelled => {
+                // Nobody let go: whatever its length, the row goes back.
+                self.spring_swipe(0.);
+                cx.notify();
                 true
             }
             Step::End => {
@@ -703,13 +730,18 @@ impl Nimbra {
         if self.mails.get(index).is_none() || self.in_scheduled() {
             return;
         }
+        let open = index == self.selected && self.picked.len() < 2;
         match action {
             SwipeAction::None => {}
             SwipeAction::Done => {
-                self.done_thread(index, cx);
+                if self.done_thread(index, cx) && open {
+                    self.move_icons(Act::Done, &[index], cx);
+                }
             }
             SwipeAction::Trash => {
-                self.trash_thread(index, cx);
+                if self.trash_thread(index, cx) && open && self.mailbox.base() != View::Trash {
+                    self.move_icons(Act::Trash, &[index], cx);
+                }
             }
             // As the row's Snooze quick action: the menu is for the open thread.
             SwipeAction::Snooze => {
@@ -731,6 +763,7 @@ impl Nimbra {
     pub(super) fn star_row(&mut self, index: usize, cx: &mut Context<Self>) {
         let starred = !self.mails[index].starred;
         self.set_row_starred(index, starred, cx);
+        self.move_icons(Act::Star, &[index], cx);
         // Starred first moves its row to the other section: the open one is kept in view.
         if index == self.selected {
             self.reveal_row.set(true);
@@ -1280,6 +1313,21 @@ mod tests {
         let mail = Mail::default();
         let actions = [SwipeAction::Done, SwipeAction::Snooze, SwipeAction::Trash];
         assert!(buttons(&actions, View::Scheduled, true, &mail).is_empty());
+    }
+
+    #[test]
+    fn drafts_are_only_discarded_or_starred() {
+        let mail = Mail::default();
+        let actions = [
+            SwipeAction::Done,
+            SwipeAction::Snooze,
+            SwipeAction::Read,
+            SwipeAction::Star,
+            SwipeAction::Trash,
+        ];
+        let row = buttons(&actions, View::Drafts, true, &mail);
+        assert_eq!(icons(&row), ["star", "trash"]);
+        assert_eq!(row[1].name, t!("reading-discard-draft"));
     }
 
     #[test]

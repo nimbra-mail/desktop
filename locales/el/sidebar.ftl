@@ -17,6 +17,16 @@ sidebar-offline-waiting =
        *[other] Εκτός σύνδεσης · { $n } ενέργειες σε αναμονή
     }
 sidebar-offline-detail = Οι αλλαγές φυλάσσονται και στέλνονται μόλις επανέλθει η σύνδεση
+# The pill in place of Offline when the mail server is reached but slow; $name is the
+# service (Gmail) or the server's address.
+sidebar-slow = { $name }: αργεί να απαντήσει
+# What waits to go out, alone or after sidebar-slow; $n is how many.
+sidebar-waiting =
+    { $n ->
+        [one] { $n } ενέργεια σε αναμονή
+       *[other] { $n } ενέργειες σε αναμονή
+    }
+sidebar-waiting-detail = Οι αλλαγές φυλάσσονται και στέλνονται μόλις απαντήσει ο διακομιστής
 
 ## Search field
 
@@ -45,6 +55,10 @@ sidebar-hide-again = Απόκρυψη ξανά
 sidebar-new-label = Νέα ετικέτα
 sidebar-new-folder = Νέος φάκελος
 sidebar-new-tag = Νέα σήμανση
+sidebar-account-folders-a11y = { $account }, φάκελοι
+sidebar-account-labels-a11y = { $account }, ετικέτες
+sidebar-new-folder-in = Νέος φάκελος στο { $account }
+sidebar-new-label-in = Νέα ετικέτα στο { $account }
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = Εμφάνιση των ετικετών που περιέχει
 sidebar-show-folders-inside = Εμφάνιση των φακέλων που περιέχει

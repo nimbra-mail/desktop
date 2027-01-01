@@ -8,8 +8,13 @@ reading-delete = 삭제
 reading-mark-done = 완료로 표시
 reading-snooze = 다시 알림
 reading-star = 별표 표시
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = 읽음
+reading-word-unread = 읽지 않음
+reading-word-move = 이동
 reading-remove-star = 별표 제거
-reading-add-label = 라벨 추가
+reading-labels = 라벨
+reading-tags = 태그
 reading-move-to = 이동
 reading-move-to-trash = 휴지통으로 이동
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = 임시 저장 메일 편집
 reading-edit-draft-tip = 이 임시 저장 메일을 편집기에서 열기
 reading-previous-thread = 이전 대화
 reading-next-thread = 다음 대화
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = 이 대화에서 찾기
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } / { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } / { $total }+
+reading-find-none = 일치 항목 없음
+reading-find-previous = 이전 일치 항목
+reading-find-next = 다음 일치 항목
+reading-find-close = 닫기
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = 접힌 텍스트의 일치 항목 보기
 
 ## A message's header
 
@@ -79,6 +97,13 @@ reading-save-ask = 저장…
 # { $folder } is a folder's name, such as Downloads.
 reading-saved-to = { $folder }에 저장됨
 reading-save-to = { $folder }에 저장
+reading-save-all = 모두 저장
+reading-save-picked = { $n }개 저장
+reading-files-dragged = { $n ->
+   *[other] 파일 { $n }개
+}
+reading-save-all-to = { $folder }에 모두 저장
+reading-drag-not-ready = { $name }을(를) 아직 다운로드하는 중입니다. 잠시 후 다시 끌어 놓으세요.
 # An attachment's kind when its name has no extension.
 reading-attachment-kind-file = 파일
 reading-attachments-need-account = 첨부 파일을 사용하려면 연결된 계정이 필요합니다.
@@ -86,6 +111,7 @@ reading-preview-failed = 파일을 미리 볼 수 없습니다: { $error }
 reading-save-failed = 첨부 파일을 저장할 수 없습니다: { $error }
 reading-ask-save-failed = 저장 위치를 물어볼 수 없습니다: { $error }
 reading-download-failed = 첨부 파일을 가져올 수 없습니다: { $error }
+reading-image-failed = 이미지를 가져올 수 없습니다: { $error }
 reading-open-not-what-it-says = 이 첨부 파일은 이름과 실제 내용이 달라 열지 않았습니다.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = { $folder } 폴더가 없어 다운로드 폴더에 저장했습니다.
@@ -93,6 +119,7 @@ reading-saved-to-downloads = { $folder } 폴더가 없어 다운로드 폴더에
 ## The thread
 
 reading-remove-label = 라벨 제거
+reading-remove-tag = 태그 제거
 reading-in-trash-own-server = 휴지통에 있습니다. 메일 서버에서 일정 시간이 지나면 삭제할 수 있습니다.
 reading-in-trash-gmail = 휴지통에 있습니다. Gmail은 30일이 지나면 영구적으로 삭제합니다.
 reading-restore = 복원
@@ -105,6 +132,10 @@ reading-unsubscribe-opens-page = 구독을 취소하려면 브라우저에서 �
 reading-unsubscribe-prepares = 보낼 수 있도록 구독 취소 이메일을 준비합니다
 reading-unsubscribe-invalid = 이 메일링 리스트의 구독 취소 주소가 유효하지 않습니다.
 reading-unsubscribe-busy = 작성 중인 메시지를 완료하거나 닫은 다음 구독 취소를 다시 클릭하십시오.
+reading-unsubscribe-asks = 페이지를 열지 않고 { $host }에 구독 취소 요청
+reading-unsubscribed = 구독 취소됨
+reading-unsubscribe-sent = { $host }에 구독 취소를 요청했습니다.
+reading-unsubscribe-refused = { $host }에서 요청을 수락하지 않았습니다. 페이지를 열려면 구독 취소를 다시 클릭하십시오.
 reading-expand-all = 모두 펼치기
 reading-collapse-all = 모두 접기
 # The button on a reply's quoted history.
@@ -168,6 +199,7 @@ reading-images-failed = 이 이메일은 보낸 사람 확인을 통과하지 �
 reading-image-alt = 이미지: { $alt }
 reading-no-content = 내용 없음
 reading-load-failed = 이 메시지를 불러올 수 없습니다.
+reading-message-gone = 이 메시지는 더 이상 서버에 없습니다.
 reading-show-failed = 이 메시지를 표시할 수 없습니다.
 reading-try-again = 다시 시도
 # The AI summary over a thread, and how many messages it sums up.
@@ -262,6 +294,30 @@ notes-delete = 메모 삭제
 notes-deleted = 메모를 삭제했습니다
 
 
+## Reply later (`reply_later_run.rs`): a pile of conversations to answer, one after another.
+# The pile's name in the sidebar, and what puts a conversation on it.
+reply-later-title = 나중에 답장
+reply-later-remove = 나중에 답장에서 제거
+reply-later-added = { $n ->
+    [1] 나중에 답장에 추가했습니다
+   *[other] { $n }개를 나중에 답장에 추가했습니다
+}
+reply-later-removed = { $n ->
+    [1] 나중에 답장에서 제거했습니다
+   *[other] { $n }개를 나중에 답장에서 제거했습니다
+}
+# Over the pile's list.
+reply-later-count = { $n ->
+   *[other] 답장할 대화 { $n }개
+}
+# Opens a reply to each in turn: sending one opens the next.
+reply-later-start = 차례로 답장
+reply-later-skip = 건너뛰기
+reply-later-stop = 중지
+reply-later-all-answered = 모두 답장했습니다
+reply-later-empty-title = 답장할 대화가 없습니다
+reply-later-empty-line = 나중에 답장에 넣어 둔 대화가 여기에서 기다립니다.
+
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = { $sender }님의 메시지, { $when }
@@ -270,8 +326,67 @@ reading-attachments-a11y = 첨부 파일
 reading-more-files = +{ $n }개 더
 reading-more-files-a11y =
     { $n ->
-       *[other] 첨부파일 { $n }개 더 보기
+       *[other] 첨부 파일 { $n }개 더 보기
     }
 reading-labels-a11y = 라벨
 
 reading-also-in = { $accounts }에도 있음
+
+screener-ask = { $name } 님이 처음으로 메일을 보냈습니다. 메일을 수락할까요?
+screener-yes = 수락
+screener-no = 차단
+screener-yes-tip = 수락: 앞으로 이 발신자의 메일이 받은 편지함으로 들어옵니다
+screener-no-tip = 차단: 앞으로 이 발신자의 메일이 차단됨으로 이동합니다
+screener-let-in = 이제 { $name } 님의 메일이 받은 편지함으로 들어옵니다
+screener-offline = 오프라인입니다. 발신자를 차단하려면 연결이 필요합니다.
+screener-not-saved = 이 설정을 변경할 수 없습니다.
+scam-careful = 이 이메일에 주의하십시오.
+scam-title = 이 메시지는 사기일 수 있습니다
+scam-title-company = { $company }에서 보낸 메일이 아닐 수 있습니다
+scam-look-alike = 메시지가 { $domain }에서 왔습니다. { $like }와(과) 비슷해 보이지만 다른 사이트입니다.
+scam-name-in-domain = 메시지가 { $domain }에서 왔습니다. { $like }의 이름을 쓰지만 다른 사이트입니다.
+scam-other-ending = 메시지가 { $like }이(가) 아니라 { $domain }에서 왔습니다.
+scam-claims-company = 발신자 이름은 “{ $name }”이지만 메시지는 { $domain }에서 왔습니다.
+scam-personal-mailbox = 발신자 이름은 “{ $name }”이지만 메시지는 개인 메일 주소 { $address }에서 왔습니다.
+scam-unreadable-sender = 발신자 이름은 “{ $name }”이지만 주소를 읽을 수 없습니다.
+scam-hosted-page = 링크가 누구나 페이지를 만들 수 있는 서비스인 { $opens }(으)로 연결됩니다.
+scam-link-mismatch = 링크에는 { $shown }(이)라고 표시되지만 { $opens }을(를) 엽니다.
+scam-link-look-alike = 링크에는 { $shown }(이)라고 표시되지만 같은 사이트처럼 보이기만 하는 { $opens }을(를) 엽니다.
+scam-opens-look-alike = 링크가 { $like }처럼 보이도록 만든 { $opens }을(를) 엽니다.
+scam-number-link = 링크가 숫자로만 된 주소 { $opens }을(를) 엽니다.
+scam-known-name = { $name }은(는) 보통 { $address }이(가) 아니라 { $usual }에서 메일을 보냅니다.
+scam-failed-checks = 메시지는 { $domain }에서 왔다고 하지만 이를 증명하는 검사를 통과하지 못했습니다.
+scam-address-in-name = 발신자 이름에 본인의 것이 아닌 이메일 주소가 표시됩니다: { $name }
+scam-risky-file = { $name } 파일이 컴퓨터에 해를 끼칠 수 있습니다.
+scam-replies-elsewhere = 답장이 다른 주소인 { $address }(으)로 갑니다.
+scam-first-from-domain = { $domain }에서는 보통 메일이 오지 않습니다.
+scam-nameless = 메시지는 { $domain }에서 왔지만 링크는 { $opens }(으)로 연결되며, 본문에는 둘 다 언급되지 않습니다.
+scam-hidden-text = 메시지에 많은 텍스트가 숨겨져 있습니다. 스팸 필터를 피하려는 수법입니다.
+scam-impossible-address = 발신자 주소 { $address }은(는) 실제 주소일 수 없습니다.
+scam-odd-letters = “{ $text }”에 보이지 않거나 비슷하게 생긴 글자가 숨겨져 있습니다.
+scam-your-name = 발신자 이름은 사용자의 이름인 { $name }이지만 메시지는 다른 곳에서 왔습니다.
+scam-mailbox-notice = 메시지는 사용자의 메일함에 관한 것이지만 이메일 제공업체가 보냈다는 근거가 없습니다.
+scam-greets-by-address = 이름이 아니라 이메일 주소로 인사합니다.
+scam-only-picture = 메시지가 이미지뿐이며 누가 보냈는지 증명할 근거가 없습니다.
+scam-to-spam = 스팸으로 이동
+scam-trust = 이 발신자 신뢰
+scam-link-title = 이 링크는 다른 곳으로 연결됩니다
+scam-link-detail = 텍스트에는 { $shown }(이)라고 되어 있지만 링크는 { $opens }을(를) 엽니다.
+scam-link-stay = 열지 않기
+scam-link-open = 그래도 열기
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = { $name }와(과) 주고받은 기록
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = 모두 표시
+reading-person-none = 다른 대화 없음
+reading-person-about = 보낸 사람 정보
+reading-person-count =
+    { $n ->
+       *[other] 다른 대화 { $n }개
+    }
+reading-person-count-over = 다른 대화 { $n }개 이상
+reading-person-show-in = 항상 표시할 위치
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

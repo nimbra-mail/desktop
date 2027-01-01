@@ -32,6 +32,15 @@ pub(super) fn noted_h(text: &RowText) -> f32 {
     LINE_GAP + pill_h(text) + 3.
 }
 
+/// A row's note's fill and edge. On a tinted row (`plain`: the list's own surface) the fill
+/// is solid, over that surface: neither the tint nor the row's hover or selected wash shows
+/// through it.
+fn row_note_colors(t: &Theme, color: Option<u32>, plain: Option<Hsla>) -> (Hsla, Hsla) {
+    let (fill, edge) = notes::colors(t, color);
+    let fill = plain.map_or(fill, |plain| crate::theme::over(fill, plain));
+    (fill, edge)
+}
+
 /// A note being written: where (the main window's reader, or a message window), whose, and
 /// its field, where ⌘Return saves it. A conversation's note is written in one place at a
 /// time, and what was typed stays with the conversation until it is saved or let go of (Esc,
@@ -88,12 +97,6 @@ impl Nimbra {
             .flex()
             .items_start()
             .gap(dp(CARD_GAP))
-            .px(dp(CARD_PAD))
-            .py(dp(10.))
-            .rounded(dp(12.))
-            .bg(bg)
-            .border_1()
-            .border_color(edge)
             .text_color(t.text);
         let glyph = || icon("sticky-note", CARD_ICON, t.text2).flex_none();
         let stops = self.stops_now.borrow().clone();
@@ -160,7 +163,13 @@ impl Nimbra {
                     window.dispatch_action(Box::new(StopPrev), cx);
                 });
             return Some(
-                card.role(gpui::Role::Group)
+                card.px(dp(CARD_PAD))
+                    .py(dp(10.))
+                    .rounded(dp(12.))
+                    .bg(bg)
+                    .border_1()
+                    .border_color(edge)
+                    .role(gpui::Role::Group)
                     .aria_label(if had {
                         t!("notes-edit")
                     } else {
@@ -224,7 +233,11 @@ impl Nimbra {
                     stops.as_ref(),
                     cx,
                 )))
-                .tooltip(crate::ui::tip(t.dark, t!("notes-edit"), ""))
+                .tooltip(crate::ui::tip(
+                    t.dark,
+                    t!("notes-edit"),
+                    crate::shortcuts::label("note"),
+                ))
                 .on_click(cx.listener(move |this, _, _, cx| edit(this, cx)))
                 .into_any_element(),
         )
@@ -236,6 +249,7 @@ impl Nimbra {
     pub(super) fn row_note(
         &self,
         t: &Theme,
+        plain: Option<Hsla>,
         i: usize,
         most: usize,
         cx: &mut Context<Self>,
@@ -244,7 +258,7 @@ impl Nimbra {
             .note_of(&self.mails[i])
             .map(|n| short(&notes::one_line(&n.text), most))
             .unwrap_or_default();
-        let (bg, edge) = notes::colors(t, self.look.note_color);
+        let (bg, edge) = row_note_colors(t, self.look.note_color, plain);
         let text = self.row_text();
         div()
             .id(("row-note", i))
@@ -492,7 +506,7 @@ fn linked(t: &Theme, text: String, account: &str, stops: Option<&Scope>, cx: &Ap
             let (url, account) = (url.clone(), account.to_string());
             let label = words.get(range.clone()).unwrap_or(&url).to_string();
             let open = move |window: &mut Window, cx: &mut App| {
-                super::reading::open_mail_link(&url, &account, window, cx)
+                super::reading::open_mail_link(&url, "", None, &account, window, cx)
             };
             Some(
                 link_stop(
@@ -517,7 +531,7 @@ fn linked(t: &Theme, text: String, account: &str, stops: Option<&Scope>, cx: &Ap
             ranges,
             move |index, window, cx| {
                 cx.stop_propagation();
-                super::reading::open_mail_link(&urls[index], &account, window, cx);
+                super::reading::open_mail_link(&urls[index], "", None, &account, window, cx);
             },
         ))
         .children(link_stops)
@@ -584,6 +598,7 @@ mod tests {
                 );
             }
         }
-        assert!(narrowest < 200., "tried narrow enough: {narrowest}");
+        // The reader at its narrowest: a sliding pane lays it out as wide as it ends up.
+        assert!(narrowest < 240., "tried narrow enough: {narrowest}");
     }
 }

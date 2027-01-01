@@ -203,6 +203,47 @@ pub(super) fn with_selection(
     out
 }
 
+/// `spans` with each of `found` drawn as `lit` says, all in one pass: as `with_selection`
+/// for one after the other, which copies every span for each. `found` is in order, none
+/// over another.
+pub(super) fn with_found(
+    spans: Vec<(Range<usize>, HighlightStyle)>,
+    found: &[Range<usize>],
+    lit: impl Fn(&Range<usize>, HighlightStyle) -> HighlightStyle,
+) -> Vec<(Range<usize>, HighlightStyle)> {
+    // Those of `found` in `part`, each with the piece of it there.
+    let within = |part: Range<usize>| {
+        let first = found.partition_point(|f| f.end <= part.start);
+        found[first..]
+            .iter()
+            .take_while(move |f| f.start < part.end)
+            .map(move |f| (f, f.start.max(part.start)..f.end.min(part.end)))
+            .filter(|(_, piece)| !piece.is_empty())
+    };
+    let plain = HighlightStyle::default();
+    let mut out = Vec::with_capacity(spans.len() + 2 * found.len());
+    let mut covered = 0;
+    for (range, style) in spans {
+        // Before this span, where there is none.
+        out.extend(within(covered..range.start).map(|(f, piece)| (piece, lit(f, plain))));
+        let mut at = range.start;
+        for (f, piece) in within(range.clone()) {
+            if at < piece.start {
+                out.push((at..piece.start, style));
+            }
+            at = piece.end;
+            out.push((piece, lit(f, style)));
+        }
+        if at < range.end || range.is_empty() {
+            out.push((at..range.end, style));
+        }
+        covered = covered.max(range.end);
+    }
+    out.extend(within(covered..usize::MAX).map(|(f, piece)| (piece, lit(f, plain))));
+    out.sort_by_key(|(range, _)| range.start);
+    out
+}
+
 /// The selection behind one line of text laid out as `layout`, painted under it rather
 /// than as a highlight: a highlight shapes the text in parts, and the lost kerning moves
 /// what follows it (the address after a sender's name) as the selection grows.
@@ -233,9 +274,43 @@ pub(super) fn wash(
     .size_full()
 }
 
+/// A frame of a selection held at the top or bottom edge of its conversation, and those
+/// after it while it is: the text the last one brought there is selected, and it scrolls on,
+/// with the pointer moving or not. Over when the button is let go, the pointer leaves the
+/// edge (its next move there starts it again), or the conversation ends.
+fn scroll_at_edge(
+    nimbra: Entity<Nimbra>,
+    layouts: Layouts,
+    scroll: gpui::ScrollHandle,
+    window: &mut Window,
+) {
+    window.on_next_frame(move |window, cx| {
+        let (at, zoom) = (window.mouse_position(), crate::ui::zoom());
+        let goes_on = nimbra.update(cx, |this, cx| {
+            let dragging = this.reader_selection.as_ref().is_some_and(|s| s.dragging);
+            if dragging {
+                this.select_at(&layouts, &scroll, at, cx);
+            }
+            let (drag, running) = &mut this.reader_drag;
+            *running = dragging && drag.scrolls(&scroll, at.y, zoom);
+            if *running {
+                drag.step(&scroll, at.y, zoom);
+            }
+            *running
+        });
+        if goes_on {
+            window.refresh();
+            scroll_at_edge(nimbra, layouts, scroll, window);
+        }
+    });
+}
+
 /// The text position under the pointer: in the block it is over, else the end of the
 /// nearest block above it (or the start of the first, above them all).
-fn point_at(layouts: &[(usize, gpui::TextLayout)], at: gpui::Point<gpui::Pixels>) -> Option<Point> {
+pub(super) fn point_at(
+    layouts: &[(usize, gpui::TextLayout)],
+    at: gpui::Point<gpui::Pixels>,
+) -> Option<Point> {
     let mut above: Option<(usize, &gpui::TextLayout)> = None;
     let mut first: Option<(usize, &gpui::TextLayout)> = None;
     for (block, layout) in layouts {
@@ -392,6 +467,23 @@ impl Nimbra {
         }
     }
 
+    /// `select_to` the text under the pointer at `at`: the text in view, so never past the
+    /// top or bottom of the conversation, as `scroll` shows it.
+    fn select_at(
+        &mut self,
+        layouts: &Layouts,
+        scroll: &gpui::ScrollHandle,
+        at: gpui::Point<gpui::Pixels>,
+        cx: &mut Context<Self>,
+    ) {
+        let view = scroll.bounds();
+        let y = at.y.min(view.bottom()).max(view.top());
+        let point = point_at(&layouts.borrow(), gpui::point(at.x, y));
+        if let Some(point) = point {
+            self.select_to(point, cx);
+        }
+    }
+
     /// A press off the reader's text (or in an email's page) lets go of what was picked.
     pub(super) fn clear_reader_selection(&mut self, cx: &mut Context<Self>) {
         if self.reader_selection.take().is_some() {
@@ -407,11 +499,13 @@ impl Nimbra {
 
     /// While a selection is being dragged, follows the pointer over the whole window (GPUI
     /// gives an element moves only while the pointer is over it), to the text block under
-    /// it, or the nearest one above or below. Lets go when the button is released. A press
-    /// off the text, with no menu open (its Copy acts on the selection), clears it.
+    /// it, or the nearest one above or below. Near the top or bottom of the conversation
+    /// (`scroll`) that scrolls it (`scroll_at_edge`). Lets go when the button is released. A
+    /// press off the text, with no menu open (its Copy acts on the selection), clears it.
     pub(super) fn selection_watch(
         &self,
         layouts: Layouts,
+        scroll: gpui::ScrollHandle,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let entity = cx.entity();
@@ -426,10 +520,14 @@ impl Nimbra {
                             .iter()
                             .any(|(_, layout)| layout.bounds().contains(&event.position))
                     };
-                    if phase != gpui::DispatchPhase::Capture
-                        || event.button != MouseButton::Left
-                        || on_text()
-                    {
+                    if phase != gpui::DispatchPhase::Capture || event.button != MouseButton::Left {
+                        return;
+                    }
+                    if on_text() {
+                        cleared.update(cx, |this, _| {
+                            this.reader_drag.0 =
+                                crate::edge_scroll::TextDrag::from(event.position.y)
+                        });
                         return;
                     }
                     cleared.update(cx, |this, cx| {
@@ -439,7 +537,7 @@ impl Nimbra {
                     });
                 });
                 let (layouts, moved) = (layouts.clone(), entity.clone());
-                window.on_mouse_event(move |event: &gpui::MouseMoveEvent, phase, _, cx| {
+                window.on_mouse_event(move |event: &gpui::MouseMoveEvent, phase, window, cx| {
                     if phase != gpui::DispatchPhase::Bubble {
                         return;
                     }
@@ -455,16 +553,35 @@ impl Nimbra {
                         moved.update(cx, |this, _| this.end_selecting());
                         return;
                     }
-                    let Some(point) = point_at(&layouts.borrow(), event.position) else {
-                        return;
-                    };
-                    moved.update(cx, |this, cx| this.select_to(point, cx));
+                    let at = event.position;
+                    let starts = moved.update(cx, |this, cx| {
+                        this.select_at(&layouts, &scroll, at, cx);
+                        let (drag, running) = &mut this.reader_drag;
+                        let scrolls = drag.scrolls(&scroll, at.y, crate::ui::zoom());
+                        scrolls && !std::mem::replace(running, true)
+                    });
+                    if starts {
+                        scroll_at_edge(moved.clone(), layouts.clone(), scroll.clone(), window);
+                    }
                 });
                 let released = entity.clone();
-                window.on_mouse_event(move |_: &gpui::MouseUpEvent, phase, _, cx| {
-                    if phase == gpui::DispatchPhase::Bubble {
-                        released.update(cx, |this, _| this.end_selecting());
+                window.on_mouse_event(move |event: &gpui::MouseUpEvent, phase, window, cx| {
+                    if phase != gpui::DispatchPhase::Bubble {
+                        return;
                     }
+                    let window = window.window_handle();
+                    released.update(cx, |this, cx| {
+                        // A double or triple click picks at once, with no drag.
+                        let picked = this
+                            .reader_selection
+                            .as_ref()
+                            .filter(|s| s.dragging || event.click_count >= 2)
+                            .map(|s| s.place.clone());
+                        this.end_selecting();
+                        if let Some(place) = picked.filter(|_| event.button == MouseButton::Left) {
+                            this.offer_picked(place, window, cx);
+                        }
+                    });
                 });
             },
         )
@@ -485,11 +602,41 @@ impl Nimbra {
         self.mail_views.copy();
     }
 
-    /// ⌘C where `place` shows `mail`: the selected text, a blank line between blocks.
+    /// Offers the text just picked in `place` to the desktop (`crate::primary`).
+    fn offer_picked(
+        &mut self,
+        place: Place,
+        window: gpui::AnyWindowHandle,
+        cx: &mut Context<Self>,
+    ) {
+        match place {
+            Place::Main(_) => {
+                if self.main_place().as_ref() == Some(&place)
+                    && let Some(mail) = self.open_mail()
+                    && let Some(text) = self.picked_text(&place, &mail)
+                {
+                    crate::primary::offer(text, cx);
+                }
+            }
+            // As in `copy_picked`.
+            Place::Window(_) => cx.defer(move |cx| {
+                if let Some(handle) = window.downcast::<MessageWindow>() {
+                    handle.update(cx, |view, _, cx| view.offer_picked(cx)).ok();
+                }
+            }),
+        }
+    }
+
+    /// ⌘C where `place` shows `mail`: the selected text.
     pub(super) fn copy_selection(&self, place: &Place, mail: &Mail, cx: &mut App) {
-        let Some(selection) = self.selection_in(place) else {
-            return;
-        };
+        if let Some(text) = self.picked_text(place, mail) {
+            cx.write_to_clipboard(gpui::ClipboardItem::new_string(text));
+        }
+    }
+
+    /// The text picked where `place` shows `mail`, a blank line between blocks.
+    pub(super) fn picked_text(&self, place: &Place, mail: &Mail) -> Option<String> {
+        let selection = self.selection_in(place)?;
         // Every block with its id, in the order they are on screen: the subject first
         // (as written, without the breaks `balance_title` puts in it; same offsets), the
         // conversation's card, then each message's sender, card and text.
@@ -525,9 +672,7 @@ impl Nimbra {
                 text.get(range)
             })
             .collect();
-        if !parts.is_empty() {
-            cx.write_to_clipboard(gpui::ClipboardItem::new_string(parts.join("\n\n")));
-        }
+        (!parts.is_empty()).then(|| parts.join("\n\n"))
     }
 }
 
@@ -540,6 +685,47 @@ mod tests {
             font_weight: Some(FontWeight::BOLD),
             ..Default::default()
         }
+    }
+
+    /// All at once, what is found is drawn as when each was put in by itself.
+    #[test]
+    fn what_is_found_is_lit_as_one_after_the_other() {
+        let link = HighlightStyle {
+            color: Some(gpui::blue()),
+            ..Default::default()
+        };
+        let (amber, strong) = (gpui::yellow(), gpui::red());
+        let found = [0..3, 5..8, 8..10, 14..30, 40..44];
+        let at = 5..8;
+        let colour = |f: &Range<usize>| if *f == at { strong } else { amber };
+        let spans = [
+            vec![],
+            // Before, over the edge of one, whole in one, one whole in it, and past the last.
+            vec![
+                (2..6, bold()),
+                (9..12, link),
+                (16..18, bold()),
+                (39..50, link),
+            ],
+            // Side by side, two in the same one; and one with nothing in it.
+            vec![(14..20, bold()), (20..25, link), (27..27, bold())],
+            vec![(0..60, bold())],
+            vec![(50..60, link)],
+        ];
+        for spans in spans {
+            let one_by_one = found.iter().fold(spans.clone(), |lit, f| {
+                with_selection(lit, Some(f.clone()), colour(f))
+            });
+            let at_once = with_found(spans, &found, |f, mut style| {
+                style.background_color = Some(colour(f));
+                style
+            });
+            assert_eq!(at_once, one_by_one);
+        }
+        assert_eq!(
+            with_found(vec![(2..6, link)], &[], |_, s| s),
+            [(2..6, link)]
+        );
     }
 
     #[test]

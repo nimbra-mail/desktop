@@ -35,7 +35,9 @@ app-view-other = 기타
 app-view-starred = 별표 표시됨
 app-view-snoozed = 다시 알림 설정됨
 app-view-reminders = 리마인더
+app-view-screener = Gatekeeper
 app-view-scheduled = 예약됨
+app-view-files = 파일
 app-view-drafts = 임시 보관함
 app-view-sent = 보낸 편지함
 app-view-done = 완료
@@ -44,9 +46,16 @@ app-view-archive = 보관함
 app-view-important = 중요
 app-view-spam = 스팸
 app-view-trash = 휴지통
+# Settings › Appearance › Mailbox names: what Apple Mail (junk) and Outlook (the others) call
+# Spam, Sent and Trash. Use the words those apps have in your language.
+app-view-junk = 정크
+app-view-junk-email = 정크 메일
+app-view-sent-items = 보낸 편지함
+app-view-deleted-items = 지운 편지함
 app-view-search = 검색
 # A label whose name is not known yet.
 app-view-label = 라벨
+app-view-blocked = 차단됨
 
 ## Search fields.
 
@@ -78,7 +87,7 @@ app-delete-forever-body = 서버에서 영구적으로 삭제됩니다. 이 작�
 app-delete-forever = 영구적으로 삭제
 # An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
 app-allow-assistant-title = { $name }의 접근을 허용하겠습니까?
-app-allow-assistant-body = { $name }에서 Nimbra의 어시스턴트 도구를 사용하려고 합니다. 설정 › 어시스턴트 MCP에서 켠 계정에만 접근할 수 있으며, 무엇이든 보내기 전에 Nimbra가 먼저 묻습니다. 읽은 메일은 해당 어시스턴트의 제공업체로 전송됩니다.
+app-allow-assistant-body = { $name }에서 Nimbra의 어시스턴트 도구를 사용하려고 합니다. 설정 › MCP 어시스턴트에서 켠 계정에만 접근할 수 있으며, 무엇이든 보내기 전에 Nimbra가 먼저 묻습니다. 읽은 메일은 해당 어시스턴트의 제공업체로 전송됩니다.
 app-allow-assistant = 허용
 # An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
 app-assistant-send-title = { $name } 대신 보내겠습니까?
@@ -92,8 +101,65 @@ app-assistant-send-cc = 참조
 app-assistant-send-bcc = 숨은 참조
 app-assistant-send-subject = 제목
 app-assistant-send-files = 파일
+app-assistant-delete-title = 이 임시 저장 메일을 삭제할까요?
+app-assistant-send-unknown = { $people }(으)로 메일을 보낸 적이 없습니다.
+app-assistant-send-in = { $n }초 후 보냄
 app-assistant-sending = { $name } 대신 보내는 중…
 app-assistant-unsent = 보내지 않았습니다. 임시 저장 메일은 임시 보관함에 그대로 있습니다.
+# Edit was pressed on an assistant's message while another one is being written in Nimbra.
+app-assistant-edit-busy = 먼저 Nimbra에 열려 있는 항목을 마치거나 닫은 다음 이 메시지를 편집하십시오.
+# Edit was pressed on it, but its draft had been changed meanwhile: the composer shows that one.
+app-assistant-edit-changed = 그사이 이 임시 저장 메일이 변경되었습니다. 지금 표시된 것은 현재 내용이며, 대화에서 변경한 내용은 포함되어 있지 않습니다.
+# In the command palette, while an assistant's question waits in its own window: goes to it.
+app-assistant-answer = 어시스턴트의 질문에 답하기
+# How many people a message goes to, over a list too long to show whole. { $n } is 4 or more.
+app-assistant-send-people =
+    { $n ->
+       *[other] 받는 사람 { $n }명
+    }
+app-assistant-filter-title = { $name }에서 필터를 추가하도록 허용하겠습니까?
+app-assistant-filter-body = { $name }에서 { $account } 계정에 이 필터를 추가하려고 합니다. 이제부터 그 계정의 새 메일을 분류합니다. 설정 › 필터에서 변경할 수 있습니다.
+app-assistant-filter-delete-title = { $name }에서 필터를 삭제하도록 허용하겠습니까?
+app-assistant-filter-delete-body = { $name }에서 { $account } 계정의 이 필터를 삭제하려고 합니다. 이미 분류된 메일은 그대로 남습니다.
+# An assistant asks to set up a smart mailbox or change a setting, which is shown below.
+# { $name } is the assistant.
+app-assistant-smart-title = { $name }에서 스마트 메일함을 추가하도록 허용하겠습니까?
+app-assistant-smart-body = { $name }에서 사이드바에 이 스마트 메일함을 추가하려고 합니다. 메일을 나열하기만 하고 아무것도 옮기지 않습니다.
+app-assistant-smart-add = 스마트 메일함 추가
+app-assistant-smart-change-title = { $name }에서 스마트 메일함을 변경하도록 허용하겠습니까?
+# { $mailbox } is the name it has now.
+app-assistant-smart-change-body = { $name }에서 “{ $mailbox }”을(를) 다음과 같이 변경하려고 합니다.
+app-assistant-smart-delete-title = { $name }에서 스마트 메일함을 삭제하도록 허용하겠습니까?
+app-assistant-smart-delete-body = { $name }에서 이 스마트 메일함을 삭제하려고 합니다. 여기에 나열된 메일은 그대로 남습니다.
+# Before what else a smart mailbox lists: "Include messages from Trash".
+app-assistant-smart-also = 추가 옵션
+app-assistant-change = 변경
+app-assistant-setting-title = { $name }에서 설정을 변경하도록 허용하겠습니까?
+app-assistant-setting-body = { $name }에서 이 설정을 변경하려고 합니다. 설정에서 되돌릴 수 있습니다.
+app-assistant-setting = 설정
+app-assistant-setting-now = 현재
+# Before the value the setting would have.
+app-assistant-setting-then = 변경 후
+app-assistant-setting-on = 켬
+app-assistant-setting-off = 끔
+app-assistant-suggest-title = { $name }에서 이 임시 저장 메일의 변경을 제안하도록 허용하겠습니까?
+app-assistant-suggest-body = { $name }에서 { $account } 계정의 “{ $subject }”에 변경을 제안하려고 합니다. 메시지에서 수락하거나 거부할 수 있습니다. Nimbra를 종료할 때까지 이 임시 저장 메일에 입력하는 내용을 읽고 다시 제안할 수 있습니다.
+app-assistant-settings-title = { $n ->
+        [1] { $name }에서 설정을 변경하도록 허용하겠습니까?
+       *[other] { $name }에서 설정 { $n }개를 변경하도록 허용하겠습니까?
+    }
+app-assistant-settings-body = { $n ->
+        [1] { $name }에서 이 설정을 변경하려고 합니다. 설정에서 되돌릴 수 있습니다.
+       *[other] { $name }에서 이 설정들을 한꺼번에 변경하려고 합니다. 설정에서 되돌릴 수 있습니다.
+    }
+# A setting's value now, then the one an assistant would give it: "Off → On".
+app-assistant-settings-change = { $from } → { $to }
+# In place of a value: there is none, such as an action with no keys.
+app-assistant-settings-none = 없음
+# A keyboard shortcut an assistant would change. $action is what it does ("Archive").
+app-assistant-settings-shortcut = 단축키: { $action }
+app-assistant-settings-hide-sidebar = 사이드바 가리기
+app-assistant-settings-hidden-mailboxes = 숨긴 메일함
 app-full-access-title = 권한이 하나 더 필요합니다
 app-full-access-body = 영구적으로 삭제하려면 Google의 전체 메일 접근 권한이 필요하며, Nimbra는 필요할 때까지 이 권한을 요청하지 않습니다. 허용할 수 있도록 브라우저에서 Google이 열리며, 허용하기 전에는 아무것도 삭제되지 않습니다.
 app-full-access-continue = 브라우저에서 계속
@@ -121,6 +187,8 @@ app-empty-bin = { $bin ->
 app-delete-label-title = “{ $name }”을(를) 삭제하겠습니까?
 app-delete-folder-body = 이 계정 서버의 폴더이므로 안에 있는 메일과 함께 삭제됩니다.
 app-delete-label-body = 라벨이 Gmail에서 제거됩니다. 라벨이 붙은 메일은 그대로 남습니다.
+# A label of a JMAP account (Fastmail): its server, not Gmail. “Done” is app-view-done.
+app-delete-jmap-label-body = 라벨이 메일 서버에서 제거됩니다. 이 라벨에만 있는 메일은 완료로 이동하고, 나머지는 그대로 남습니다.
 app-delete-proton-label-body = 라벨이 Proton Mail에서 제거됩니다. 라벨이 붙은 메일은 그대로 남습니다.
 app-delete-proton-folder-body = 폴더가 Proton Mail에서 제거됩니다. 안에 있던 메일은 “전체 메일”에 남습니다.
 # A tag of an IMAP account (a keyword on its messages).
@@ -178,9 +246,11 @@ app-mailbox-more-new = { $n ->
 # Notification titles for a snoozed conversation coming back.
 app-mailbox-no-reply-yet = 아직 답장 없음
 app-mailbox-back-from-snooze = 다시 돌아온 대화
-app-mailbox-not-checked = { $n ->
-       *[other] 계정 { $n }개를 확인할 수 없어 나머지 계정을 표시합니다.
-    }
+# An account whose server has stopped answering, or several ("Work, Home +1"); { $time }
+# is when it last answered: "9:41 PM", with the date when not today.
+app-mailbox-last-updated = { $account }: 마지막 업데이트 { $time }
+# The same, when it has not answered since Nimbra started.
+app-mailbox-not-checked = { $account }: 새 메일을 확인하지 못했습니다
 # { $error } is what went wrong, as the engine or server said it.
 app-mailbox-draft-not-deleted = 임시 저장 메일을 삭제하지 못했습니다: { $error }
 app-mailbox-account-offline = 해당 계정이 오프라인 상태입니다. 다시 연결되면 변경 사항이 적용됩니다.
@@ -213,7 +283,7 @@ app-contacts-count = { $n ->
 ## Settings › Privacy, the hint under “Keep mail on this { -device } for”: how far the mail kept is filled in.
 
 # { $date } is a month and year ("March 2025").
-app-kept-through = { $date }까지 보관됨
+app-kept-through = { $date }부터 보관됨
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
        *[other] 메일 세는 중: 지금까지 대화 { $count }개
@@ -248,13 +318,14 @@ app-loading-slow = 메일 서버의 응답이 늦어지고 있습니다. 편지�
 app-loading-rate-limited = 메일 서비스에서 Nimbra에 잠시 속도를 늦추도록 요청했습니다. 자동으로 계속 시도하므로 따로 하실 일은 없습니다.
 
 # The card at the bottom of the window while an account's mail service holds it back for
-# asking too much (Gmail's bandwidth limit). { $account } is its address.
-app-cooldown-card = { $account } 동기화 일시 중지됨: 메일 서비스 한도에 도달함
+# asking too much (Gmail's bandwidth limit), under app-cooldown-title. { $account } is its
+# address.
+app-cooldown-card = 메일 서비스 한도에 도달함: { $account }
 # Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
 app-cooldown-left = { $time } 후 다시 시도
 # The same, once the wait is over and it is being checked.
 app-cooldown-now = 다시 시도하는 중…
-# The notification when that starts.
+# The card's title, and the notification when that starts.
 app-cooldown-title = 동기화 일시 중지됨
 app-cooldown-body = { $account } 계정이 메일 서비스 한도에 도달했습니다. Nimbra가 { $time } 후 자동으로 다시 시도합니다.
 
@@ -262,3 +333,4 @@ app-cooldown-body = { $account } 계정이 메일 서비스 한도에 도달했�
 
 # The list of conversations beside the sidebar.
 app-list-a11y = 대화
+app-file-window-failed = 파일 창을 열 수 없습니다: { $error }

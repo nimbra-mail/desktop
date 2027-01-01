@@ -361,6 +361,16 @@ impl WpeEditor {
                 return;
             };
             let keystroke = &event.keystroke;
+            // An open menu's, which hears it even so. Left to the window, a letter would run
+            // a shortcut (A: Reply all).
+            if super::menu_has_keys(window, cx) {
+                cx.stop_propagation();
+                return;
+            }
+            // Quit and Settings mean nothing in text: the app runs them.
+            if keys::is_apps(keystroke, cx) {
+                return;
+            }
             if keys::pastes(keystroke) {
                 seed_clipboard(cx);
             }
@@ -425,6 +435,20 @@ impl WpeEditor {
             s.send(move |fns, view| unsafe {
                 (fns.nimbra_wpe_view_pointer)(view, 1, x, y, button, 0, mods)
             });
+            if event.button == MouseButton::Left {
+                let s = s.clone();
+                super::offer_selection(cx, move |script, answer| {
+                    // SAFETY: a live view, a NUL-terminated script; `answer` takes no data.
+                    s.send(move |fns, view| unsafe {
+                        (fns.nimbra_wpe_view_evaluate)(
+                            view,
+                            script.as_ptr(),
+                            answer,
+                            std::ptr::null_mut(),
+                        )
+                    });
+                });
+            }
             cx.stop_propagation();
         });
         let (s, over) = (self.shared.clone(), hitbox.clone());
@@ -449,7 +473,7 @@ impl WpeEditor {
         // The page scrolls itself, both ways.
         let (s, over) = (self.shared.clone(), hitbox);
         window.on_mouse_event(move |event: &ScrollEvent, phase, window, cx| {
-            if phase != DispatchPhase::Bubble || !over.is_hovered(window) {
+            if phase != DispatchPhase::Bubble || !over.should_handle_scroll(window) {
                 return;
             }
             let (dx, dy, precise) = match event.delta {
@@ -632,7 +656,7 @@ impl Shared {
                 self.editing("Paste");
             }
             EmailMenuItem::SelectAll => self.editing("SelectAll"),
-            EmailMenuItem::OpenLink(_) | EmailMenuItem::CopyLink(_) => {}
+            EmailMenuItem::OpenLink(_) | EmailMenuItem::CopyLink(_) | EmailMenuItem::Image(..) => {}
         }
     }
 }
@@ -729,7 +753,7 @@ pub(super) fn handle(
         | Event::ImReset(id)
         | Event::Guesses(id, _)
         | Event::Plugged(id) => *id,
-        Event::Copied(_) | Event::CopiedHtml(_) => return Some(event),
+        Event::Copied(_) | Event::CopiedHtml(_) | Event::Selected(_) => return Some(event),
     };
     if id < FIRST_ID {
         return Some(event);
@@ -765,12 +789,12 @@ pub(super) fn handle(
         Event::Guesses(_, words) => {
             editor.guesses.replace(words);
         }
-        Event::Menu(_, _, flags) => {
+        Event::Menu(_, _, _, flags) => {
             crate::webview::menu::open_menu(editor.menu(flags), cx);
         }
         // Nothing of its own loads, and nothing in it is followed.
         Event::Loaded(_) | Event::Hovered(..) | Event::Open(..) => {}
-        Event::Copied(_) | Event::CopiedHtml(_) => {}
+        Event::Copied(_) | Event::CopiedHtml(_) | Event::Selected(_) => {}
     }
     None
 }
@@ -845,17 +869,20 @@ impl gpui::InputHandler for Input {
         Some(String::from_utf16_lossy(&units[range]))
     }
 
-    /// Committed text, or (empty) the composition dropped.
+    /// Committed text, or (empty) the composition dropped. Under an open menu, only what
+    /// was being composed before it opened.
     fn replace_text_in_range(
         &mut self,
         _: Option<Range<usize>>,
         text: &str,
-        _: &mut Window,
-        _: &mut App,
+        window: &mut Window,
+        cx: &mut App,
     ) {
         let composing = self.0.preedit.take().is_some();
         if !text.is_empty() {
-            self.0.commit(text);
+            if composing || !super::menu_has_keys(window, cx) {
+                self.0.commit(text);
+            }
         } else if composing {
             self.0.preedit("", 0);
         }
@@ -866,13 +893,16 @@ impl gpui::InputHandler for Input {
         _: Option<Range<usize>>,
         text: &str,
         selected: Option<Range<usize>>,
-        _: &mut Window,
-        _: &mut App,
+        window: &mut Window,
+        cx: &mut App,
     ) {
         if text.is_empty() {
             if self.0.preedit.take().is_some() {
                 self.0.preedit("", 0);
             }
+            return;
+        }
+        if self.0.preedit.borrow().is_none() && super::menu_has_keys(window, cx) {
             return;
         }
         let (cursor, chars) = preedit_cursor(text, selected);

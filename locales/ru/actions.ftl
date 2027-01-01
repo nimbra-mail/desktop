@@ -32,8 +32,6 @@ actions-menu-version = Nimbra { $version }
 actions-menu-restart = Перезапустить
 actions-menu-update = Обновить
 actions-menu-updating = Обновление до Nimbra { $version }…
-# How much of the update was downloaded, in megabytes. { $size } is a number like 12.4.
-actions-menu-downloaded = { $size } МБ
 actions-menu-checking = Проверка Nimbra { $version }…
 
 # Notices and the Undo pill.
@@ -53,6 +51,7 @@ actions-menu-no-matches = Ничего не найдено
 actions-menu-labels-need-account = Для ярлыков нужен подключённый аккаунт.
 actions-menu-one-account = Выберите цепочки из одного аккаунта.
 actions-menu-no-labels = У вас пока нет ярлыков.
+actions-menu-no-tags = У вас пока нет тегов.
 actions-menu-create-new = Создать…
 
 # Move to: the system mailboxes, then labels.
@@ -63,6 +62,9 @@ actions-menu-nowhere = Пока некуда переместить.
 actions-menu-copy = Скопировать
 actions-menu-open-link = Открыть ссылку
 actions-menu-copy-link = Скопировать ссылку
+actions-menu-save-image = Сохранить изображение как…
+actions-menu-copy-image = Скопировать изображение
+actions-menu-open-image = Открыть изображение
 actions-menu-copy-nimbra-link = Скопировать ссылку Nimbra
 actions-link-copied = Ссылка скопирована
 actions-address-copied = Адрес скопирован
@@ -83,6 +85,8 @@ actions-menu-delete-label = Удалить ярлык…
 actions-menu-delete-tag = Удалить тег…
 actions-menu-move-up = Переместить вверх
 actions-menu-move-down = Переместить вниз
+actions-menu-mute-notifications = Отключить уведомления
+actions-menu-unmute-notifications = Включить уведомления
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Показать в боковой панели
@@ -95,6 +99,7 @@ actions-menu-reset-order =
     { $section ->
         [split] Сбросить порядок категорий входящих
         [labels] Сбросить порядок ярлыков
+        [folders] Сбросить порядок папок
        *[other] Сбросить порядок папок
     }
 # Deletes everything in Trash or Spam for good. { $bin } is "spam" or "trash".
@@ -110,9 +115,13 @@ actions-menu-original = Исходный вид
 actions-menu-forward-attachment = Переслать как вложение
 actions-menu-print-conversation = Напечатать цепочку
 actions-menu-print = Напечатать
+actions-menu-save-all-attachments = Сохранить все вложения
 actions-menu-avatar-color = Цвет аватара
 actions-menu-always-show-in = Всегда показывать в…
 actions-menu-category-automatic = Автоматически
+actions-menu-category-put = { $name }: всегда показывать в «{ $category }»
+actions-menu-category-put-automatic = { $name }: снова сортируется автоматически
+actions-menu-filter-like-this = Фильтровать похожие письма
 actions-menu-block-name = Заблокировать { $name }
 actions-menu-unblock-name = Разблокировать { $name }
 actions-menu-delete-message = Удалить это письмо
@@ -177,11 +186,19 @@ actions-snooze-next-week = На следующей неделе
 actions-snooze-no-reply-three-days = Напомнить, если нет ответа 3 дня
 actions-snooze-no-reply-week = Напомнить, если нет ответа неделю
 
-# After snoozing. { $when } is the date and time it comes back ("Fri, Nov 21, 9:41 PM").
-actions-snoozed-reminder = Если никто не ответит, верну в { $when }
+# After snoozing. { $when } is when it comes back, as said in a sentence: "today at 9:41 PM",
+# "tomorrow at 9:00 AM", "Mon 9:00 AM" or "Fri, Nov 21, 9:41 PM".
+actions-snoozed-reminder = Если никто не ответит, верну { $when }
 actions-snoozed-until = Отложено до { $when }
 # The same, as a notice: { $said } is one of the two above.
 actions-snoozed-notice = { $said }.
+# The server refused a change (Archive, Star, a move). { $error } is its own explanation, often in
+# English; { $back } is "yes" when the conversation had left the list and is in it again.
+actions-change-refused =
+    { $back ->
+        [yes] Не удалось изменить «{ $subject }», письмо снова в списке: { $error }
+       *[no] Не удалось изменить «{ $subject }»: { $error }
+    }
 
 # A snoozed conversation coming back: the notification's title.
 actions-woke-no-reply = Ответа пока нет
@@ -238,7 +255,9 @@ actions-menu-appearance = Оформление
 # right-click menu, a mailbox's, a label's).
 actions-menu-conversation-a11y = Действия с цепочкой
 actions-menu-mailbox-a11y = Действия с папкой
+actions-menu-account-a11y = Действия с аккаунтом
 actions-menu-label-a11y = Действия с ярлыком
+actions-menu-image-a11y = Действия с изображением
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = Предыдущий месяц
 actions-snooze-next-month-a11y = Следующий месяц

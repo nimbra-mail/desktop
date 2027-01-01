@@ -35,7 +35,9 @@ app-view-other = Άλλα
 app-view-starred = Με αστέρι
 app-view-snoozed = Σε αναβολή
 app-view-reminders = Υπενθυμίσεις
+app-view-screener = Gatekeeper
 app-view-scheduled = Προγραμματισμένα
+app-view-files = Αρχεία
 app-view-drafts = Πρόχειρα
 app-view-sent = Απεσταλμένα
 app-view-done = Ολοκληρωμένα
@@ -44,9 +46,16 @@ app-view-archive = Αρχείο
 app-view-important = Σημαντικά
 app-view-spam = Ανεπιθύμητα
 app-view-trash = Κάδος
+# Settings › Appearance › Mailbox names: what Apple Mail (junk) and Outlook (the others) call
+# Spam, Sent and Trash. Use the words those apps have in your language.
+app-view-junk = Ανεπιθύμητη αλληλογραφία
+app-view-junk-email = Ανεπιθύμητη αλληλογραφία
+app-view-sent-items = Απεσταλμένα
+app-view-deleted-items = Διαγραμμένα
 app-view-search = Αναζήτηση
 # A label whose name is not known yet.
 app-view-label = Ετικέτα
+app-view-blocked = Αποκλεισμένοι
 
 ## Search fields.
 
@@ -92,8 +101,62 @@ app-assistant-send-cc = Κοιν.
 app-assistant-send-bcc = Κρυφή κοιν.
 app-assistant-send-subject = Θέμα
 app-assistant-send-files = Αρχεία
+app-assistant-delete-title = Διαγραφή αυτού του πρόχειρου;
+app-assistant-send-unknown = Δεν έχετε γράψει ποτέ στη διεύθυνση { $people }.
+app-assistant-send-in = Αποστολή σε { $n } δ
 app-assistant-sending = Αποστολή για το { $name }…
 app-assistant-unsent = Δεν στάλθηκε. Το πρόχειρο είναι ακόμη στα Πρόχειρα.
+# Edit was pressed on an assistant's message while another one is being written in Nimbra.
+app-assistant-edit-busy = Ολοκληρώστε ή κλείστε πρώτα ό,τι είναι ανοιχτό στο Nimbra και μετά επεξεργαστείτε αυτό το μήνυμα.
+# Edit was pressed on it, but its draft had been changed meanwhile: the composer shows that one.
+app-assistant-edit-changed = Αυτό το πρόχειρο άλλαξε στο μεταξύ. Εδώ είναι όπως έχει τώρα, χωρίς τις αλλαγές που κάνατε στη συζήτηση.
+# In the command palette, while an assistant's question waits in its own window: goes to it.
+app-assistant-answer = Απάντηση στην ερώτηση του βοηθού
+# How many people a message goes to, over a list too long to show whole. { $n } is 4 or more.
+app-assistant-send-people = { $n } παραλήπτες
+app-assistant-filter-title = Να επιτραπεί στο { $name } να προσθέσει ένα φίλτρο;
+app-assistant-filter-body = Το { $name } θέλει να προσθέσει αυτό το φίλτρο στον λογαριασμό { $account }. Από εδώ και πέρα θα ταξινομεί εκεί τα νέα μηνύματα. Μπορείτε να το αλλάξετε στις Ρυθμίσεις › Φίλτρα.
+app-assistant-filter-delete-title = Να επιτραπεί στο { $name } να διαγράψει ένα φίλτρο;
+app-assistant-filter-delete-body = Το { $name } θέλει να διαγράψει αυτό το φίλτρο από τον λογαριασμό { $account }. Τα μηνύματα που έχει ήδη ταξινομήσει μένουν εκεί που είναι.
+# An assistant asks to set up a smart mailbox or change a setting, which is shown below.
+# { $name } is the assistant.
+app-assistant-smart-title = Να επιτραπεί στο { $name } να προσθέσει ένα έξυπνο γραμματοκιβώτιο;
+app-assistant-smart-body = Το { $name } θέλει να προσθέσει αυτό το έξυπνο γραμματοκιβώτιο στην πλαϊνή στήλη. Εμφανίζει μόνο μηνύματα και δεν μετακινεί τίποτα.
+app-assistant-smart-add = Προσθήκη έξυπνου γραμματοκιβωτίου
+app-assistant-smart-change-title = Να επιτραπεί στο { $name } να αλλάξει ένα έξυπνο γραμματοκιβώτιο;
+# { $mailbox } is the name it has now.
+app-assistant-smart-change-body = Το { $name } θέλει να αλλάξει το «{ $mailbox }» ως εξής.
+app-assistant-smart-delete-title = Να επιτραπεί στο { $name } να διαγράψει ένα έξυπνο γραμματοκιβώτιο;
+app-assistant-smart-delete-body = Το { $name } θέλει να διαγράψει αυτό το έξυπνο γραμματοκιβώτιο. Τα μηνύματα που εμφανίζει μένουν εκεί που είναι.
+# Before what else a smart mailbox lists: "Include messages from Trash".
+app-assistant-smart-also = Επίσης
+app-assistant-change = Αλλαγή
+app-assistant-setting-title = Να επιτραπεί στο { $name } να αλλάξει μια ρύθμιση;
+app-assistant-setting-body = Το { $name } θέλει να αλλάξει αυτή τη ρύθμιση. Μπορείτε να την επαναφέρετε στις Ρυθμίσεις.
+app-assistant-setting = Ρύθμιση
+app-assistant-setting-now = Τώρα
+# Before the value the setting would have.
+app-assistant-setting-then = Αλλάζει σε
+app-assistant-setting-on = Ενεργό
+app-assistant-setting-off = Ανενεργό
+app-assistant-suggest-title = Να επιτραπεί στο { $name } να προτείνει αλλαγές σε αυτό το πρόχειρο;
+app-assistant-suggest-body = Το { $name } θέλει να προτείνει αλλαγές στο «{ $subject }» στον λογαριασμό { $account }. Τις αποδέχεστε ή τις απορρίπτετε μέσα στο μήνυμα. Μέχρι να κλείσετε το Nimbra, μπορεί να διαβάζει ό,τι γράφετε σε αυτό το πρόχειρο και να προτείνει ξανά.
+app-assistant-settings-title = { $n ->
+        [1] Να επιτραπεί στο { $name } να αλλάξει μια ρύθμιση;
+       *[other] Να επιτραπεί στο { $name } να αλλάξει { $n } ρυθμίσεις;
+    }
+app-assistant-settings-body = { $n ->
+        [1] Το { $name } θέλει να αλλάξει αυτή τη ρύθμιση. Μπορείτε να την επαναφέρετε στις Ρυθμίσεις.
+       *[other] Το { $name } θέλει να αλλάξει αυτές τις ρυθμίσεις, όλες μαζί. Μπορείτε να τις επαναφέρετε στις Ρυθμίσεις.
+    }
+# A setting's value now, then the one an assistant would give it: "Off → On".
+app-assistant-settings-change = { $from } → { $to }
+# In place of a value: there is none, such as an action with no keys.
+app-assistant-settings-none = Τίποτα
+# A keyboard shortcut an assistant would change. $action is what it does ("Archive").
+app-assistant-settings-shortcut = Συντόμευση: { $action }
+app-assistant-settings-hide-sidebar = Απόκρυψη πλαϊνής στήλης
+app-assistant-settings-hidden-mailboxes = Κρυμμένα γραμματοκιβώτια
 app-full-access-title = Μία ακόμη άδεια
 app-full-access-body = Η οριστική διαγραφή χρειάζεται πλήρη πρόσβαση στην αλληλογραφία Google, την οποία το Nimbra δεν ζητά μέχρι να χρειαστεί. Η Google ανοίγει στο πρόγραμμα περιήγησης για να την επιτρέψετε· τίποτα δεν διαγράφεται μέχρι να το κάνετε.
 app-full-access-continue = Συνέχεια στο πρόγραμμα περιήγησης
@@ -121,6 +184,8 @@ app-empty-bin = { $bin ->
 app-delete-label-title = Διαγραφή «{ $name }»;
 app-delete-folder-body = Είναι φάκελος στον διακομιστή αυτού του λογαριασμού: διαγράφεται μαζί με τα μηνύματα που περιέχει.
 app-delete-label-body = Η ετικέτα αφαιρείται από το Gmail. Τα μηνύματα που την είχαν μένουν εκεί που είναι.
+# A label of a JMAP account (Fastmail): its server, not Gmail. “Done” is app-view-done.
+app-delete-jmap-label-body = Η ετικέτα αφαιρείται από τον διακομιστή αλληλογραφίας σας. Τα μηνύματα που βρίσκονται μόνο σε αυτήν μεταφέρονται στα Ολοκληρωμένα· τα υπόλοιπα μένουν εκεί που είναι.
 app-delete-proton-label-body = Η ετικέτα αφαιρείται από το Proton Mail. Τα μηνύματα που την είχαν μένουν εκεί που είναι.
 app-delete-proton-folder-body = Ο φάκελος αφαιρείται από το Proton Mail. Τα μηνύματα που περιέχει μένουν στα «Όλα τα μηνύματα».
 # A tag of an IMAP account (a keyword on its messages).
@@ -179,10 +244,11 @@ app-mailbox-more-new = { $n ->
 # Notification titles for a snoozed conversation coming back.
 app-mailbox-no-reply-yet = Καμία απάντηση ακόμη
 app-mailbox-back-from-snooze = Επιστροφή από αναβολή
-app-mailbox-not-checked = { $n ->
-        [one] Δεν ήταν δυνατός ο έλεγχος { $n } λογαριασμού· εμφανίζονται οι υπόλοιποι.
-       *[other] Δεν ήταν δυνατός ο έλεγχος { $n } λογαριασμών· εμφανίζονται οι υπόλοιποι.
-    }
+# An account whose server has stopped answering, or several ("Work, Home +1"); { $time }
+# is when it last answered: "9:41 PM", with the date when not today.
+app-mailbox-last-updated = { $account }: τελευταία ενημέρωση { $time }
+# The same, when it has not answered since Nimbra started.
+app-mailbox-not-checked = { $account }: δεν ήταν δυνατός ο έλεγχος για νέα email
 # { $error } is what went wrong, as the engine or server said it.
 app-mailbox-draft-not-deleted = Το πρόχειρο δεν διαγράφηκε: { $error }
 app-mailbox-account-offline = Αυτός ο λογαριασμός είναι εκτός σύνδεσης. Η αλλαγή θα γίνει όταν επανέλθει.
@@ -216,7 +282,7 @@ app-contacts-count = { $n ->
 ## Settings › Privacy, the hint under “Keep mail on this { -device } for”: how far the mail kept is filled in.
 
 # { $date } is a month and year ("March 2025").
-app-kept-through = Φυλάσσονται έως: { $date }
+app-kept-through = Φυλάσσονται από: { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
         [one] Καταμέτρηση αλληλογραφίας: { $count } συζήτηση μέχρι στιγμής
@@ -254,13 +320,14 @@ app-loading-slow = Ο διακομιστής αλληλογραφίας αργε
 app-loading-rate-limited = Η υπηρεσία αλληλογραφίας ζήτησε από το Nimbra να επιβραδύνει για λίγο. Συνεχίζει να προσπαθεί μόνο του· δεν χρειάζεται να κάνετε τίποτα.
 
 # The card at the bottom of the window while an account's mail service holds it back for
-# asking too much (Gmail's bandwidth limit). { $account } is its address.
-app-cooldown-card = Ο συγχρονισμός του { $account } σε παύση: εξαντλήθηκε το όριο της υπηρεσίας αλληλογραφίας
+# asking too much (Gmail's bandwidth limit), under app-cooldown-title. { $account } is its
+# address.
+app-cooldown-card = Εξαντλήθηκε το όριο της υπηρεσίας αλληλογραφίας: { $account }
 # Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
 app-cooldown-left = Νέα προσπάθεια σε { $time }
 # The same, once the wait is over and it is being checked.
 app-cooldown-now = Νέα προσπάθεια…
-# The notification when that starts.
+# The card's title, and the notification when that starts.
 app-cooldown-title = Ο συγχρονισμός σε παύση
 app-cooldown-body = Ο λογαριασμός { $account } έφτασε το όριο της υπηρεσίας αλληλογραφίας του. Το Nimbra θα ξαναπροσπαθήσει μόνο του σε { $time }.
 
@@ -268,3 +335,4 @@ app-cooldown-body = Ο λογαριασμός { $account } έφτασε το ό�
 
 # The list of conversations beside the sidebar.
 app-list-a11y = Συζητήσεις
+app-file-window-failed = Δεν ήταν δυνατό το άνοιγμα του παραθύρου αρχείων: { $error }

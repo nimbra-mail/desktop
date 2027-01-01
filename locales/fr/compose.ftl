@@ -18,6 +18,9 @@ compose-body-placeholder = Écrivez votre message…
 compose-cc-bcc = Cc Cci
 compose-add-cc-bcc = Ajouter Cc et Cci
 compose-hide-cc-bcc = Masquer Cc et Cci
+# The arrow that opens or folds a reply's From, To, Cc and Bcc.
+compose-show-addresses = Afficher les champs d’adresse
+compose-hide-addresses = Masquer les champs d’adresse
 compose-moving-attachments = Déplacement des pièces jointes…
 
 # The formatting toolbar (tooltips).
@@ -54,7 +57,11 @@ compose-paste-file-failed = Impossible de lire un fichier copié.
 compose-status-sending = Envoi…
 compose-status-saving = Enregistrement…
 compose-status-saved = Enregistré dans Brouillons
+# The draft could not reach its server (offline, or no answer): kept on this computer for now.
+compose-status-saved-locally = Enregistré localement
 compose-status-sample = Mode exemple : rien n’est envoyé.
+# The account it would be sent from is signed out.
+compose-status-signed-out = Reconnectez-vous pour envoyer.
 compose-status-drop = Déposez des fichiers ici pour les joindre.
 compose-discard-draft = Supprimer le brouillon
 compose-send-later = Envoyer plus tard
@@ -175,11 +182,13 @@ compose-image-alt-edit = Modifier le texte alternatif
 compose-image-alt-placeholder = Décrivez l’image pour les personnes qui ne la voient pas
 compose-image-remove = Supprimer
 compose-forgot-attachment = Vous avez écrit « { $word } », mais rien n’est joint. Vouliez-vous joindre des fichiers ?
+compose-forgot-subject = Ce message n’a pas d’objet.
+compose-add-subject = Ajouter un objet
 compose-send-anyway = Envoyer quand même
 compose-attachment-words = pièce jointe, pièces jointes, ci-joint, ci-jointe, en pièce jointe, je joins
-compose-answer-reply = Répondre
-compose-answer-reply-all = Répondre à tous
-compose-answer-forward = Transférer
+compose-answer-reply = Réponse
+compose-answer-reply-all = Réponse à tous
+compose-answer-forward = Transfert
 compose-answer-tip = Répondre, répondre à tous ou transférer
 
 # Said only to screen readers: the message's text field, the formatting toolbar, the
@@ -197,3 +206,31 @@ compose-quoted-a11y = Message cité
 # name and address (or the address alone), and its place in the list.
 compose-suggestion-a11y = { $name }, { $address }, { $position } sur { $count }
 compose-suggestion-address-a11y = { $address }, { $position } sur { $count }
+
+## Templates: saved messages to start from (the button beside Attach files)
+
+compose-templates = Modèles
+compose-templates-search = Rechercher des modèles
+compose-templates-none = Aucun modèle enregistré
+compose-templates-none-yet = Aucun modèle pour l’instant. Créez-en un avec « Nouveau modèle » dans Réglages › Rédaction, ou avec « Enregistrer comme modèle » en écrivant un message.
+compose-templates-save = Enregistrer comme modèle…
+compose-templates-manage = Gérer les modèles…
+compose-templates-save-title = Enregistrer comme modèle
+compose-templates-save-detail = Enregistre l’objet et le message. Les destinataires, les pièces jointes, votre signature et le texte cité ne sont pas inclus.
+compose-templates-name = Nom du modèle
+# The name a template gets when none is typed.
+compose-templates-untitled = Sans titre
+compose-templates-replace = Remplacer
+compose-templates-do-save = Enregistrer
+compose-templates-replaces = Un modèle porte déjà ce nom. Le remplacer ?
+# Under the name field until a name already used is typed.
+compose-templates-replace-how = Pour remplacer un modèle existant, saisissez son nom.
+compose-templates-saved = Enregistré comme modèle « { $name } »
+compose-templates-empty = Écrivez quelque chose dans le message pour l’enregistrer comme modèle.
+compose-templates-too-large = Trop volumineux pour un modèle. Retirez une image et réessayez.
+compose-templates-full = Vous pouvez avoir jusqu’à { $n } modèles. Supprimez-en un dans Réglages › Rédaction.
+compose-templates-no-room = Il n’y a plus de place pour vos modèles. Supprimez-en un dans Réglages › Rédaction.
+compose-templates-taken = Un autre modèle porte déjà ce nom.
+scam-reply-note = Ce message a été envoyé par { $name } <{ $address }>, mais les réponses vont à { $reply }, une adresse à laquelle vous n’avez jamais écrit.
+scam-reply-warned = L’e-mail auquel vous répondez est peut-être une arnaque. Votre réponse irait à { $reply }, une adresse à laquelle vous n’avez jamais écrit, et non à { $address }.
+scam-reply-instead = Répondre plutôt à { $address }

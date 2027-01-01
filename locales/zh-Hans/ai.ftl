@@ -19,7 +19,7 @@ ai-source-local = 在这台{ -device }上
 
 settings-tab-ai = AI
 settings-ai-on = 写作辅助
-settings-ai-on-detail = 由你选择的模型来总结、翻译和修改。Nimbra 没有自己的服务器：请求只会发往你在下方选择的地方。
+settings-ai-on-detail = 由你选择的模型来总结、翻译和修改。Nimbra 没有自己的服务器：请求只会发往你选择的地方。
 settings-ai-missing-model = 请在下方选择一个模型。在此之前，写作辅助不会出现在你的邮件中。
 settings-ai-missing-key = 请在下方添加你的 API 密钥。在此之前，写作辅助不会出现在你的邮件中。
 settings-ai-missing-program = 程序没有安装在 Nimbra 查找的位置。请安装并登录，或选择其他提供方。在此之前，写作辅助不会出现在你的邮件中。
@@ -28,7 +28,7 @@ settings-ai-provider = 请求发往何处
 settings-ai-provider-label = 提供商
 settings-ai-stays-local = 留在这台{ -device }上：你的邮件不会发送到任何地方。
 # { $provider }: a company ("Anthropic") or a service's address.
-settings-ai-sends-to = 会将你询问的邮件发送给 { $provider }，并适用其条款。
+settings-ai-sends-to = 会将你询问的邮件，以及 Nimbra 为回答你的问题而找到的邮件，发送给 { $provider }，并适用其条款。
 settings-ai-voice = 像我一样写
 settings-ai-voice-detail-local = 向模型展示最多 10 封你发送过的邮件，让它写的内容更像你。这些邮件留在这台{ -device }上。
 # { $provider }: a company ("Anthropic") or a service's address.
@@ -81,7 +81,7 @@ settings-ai-try-worked = 可以使用：“{ $answer }”
 settings-ai-facts = 工作原理
 settings-ai-fact-server = Nimbra 没有 AI 服务，中间也没有服务器：它使用你自己的密钥或登录信息，直接与你选择的提供商通信。
 settings-ai-fact-review = 模型不会发送、移动或更改任何内容。每个回答都会先给你看，由你决定保留什么。
-settings-ai-fact-tools = 模型只会收到你询问的文本：没有工具、没有文件，也没有其他邮件。
+settings-ai-fact-tools = 模型只会收到你询问的文本，或 Nimbra 为回答你的问题而找到的邮件：没有工具，也没有文件。
 
 ## The reader's card
 
@@ -114,9 +114,8 @@ ai-review-go = 开始
 
 ai-compose-tip = 写作辅助
 ai-menu-write = 撰写…
-ai-menu-reply = 回复…
 ai-menu-tone = 更改语气…
-ai-menu-ask = 提要求…
+ai-menu-ask = 修改…
 ai-menu-back = 返回
 ai-action-write = 撰写
 ai-action-reply = 回复
@@ -124,19 +123,14 @@ ai-action-improve = 润色
 ai-action-fix-grammar = 修正语法
 ai-action-shorten = 缩短
 ai-action-expand = 扩写
-ai-action-ask = 提要求
+ai-action-ask = 修改
 ai-tone-friendlier = 更友好
 ai-tone-more-formal = 更正式
 ai-tone-more-direct = 更直接
 ai-tone-more-confident = 更自信
 ai-card-title = 写作辅助
 ai-ask-write = 要写些什么？
-ai-ask-reply = 回复要说些什么？（可选）
 ai-ask-ask = 要改些什么？
-# Quick answers for a reply: each is also what the model is told the reply should say.
-ai-chip-accept = 接受
-ai-chip-decline = 礼貌拒绝
-ai-chip-more-time = 请求延期
 # { $provider }: a company ("Anthropic") or a service's address.
 ai-review-notice = 这会将你写的内容以及你回复的对话发送给 { $provider }，并适用其条款。只会询问你一次。
 # The same, with Settings › AI › Write like me on.
@@ -147,6 +141,30 @@ ai-review-insert = 插入
 ai-review-apply-tip = 放入邮件
 ai-review-stop = 停止
 ai-review-discard = 丢弃
+
+## Fix grammar, in the message itself: the bar over it, and each correction's own box
+
+ai-fix-word = 一处更正
+ai-fix-working = 正在更正…
+ai-fix-previous = 上一处更正
+ai-fix-next = 下一处更正
+ai-fix-original = 原文
+ai-fix-reject = 拒绝
+ai-fix-accept = 接受
+ai-fix-accepted = 已接受更正
+ai-fix-rejected = 已恢复原文
+ai-fix-none = 未发现错误
+ai-fix-put-back = 还原
+ai-fix-correct = 更正
+ai-fix-count = { $count } 处更正
+
+# The same, once writing help changed the message any other way (shorter, as asked, translated)
+ai-edit-word = 一处修改
+ai-edit-previous = 上一处修改
+ai-edit-next = 下一处修改
+ai-edit-accepted = 已接受修改
+ai-edit-none = 没有需要修改的地方
+ai-edit-count = { $count } 处修改
 
 ## What went wrong (`AiError`)
 
@@ -172,3 +190,65 @@ ai-error-cancelled = 已停止。
 # { $limit }: the limit in tokens, its thousands grouped ("10,000"); always a round number of thousands.
 ai-limit-reached = 回答达到了 { $limit } token 的上限，没写完就停了。
 ai-limit-change = 更改上限
+
+## The panel beside the mail (ask_panel.rs)
+
+ask-title = 提问
+ask-placeholder = 要找的邮件，或一个问题…
+# The field once something was asked: a correction ("no, the whole year") or another question.
+ask-placeholder-next = 补充说明，或问点别的…
+# Over questions about the email that is open. { $subject }: its subject.
+ask-about-open = 关于“{ $subject }”
+# Over questions about every email.
+ask-about-all = 在所有邮件中
+ask-new = 新对话
+ask-send = 提问
+ask-stopped = 已停止。
+ask-suggest-find = 找出上个月的发票
+ask-suggest-week = 这周收到了什么重要邮件？
+ask-suggest-todo = 我需要做什么？
+ask-suggest-reply = 起草一封回复
+ask-needs-model = 请在“设置 › AI”中选择负责回答的模型。
+# { $provider }: a company ("Anthropic") or a service's address.
+ask-notice = 你的问题会发送给 { $provider }，并受其条款约束。如果需要阅读邮件才能回答，这些邮件也会一并发送。此提示只会出现一次。
+ask-replying = 回复已打开。建议的文字会写在其中：发送前请先读一遍。
+ask-reply-busy = 请先写完或关闭你正在写的邮件。
+# The model's answer could not be used.
+ask-unclear = 模型没有理解。请重试，或换个说法。
+ask-looking = 正在搜索…
+ask-found = { $n ->
+   *[other] 找到 { $count } 封邮件，已显示在列表中。
+}
+ask-found-about = 找到约 { $count } 封邮件，已显示在列表中。
+ask-found-none = 没有找到邮件。
+ask-wider-dates = 搜索所有日期
+ask-wider-words = 不带这些词搜索
+ask-read = { $count ->
+    [0] AI 没有阅读任何邮件
+   *[other] AI 阅读了 { $count } 封邮件
+}
+# When not all that was found was read. { $found }: how many were found.
+ask-read-of = AI 阅读了 { $count } 封邮件，共找到 { $found } 封
+# { $found }: how many were counted, and there are more.
+ask-read-of-more = AI 阅读了 { $count } 封邮件，共找到超过 { $found } 封
+# A button: has the AI read { $count } more of the emails found, and answer again.
+ask-read-more = 再阅读 { $count } 封
+# A button: opens a reply to { $name }, who wrote the email the answer comes from.
+ask-reply-to = 回复 { $name }
+# { $provider }: the company whose model was asked, such as Anthropic.
+ask-sealed = { $count ->
+   *[other] 找到的邮件中有 { $count } 封已加密，未发送给 { $provider }。回答可能不完整。
+}
+# { $what }: what was looked for, as the ask-with- messages say it: "from Orange, “invoice”".
+ask-step-searched = 搜索：{ $what }
+ask-step-read = 正在阅读“{ $subject }”
+ask-with-word = “{ $word }”
+ask-with-from = 来自 { $who }
+ask-with-to = 发给 { $who }
+ask-with-person = 与 { $who } 往来
+ask-with-subject = 主题“{ $word }”
+ask-with-attachment = 带附件
+ask-with-since = { $day } 起
+ask-with-before = { $day } 之前
+ask-with-not = 排除 { $what }
+ask-with-or = 或

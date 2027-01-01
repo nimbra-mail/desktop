@@ -1,7 +1,8 @@
 //! WPE WebKit on Linux: emails rendered offscreen and drawn by the app itself, as part of its
 //! own frame (`view.rs`), with the app's mouse and keyboard fed back in.
 //!
-//! - The glue (`glue.c`) is C, built by `build.rs` and linked with WPE WebKit (`loader.rs`).
+//! - The glue (`glue.c`) is C, built by `build.rs` and linked with WPE WebKit; the app opens
+//!   both at the first web view (`loader.rs`).
 //! - WebKit runs on a thread of its own ("nimbra-wpe"), with its own GLib main context. The
 //!   app hands it work with `run`; what WebKit says comes back to the main thread as
 //!   `Event`s, handled by the task `install` starts.
@@ -31,15 +32,20 @@ pub use view::WpeView;
 
 use super::menu::open_menu;
 
-/// Whether the app's web views are WPE's: in a build with WPE WebKit (`cfg(nimbra_wpe)`),
-/// where its sandbox can run (`sandbox::check`). Decided once, at the first ask; otherwise
-/// emails show in Nimbra's own reader and messages are written in the plain editor, and
-/// the log says why.
+/// Whether the app's web views are WPE's: in a build with WPE WebKit whose glue is there
+/// (`loader::file`), where its sandbox can run (`sandbox::check`). Decided once, at the
+/// first ask, without loading WebKit: `main` asks first, on a thread (another ask waits for
+/// its answer). Otherwise emails show in Nimbra's own reader and messages are written in the
+/// plain editor, and the log says why. The same when WebKit then can't be loaded (`run` says
+/// so).
 pub fn chosen() -> bool {
     static CHOSEN: OnceLock<bool> = OnceLock::new();
     *CHOSEN.get_or_init(|| {
-        if loader::get().is_none() {
-            eprintln!("nimbra: built without WPE WebKit: emails show in Nimbra's own reader");
+        if loader::file().is_none() {
+            eprintln!(
+                "nimbra: no WPE WebKit (built without it, or its files are missing): emails \
+                 show in Nimbra's own reader"
+            );
             return false;
         }
         match sandbox::check() {
@@ -55,13 +61,19 @@ pub fn chosen() -> bool {
     })
 }
 
-/// The glue's functions, for code that runs on WebKit's thread (`run`).
+/// The glue's functions, for code that runs on WebKit's thread (`run`). Loads WebKit the
+/// first time.
 pub fn fns() -> Option<&'static Fns> {
     chosen().then(loader::get).flatten()
 }
 
+/// Printing's functions in the glue, likewise.
+pub fn print_fns() -> Option<&'static crate::print_linux::Fns> {
+    chosen().then(loader::print).flatten()
+}
+
 /// Runs `work` on WebKit's thread, after what was handed to it before; false (and `work`
-/// dropped) when WPE is not in use. Starts the thread the first time.
+/// dropped) when WPE is not in use. Loads WebKit and starts the thread the first time.
 pub fn run(work: impl FnOnce() + Send + 'static) -> bool {
     match context() {
         Some(context) => {
@@ -130,11 +142,13 @@ enum Event {
     Cursor(u64, String),
     /// A clicked link to open (already checked: `navigation`).
     Open(u64, String),
-    /// A right-click in the page: the link under it, and the glue's flags.
-    Menu(u64, Option<String>, i32),
+    /// A right-click in the page: the link and the picture under it, and the glue's flags.
+    Menu(u64, Option<String>, Option<String>, i32),
     /// Text the page copied, and before it its HTML, when it has one.
     Copied(String),
     CopiedHtml(String),
+    /// The text selected in a page as the mouse was let go (`offer_selection`).
+    Selected(String),
     /// A message from the editor's page.
     Ipc(u64, String),
     /// Where the editor's caret is (view points: x, y, width, height).
@@ -164,9 +178,9 @@ thread_local! {
 }
 
 /// Starts handling what WebKit says, on the main thread. Once, at launch; without it no
-/// WPE view is made (tests).
+/// WPE view is made (tests). Leaves asking `chosen` to `run`: it may still be finding out.
 pub fn install(cx: &mut gpui::App) {
-    if EVENTS.get().is_some() || !chosen() {
+    if EVENTS.get().is_some() {
         return;
     }
     let (events, mut received) = unbounded::<Event>();
@@ -188,6 +202,21 @@ pub fn install(cx: &mut gpui::App) {
 
 fn installed() -> bool {
     EVENTS.get().is_some()
+}
+
+type MenuKeys = Box<dyn Fn(&gpui::Window, &gpui::App) -> bool>;
+
+thread_local! {
+    static MENU_KEYS: RefCell<Option<MenuKeys>> = RefCell::default();
+}
+
+/// Who says whether an open menu has the keys pressed in a window: the app.
+pub fn set_menu_keys(open: impl Fn(&gpui::Window, &gpui::App) -> bool + 'static) {
+    MENU_KEYS.with(|keys| keys.replace(Some(Box::new(open))));
+}
+
+fn menu_has_keys(window: &gpui::Window, cx: &gpui::App) -> bool {
+    MENU_KEYS.with_borrow(|open| open.as_ref().is_some_and(|open| open(window, cx)))
 }
 
 fn handle(batch: Vec<Event>, cx: &mut gpui::App) {
@@ -241,9 +270,9 @@ fn handle(batch: Vec<Event>, cx: &mut gpui::App) {
                     super::follow_link(&link, account, view.window);
                 }
             }
-            Event::Menu(id, link, flags) => {
+            Event::Menu(id, link, image, flags) => {
                 if let Some(view) = shared(id) {
-                    open_menu(view.menu(link, flags), cx);
+                    open_menu(view.menu(link, image, flags), cx);
                 }
             }
             Event::CopiedHtml(html) => copied_html = Some(html),
@@ -251,6 +280,7 @@ fn handle(batch: Vec<Event>, cx: &mut gpui::App) {
                 Some(html) => gpui::ClipboardItem::new_html(text, html),
                 None => gpui::ClipboardItem::new_string(text),
             }),
+            Event::Selected(text) => crate::primary::offer(text, cx),
             Event::Plugged(id) => {
                 if let Some(view) = shared(id)
                     && !redraw.contains(&view.window)
@@ -268,6 +298,28 @@ fn handle(batch: Vec<Event>, cx: &mut gpui::App) {
     for window in redraw {
         let _ = cx.update_window(window, |_, window, _| window.refresh());
     }
+}
+
+/// How long after the button is let go a page is asked what is selected: the pointer's last
+/// moves reach it on their own way, which a script can overtake.
+const SELECTED_AFTER: std::time::Duration = std::time::Duration::from_millis(50);
+
+/// Offers what is selected in a page to the desktop (`crate::primary`), the left button just
+/// let go over it. `evaluate` runs the script it is given in that page.
+fn offer_selection(
+    cx: &gpui::App,
+    evaluate: impl FnOnce(&'static std::ffi::CStr, loader::Answer) + 'static,
+) {
+    extern "C" fn selected(_: *mut std::ffi::c_void, result: *const std::ffi::c_char) {
+        if let Some(text) = text(result).filter(|text| !text.is_empty()) {
+            tell(Event::Selected(text));
+        }
+    }
+    cx.spawn(async move |cx| {
+        cx.background_executor().timer(SELECTED_AFTER).await;
+        evaluate(c"String(window.getSelection()||'')", selected);
+    })
+    .detach();
 }
 
 // ---- What the glue calls, on WebKit's thread -------------------------------------------
@@ -474,10 +526,10 @@ extern "C" fn on_decide(
     }
 }
 
-extern "C" fn on_menu(ctx: *mut c_void, link: *const c_char, flags: c_int) {
+extern "C" fn on_menu(ctx: *mut c_void, link: *const c_char, image: *const c_char, flags: c_int) {
     // SAFETY: the glue's ctx.
     if let Some(sink) = unsafe { sink(ctx) } {
-        tell(Event::Menu(sink.id, text(link), flags));
+        tell(Event::Menu(sink.id, text(link), text(image), flags));
     }
 }
 

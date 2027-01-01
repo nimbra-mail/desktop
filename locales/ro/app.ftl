@@ -35,7 +35,9 @@ app-view-other = Altele
 app-view-starred = Cu stea
 app-view-snoozed = Amânate
 app-view-reminders = Mementouri
+app-view-screener = Gatekeeper
 app-view-scheduled = Programate
+app-view-files = Fișiere
 app-view-drafts = Ciorne
 app-view-sent = Trimise
 app-view-done = Finalizate
@@ -44,9 +46,16 @@ app-view-archive = Arhivă
 app-view-important = Importante
 app-view-spam = Spam
 app-view-trash = Coș de gunoi
+# Settings › Appearance › Mailbox names: what Apple Mail (junk) and Outlook (the others) call
+# Spam, Sent and Trash. Use the words those apps have in your language.
+app-view-junk = Nedorite
+app-view-junk-email = E-mail nedorit
+app-view-sent-items = Elemente trimise
+app-view-deleted-items = Elemente șterse
 app-view-search = Căutare
 # A label whose name is not known yet.
 app-view-label = Etichetă
+app-view-blocked = Blocați
 
 ## Search fields.
 
@@ -93,8 +102,64 @@ app-assistant-send-cc = Cc
 app-assistant-send-bcc = Bcc
 app-assistant-send-subject = Subiect
 app-assistant-send-files = Fișiere
+app-assistant-delete-title = Ștergeți această ciornă?
+app-assistant-send-unknown = Nu ați scris niciodată la { $people }.
+app-assistant-send-in = Se trimite în { $n } s
 app-assistant-sending = Se trimite pentru { $name }…
 app-assistant-unsent = Nu a fost trimis. Ciorna este încă în Ciorne.
+app-assistant-edit-busy = Terminați sau închideți mai întâi ce este deschis în Nimbra, apoi editați acest mesaj.
+app-assistant-edit-changed = Între timp, această ciornă s-a modificat. Iat-o așa cum este acum, fără modificările făcute de dvs. în conversație.
+app-assistant-answer = Răspunde la întrebarea asistentului
+app-assistant-send-people =
+    { $n ->
+        [one] { $n } destinatar
+        [few] { $n } destinatari
+       *[other] { $n } de destinatari
+    }
+app-assistant-filter-title = Permiteți ca { $name } să adauge un filtru?
+app-assistant-filter-body = { $name } vrea să adauge acest filtru la { $account }. De acum înainte va sorta acolo e-mailurile noi. Îl puteți modifica în Setări › Filtre.
+app-assistant-filter-delete-title = Permiteți ca { $name } să șteargă un filtru?
+app-assistant-filter-delete-body = { $name } vrea să șteargă acest filtru din { $account }. E-mailurile deja sortate rămân unde sunt.
+# An assistant asks to set up a smart mailbox or change a setting, which is shown below.
+# { $name } is the assistant.
+app-assistant-smart-title = Permiteți ca { $name } să adauge o căsuță poștală inteligentă?
+app-assistant-smart-body = { $name } vrea să adauge această căsuță poștală inteligentă în bara laterală. Ea doar listează e-mailuri și nu mută nimic.
+app-assistant-smart-add = Adaugă căsuța poștală inteligentă
+app-assistant-smart-change-title = Permiteți ca { $name } să modifice o căsuță poștală inteligentă?
+# { $mailbox } is the name it has now.
+app-assistant-smart-change-body = { $name } vrea să modifice „{ $mailbox }” astfel.
+app-assistant-smart-delete-title = Permiteți ca { $name } să șteargă o căsuță poștală inteligentă?
+app-assistant-smart-delete-body = { $name } vrea să șteargă această căsuță poștală inteligentă. E-mailurile pe care le listează rămân unde sunt.
+# Before what else a smart mailbox lists: "Include messages from Trash".
+app-assistant-smart-also = De asemenea
+app-assistant-change = Modifică
+app-assistant-setting-title = Permiteți ca { $name } să modifice o setare?
+app-assistant-setting-body = { $name } vrea să modifice această setare. O puteți schimba la loc în Setări.
+app-assistant-setting = Setare
+app-assistant-setting-now = Acum
+# Before the value the setting would have.
+app-assistant-setting-then = Devine
+app-assistant-setting-on = Activat
+app-assistant-setting-off = Dezactivat
+app-assistant-suggest-title = Permiteți ca { $name } să sugereze modificări în această ciornă?
+app-assistant-suggest-body = { $name } vrea să sugereze modificări în „{ $subject }” din { $account }. Le acceptați sau le respingeți în mesaj. Până închideți Nimbra, poate citi ce scrieți în această ciornă și poate sugera din nou.
+app-assistant-settings-title = { $n ->
+        [1] Permiteți ca { $name } să modifice o setare?
+        [few] Permiteți ca { $name } să modifice { $n } setări?
+       *[other] Permiteți ca { $name } să modifice { $n } de setări?
+    }
+app-assistant-settings-body = { $n ->
+        [1] { $name } vrea să modifice această setare. O puteți schimba la loc în Setări.
+       *[other] { $name } vrea să modifice aceste setări, toate odată. Le puteți schimba la loc în Setări.
+    }
+# A setting's value now, then the one an assistant would give it: "Off → On".
+app-assistant-settings-change = { $from } → { $to }
+# In place of a value: there is none, such as an action with no keys.
+app-assistant-settings-none = Nimic
+# A keyboard shortcut an assistant would change. $action is what it does ("Archive").
+app-assistant-settings-shortcut = Scurtătură: { $action }
+app-assistant-settings-hide-sidebar = Ascunde bara laterală
+app-assistant-settings-hidden-mailboxes = Căsuțe ascunse
 app-full-access-title = Încă o permisiune
 app-full-access-body = Ștergerea definitivă necesită acces complet la e-mail de la Google, pe care Nimbra nu îl cere decât când e nevoie. Google se deschide în browser pentru a-l permite; nu se șterge nimic până nu o faceți.
 app-full-access-continue = Continuă în browser
@@ -124,6 +189,8 @@ app-empty-bin = { $bin ->
 app-delete-label-title = Ștergeți „{ $name }”?
 app-delete-folder-body = Este un dosar de pe serverul acestui cont: se șterge împreună cu mesajele din el.
 app-delete-label-body = Eticheta este eliminată din Gmail. Mesajele care o aveau rămân unde sunt.
+# A label of a JMAP account (Fastmail): its server, not Gmail. “Done” is app-view-done.
+app-delete-jmap-label-body = Eticheta este eliminată de pe serverul de e-mail. Mesajele care sunt doar în ea trec în Finalizate; celelalte rămân unde sunt.
 app-delete-proton-label-body = Eticheta este eliminată din Proton Mail. Mesajele care o aveau rămân unde sunt.
 app-delete-proton-folder-body = Dosarul este eliminat din Proton Mail. Mesajele din el rămân în „Toate mesajele”.
 # A tag of an IMAP account (a keyword on its messages).
@@ -184,11 +251,11 @@ app-mailbox-more-new = { $n ->
 # Notification titles for a snoozed conversation coming back.
 app-mailbox-no-reply-yet = Încă niciun răspuns
 app-mailbox-back-from-snooze = Revenită după amânare
-app-mailbox-not-checked = { $n ->
-        [one] { $n } cont nu a putut fi verificat; se afișează restul.
-        [few] { $n } conturi nu au putut fi verificate; se afișează restul.
-       *[other] { $n } de conturi nu au putut fi verificate; se afișează restul.
-    }
+# An account whose server has stopped answering, or several ("Work, Home +1"); { $time }
+# is when it last answered: "9:41 PM", with the date when not today.
+app-mailbox-last-updated = { $account }: ultima actualizare { $time }
+# The same, when it has not answered since Nimbra started.
+app-mailbox-not-checked = { $account }: nu s-au putut verifica e-mailurile noi
 # { $error } is what went wrong, as the engine or server said it.
 app-mailbox-draft-not-deleted = Ciorna nu a fost ștearsă: { $error }
 app-mailbox-account-offline = Contul este offline. Modificarea se face când revine.
@@ -223,7 +290,7 @@ app-contacts-count = { $n ->
 ## Settings › Privacy, the hint under “Keep mail on this { -device } for”: how far the mail kept is filled in.
 
 # { $date } is a month and year ("March 2025").
-app-kept-through = Păstrate până în { $date }
+app-kept-through = Păstrate din { $date }
 # { $n } is the count, for the plural; { $count } is the same count as shown ("4,120").
 app-kept-filling = { $n ->
         [one] Se numără e-mailurile: { $count } conversație până acum
@@ -264,13 +331,14 @@ app-loading-slow = Serverul de e-mail răspunde greu: o căsuță mare poate dur
 app-loading-rate-limited = Serviciul de e-mail a cerut o scurtă pauză. Nimbra reîncearcă singură; nu trebuie să faceți nimic.
 
 # The card at the bottom of the window while an account's mail service holds it back for
-# asking too much (Gmail's bandwidth limit). { $account } is its address.
-app-cooldown-card = Sincronizare întreruptă pentru { $account }: limita serviciului de e-mail a fost atinsă
+# asking too much (Gmail's bandwidth limit), under app-cooldown-title. { $account } is its
+# address.
+app-cooldown-card = Limita serviciului de e-mail a fost atinsă: { $account }
 # Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
 app-cooldown-left = Reîncercare în { $time }
 # The same, once the wait is over and it is being checked.
 app-cooldown-now = Se reîncearcă…
-# The notification when that starts.
+# The card's title, and the notification when that starts.
 app-cooldown-title = Sincronizare întreruptă
 app-cooldown-body = { $account } a atins limita serviciului său de e-mail. Nimbra reîncearcă singură în { $time }.
 
@@ -278,3 +346,4 @@ app-cooldown-body = { $account } a atins limita serviciului său de e-mail. Nimb
 
 # The list of conversations beside the sidebar.
 app-list-a11y = Conversații
+app-file-window-failed = Fereastra de fișiere nu a putut fi deschisă: { $error }

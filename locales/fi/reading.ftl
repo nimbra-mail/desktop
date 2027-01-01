@@ -8,8 +8,13 @@ reading-delete = Poista
 reading-mark-done = Merkitse valmiiksi
 reading-snooze = Torkuta
 reading-star = Lisää tähti
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = Luettu
+reading-word-unread = Lukematon
+reading-word-move = Siirrä
 reading-remove-star = Poista tähti
-reading-add-label = Lisää tunniste
+reading-labels = Tunnisteet
+reading-tags = Avainsanat
 reading-move-to = Siirrä
 reading-move-to-trash = Siirrä roskakoriin
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = Muokkaa luonnosta
 reading-edit-draft-tip = Avaa tämä luonnos editoriin
 reading-previous-thread = Edellinen keskustelu
 reading-next-thread = Seuraava keskustelu
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = Etsi tästä keskustelusta
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at }/{ $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at }/{ $total }+
+reading-find-none = Ei osumia
+reading-find-previous = Edellinen osuma
+reading-find-next = Seuraava osuma
+reading-find-close = Sulje
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = Näytä osumat tiivistetyssä tekstissä
 
 ## A message's header
 
@@ -79,6 +97,14 @@ reading-save-ask = Tallenna…
 # { $folder } is a folder's name, such as Downloads.
 reading-saved-to = Tallennettu kansioon { $folder }
 reading-save-to = Tallenna kansioon { $folder }
+reading-save-all = Tallenna kaikki
+reading-save-picked = Tallenna { $n }
+reading-files-dragged = { $n ->
+    [one] 1 tiedosto
+   *[other] { $n } tiedostoa
+}
+reading-save-all-to = Tallenna kaikki kansioon { $folder }
+reading-drag-not-ready = { $name } latautuu vielä. Vedä se ulos uudelleen hetken päästä.
 # An attachment's kind when its name has no extension.
 reading-attachment-kind-file = TIEDOSTO
 reading-attachments-need-account = Liitteet vaativat yhdistetyn tilin.
@@ -86,6 +112,7 @@ reading-preview-failed = Tiedostoa ei voitu esikatsella: { $error }
 reading-save-failed = Liitettä ei voitu tallentaa: { $error }
 reading-ask-save-failed = Tallennuspaikkaa ei voitu kysyä: { $error }
 reading-download-failed = Liitettä ei voitu hakea: { $error }
+reading-image-failed = Kuvaa ei voitu hakea: { $error }
 reading-open-not-what-it-says = Tämä liite ei ole sitä, mitä sen nimi kertoo, joten sitä ei avattu.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = Kansiota { $folder } ei löydy, joten liite tallennettiin Latauksiin.
@@ -93,6 +120,7 @@ reading-saved-to-downloads = Kansiota { $folder } ei löydy, joten liite tallenn
 ## The thread
 
 reading-remove-label = Poista tunniste
+reading-remove-tag = Poista avainsana
 reading-in-trash-own-server = Roskakorissa. Sähköpostipalvelimesi saattaa poistaa sen jonkin ajan kuluttua.
 reading-in-trash-gmail = Roskakorissa. Gmail poistaa sen lopullisesti 30 päivän kuluttua.
 reading-restore = Palauta
@@ -105,6 +133,10 @@ reading-unsubscribe-opens-page = Avaa listan sivun selaimessa tilauksen perumist
 reading-unsubscribe-prepares = Valmistelee tilauksen peruvan viestin, jonka voit lähettää
 reading-unsubscribe-invalid = Tämän listan perumisosoite ei ole kelvollinen.
 reading-unsubscribe-busy = Viimeistele tai sulje kirjoittamasi viesti ja valitse sitten Peru tilaus uudelleen.
+reading-unsubscribe-asks = Pyytää sivustoa { $host } perumaan tilauksesi avaamatta sivua
+reading-unsubscribed = Tilaus peruttu
+reading-unsubscribe-sent = Sivustoa { $host } pyydettiin perumaan tilauksesi.
+reading-unsubscribe-refused = { $host } ei hyväksynyt pyyntöä. Avaa sivu valitsemalla Peru tilaus uudelleen.
 reading-expand-all = Laajenna kaikki
 reading-collapse-all = Tiivistä kaikki
 # The button on a reply's quoted history.
@@ -175,6 +207,7 @@ reading-images-failed = Tämä sähköposti ei läpäissyt lähettäjänsä tark
 reading-image-alt = Kuva: { $alt }
 reading-no-content = Ei sisältöä
 reading-load-failed = Tätä viestiä ei voitu ladata.
+reading-message-gone = Tätä viestiä ei ole enää palvelimella.
 reading-show-failed = Tätä viestiä ei voitu näyttää.
 reading-try-again = Yritä uudelleen
 # The AI summary over a thread, and how many messages it sums up.
@@ -271,6 +304,31 @@ notes-delete = Poista muistiinpano
 notes-deleted = Muistiinpano poistettu
 
 
+## Reply later (`reply_later_run.rs`): a pile of conversations to answer, one after another.
+# The pile's name in the sidebar, and what puts a conversation on it.
+reply-later-title = Vastaa myöhemmin
+reply-later-remove = Poista Vastaa myöhemmin -listalta
+reply-later-added = { $n ->
+    [one] Lisätty Vastaa myöhemmin -listalle
+   *[other] { $n } lisätty Vastaa myöhemmin -listalle
+}
+reply-later-removed = { $n ->
+    [one] Poistettu Vastaa myöhemmin -listalta
+   *[other] { $n } poistettu Vastaa myöhemmin -listalta
+}
+# Over the pile's list.
+reply-later-count = { $n ->
+    [one] 1 odottaa vastausta
+   *[other] { $n } odottaa vastausta
+}
+# Opens a reply to each in turn: sending one opens the next.
+reply-later-start = Vastaa peräkkäin
+reply-later-skip = Ohita
+reply-later-stop = Lopeta
+reply-later-all-answered = Kaikkiin vastattu
+reply-later-empty-title = Ei vastattavaa
+reply-later-empty-line = Vastaa myöhemmin -listalle laittamasi keskustelut odottavat täällä.
+
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Viesti lähettäjältä { $sender }, { $when }
@@ -285,3 +343,63 @@ reading-more-files-a11y =
 reading-labels-a11y = Tunnisteet
 
 reading-also-in = Myös tilillä { $accounts }
+
+screener-ask = { $name } kirjoittaa sinulle ensimmäistä kertaa. Hyväksytäänkö viestit?
+screener-yes = Hyväksy
+screener-no = Estä
+screener-yes-tip = Hyväksy: viestit tulevat tästä lähtien Saapuneisiin
+screener-no-tip = Estä: viestit menevät tästä lähtien Estettyihin
+screener-let-in = { $name } voi nyt kirjoittaa sinulle
+screener-offline = Olet offline-tilassa. Lähettäjän estäminen vaatii yhteyden.
+screener-not-saved = Asetusta ei voitu muuttaa.
+scam-careful = Ole varovainen tämän sähköpostin kanssa.
+scam-title = Tämä viesti voi olla huijaus
+scam-title-company = Tämä ei ehkä ole lähettäjältä { $company }
+scam-look-alike = Viesti tuli osoitteesta { $domain }, joka näyttää samalta kuin { $like } mutta on eri sivusto.
+scam-name-in-domain = Viesti tuli osoitteesta { $domain }, joka käyttää nimeä { $like } mutta on eri sivusto.
+scam-other-ending = Viesti tuli osoitteesta { $domain }, ei osoitteesta { $like }.
+scam-claims-company = Lähettäjän nimi on ”{ $name }”, mutta viesti tuli osoitteesta { $domain }.
+scam-personal-mailbox = Lähettäjän nimi on ”{ $name }”, mutta viesti tuli yksityisestä postilaatikosta { $address }.
+scam-unreadable-sender = Lähettäjän nimi on ”{ $name }”, mutta osoitetta ei voi lukea.
+scam-hosted-page = Linkki vie palveluun { $opens }, jossa kuka tahansa voi tehdä sivun.
+scam-link-mismatch = Linkissä lukee { $shown }, mutta se avaa sivuston { $opens }.
+scam-link-look-alike = Linkissä lukee { $shown }, mutta se avaa sivuston { $opens }, joka vain näyttää samalta.
+scam-opens-look-alike = Linkki avaa sivuston { $opens }, joka on tehty näyttämään samalta kuin { $like }.
+scam-number-link = Linkki avaa pelkän numero-osoitteen { $opens }.
+scam-known-name = { $name } kirjoittaa yleensä osoitteesta { $usual }, ei osoitteesta { $address }.
+scam-failed-checks = Viesti väittää tulevansa osoitteesta { $domain }, mutta ei läpäissyt tarkistuksia, jotka todistaisivat sen.
+scam-address-in-name = Lähettäjän nimessä on sähköpostiosoite, joka ei ole lähettäjän oma: { $name }.
+scam-risky-file = Tiedosto { $name } voi vahingoittaa tietokonettasi.
+scam-replies-elsewhere = Vastaukset menevät toiseen osoitteeseen, { $address }.
+scam-first-from-domain = Et yleensä saa sähköpostia osoitteesta { $domain }.
+scam-nameless = Viesti tuli osoitteesta { $domain }, mutta sen linkit vievät sivustolle { $opens }, eikä tekstissä mainita kumpaakaan.
+scam-hidden-text = Viestiin on piilotettu paljon tekstiä, mikä on temppu roskapostisuodattimien ohittamiseen.
+scam-impossible-address = Lähettäjän osoite { $address } ei voi olla oikea.
+scam-odd-letters = Tekstiin ”{ $text }” on piilotettu näkymättömiä tai toisen näköisiä kirjaimia.
+scam-your-name = Lähettäjän nimenä on { $name }, joka on sinun, mutta viesti tuli muualta.
+scam-mailbox-notice = Viesti koskee postilaatikkoasi, mutta mikään ei osoita, että sähköpostipalvelusi lähetti sen.
+scam-greets-by-address = Viesti puhuttelee sinua sähköpostiosoitteellasi, ei nimelläsi.
+scam-only-picture = Viesti on pelkkä kuva, eikä mikään todista, kuka sen lähetti.
+scam-to-spam = Siirrä roskapostiin
+scam-trust = Luota tähän lähettäjään
+scam-link-title = Tämä linkki vie muualle
+scam-link-detail = Tekstissä lukee { $shown }, mutta linkki avaa sivuston { $opens }.
+scam-link-stay = Älä avaa
+scam-link-open = Avaa silti
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = Historia: { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Näytä kaikki
+reading-person-none = Ei muita keskusteluja
+reading-person-about = Tietoa lähettäjästä
+reading-person-count =
+    { $n ->
+        [one] { $n } muu keskustelu
+       *[other] { $n } muuta keskustelua
+    }
+reading-person-count-over = Yli { $n } muuta keskustelua
+reading-person-show-in = Näytä aina kohteessa
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

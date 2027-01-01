@@ -16,7 +16,7 @@ keyboard-switch-account = Cambiar de cuenta
 keyboard-back-forward = Atrás / adelante
 keyboard-mark-done = Marcar como hecho
 keyboard-snooze = Posponer
-keyboard-move-to = Mover a una carpeta / añadir una etiqueta
+keyboard-move-to = Mover a una carpeta / etiquetas
 keyboard-star = Destacar / marcar como no leído
 keyboard-trash-spam = Mover a la papelera / marcar como spam
 keyboard-undo = Deshacer
@@ -52,7 +52,7 @@ keyboard-zoom = Tamaño del texto de los correos (añade { $os ->
         [macos] ⌥
        *[other] Alt
     } para ampliar todo)
-keyboard-full-view = Leer a pantalla completa / volver a la lista
+keyboard-full-view = Leer en vista completa / volver a la lista
 keyboard-settings = Ajustes / estos atajos
 keyboard-close = Cerrar la ventana / salir
 keyboard-minimise = Minimizar / ocultar Nimbra
@@ -61,3 +61,15 @@ keyboard-then = y luego
 # An action with no key set.
 keyboard-no-key = sin tecla
 keyboard-right-click = Clic derecho
+keyboard-key-ctrl = Ctrl
+keyboard-key-shift = Mayús
+keyboard-key-enter = Intro
+keyboard-key-backspace = Retroceso
+keyboard-key-delete = Supr
+keyboard-key-insert = Ins
+keyboard-key-home = Inicio
+keyboard-key-end = Fin
+keyboard-key-page-up = RePág
+keyboard-key-page-down = AvPág
+keyboard-key-space = Espacio
+keyboard-key-escape = Esc

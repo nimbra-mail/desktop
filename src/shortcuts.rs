@@ -24,15 +24,17 @@ use crate::app::keyboard_menus::{
     ToggleUnreadOnly,
 };
 use crate::app::{
-    AddLabel, AddNote, AiCompose, AiSummarize, AiTranslateMessage, AiTranslateTo, AttachFiles,
-    Back, Compose, Confirm, CopySenderAddress, FindFromSender, FindSameSubject, FindWithSender,
-    First, FocusSearch, FocusSidebar, Forward, ForwardMessage, GoAllMail, GoDrafts, GoInbox,
-    GoScheduled, GoSent, GoSnoozed, GoStarred, HideApp, HideWindow, Last, MarkDone, MarkUnread,
-    Minimize, MoveTo, Next, NextSpace, OpenInWindow, OpenSettings, OpenSnooze, PageDown, PageUp,
-    PickDown, PickThread, PickUp, Prev, PrevSpace, Print, PrintMessage, Reload, Reply, ReplyAll,
-    ReportSpam, SaveDraft, SelectAllThreads, SendLaterMenu, SendMail, SendScheduledNow,
-    ToggleFullCompose, ToggleList, ToggleOriginal, TogglePalette, ToggleReaderImages,
-    ToggleShortcuts, ToggleSidebar, ToggleStar, ToggleTheme, Trash, Undo,
+    AddLabel, AddNote, AiAsk, AiCompose, AiSummarize, AiTranslateMessage, AiTranslateTo,
+    AttachFiles, Back, ColorMail, Compose, Confirm, CopySenderAddress, FindFromSender,
+    FindInMessage, FindNext, FindPrev, FindSameSubject, FindWithSender, First, FocusSearch,
+    FocusSidebar, Forward, ForwardMessage, GoAllMail, GoDrafts, GoInbox, GoScheduled, GoSent,
+    GoSnoozed, GoStarred, HideApp, HideWindow, Last, MarkDone, MarkUnread, Minimize, MoveTo, Next,
+    NextSpace, OpenInWindow, OpenSettings, OpenSnooze, PageDown, PageUp, PickDown, PickThread,
+    PickUp, Prev, PrevSpace, Print, PrintMessage, Reload, Reply, ReplyAll, ReplyLater, ReplyWith,
+    ReportSpam, SaveDraft, SearchAnywhere, SelectAllThreads, SendLaterMenu, SendMail,
+    SendScheduledNow, ShowPerson, ShowSubscriptions, ToggleCcBcc, ToggleFullCompose, ToggleList,
+    ToggleOriginal, TogglePalette, ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar,
+    ToggleTheme, Trash, Undo,
 };
 
 /// The operating system key bindings are read and written for: GPUI spells the platform
@@ -59,6 +61,8 @@ const ANSWERS: [&str; 3] = ["reply", "reply-all", "forward-message"];
 /// keys itself: `editor_keys`).
 pub const COMPOSER: &str = "Composer";
 pub const EDITOR: &str = "Editor";
+/// The search panel.
+pub const FINDER: &str = "Finder";
 /// The editor before its page has loaded: it has the keyboard, and can't take it yet.
 pub const EDITOR_LOADING: &str = "Editor EditorLoading";
 /// The main window while a sheet or dialog is open over it (`Nimbra::modal_open`): none of
@@ -100,7 +104,8 @@ pub struct Shortcut {
     /// Its keys out of the box. The first is the one tooltips show; the ⌃ twins of ⌘ keys,
     /// for keyboards without ⌘, come last.
     pub defaults: &'static [&'static str],
-    /// The context of its keys with ⌘ or ⌃ (`None`: anywhere in the app).
+    /// The context of its keys with ⌘ or ⌃ (`None`: anywhere in the app); in the composer
+    /// and the search panel, of all its keys.
     pub chord: Option<&'static str>,
     pub action: fn() -> Box<dyn Action>,
 }
@@ -140,6 +145,7 @@ const fn s(
 const M: Option<&str> = Some(MAIL);
 const C: Option<&str> = Some(COMPOSER);
 const E: Option<&str> = Some(EDITOR);
+const F: Option<&str> = Some(FINDER);
 
 /// The context menu's keys: Shift+F10 and the Menu key on every system (a PC keyboard on a
 /// Mac has the Menu key too). Not ⌃↩, macOS's Show Contextual Menu: on a Mac that is one of
@@ -161,6 +167,28 @@ pub static TABLE: &[Shortcut] = {
             M,
             boxed::<ToggleOriginal>,
         ),
+        // Not ⌘F, which looks in all the mail, but in Apple Mail's keys.
+        s(
+            "find-in-message",
+            Reading,
+            &["alt-cmd-f", "ctrl-alt-f"],
+            Some("Mail"),
+            boxed::<FindInMessage>,
+        ),
+        s(
+            "find-next",
+            Reading,
+            &["cmd-g", "ctrl-g"],
+            Some("Mail"),
+            boxed::<FindNext>,
+        ),
+        s(
+            "find-prev",
+            Reading,
+            &["cmd-shift-g", "ctrl-shift-g"],
+            Some("Mail"),
+            boxed::<FindPrev>,
+        ),
         s(
             "ai-summarize",
             Reading,
@@ -170,6 +198,20 @@ pub static TABLE: &[Shortcut] = {
         ),
         s("ai-translate", Reading, &[], M, boxed::<AiTranslateMessage>),
         s("ai-translate-to", Reading, &[], M, boxed::<AiTranslateTo>),
+        s(
+            "subscriptions",
+            Reading,
+            &[],
+            None,
+            boxed::<ShowSubscriptions>,
+        ),
+        s(
+            "ai-ask",
+            Reading,
+            &["alt-cmd-j", "ctrl-alt-j"],
+            None,
+            boxed::<AiAsk>,
+        ),
         s("back", Reading, &["cmd-["], None, boxed::<Back>),
         s("forward", Reading, &["cmd-]"], None, boxed::<Forward>),
         s("first", Reading, &["home", "cmd-up"], M, boxed::<First>),
@@ -218,6 +260,13 @@ pub static TABLE: &[Shortcut] = {
         s("label", Organising, &["l"], M, boxed::<AddLabel>),
         s("note", Organising, &["n"], M, boxed::<AddNote>),
         s(
+            "reply-later",
+            Organising,
+            &["shift-r"],
+            M,
+            boxed::<ReplyLater>,
+        ),
+        s(
             "trash",
             Organising,
             &["backspace", "delete", "cmd-backspace", "ctrl-backspace"],
@@ -232,6 +281,7 @@ pub static TABLE: &[Shortcut] = {
             boxed::<ReportSpam>,
         ),
         // No keys out of the box: Settings can give them some.
+        s("person", Reading, &[], M, boxed::<ShowPerson>),
         s("find-from", Reading, &[], M, boxed::<FindFromSender>),
         s("find-with", Reading, &[], M, boxed::<FindWithSender>),
         s("find-subject", Reading, &[], M, boxed::<FindSameSubject>),
@@ -242,6 +292,7 @@ pub static TABLE: &[Shortcut] = {
             M,
             boxed::<CopySenderAddress>,
         ),
+        s("color-mail", Organising, &[], M, boxed::<ColorMail>),
         s(
             "reader-images",
             Reading,
@@ -310,6 +361,7 @@ pub static TABLE: &[Shortcut] = {
         s("compose", Writing, &["c", "cmd-n"], None, boxed::<Compose>),
         s("reply", Writing, &["r"], M, boxed::<Reply>),
         s("reply-all", Writing, &["a"], M, boxed::<ReplyAll>),
+        s("reply-with", Writing, &["t"], M, boxed::<ReplyWith>),
         s(
             "forward-message",
             Writing,
@@ -373,6 +425,14 @@ pub static TABLE: &[Shortcut] = {
             C,
             boxed::<ToggleFullCompose>,
         ),
+        // The same key as the search panel's switch (`meet`): what each place has more of.
+        s(
+            "toggle-cc-bcc",
+            Writing,
+            &["alt-t"],
+            C,
+            boxed::<ToggleCcBcc>,
+        ),
         s(
             "bold",
             Writing,
@@ -422,6 +482,13 @@ pub static TABLE: &[Shortcut] = {
             &["/", "cmd-f", "ctrl-f"],
             Some("Mail"),
             boxed::<FocusSearch>,
+        ),
+        s(
+            "search-anywhere",
+            App,
+            &["alt-t"],
+            F,
+            boxed::<SearchAnywhere>,
         ),
         s("reload", App, &["cmd-r", "ctrl-r"], None, boxed::<Reload>),
         s(
@@ -480,9 +547,38 @@ pub fn find(id: &str) -> Option<&'static Shortcut> {
     TABLE.iter().find(|s| s.id == id)
 }
 
+/// What the id of a command palette row starts with, when a key was given to it there and
+/// it is no action of the table: a mailbox, a label, an account (`app::palette_keys`).
+pub const ROW: &str = "palette:";
+
+/// Every such row, as the table would have it: no key of its own, and one given to it works
+/// where the mail view's do (with ⌘ or ⌃, while typing in one of its fields too).
+static PALETTE_ROW: Shortcut = Shortcut {
+    id: ROW,
+    section: Section::Reading,
+    defaults: &[],
+    chord: Some("Mail"),
+    action: || Box::new(gpui::NoAction),
+};
+
+/// The action of the table with this id, or `PALETTE_ROW` for a row's.
+pub fn given(id: &str) -> Option<&'static Shortcut> {
+    if id.starts_with(ROW) {
+        Some(&PALETTE_ROW)
+    } else {
+        find(id)
+    }
+}
+
+/// The palette's rows with keys, by id.
+pub fn rows(overrides: &Overrides) -> impl Iterator<Item = (&String, &Vec<String>)> {
+    overrides.iter().filter(|(id, _)| id.starts_with(ROW))
+}
+
 // ------------------------------------------------------------------ keys
 
-/// The keys changed from their defaults, by action id. An empty list: no key at all.
+/// The keys changed from their defaults, by action id (or a palette row's, `ROW`). An empty
+/// list: no key at all.
 pub type Overrides = BTreeMap<String, Vec<String>>;
 
 /// The overrides in effect, read by everything that shows a key.
@@ -521,26 +617,39 @@ fn is_chord(key: &str) -> bool {
         .any(|step| keystroke(step).is_some_and(|k| k.modifiers.platform || k.modifiers.control))
 }
 
+/// Whether the key has ⌥ (Alt), which types nothing the fields need once a binding has it.
+fn is_alt(key: &str) -> bool {
+    keystroke(key).is_some_and(|k| k.modifiers.alt)
+}
+
+/// Whether the action's keys act over a text field of its own place: the composer's and the
+/// search panel's. They can have ⌥ alone.
+fn over_fields(shortcut: &Shortcut) -> bool {
+    matches!(shortcut.chord, Some(COMPOSER) | Some(FINDER))
+}
+
 /// Where a key of the action applies. The editor's keys apply in the editor alone.
 pub fn context_for(shortcut: &Shortcut, key: &str) -> Option<&'static str> {
     if shortcut.chord == Some(EDITOR) {
         Some(EDITOR)
-    } else if is_chord(key) {
+    } else if is_chord(key) || over_fields(shortcut) {
         shortcut.chord
     } else {
         Some(MAIL)
     }
 }
 
-/// Whether the action's key must have ⌘ or ⌃: the composer's and the editor's run while
-/// typing, so a plain key would type nothing else.
+/// Whether the action's key must have a modifier: the composer's, the search panel's and the
+/// editor's run while typing, so a plain key would type nothing else.
 pub fn needs_chord(shortcut: &Shortcut) -> bool {
-    matches!(shortcut.chord, Some(COMPOSER) | Some(EDITOR))
+    over_fields(shortcut) || shortcut.chord == Some(EDITOR)
 }
 
-/// Whether `key` can be given to the action: one step, with ⌘ or ⌃, where typing goes on.
+/// Whether `key` can be given to the action: one step, with ⌘ or ⌃ (or ⌥,
+/// `over_fields`), where typing goes on.
 pub fn fits(shortcut: &Shortcut, key: &str) -> bool {
-    !needs_chord(shortcut) || (!key.contains(' ') && is_chord(key))
+    !needs_chord(shortcut)
+        || (!key.contains(' ') && (is_chord(key) || over_fields(shortcut) && is_alt(key)))
 }
 
 fn defaults_of(shortcut: &Shortcut) -> Vec<String> {
@@ -560,20 +669,38 @@ pub fn keys_in(overrides: &Overrides, shortcut: &Shortcut) -> Vec<String> {
 }
 
 /// The action's keys now.
-/// Whether any action of the table has `key` now (its defaults, a preset or the user's).
+/// Whether any action of the table, or row of the palette, has `key` now (its defaults, a
+/// preset or the user's).
 pub fn in_table(key: &str) -> bool {
     let current = current();
     TABLE
         .iter()
         .any(|shortcut| keys_in(&current, shortcut).iter().any(|k| k == key))
+        || rows(&current).any(|(_, keys)| keys.iter().any(|k| k == key))
 }
 
 pub fn keys(id: &str) -> Vec<String> {
-    find(id).map_or_else(Vec::new, |s| keys_in(&current(), s))
+    let current = current();
+    find(id).map_or_else(
+        || current.get(id).cloned().unwrap_or_default(),
+        |s| keys_in(&current, s),
+    )
+}
+
+/// Every action whose keys can be changed, with those it has now.
+pub fn all_keys() -> Overrides {
+    let current = current();
+    let keys = |s: &Shortcut| (s.id.to_string(), keys_in(&current, s));
+    TABLE.iter().map(keys).collect()
+}
+
+/// `keys` for `shortcut` as shown where room is short: Nimbra's own for `None`.
+pub fn shown_keys(shortcut: &Shortcut, keys: Option<Vec<String>>) -> String {
+    compact(&keys.unwrap_or_else(|| defaults_of(shortcut))).join(" ")
 }
 
 /// A binding of `key` to `action` in `context`, or `None` when GPUI cannot take the key.
-fn binding(key: &str, action: Box<dyn Action>, context: Option<&str>) -> Option<KeyBinding> {
+pub fn binding(key: &str, action: Box<dyn Action>, context: Option<&str>) -> Option<KeyBinding> {
     let context = context
         .and_then(|c| KeyBindingContextPredicate::parse(c).ok())
         .map(Rc::new);
@@ -651,6 +778,12 @@ pub fn bindings(overrides: &Overrides) -> Vec<KeyBinding> {
             }
         }
     }
+    for (id, keys) in rows(overrides) {
+        for key in keys {
+            let run = Box::new(crate::app::RunPaletteRow(id.clone()));
+            app.extend(binding(key, run, context_for(&PALETTE_ROW, key)));
+        }
+    }
     app.extend(editor);
     unique(app)
 }
@@ -675,6 +808,7 @@ pub fn editor_keys() -> serde_json::Value {
         "save": of("save-draft"),
         "later": of("send-later"),
         "attach": of("attach-files"),
+        "cc": of("toggle-cc-bcc"),
         "discard": of("discard-draft"),
         "full": of("full-compose"),
         "bold": of("bold"),
@@ -688,37 +822,58 @@ pub fn editor_keys() -> serde_json::Value {
 
 // ------------------------------------------------------------------ glyphs
 
+/// A key's name in the language shown, as its keyboards have it ("Strg", "Entrée"). `None`
+/// for one drawn as a symbol or written the same everywhere (Alt, Tab, F5, a letter).
+fn key_name(key: &str) -> Option<SharedString> {
+    Some(match key {
+        "ctrl" => t!("keyboard-key-ctrl"),
+        "shift" => t!("keyboard-key-shift"),
+        "enter" => t!("keyboard-key-enter"),
+        "backspace" => t!("keyboard-key-backspace"),
+        "delete" => t!("keyboard-key-delete"),
+        "insert" => t!("keyboard-key-insert"),
+        "home" => t!("keyboard-key-home"),
+        "end" => t!("keyboard-key-end"),
+        "pageup" => t!("keyboard-key-page-up"),
+        "pagedown" => t!("keyboard-key-page-down"),
+        "space" => t!("keyboard-key-space"),
+        "escape" => t!("keyboard-key-escape"),
+        _ => return None,
+    })
+}
+
 /// A key hint as it is shown: the Mac's own on a Mac ("⇧⌘F"); elsewhere written out, with
-/// ⌘ as Ctrl ("Ctrl+Shift+F"), as `cmd` bindings are Ctrl ones there.
+/// ⌘ as Ctrl ("Ctrl+Shift+F"), as `cmd` bindings are Ctrl ones there. One written out
+/// already (`glyph`) stays as it is.
 pub fn shown(hint: &str) -> String {
     if cfg!(target_os = "macos") {
         return hint.to_string();
     }
+    let named = |key: &str| key_name(key).unwrap_or_default().to_string();
     hint.split(' ')
         .map(|step| {
             let rest = step.trim_start_matches(['⌃', '⌥', '⇧', '⌘']);
             let mods = &step[..step.len() - rest.len()];
-            let mut parts: Vec<&str> = Vec::new();
+            let mut parts: Vec<String> = Vec::new();
             if mods.contains(['⌃', '⌘']) {
-                parts.push("Ctrl");
+                parts.push(named("ctrl"));
             }
             if mods.contains('⌥') {
-                parts.push("Alt");
+                parts.push("Alt".into());
             }
             if mods.contains('⇧') {
-                parts.push("Shift");
+                parts.push(named("shift"));
             }
-            let key = match rest {
+            parts.push(match rest {
                 // A modifier alone (a hint drawn as ⌘ then J).
                 "" => return parts.join("+"),
-                "↵" => "Enter",
-                "⌫" => "Backspace",
-                "⌦" => "Del",
-                "⇥" => "Tab",
-                "esc" => "Esc",
-                key => key,
-            };
-            parts.push(key);
+                "↵" => named("enter"),
+                "⌫" => named("backspace"),
+                "⌦" => named("delete"),
+                "⇥" => "Tab".into(),
+                "esc" | "Esc" => named("escape"),
+                key => key.into(),
+            });
             parts.join("+")
         })
         .collect::<Vec<_>>()
@@ -728,38 +883,32 @@ pub fn shown(hint: &str) -> String {
 /// A key as Windows writes it: "ctrl-shift-b" is Ctrl+Shift+B.
 fn pc_glyph(k: &Keystroke) -> String {
     let m = k.modifiers;
+    let named = |key: &str| key_name(key).map(|name| name.to_string());
     let mut parts: Vec<String> = Vec::new();
     if m.control {
-        parts.push("Ctrl".into());
+        parts.extend(named("ctrl"));
     }
     if m.alt {
         parts.push("Alt".into());
     }
     if m.shift {
-        parts.push("Shift".into());
+        parts.extend(named("shift"));
     }
     if m.platform {
         parts.push("Win".into());
     }
     parts.push(match k.key.as_str() {
-        "enter" => "Enter".into(),
-        "backspace" => "Backspace".into(),
-        "delete" => "Del".into(),
         "up" => "↑".into(),
         "down" => "↓".into(),
         "left" => "←".into(),
         "right" => "→".into(),
-        "escape" => "Esc".into(),
-        "pageup" => "PgUp".into(),
-        "pagedown" => "PgDn".into(),
-        "insert" => "Ins".into(),
-        key => {
+        key => named(key).unwrap_or_else(|| {
             let mut chars = key.chars();
             chars
                 .next()
                 .map(|first| first.to_uppercase().chain(chars).collect())
                 .unwrap_or_default()
-        }
+        }),
     });
     parts.join("+")
 }
@@ -809,24 +958,21 @@ fn step_glyph(step: &str) -> String {
         "left" => "←".into(),
         "right" => "→".into(),
         "escape" => "esc".into(),
-        "space" => "Space".into(),
         "tab" => "⇥".into(),
-        "home" => "Home".into(),
-        "end" => "End".into(),
-        "pageup" => "PgUp".into(),
-        "pagedown" => "PgDn".into(),
-        "insert" => "Ins".into(),
         key if key.chars().count() == 1 => key.to_uppercase(),
         key if key.starts_with('f') && key[1..].chars().all(|c| c.is_ascii_digit()) => {
             key.to_uppercase()
         }
-        key => {
-            let mut chars = key.chars();
-            chars
-                .next()
-                .map(|first| first.to_uppercase().chain(chars).collect())
-                .unwrap_or_default()
-        }
+        key => key_name(key).map_or_else(
+            || {
+                let mut chars = key.chars();
+                chars
+                    .next()
+                    .map(|first| first.to_uppercase().chain(chars).collect())
+                    .unwrap_or_default()
+            },
+            |name| name.to_string(),
+        ),
     };
     out.push_str(&name);
     out
@@ -878,7 +1024,7 @@ pub fn label(id: &str) -> SharedString {
 // ------------------------------------------------------------------ changes
 
 /// Whether two keys clash: the same, or one starts the other (G and G I).
-fn clashes(a: &str, b: &str) -> bool {
+pub fn clashes(a: &str, b: &str) -> bool {
     a == b || b.starts_with(&format!("{a} ")) || a.starts_with(&format!("{b} "))
 }
 
@@ -890,8 +1036,8 @@ pub enum Taken {
     Own,
     /// A key that cannot be changed, by what it does.
     Fixed(SharedString),
-    /// Other actions, by id.
-    Used(Vec<&'static str>),
+    /// Other actions, or rows of the palette, by id.
+    Used(Vec<String>),
 }
 
 /// Who has `key` (normalized) besides `id`. `fixed` is the keys that stay, with their names.
@@ -904,7 +1050,7 @@ pub fn taken(
     if let Some((_, name)) = fixed.iter().find(|(k, _)| clashes(k, key)) {
         return Taken::Fixed(name.clone());
     }
-    let Some(own) = find(id) else {
+    let Some(own) = given(id) else {
         return Taken::Free;
     };
     let mut used = Vec::new();
@@ -915,7 +1061,16 @@ pub fn taken(
                     return Taken::Own;
                 }
             } else {
-                used.push(shortcut.id);
+                used.push(shortcut.id.to_string());
+            }
+        }
+    }
+    if meet(own, &PALETTE_ROW) {
+        for (row, keys) in rows(overrides) {
+            if row != id && keys.iter().any(|k| clashes(k, key)) {
+                used.push(row.clone());
+            } else if row == id && keys.iter().any(|k| k == key) {
+                return Taken::Own;
             }
         }
     }
@@ -926,14 +1081,68 @@ pub fn taken(
     }
 }
 
+/// Whether an action's keys work in the mail view: not the composer's or the editor's.
+fn works_in_mail(shortcut: &Shortcut) -> bool {
+    shortcut.chord != Some(EDITOR) && shortcut.chord != Some(COMPOSER)
+}
+
+/// `works_in_mail` for the action with this id.
+pub fn in_mail(id: &str) -> bool {
+    given(id).is_some_and(works_in_mail)
+}
+
+/// The actions of the table with a key that clashes with `key` in the mail view, where a
+/// quick action's works.
+fn users_in_mail<'a>(
+    overrides: &'a Overrides,
+    key: &'a str,
+) -> impl Iterator<Item = &'static Shortcut> + 'a {
+    TABLE
+        .iter()
+        .filter(|s| works_in_mail(s))
+        .filter(move |s| keys_in(overrides, s).iter().any(|k| clashes(k, key)))
+}
+
+/// `taken` for a quick action's key (`quick_actions`), which is no action of the table.
+pub fn taken_in_mail(overrides: &Overrides, key: &str, fixed: &[(String, SharedString)]) -> Taken {
+    if let Some((_, name)) = fixed.iter().find(|(k, _)| clashes(k, key)) {
+        return Taken::Fixed(name.clone());
+    }
+    let mut used: Vec<String> = users_in_mail(overrides, key)
+        .map(|s| s.id.to_string())
+        .collect();
+    let with_it = rows(overrides).filter(|(_, keys)| keys.iter().any(|k| clashes(k, key)));
+    used.extend(with_it.map(|(row, _)| row.clone()));
+    if used.is_empty() {
+        Taken::Free
+    } else {
+        Taken::Used(used)
+    }
+}
+
+/// Takes `key`, and any that clashes with it, from the actions of the mail view and the rows
+/// of the palette, for a quick action to have it.
+pub fn give_up(overrides: &Overrides, key: &str) -> Overrides {
+    let mut next = without_rows_keys(overrides, &[key.to_string()]);
+    for shortcut in users_in_mail(overrides, key) {
+        let mut kept = keys_in(overrides, shortcut);
+        kept.retain(|k| !clashes(k, key));
+        put(&mut next, shortcut, kept);
+    }
+    next
+}
+
 /// Whether two actions' keys can meet: the message editor's formatting is only ever pressed
 /// in the editor, where it wins, so it shares keys with the app's (⌘B is Bold there and the
 /// sidebar everywhere else). The composer's keys run in the editor too, so they meet both.
 /// Writing help is one key in two places: in the composer it opens its menu (the
 /// composer's is the deeper context, so it wins there), and the reader's never runs while
-/// typing.
+/// typing. Cc and Bcc, and the search panel's Trash and Spam, are one key in two places too.
 fn meet(a: &Shortcut, b: &Shortcut) -> bool {
-    const ONE_KEY: [(&str, &str); 1] = [("ai-summarize", "ai-compose")];
+    const ONE_KEY: [(&str, &str); 2] = [
+        ("ai-summarize", "ai-compose"),
+        ("toggle-cc-bcc", "search-anywhere"),
+    ];
     if ONE_KEY
         .iter()
         .any(|&(x, y)| (a.id, b.id) == (x, y) || (a.id, b.id) == (y, x))
@@ -960,12 +1169,66 @@ pub fn replace(overrides: &Overrides, id: &str, key: &str) -> Overrides {
     set_keys(overrides, id, &[key.to_string()])
 }
 
+/// `overrides` with `keys` for `id` (none given: Nimbra's own), as an assistant asks: held to
+/// what Settings takes, and taken from the other actions as it does. `Err` says why not.
+pub fn asked(
+    overrides: &Overrides,
+    id: &str,
+    keys: Option<&[String]>,
+    fixed: &[(String, SharedString)],
+) -> Result<Overrides, String> {
+    let shortcut = find(id).ok_or_else(|| format!("no action {id} to give keys to"))?;
+    let Some(keys) = keys else {
+        return Ok(set_keys(overrides, id, &defaults_of(shortcut)));
+    };
+    let mut clean = Vec::new();
+    for key in keys {
+        let key = normalize(key)
+            .filter(|key| fits(shortcut, key))
+            .ok_or_else(|| format!("{id} can't have the key {key}"))?;
+        if let Taken::Fixed(name) = taken(overrides, id, &key, fixed) {
+            return Err(format!("{key} is always {name}: give {id} another key"));
+        }
+        if !clean.contains(&key) {
+            clean.push(key);
+        }
+    }
+    Ok(set_keys(overrides, id, &clean))
+}
+
+/// `overrides` with `keys`, and any that clashes with one, taken from the palette's rows. A
+/// row has no key of its own to come back to: left with none, it is not kept.
+fn without_rows_keys(overrides: &Overrides, keys: &[String]) -> Overrides {
+    let mut next = overrides.clone();
+    for (row, had) in rows(overrides) {
+        let mut kept = had.clone();
+        kept.retain(|k| !keys.iter().any(|key| clashes(k, key)));
+        if kept.is_empty() {
+            next.remove(row);
+        } else {
+            next.insert(row.clone(), kept);
+        }
+    }
+    next
+}
+
 /// Gives `id` exactly `keys`, taking each from the other actions.
 fn set_keys(overrides: &Overrides, id: &str, keys: &[String]) -> Overrides {
-    let mut next = overrides.clone();
-    let Some(own) = find(id) else {
-        return next;
+    let Some(own) = given(id) else {
+        return overrides.clone();
     };
+    let mut next = if meet(own, &PALETTE_ROW) {
+        without_rows_keys(overrides, keys)
+    } else {
+        overrides.clone()
+    };
+    if id.starts_with(ROW) {
+        if keys.is_empty() {
+            next.remove(id);
+        } else {
+            next.insert(id.to_string(), keys.to_vec());
+        }
+    }
     for shortcut in TABLE {
         if shortcut.id == id {
             put(&mut next, shortcut, keys.to_vec());
@@ -987,20 +1250,22 @@ fn set_keys(overrides: &Overrides, id: &str, keys: &[String]) -> Overrides {
     next
 }
 
-/// The other actions that would lose a key if `id` took `keys`.
-pub fn losers(overrides: &Overrides, id: &str, keys: &[String]) -> Vec<&'static str> {
-    let Some(own) = find(id) else {
+/// The other actions, and rows of the palette, that would lose a key if `id` took `keys`.
+pub fn losers(overrides: &Overrides, id: &str, keys: &[String]) -> Vec<String> {
+    let Some(own) = given(id) else {
         return Vec::new();
     };
+    let lost = |had: &[String]| had.iter().any(|k| keys.iter().any(|key| clashes(k, key)));
     TABLE
         .iter()
         .filter(|shortcut| shortcut.id != id && meet(own, shortcut))
-        .filter(|shortcut| {
-            keys_in(overrides, shortcut)
-                .iter()
-                .any(|k| keys.iter().any(|key| clashes(k, key)))
-        })
-        .map(|shortcut| shortcut.id)
+        .filter(|shortcut| lost(&keys_in(overrides, shortcut)))
+        .map(|shortcut| shortcut.id.to_string())
+        .chain(
+            rows(overrides)
+                .filter(|(row, had)| *row != id && meet(own, &PALETTE_ROW) && lost(had))
+                .map(|(row, _)| row.clone()),
+        )
         .collect()
 }
 
@@ -1098,20 +1363,31 @@ impl Preset {
     /// The preset `overrides` are closest to, and how many actions' keys differ from it
     /// (0: exactly it). Nimbra's on a tie.
     pub fn nearest(overrides: &Overrides) -> (Preset, usize) {
-        Preset::offered()
+        // Reading the presets' keys takes longer than comparing them, and Settings asks at
+        // each frame.
+        static OFFERED: std::sync::LazyLock<Vec<(Preset, Overrides)>> =
+            std::sync::LazyLock::new(|| {
+                let offered = Preset::offered().iter();
+                offered
+                    .map(|preset| (*preset, preset.overrides()))
+                    .collect()
+            });
+        OFFERED
             .iter()
-            .map(|&preset| (preset, differences(&preset.overrides(), overrides)))
+            .map(|(preset, keys)| (*preset, differences(keys, overrides)))
             .min_by_key(|&(_, differ)| differ)
             .unwrap_or((Preset::Nimbra, overrides.len()))
     }
 }
 
-/// How many actions have other keys in `a` than in `b`.
+/// How many actions, and rows of the palette, have other keys in `a` than in `b`.
 fn differences(a: &Overrides, b: &Overrides) -> usize {
-    TABLE
+    let changed = TABLE
         .iter()
         .filter(|s| keys_in(a, s) != keys_in(b, s))
-        .count()
+        .count();
+    let given = rows(a).filter(|(id, keys)| b.get(*id) != Some(*keys));
+    changed + given.count() + rows(b).filter(|(id, _)| !a.contains_key(*id)).count()
 }
 
 /// Gmail's keys (with its keyboard shortcuts on), where they are not Nimbra's. Each preset
@@ -1148,6 +1424,8 @@ static APPLE_MAIL: &[(&str, &[&str])] = &[
     ("send", &["cmd-shift-d", "cmd-enter", "ctrl-enter"]),
     ("toggle-sidebar", &["ctrl-cmd-s", "cmd-b", "ctrl-b"]),
     ("report-spam", &["!", "shift-1", "cmd-shift-j"]),
+    ("focus-search", &["/", "alt-cmd-f"]),
+    ("find-in-message", &["cmd-f", "ctrl-f"]),
 ];
 
 /// Outlook for Mac's.
@@ -1193,7 +1471,7 @@ pub fn parse(bytes: &[u8]) -> Option<Overrides> {
     let saved = raw
         .into_iter()
         .filter_map(|(id, keys)| {
-            let shortcut = find(&id)?;
+            let shortcut = given(&id)?;
             let mut clean: Vec<String> = Vec::new();
             for key in keys.iter().filter_map(|k| normalize(k)) {
                 if !clean.contains(&key) && !retired(&id, &key) {
@@ -1225,7 +1503,8 @@ fn saved_keys_win(saved: Overrides) -> Overrides {
                         && saved
                             .get(other.id)
                             .is_some_and(|keys| keys.iter().any(|k| clashes(k, key)))
-                })
+                }) && !(meet(shortcut, &PALETTE_ROW)
+                    && rows(&saved).any(|(_, keys)| keys.iter().any(|k| clashes(k, key))))
             })
             .cloned()
             .collect();
@@ -1349,7 +1628,38 @@ mod tests {
             assert_eq!(shown("G I"), "G I");
             assert_eq!(shown("esc"), "Esc");
             assert_eq!(shown("⌘"), "Ctrl");
+            // Written out already, as `glyph` writes a key.
+            assert_eq!(shown("Ctrl+Shift+Enter"), "Ctrl+Shift+Enter");
         }
+    }
+
+    /// A hint's steps are parted by a space and its keys by a +, so no name has either.
+    #[test]
+    fn a_keys_name_is_one_word_in_every_language() {
+        for language in crate::i18n::Language::ALL {
+            for key in [
+                "ctrl",
+                "shift",
+                "enter",
+                "backspace",
+                "delete",
+                "insert",
+                "home",
+                "end",
+                "page-up",
+                "page-down",
+                "space",
+                "escape",
+            ] {
+                let id = format!("keyboard-key-{key}");
+                let name = crate::i18n::lookup_in(language, &id).expect("named");
+                assert!(!name.is_empty(), "{id} in {}", language.id());
+                assert!(!name.contains([' ', '+']), "{name} in {}", language.id());
+            }
+        }
+        let german = |key| crate::i18n::lookup_in(crate::i18n::Language::German, key).unwrap();
+        assert_eq!(german("keyboard-key-ctrl"), "Strg");
+        assert_eq!(german("keyboard-key-delete"), "Entf");
     }
 
     use super::*;
@@ -1391,6 +1701,7 @@ mod tests {
         ("c", M, "Compose"),
         ("r", M, "Reply"),
         ("a", M, "ReplyAll"),
+        ("t", M, "ReplyWith"),
         ("f", M, "ForwardMessage"),
         ("j", M, "Next"),
         ("down", M, "Next"),
@@ -1440,6 +1751,13 @@ mod tests {
         ("shift-up", M, "PickUp"),
         ("shift-k", M, "PickUp"),
         ("o", M, "OpenInWindow"),
+        // Finding words in the open conversation, new with its bar.
+        ("alt-cmd-f", Some("Mail"), "FindInMessage"),
+        ("ctrl-alt-f", Some("Mail"), "FindInMessage"),
+        ("cmd-g", Some("Mail"), "FindNext"),
+        ("ctrl-g", Some("Mail"), "FindNext"),
+        ("cmd-shift-g", Some("Mail"), "FindPrev"),
+        ("ctrl-shift-g", Some("Mail"), "FindPrev"),
         ("space", M, "PageDown"),
         ("shift-space", M, "PageUp"),
         ("?", M, "ToggleShortcuts"),
@@ -1471,6 +1789,8 @@ mod tests {
         ("l", M, "AddLabel"),
         // And N, the conversation's note.
         ("n", M, "AddNote"),
+        // And ⇧R, the Reply later pile.
+        ("shift-r", M, "ReplyLater"),
         // And without a mouse: the context menu, the Unread filter, the sidebar's order and
         // nesting, and the composer's Discard (`keyboard_menus`).
         ("shift-f10", M, "ContextMenu"),
@@ -1482,9 +1802,15 @@ mod tests {
         ("alt-left", M, "SidebarUnnest"),
         ("cmd-shift-backspace", Some("Composer"), "DiscardDraft"),
         ("ctrl-shift-backspace", Some("Composer"), "DiscardDraft"),
+        // And one key for Cc and Bcc, and for the search panel's Trash and Spam.
+        ("alt-t", Some("Composer"), "ToggleCcBcc"),
+        ("alt-t", Some("Finder"), "SearchAnywhere"),
         // And copying the sender's address.
         ("cmd-shift-c", M, "CopySenderAddress"),
         ("ctrl-shift-c", M, "CopySenderAddress"),
+        // And the Ask panel.
+        ("alt-cmd-j", None, "AiAsk"),
+        ("ctrl-alt-j", None, "AiAsk"),
     ];
 
     #[test]
@@ -1572,6 +1898,7 @@ mod tests {
             "ctrl-j",
             "cmd-shift-backspace",
             "ctrl-shift-backspace",
+            "alt-t",
         ] {
             expected.push((
                 spelled(key),
@@ -1769,7 +2096,7 @@ mod tests {
         let fixed = vec![("cmd-q".to_string(), SharedString::from("Quit"))];
         assert_eq!(
             taken(&none, "reply", "e", &fixed),
-            Taken::Used(vec!["mark-done"])
+            Taken::Used(vec!["mark-done".into()])
         );
         assert_eq!(
             taken(&none, "reply", "cmd-q", &fixed),
@@ -1805,6 +2132,48 @@ mod tests {
     }
 
     #[test]
+    fn a_palette_rows_key_is_kept_and_wins_like_an_actions() {
+        let row = format!("{ROW}primary");
+        let file = |json: &str| parse(json.as_bytes()).expect("a file");
+        let given = file(r#"{"palette:primary": ["g p", "a b c", "g p"], "gone": ["y"]}"#);
+        assert_eq!(given, [(row.clone(), vec!["g p".to_string()])].into());
+        assert_eq!(taken(&given, &row, "g p", &[]), Taken::Own);
+        assert_eq!(
+            taken(&given, "reply", "g p", &[]),
+            Taken::Used(vec![row.clone()])
+        );
+        assert_eq!(losers(&given, "reply", &["g p".into()]), [row.as_str()]);
+        // Bold is only ever pressed in the editor, where a row's key does nothing.
+        assert_eq!(taken(&given, "bold", "g p", &[]), Taken::Free);
+        // Taken by an action: the row has none, and is not kept. Reset all sees the rows.
+        assert_eq!(
+            replace(&given, "reply", "g p"),
+            [("reply".to_string(), vec!["g p".to_string()])].into()
+        );
+        assert_eq!(Preset::nearest(&given), (Preset::Nimbra, 1));
+        // Saved over a default: the action that has it out of the box goes without.
+        let over = file(r#"{"palette:primary": ["e"], "palette:done": []}"#);
+        assert_eq!(over.get("mark-done"), Some(&vec![]));
+        assert!(!over.contains_key("palette:done"));
+        assert_eq!(replace(&Overrides::new(), &row, "e"), over);
+    }
+
+    #[test]
+    fn a_quick_action_and_a_palette_row_never_share_a_key() {
+        let row = format!("{ROW}primary");
+        let given: Overrides = [(row.clone(), vec!["g p".to_string(), "g y".into()])].into();
+        assert_eq!(
+            taken_in_mail(&given, "g p", &[]),
+            Taken::Used(vec![row.clone()])
+        );
+        assert_eq!(taken_in_mail(&given, "g q", &[]), Taken::Free);
+        assert!(in_mail(&row));
+        let left = give_up(&given, "g p");
+        assert_eq!(left, [(row, vec!["g y".to_string()])].into());
+        assert_eq!(give_up(&left, "g y"), Overrides::new());
+    }
+
+    #[test]
     fn out_of_the_box_no_key_does_two_things() {
         let none = Overrides::new();
         for shortcut in TABLE {
@@ -1830,6 +2199,13 @@ mod tests {
         // A plain key would type nothing else, and the page sees one key at a time.
         assert!(!fits(bold, "b") && !fits(send, "g s") && !fits(send, "shift-s"));
         assert!(fits(find("mark-done").unwrap(), "g e"));
+        // ⌥ will do in the composer and the search panel, not for the page's formatting.
+        for id in ["toggle-cc-bcc", "search-anywhere"] {
+            let shortcut = find(id).unwrap();
+            assert!(fits(shortcut, "alt-t") && !fits(shortcut, "t"), "{id}");
+            assert_eq!(context_for(shortcut, "alt-t"), shortcut.chord);
+        }
+        assert!(!fits(bold, "alt-b"));
         assert_eq!(context_for(bold, "cmd-b"), Some(EDITOR));
         assert_eq!(context_for(send, "cmd-enter"), Some(COMPOSER));
         // The page gets the keys in effect.

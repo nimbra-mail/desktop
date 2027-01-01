@@ -13,6 +13,12 @@ sidebar-offline = 離線
 # The Offline pill when changes or mail wait to go out; $n is how many.
 sidebar-offline-waiting = 離線 · { $n } 項動作等待中
 sidebar-offline-detail = 變更會先保存，連線恢復後再送出
+# The pill in place of Offline when the mail server is reached but slow; $name is the
+# service (Gmail) or the server's address.
+sidebar-slow = { $name } 回應緩慢
+# What waits to go out, alone or after sidebar-slow; $n is how many.
+sidebar-waiting = { $n } 項動作等待中
+sidebar-waiting-detail = 變更會先保存，伺服器回應後再送出
 
 ## Search field
 
@@ -41,6 +47,10 @@ sidebar-hide-again = 再次隱藏
 sidebar-new-label = 新增標籤
 sidebar-new-folder = 新增資料夾
 sidebar-new-tag = 新增標記
+sidebar-account-folders-a11y = { $account }，資料夾
+sidebar-account-labels-a11y = { $account }，標籤
+sidebar-new-folder-in = 在 { $account } 中新增資料夾
+sidebar-new-label-in = 在 { $account } 中新增標籤
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = 顯示其中的標籤
 sidebar-show-folders-inside = 顯示其中的資料夾

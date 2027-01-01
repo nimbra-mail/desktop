@@ -16,7 +16,7 @@ keyboard-switch-account = Schimbă contul
 keyboard-back-forward = Înapoi / înainte
 keyboard-mark-done = Marchează ca finalizat
 keyboard-snooze = Amână
-keyboard-move-to = Mută într-un dosar / adaugă o etichetă
+keyboard-move-to = Mută într-un dosar / etichete
 keyboard-star = Stea / marchează ca necitit
 keyboard-trash-spam = Mută la coș / raportează ca spam
 keyboard-undo = Anulează acțiunea
@@ -52,7 +52,7 @@ keyboard-zoom = Mărimea textului din e-mailuri (adăugați { $os ->
         [macos] ⌥
        *[other] Alt
     } pentru a mări totul)
-keyboard-full-view = Citire pe tot ecranul / înapoi la listă
+keyboard-full-view = Citire în vizualizare completă / înapoi la listă
 keyboard-settings = Setări / aceste scurtături
 keyboard-close = Închide fereastra / ieși
 keyboard-minimise = Minimizează / ascunde Nimbra
@@ -61,3 +61,15 @@ keyboard-then = apoi
 # An action with no key set.
 keyboard-no-key = nicio tastă
 keyboard-right-click = Clic dreapta
+keyboard-key-ctrl = Ctrl
+keyboard-key-shift = Shift
+keyboard-key-enter = Enter
+keyboard-key-backspace = Backspace
+keyboard-key-delete = Del
+keyboard-key-insert = Ins
+keyboard-key-home = Home
+keyboard-key-end = End
+keyboard-key-page-up = PgUp
+keyboard-key-page-down = PgDn
+keyboard-key-space = Spațiu
+keyboard-key-escape = Esc

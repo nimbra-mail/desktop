@@ -1,5 +1,6 @@
 //! Conversations dragged from the list onto the sidebar: the inbox (one account's, every
-//! account's, or an account's row) brings them back, Done archives, Trash and Spam move them
+//! account's, or an account's row) brings them back (another account's row asks for one of
+//! its folders and moves them there, `move_across.rs`), Done archives, Trash and Spam move them
 //! there, Starred stars them, Snoozed opens the snooze picker, and a label moves them there
 //! (Move to). What they do is what the same keys and buttons do, with the same Undo.
 
@@ -23,9 +24,29 @@ pub(super) struct DraggedThreads {
     /// The shared mailbox they are in (`labels::shared_group_of`), or `None` for the
     /// account's own mail: a label takes them only in the same one (`accepts`).
     pub(super) shared: Option<String>,
+    /// They are in Drafts, which some mailboxes do not take (`takes_drafts`).
+    pub(super) drafts: bool,
     pub(super) dark: bool,
     /// The row picked up, drawn again for its card.
     pub(super) look: RowLook,
+}
+
+impl DraggedThreads {
+    /// The accounts the conversations are in, each once.
+    pub(super) fn accounts(&self) -> Vec<String> {
+        let mut accounts: Vec<String> = Vec::new();
+        for (_, account) in self.threads.iter() {
+            if !accounts.contains(account) {
+                accounts.push(account.clone());
+            }
+        }
+        accounts
+    }
+
+    /// Whether they are all `account`'s: only those does a label of it take.
+    pub(super) fn all_of(&self, account: &str) -> bool {
+        self.threads.iter().all(|(_, owner)| owner == account)
+    }
 }
 
 /// What a dragged row's card shows of it: taken as it was picked up.
@@ -37,6 +58,7 @@ pub(super) struct RowLook {
     snippet: SharedString,
     time: SharedString,
     text: super::list::RowText,
+    pub(super) tint: Option<crate::color_rules::Tint>,
     size: Option<gpui::Size<gpui::Pixels>>,
 }
 
@@ -48,8 +70,10 @@ impl crate::glide::Card for DraggedThreads {
         size: Option<gpui::Size<gpui::Pixels>>,
     ) -> AnyElement {
         use crate::glide::blend;
-        let t = Theme::of(self.dark);
         let look = &self.look;
+        let t = Theme::of(self.dark);
+        // In its row's tint.
+        let t = look.tint.and_then(|tint| t.tinted(tint)).unwrap_or(t);
         let (m, s, lift) = (pose.morph.clamp(0., 1.), pose.scale, pose.lift);
         let text = look.text;
         let (w, h) = size
@@ -218,10 +242,19 @@ impl crate::glide::Card for DraggedThreads {
 pub(super) fn accepts(view: View, onto: Option<&str>, dragged: Option<&str>) -> bool {
     match view.base() {
         View::Inbox | View::Done | View::Trash | View::Spam | View::Starred | View::Snoozed => true,
-        // A label of the account shown (every account's labels are by name only).
-        View::Label(_) => !view.is_every() && onto == dragged,
+        // Under All inboxes, of its account's own mail only (`DraggedThreads::all_of`).
+        View::Label(_) => onto == dragged,
         _ => false,
     }
+}
+
+/// Whether drafts can be dropped on `view`: not on Inbox, Done, Snoozed and Spam, which are
+/// for mail received.
+pub(super) fn takes_drafts(view: View) -> bool {
+    !matches!(
+        view.base(),
+        View::Inbox | View::Done | View::Snoozed | View::Spam
+    )
 }
 
 impl Nimbra {
@@ -269,9 +302,9 @@ impl Nimbra {
             Some(picked) if self.picked.contains(&i) => picked.clone(),
             _ => Rc::from([self.thread_key(mail)]),
         };
-        // Across the window (no split) a row is as wide as the window: its card is the row
+        // Across the window a row is as wide as it: its card is the row
         // as it is beside the reading pane, so it stays a card under the pointer.
-        let (text, size) = if self.no_split() {
+        let (text, size) = if self.no_split() || self.below() {
             let text = self.row_text_at(false);
             let size = gpui::size(
                 crate::ui::to_screen(self.list_width),
@@ -289,6 +322,7 @@ impl Nimbra {
             snippet: mail.preview().to_string().into(),
             time: mail.time.clone(),
             text,
+            tint: self.row_tint(mail),
             size,
         };
         let labels = self.labels_of(self.account_of(mail));
@@ -297,6 +331,7 @@ impl Nimbra {
             threads,
             title: mail.shown_subject().to_string(),
             shared,
+            drafts: self.in_drafts(),
             dark,
             look,
         })
@@ -311,7 +346,7 @@ impl Nimbra {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.in_scheduled() {
+        if self.in_scheduled() || (self.in_drafts() && !takes_drafts(onto)) {
             return;
         }
         let visible: HashSet<usize> = self.visible().into_iter().collect();
@@ -325,14 +360,31 @@ impl Nimbra {
             self.list_changed(cx);
             return;
         }
-        // An account's row takes only its own conversations.
+        // An account's row takes its own conversations back into its inbox. Those of one
+        // other account it takes into a folder picked next (`move_across.rs`), where it can.
         if let Some(account) = account
             && rows
                 .iter()
                 .any(|&i| self.account_of(&self.mails[i]) != account)
         {
-            self.notice = Some(t!("list-drag-other-account"));
-            cx.notify();
+            // Asked before anything is picked: one that takes none leaves all as it was.
+            self.targets_for = Some(rows.clone());
+            let takes = self.takes_across(account);
+            self.targets_for = None;
+            if takes {
+                self.act_on(&rows, cx);
+                self.open_palette_into(account, cx);
+            } else {
+                let accounts: HashSet<&str> = rows
+                    .iter()
+                    .map(|&i| self.account_of(&self.mails[i]))
+                    .collect();
+                self.notice = Some(match accounts.len() {
+                    0 | 1 => t!("list-drag-other-account"),
+                    _ => t!("actions-menu-one-account"),
+                });
+                cx.notify();
+            }
             return;
         }
         self.act_on(&rows, cx);
@@ -356,6 +408,7 @@ impl Nimbra {
             View::Spam if here != View::Spam => self.remove_selected(mail::Change::Spam, cx),
             View::Starred => {
                 let targets = self.targets();
+                self.move_icons(Act::Star, &targets, cx);
                 self.gather(cx, |this, cx| {
                     for i in targets {
                         this.set_row_starred(i, true, cx);
@@ -367,10 +420,18 @@ impl Nimbra {
                 self.leave_sidebar(cx);
                 self.open_snooze(None, window, cx);
             }
-            View::Label(index) if !onto.is_every() => {
-                // Only within the mailbox they are in, as Move to offers.
+            View::Label(index) => {
+                // Only within the mailbox they are in, as Move to offers. Under All inboxes,
+                // within the label's account.
                 let account = self.account_of(&self.mails[rows[0]]).to_string();
-                if let Some(id) = self.labels.get(index).map(|l| l.id.clone())
+                let id = if onto.is_every() {
+                    (self.every_label(index))
+                        .filter(|(owner, _)| *owner == account && dragged.all_of(owner))
+                        .map(|(_, label)| label.id.clone())
+                } else {
+                    self.labels.get(index).map(|l| l.id.clone())
+                };
+                if let Some(id) = id
                     && self.target_labels(&account).iter().any(|l| l.id == id)
                 {
                     self.move_selected(MoveTarget::Label(id), cx);

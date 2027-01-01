@@ -17,6 +17,16 @@ sidebar-offline-waiting =
        *[other] Frakoblet · { $n } handlinger venter
     }
 sidebar-offline-detail = Endringer lagres og sendes når tilkoblingen er tilbake
+# The pill in place of Offline when the mail server is reached but slow; $name is the
+# service (Gmail) or the server's address.
+sidebar-slow = { $name } svarer tregt
+# What waits to go out, alone or after sidebar-slow; $n is how many.
+sidebar-waiting =
+    { $n ->
+        [one] { $n } handling venter
+       *[other] { $n } handlinger venter
+    }
+sidebar-waiting-detail = Endringer lagres og sendes så snart serveren svarer
 
 ## Search field
 
@@ -45,6 +55,10 @@ sidebar-hide-again = Skjul dem igjen
 sidebar-new-label = Ny etikett
 sidebar-new-folder = Ny mappe
 sidebar-new-tag = Nytt stikkord
+sidebar-account-folders-a11y = { $account }, mapper
+sidebar-account-labels-a11y = { $account }, etiketter
+sidebar-new-folder-in = Ny mappe i { $account }
+sidebar-new-label-in = Ny etikett i { $account }
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = Vis etiketter inni
 sidebar-show-folders-inside = Vis mapper inni

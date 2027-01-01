@@ -54,14 +54,10 @@ pub const SNAPSHOT_FORMAT: image::ImageFormat = image::ImageFormat::Png;
 /// moved at once (`apply`) and the app's frame is presented later.
 pub const MOVES_AHEAD_WHILE_SCROLLING: bool = true;
 
-/// The tallest email (points) a picture is taken of (`MailViews::take_snapshots`): as
-/// tall as the view (`TALLEST`), so a picture is always of the whole email and long ones
-/// stand in while the conversation scrolls too. Kept at one pixel per point, the tallest
-/// is about 12 MB at a usual column's width.
+/// A picture covers the view, starting at `HtmlView::anchor` for a long email.
 pub const TALLEST_PICTURE: f32 = TALLEST;
 
-/// The tallest the view is made (points): taller emails are shown through it, scrolled,
-/// and have no picture (`TALLEST_PICTURE`).
+/// The tallest the view is made (points): taller emails are shown through it, scrolled.
 const TALLEST: f32 = 4000.;
 
 const WHITE: wry::RGBA = (255, 255, 255, 255);
@@ -125,11 +121,22 @@ fn too_large() -> String {
 
 /// Nimbra's script in every page, before the mail: up and down scrolling goes to the app
 /// (the email is as tall as its page, so it has nothing to scroll), sideways scrolling stays
-/// with the email. Only says how far; the app checks what it is told (`wheel`).
+/// with the email. Only says how far; the app checks what it is told (`wheel`). And a press
+/// of the main button (`PRESS`), which the view tells of only when it takes the keyboard,
+/// and of the mouse's back and forward buttons (`BACK`, `FORWARD`), which are the app's.
 const PAGE_SCRIPT: &str = "(()=>{'use strict';const v=window.chrome&&window.chrome.webview;\
 if(!v)return;const post=v.postMessage.bind(v);\
 window.addEventListener('wheel',(e)=>{if(Math.abs(e.deltaY)<Math.abs(e.deltaX))return;\
-e.preventDefault();post('wheel '+e.deltaY+' '+e.deltaMode);},{capture:true,passive:false});})();";
+e.preventDefault();post('wheel '+e.deltaY+' '+e.deltaMode);},{capture:true,passive:false});\
+window.addEventListener('mousedown',(e)=>{if(e.button===0)post('press');\
+else if(e.button===3)post('back');else if(e.button===4)post('forward');},\
+{capture:true,passive:true});})();";
+
+/// What `PAGE_SCRIPT` says of a press.
+const PRESS: &str = "press";
+/// What `PAGE_SCRIPT` says of the mouse's back and forward buttons.
+const BACK: &str = "back";
+const FORWARD: &str = "forward";
 
 /// A scroll the page hands over (`PAGE_SCRIPT`) as wheel units, Windows' 120 a notch, as
 /// the system sent it: WebView2 makes a notch `lines` × 100/3 CSS pixels at zoom 1. Up is
@@ -222,12 +229,43 @@ fn placement(frame: Bounds, seen: Option<Bounds>, hole: Option<Bounds>, scale: f
     (at, Shown::Part(part, hole))
 }
 
+/// Whether the view window is put at `at`, having last been put at `last`. Hidden, it is
+/// not moved until something of it shows again, but it is still sized: its page is
+/// measured and pictured at the window's size, which is 200 by 200 as it is made.
+fn moves(last: Option<At>, at: At, shown: Shown) -> bool {
+    let sized = last.is_some_and(|last| (last.2, last.3) == (at.2, at.3));
+    last != Some(at) && (shown != Shown::Nothing || !sized)
+}
+
+/// Change the clip before moving, so the move redraws both. A window clipped out
+/// while scrolling is still at its old position: move it before revealing it.
+fn place_window(
+    previous: Option<Shown>,
+    shown: Shown,
+    moves: bool,
+    set_region: impl Fn(bool),
+    set_bounds: impl FnOnce(),
+) {
+    let reveal = previous == Some(Shown::Nothing) && shown != Shown::Nothing;
+    if !reveal && previous != Some(shown) {
+        set_region(!moves);
+    }
+    if moves {
+        set_bounds();
+    }
+    if reveal {
+        set_region(true);
+    }
+}
+
 pub struct HtmlView {
     view: WebView,
     /// Documents handed over that have not started loading (see `navigation`).
     loads: Rc<Cell<u32>>,
     /// The account of the mail shown, for the `mailto:` links in it.
     account: Rc<RefCell<Option<String>>>,
+    /// Whether the mail shown may load its remote images, for its pictures' menu.
+    images: Rc<Cell<bool>>,
     /// Whether the keyboard is in the view (WebView2 says when it comes and goes).
     keyboard: Rc<Cell<bool>>,
     /// The zoom last applied (`set_zoom`), shared with the scroll handler.
@@ -247,7 +285,7 @@ pub struct HtmlView {
     /// either changes.
     hole: Cell<Option<Bounds>>,
     left: Cell<f32>,
-    last: Cell<Option<(Bounds, Bounds)>>,
+    last: Cell<Option<(Bounds, Bounds, bool)>>,
     /// How far down the email its page is scrolled (points; `anchor_for`).
     anchor: Cell<f32>,
     /// Where the view window was last put, and its region as last set (`apply`).
@@ -276,7 +314,9 @@ impl HtmlView {
         pressed: impl Fn() + 'static,
     ) -> Option<Self> {
         let mark = mark();
+        let pressed = Rc::new(pressed);
         let account = Rc::new(RefCell::new(None::<String>));
+        let images = Rc::new(Cell::new(false));
         let keyboard = Rc::new(Cell::new(false));
         let zoom = Rc::new(Cell::new(1f32));
         // The app's window, which the page's scrolling goes to (set once the view is made).
@@ -302,8 +342,16 @@ impl HtmlView {
                 move |_, request: Request<Vec<u8>>| serve(&served, request.uri().path())
             })
             .with_ipc_handler({
-                let (zoom, host) = (zoom.clone(), host.clone());
-                move |request| wheel(request.body(), zoom.get(), host.get())
+                let (zoom, host, pressed) = (zoom.clone(), host.clone(), pressed.clone());
+                move |request| {
+                    if request.body() == PRESS {
+                        pressed();
+                    } else if request.body() == BACK || request.body() == FORWARD {
+                        navigate(request.body() == BACK, host.get());
+                    } else {
+                        wheel(request.body(), zoom.get(), host.get());
+                    }
+                }
             })
             .with_on_page_load_handler(move |event, _| {
                 if matches!(event, wry::PageLoadEvent::Finished) {
@@ -317,7 +365,8 @@ impl HtmlView {
             let view = builder.build_as_child(window).ok()?;
             // Without the check there is no view at all (the reader shows the mail instead).
             let loads = click::watch(&view, account.clone(), from)?;
-            events::watch(&view, keyboard.clone(), ended, hovered, pressed);
+            events::watch(&view, keyboard.clone(), ended, hovered, move || pressed());
+            picture::watch(&view, images.clone(), account.clone(), from);
             Some((view, loads))
         })?;
         // SAFETY: the live window wry made, a child of the app's.
@@ -330,6 +379,7 @@ impl HtmlView {
             view,
             loads,
             account,
+            images,
             keyboard,
             zoom,
             mark,
@@ -380,14 +430,15 @@ impl HtmlView {
     }
 
     fn place_again(&self) {
-        if let Some((full, clip)) = self.last.get() {
-            self.place(full, clip);
+        if let Some((full, clip, aside)) = self.last.get() {
+            self.place(full, clip, aside);
         }
     }
 
     /// Loads a mail of `account` (its id; `None` for a page that is not one).
     pub fn show(&self, body: &str, images: bool, account: Option<&str>) {
         self.account.replace(account.map(str::to_string));
+        self.images.set(images);
         self.load(&document_with(
             body,
             images,
@@ -399,6 +450,7 @@ impl HtmlView {
     /// page (`print::document`).
     pub fn show_page(&self, page: &str) {
         self.account.replace(None);
+        self.images.set(false);
         self.load(page);
     }
 
@@ -463,11 +515,21 @@ impl HtmlView {
         self.apply((x, y, width, height), None, None);
     }
 
-    /// Places the whole email at `full` (window points) and shows only the part of it
-    /// inside `clip`, such as the scrolling column it is in: nothing outside `clip` is
-    /// drawn or takes a click.
-    pub fn place(&self, full: Bounds, clip: Bounds) {
-        self.last.set(Some((full, clip)));
+    /// Where a picture of this view starts in the email, in points.
+    pub fn anchor(&self) -> f32 {
+        self.anchor.get()
+    }
+
+    /// When a scroll goes beyond the picture, uncover the view before the new
+    /// frame is submitted. Only an already visible view can wait for that frame.
+    pub fn showing(&self) -> bool {
+        matches!(self.region.get(), Some(Shown::All | Shown::Part(..)))
+    }
+
+    /// Even while the picture stands in, keep the page scrolled to the real clip.
+    /// Otherwise the view can come back showing an earlier part of a long email.
+    pub fn place(&self, full: Bounds, clip: Bounds, aside: bool) {
+        self.last.set(Some((full, clip, aside)));
         let seen = visible_part(full, clip, self.left.get());
         let height = full.3.clamp(1., TALLEST);
         let anchor = anchor_for(self.anchor.get(), seen, full, height);
@@ -476,7 +538,8 @@ impl HtmlView {
             self.scroll_to(anchor);
         }
         let frame = (full.0, full.1 + anchor, full.2, height);
-        self.apply(frame, Some(seen), self.hole.get());
+        let shown = if aside { (0., 0., 0., 0.) } else { seen };
+        self.apply(frame, Some(shown), self.hole.get());
         // The first time it is in place: shown now if it was asked to be meanwhile.
         if !self.placed.replace(true) && self.shown.get() {
             let _ = self.view.set_visible(true);
@@ -501,27 +564,26 @@ impl HtmlView {
         let scale = unsafe { windows::Win32::UI::HiDpi::GetDpiForWindow(hwnd) } as f32 / 96.;
         let scale = if scale > 0. { scale } else { 1. };
         let (at, shown) = placement(frame, seen, hole, scale);
-        // Hidden where it is: it is not moved until something of it shows again.
-        let moves = shown != Shown::Nothing && self.at.get() != Some(at);
-        if self.region.replace(Some(shown)) != Some(shown) {
-            // Not redrawn for itself when the window moves too: the move redraws it all.
+        let moves = moves(self.at.get(), at, shown);
+        let previous = self.region.replace(Some(shown));
+        let set_region = |redraw| {
             // SAFETY: the live window wry made.
             unsafe {
                 region::set(
                     hwnd,
                     shown,
                     (HOLE_RADIUS * 2. * scale).round() as i32,
-                    !moves,
+                    redraw,
                 )
             };
-        }
-        if moves {
+        };
+        place_window(previous, shown, moves, set_region, || {
             self.at.set(Some(at));
             let _ = self.view.set_bounds(Rect {
                 position: PhysicalPosition::new(at.0, at.1).into(),
                 size: PhysicalSize::new(at.2, at.3).into(),
             });
-        }
+        });
     }
 
     /// Clear or as it is: only the Mac's web view can be drawn clear while it paints, to
@@ -535,10 +597,10 @@ impl HtmlView {
         answer(None);
     }
 
-    /// A picture of the whole email as it is drawn now (PNG), for `answer`; `None` when
+    /// A picture of the view as it is drawn now (PNG), for `answer`; `None` when
     /// WebView2 made none. The app draws it in the email's place while things move
     /// (`reading::email_frame`), as the app's drawing and the web view's reach the screen
-    /// at different times. Only asked of emails no taller than the view (`TALLEST_PICTURE`).
+    /// at different times. On long emails this is one section (`TALLEST_PICTURE`).
     /// Always at the screen's pixels, whatever `_per_point`: the app shrinks it.
     pub fn snapshot(&self, _per_point: f32, answer: impl Fn(Option<Vec<u8>>) + 'static) {
         let answer = Rc::new(answer);
@@ -567,6 +629,29 @@ impl HtmlView {
         if asked.is_err() {
             answer(None);
         }
+    }
+
+    /// Where the pointer is in `window`, while a button is held down. Asked of Windows: a
+    /// press in the page is WebView2's, and GPUI is not told of its moves.
+    pub fn held_at(&self, window: &gpui::Window) -> Option<gpui::Point<gpui::Pixels>> {
+        use windows::Win32::Foundation::POINT;
+        use windows::Win32::Graphics::Gdi::ScreenToClient;
+        use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetParent};
+        if !crate::blur::mouse_down() {
+            return None;
+        }
+        let mut at = POINT::default();
+        // SAFETY: the live window wry made, a child of the app's; the calls fill `at`.
+        unsafe {
+            GetCursorPos(&mut at).ok()?;
+            let host = GetParent(self.view.hwnd()).ok()?;
+            ScreenToClient(host, &mut at).ok().ok()?;
+        }
+        let scale = window.scale_factor().max(0.01);
+        Some(gpui::point(
+            gpui::px(at.x as f32 / scale),
+            gpui::px(at.y as f32 / scale),
+        ))
     }
 
     /// Runs one of the app's own fixed scripts in the page (`LINKS`, `mark_link`); `answer`
@@ -794,6 +879,34 @@ fn wheel(message: &str, zoom: f32, host: HWND) {
     }
 }
 
+/// The mouse's back (or forward) button pressed over the page (`PAGE_SCRIPT`), handed to
+/// the app's window `host` as pressed there, so it goes back as anywhere else in the app.
+fn navigate(back: bool, host: HWND) {
+    use windows::Win32::Foundation::{LPARAM, POINT, WPARAM};
+    use windows::Win32::Graphics::Gdi::ScreenToClient;
+    use windows::Win32::UI::WindowsAndMessaging::{
+        GetCursorPos, PostMessageW, WM_XBUTTONDOWN, WM_XBUTTONUP, XBUTTON1, XBUTTON2,
+    };
+    if host.is_invalid() {
+        return;
+    }
+    let mut point = POINT::default();
+    // SAFETY: plain system calls into locals; `host` is the app's window.
+    unsafe {
+        if GetCursorPos(&mut point).is_err() || !ScreenToClient(host, &mut point).as_bool() {
+            return;
+        }
+        let button = if back { XBUTTON1 } else { XBUTTON2 };
+        let wparam = WPARAM(usize::from(button) << 16);
+        // Client coordinates, each in 16 bits.
+        let lparam =
+            LPARAM(((u32::from(point.y as u16) << 16) | u32::from(point.x as u16)) as isize);
+        for message in [WM_XBUTTONDOWN, WM_XBUTTONUP] {
+            let _ = PostMessageW(Some(host), message, wparam, lparam);
+        }
+    }
+}
+
 /// What WebView2 tells: where the keyboard is, and the page's process going.
 mod events {
     use super::*;
@@ -864,6 +977,200 @@ mod events {
                 let _ = webview.add_StatusBarTextChanged(&status, &mut token);
             }
         }
+    }
+}
+
+/// The items WebView2's own menu has for a picture. Its Save image as does nothing here (the
+/// view downloads nothing), so Nimbra's Save image as…, Copy image and Open image
+/// (`image_menu`) take the place of its own two; the rest of its menu stays.
+mod picture {
+    use std::cell::{Cell, RefCell};
+    use std::rc::Rc;
+
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND, COREWEBVIEW2_CONTEXT_MENU_TARGET_KIND,
+        COREWEBVIEW2_CONTEXT_MENU_TARGET_KIND_IMAGE, ICoreWebView2, ICoreWebView2_11,
+        ICoreWebView2ContextMenuRequestedEventArgs, ICoreWebView2Environment9,
+    };
+    use webview2_com::{
+        ContextMenuRequestedEventHandler, CustomItemSelectedEventHandler,
+        ExecuteScriptCompletedHandler,
+    };
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::System::Com::IStream;
+    use windows::core::{BOOL, HSTRING, Interface as _, PWSTR};
+    use wry::{WebView, WebViewExtWindows as _};
+
+    use crate::app::image_menu::{ImageAct, MailImage, offered};
+
+    /// WebView2's names for the items Nimbra's stand in for.
+    const REPLACED: [&str; 2] = ["saveImageAs", "copyImage"];
+
+    /// Which picture a menu is for.
+    #[derive(Clone)]
+    enum Under {
+        /// The one with this address.
+        At(String),
+        /// The one here (the view's pixels): WebView2 leaves out an address over 2 MB, which
+        /// a large picture in the mail itself has. The page is asked once an item is picked.
+        Place(POINT),
+    }
+
+    /// The mail a menu's picture is in.
+    #[derive(Clone)]
+    struct Page {
+        images: Rc<Cell<bool>>,
+        account: Rc<RefCell<Option<String>>>,
+        window: gpui::AnyWindowHandle,
+    }
+
+    impl Page {
+        fn picked(&self, src: Option<&str>, act: ImageAct) {
+            if let Some(src) = offered(src, self.images.get()) {
+                let image = MailImage {
+                    src,
+                    alt: String::new(),
+                    account: self.account.borrow().clone(),
+                    window: self.window,
+                };
+                crate::integration::image_from_mail(image, act);
+            }
+        }
+    }
+
+    /// The address of the picture at `at`, asked of the page: one of Nimbra's own scripts,
+    /// with two numbers in it and nothing of the mail's.
+    fn address_at(at: POINT) -> String {
+        format!(
+            "(()=>{{const r=window.devicePixelRatio||1,\
+             e=document.elementFromPoint({}/r,{}/r);\
+             return e&&e.tagName==='IMG'?(e.currentSrc||e.src):'';}})()",
+            at.x, at.y
+        )
+    }
+
+    /// A string WebView2 hands over, which is freed.
+    ///
+    /// # Safety
+    /// `read` fills in a string of WebView2's allocation, or fails.
+    unsafe fn read(
+        read: impl FnOnce(*mut PWSTR) -> windows::core::Result<()>,
+    ) -> windows::core::Result<String> {
+        let mut text = PWSTR::null();
+        read(&mut text)?;
+        Ok(webview2_com::take_pwstr(text))
+    }
+
+    /// The picture the menu is for; `None` when it is not for one that shows.
+    ///
+    /// # Safety
+    /// The UI thread, with live arguments.
+    unsafe fn under(
+        args: &ICoreWebView2ContextMenuRequestedEventArgs,
+        images: bool,
+    ) -> windows::core::Result<Option<Under>> {
+        // SAFETY: as the caller promises.
+        unsafe {
+            let target = args.ContextMenuTarget()?;
+            let mut kind = COREWEBVIEW2_CONTEXT_MENU_TARGET_KIND::default();
+            target.Kind(&mut kind)?;
+            if kind != COREWEBVIEW2_CONTEXT_MENU_TARGET_KIND_IMAGE {
+                return Ok(None);
+            }
+            let mut has = BOOL::default();
+            target.HasSourceUri(&mut has)?;
+            let src = if has.as_bool() {
+                read(|text| target.SourceUri(text))?
+            } else {
+                String::new()
+            };
+            if src.is_empty() {
+                let mut at = POINT::default();
+                args.Location(&mut at)?;
+                return Ok(Some(Under::Place(at)));
+            }
+            Ok(offered(Some(&src), images).map(Under::At))
+        }
+    }
+
+    /// Does what an item says.
+    fn pick(webview: &ICoreWebView2, page: &Page, under: &Under, act: ImageAct) {
+        let at = match under {
+            Under::At(src) => return page.picked(Some(src), act),
+            Under::Place(at) => *at,
+        };
+        let page = page.clone();
+        let answered = ExecuteScriptCompletedHandler::create(Box::new(move |result, answer| {
+            result?;
+            let src = serde_json::from_str::<String>(&answer).unwrap_or_default();
+            page.picked(Some(&src), act);
+            Ok(())
+        }));
+        // SAFETY: the UI thread, with the live webview the menu was opened in.
+        let _ = unsafe { webview.ExecuteScript(&HSTRING::from(address_at(at)), &answered) };
+    }
+
+    pub(super) fn watch(
+        view: &WebView,
+        images: Rc<Cell<bool>>,
+        account: Rc<RefCell<Option<String>>>,
+        window: gpui::AnyWindowHandle,
+    ) {
+        // Older than these, WebView2's menu stays as it is.
+        let (Ok(webview), Ok(environment)) = (
+            view.webview().cast::<ICoreWebView2_11>(),
+            view.environment().cast::<ICoreWebView2Environment9>(),
+        ) else {
+            return;
+        };
+        let page = Page {
+            images,
+            account,
+            window,
+        };
+        let asked = ContextMenuRequestedEventHandler::create(Box::new(move |sender, args| {
+            let (Some(sender), Some(args)) = (sender, args) else {
+                return Ok(());
+            };
+            // SAFETY: WebView2 calls this on the UI thread with live arguments.
+            unsafe {
+                let Some(under) = under(&args, page.images.get())? else {
+                    return Ok(());
+                };
+                let items = args.MenuItems()?;
+                let mut count = 0;
+                items.Count(&mut count)?;
+                // Nimbra's go where the first of WebView2's own was, else on top.
+                let mut first = 0;
+                for at in (0..count).rev() {
+                    let item = items.GetValueAtIndex(at)?;
+                    let name = read(|text| item.Name(text))?;
+                    if REPLACED.contains(&name.as_str()) {
+                        items.RemoveValueAtIndex(at)?;
+                        first = at;
+                    }
+                }
+                for (after, act) in (0..).zip(ImageAct::ALL) {
+                    let item = environment.CreateContextMenuItem(
+                        &HSTRING::from(act.label().as_ref()),
+                        None::<&IStream>,
+                        COREWEBVIEW2_CONTEXT_MENU_ITEM_KIND_COMMAND,
+                    )?;
+                    let (sender, page, under) = (sender.clone(), page.clone(), under.clone());
+                    let chosen = CustomItemSelectedEventHandler::create(Box::new(move |_, _| {
+                        pick(&sender, &page, &under, act);
+                        Ok(())
+                    }));
+                    let mut token = 0i64;
+                    item.add_CustomItemSelected(&chosen, &mut token)?;
+                    items.InsertValueAtIndex(first + after, &item)?;
+                }
+            }
+            Ok(())
+        }));
+        let mut token = 0i64;
+        // SAFETY: on the UI thread, with the live webview wry has just built.
+        let _ = unsafe { webview.add_ContextMenuRequested(&asked, &mut token) };
     }
 }
 
@@ -1034,6 +1341,35 @@ mod tests {
         }
         // Huge ones are held to what a message can carry.
         assert_eq!(wheel_units("wheel -1e12 0", 1., 3), Some(i16::MAX));
+    }
+
+    #[test]
+    fn a_hidden_view_is_sized_but_not_moved() {
+        let at = (0, 900, 800, 600);
+        // Never put anywhere, or at another size: put there, though nothing of it shows.
+        assert!(moves(None, at, Shown::Nothing));
+        assert!(moves(Some((0, 0, 250, 250)), at, Shown::Nothing));
+        // The same size elsewhere: left until it shows.
+        assert!(!moves(Some((0, 700, 800, 600)), at, Shown::Nothing));
+        assert!(moves(Some((0, 700, 800, 600)), at, Shown::All));
+        assert!(!moves(Some(at), at, Shown::All));
+    }
+
+    #[test]
+    fn a_view_returns_from_a_scroll_at_its_new_position() {
+        let top = Cell::new(100);
+        let revealed_at = Cell::new(None);
+        place_window(
+            Some(Shown::Nothing),
+            Shown::All,
+            true,
+            |redraw| {
+                assert!(redraw);
+                revealed_at.set(Some(top.get()));
+            },
+            || top.set(154),
+        );
+        assert_eq!(revealed_at.get(), Some(154));
     }
 
     #[test]

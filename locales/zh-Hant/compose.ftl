@@ -18,6 +18,9 @@ compose-body-placeholder = 撰寫你的郵件…
 compose-cc-bcc = 副本 密件副本
 compose-add-cc-bcc = 加入副本和密件副本
 compose-hide-cc-bcc = 隱藏副本和密件副本
+# The arrow that opens or folds a reply's From, To, Cc and Bcc.
+compose-show-addresses = 顯示地址欄位
+compose-hide-addresses = 隱藏地址欄位
 compose-moving-attachments = 正在移動附件…
 
 # The formatting toolbar (tooltips).
@@ -54,7 +57,11 @@ compose-paste-file-failed = 無法讀取拷貝的檔案。
 compose-status-sending = 正在寄出…
 compose-status-saving = 正在儲存…
 compose-status-saved = 已儲存至草稿
+# The draft could not reach its server (offline, or no answer): kept on this computer for now.
+compose-status-saved-locally = 已儲存在本機
 compose-status-sample = 範例模式：不會寄出任何郵件。
+# The account it would be sent from is signed out.
+compose-status-signed-out = 請重新登入後再寄出。
 compose-status-drop = 將檔案拖放到此處以附加。
 compose-discard-draft = 捨棄草稿
 compose-send-later = 稍後寄出
@@ -169,6 +176,8 @@ compose-image-alt-edit = 編輯替代文字
 compose-image-alt-placeholder = 為看不到圖片的人描述這張圖片
 compose-image-remove = 移除
 compose-forgot-attachment = 你寫了「{ $word }」，但沒有附件。要附加檔案嗎？
+compose-forgot-subject = 這封郵件沒有主旨。
+compose-add-subject = 加入主旨
 compose-send-anyway = 仍要傳送
 compose-attachment-words = 附件, 附上, 請見附件, 已附上
 compose-answer-reply = 回覆
@@ -191,3 +200,31 @@ compose-quoted-a11y = 引用的郵件
 # name and address (or the address alone), and its place in the list.
 compose-suggestion-a11y = { $name }，{ $address }，{ $position } / { $count }
 compose-suggestion-address-a11y = { $address }，{ $position } / { $count }
+
+## Templates: saved messages to start from (the button beside Attach files)
+
+compose-templates = 範本
+compose-templates-search = 搜尋範本
+compose-templates-none = 沒有已儲存的範本
+compose-templates-none-yet = 還沒有範本。請在「設定 › 撰寫」中用「新增範本」建立，或在寫郵件時選擇「儲存為範本」。
+compose-templates-save = 儲存為範本…
+compose-templates-manage = 管理範本…
+compose-templates-save-title = 儲存為範本
+compose-templates-save-detail = 儲存主旨和內文。不包含收件者、附件、簽名和引用的文字。
+compose-templates-name = 範本名稱
+# The name a template gets when none is typed.
+compose-templates-untitled = 未命名
+compose-templates-replace = 取代
+compose-templates-do-save = 儲存
+compose-templates-replaces = 已有同名範本。要取代嗎？
+# Under the name field until a name already used is typed.
+compose-templates-replace-how = 要取代現有範本，請輸入它的名稱。
+compose-templates-saved = 已儲存為範本「{ $name }」
+compose-templates-empty = 請先在內文中寫點內容，再儲存為範本。
+compose-templates-too-large = 內容太大，無法儲存為範本。請刪除一張圖片後再試一次。
+compose-templates-full = 最多可有 { $n } 個範本。請在「設定 › 撰寫」中刪除一個。
+compose-templates-no-room = 範本已沒有可用空間。請在「設定 › 撰寫」中刪除一個。
+compose-templates-taken = 已有同名的範本。
+scam-reply-note = 此郵件由 { $name } <{ $address }> 寄出，但回覆會傳送到 { $reply }，你從未寫信到這個地址。
+scam-reply-warned = 你正在回覆的郵件可能是詐騙。你的回覆不會傳送到 { $address }，而會傳送到 { $reply }，你從未寫信到這個地址。
+scam-reply-instead = 改為回覆 { $address }

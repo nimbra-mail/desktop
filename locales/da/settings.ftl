@@ -12,7 +12,8 @@ settings-tab-reading = Læsning
 settings-tab-composing = Skrivning
 settings-tab-notifications = Notifikationer
 settings-tab-privacy = Anonymitet og sikkerhed
-settings-tab-assistants = Assistenter MCP
+settings-tab-assistants = MCP-assistenter
+settings-tab-filters = Filtre
 settings-tab-shortcuts = Genveje
 settings-tab-about = Om
 settings-tab-diagnostics = Diagnosticering
@@ -24,6 +25,7 @@ settings-cancel = Annuller
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Uden navn
 settings-address-name-placeholder = Jens Hansen
+settings-template-recipients-placeholder = navn@example.com
 settings-always-bcc-placeholder = arkiv@example.com
 settings-alias-name-placeholder = Navn
 settings-search = Søg i indstillinger
@@ -114,6 +116,9 @@ settings-diagnostics-clear-detail = Nimbras log på denne computer tømmes, og n
 settings-diagnostics-clear-confirm = Ryd
 settings-diagnostics-clear-failed = Loggen kunne ikke ryddes.
 
+settings-screener = Gatekeeper
+settings-screener-what = Den første mail fra en, du ikke kender, venter i Gatekeeper, til du accepterer eller blokerer afsenderen. Den vises ikke i indbakken og giver ingen notifikation. Andre mailapps viser den stadig.
+
 # Settings › Privacy & Security › Blocked senders
 
 settings-blocked = Blokerede afsendere
@@ -137,6 +142,22 @@ settings-sign-out = Log ud
 # { $email } is the account's address.
 settings-sign-out-title = Log ud af { $email }?
 settings-sign-out-detail = Nimbra logger ud af kontoen og sletter dens mail og dine noter til den fra denne { -device }. Dens mail på serveren og dine andre konti forbliver, som de er.
+# Under it, when the account still has something waiting; { $n } is how many.
+settings-sign-out-unsent =
+    { $n ->
+        [one] { $n } besked er ikke sendt endnu. Den slettes, når du logger ud.
+       *[other] { $n } beskeder er ikke sendt endnu. De slettes, når du logger ud.
+    }
+settings-sign-out-changes =
+    { $n ->
+        [one] { $n } ændring er ikke nået til serveren endnu. Den går tabt, når du logger ud.
+       *[other] { $n } ændringer er ikke nået til serveren endnu. De går tabt, når du logger ud.
+    }
+settings-sign-out-scheduled =
+    { $n ->
+        [one] { $n } planlagt besked bliver ikke sendt. Den forbliver i Kladder.
+       *[other] { $n } planlagte beskeder bliver ikke sendt. De forbliver i Kladder.
+    }
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = Slå konto fra
@@ -171,8 +192,9 @@ settings-tray-detail =
         [macos] Åbn Nimbra, tjek for ny mail eller slut fra symbolet på menulinjen.
        *[other] Når du lukker vinduet, kører Nimbra videre i meddelelsesområdet, tjekker for ny mail og giver dig besked. Slut fra symbolets menu.
     }
-# Linux, on a desktop with no tray (GNOME without an extension).
-settings-tray-none = Dit skrivebord har intet meddelelsesområde, som Nimbra kan blive i, så Nimbra afsluttes, når du lukker vinduet.
+# Linux, on a desktop with no tray (GNOME without an extension): in place of the two above.
+settings-tray-none = Lad Nimbra køre i baggrunden
+settings-tray-none-detail = Når du lukker vinduet, kører Nimbra videre, tjekker for ny mail og giver dig besked. Åbn Nimbra igen for at få vinduet tilbage, eller tryk på { -mod }Q i det for at slutte.
 settings-auto-update = Opdater automatisk
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -182,6 +204,7 @@ settings-auto-update-detail =
         [windows] Tjekker Nimbras udgivelser på GitHub for en ny version med få timers mellemrum, henter den i baggrunden og beder dig genstarte. Tjekket sender ikke andet end selve forespørgslen.
        *[linux] Tjekker nimbra.me for en ny version med få timers mellemrum og tilbyder den. Dit system installerer den fra Nimbras pakkekilde, og derefter genstarter du. Tjekket sender ikke andet end selve forespørgslen.
     }
+settings-auto-update-detail-github = Tjekker Nimbras udgivelser på GitHub for en ny version med få timers mellemrum, henter den i baggrunden og beder dig genstarte. Tjekket sender ikke andet end selve forespørgslen.
 settings-mail-app = Standardmailprogram
 settings-mail-app-make-default = Gør til standard
 settings-mail-app-windows = Åbner Indstillinger i Windows, hvor du vælger Nimbra til e-mail.
@@ -230,6 +253,16 @@ settings-colors-tokyonight = Tokyo Night
 settings-colors-gruvbox = Gruvbox
 settings-colors-rosepine = Rosé Pine
 settings-colors-custom = Tilpasset
+settings-theme-json = Tema som JSON
+settings-theme-json-detail = Kopiér disse farver for at dele dem, eller indsæt et tema, nogen har delt.
+settings-theme-json-copied = Kopieret. Indsæt det hvor som helst for at dele det.
+settings-theme-json-pasted = Det indsatte tema er nu dine tilpassede farver
+settings-theme-json-pasted-name = “{ $name }” er nu dine tilpassede farver
+settings-theme-json-none = Der er intet tema på udklipsholderen. Kopiér dets JSON, og indsæt det her.
+settings-theme-json-bad-color = { $field } er “{ $value }”, ikke en farve som #6e5cf6
+settings-community-themes = Temaer fra fællesskabet
+settings-community-themes-detail = Et galleri i din browser: kopiér et tema der, og indsæt det her.
+settings-community-themes-open = Gennemse
 settings-custom-start = Start fra
 settings-custom-start-detail = Kopierer et sæts lyse og mørke farver, så du kan ændre dem derfra
 settings-custom-start-pick = Vælg…
@@ -273,6 +306,7 @@ settings-inbox-default = Standard
 settings-inbox-starred-first = Stjernemarkerede først
 settings-reading-pane = Læserude
 settings-pane-right = Til højre for listen
+settings-pane-below = Under listen
 settings-pane-no-split = Ingen opdeling
 settings-density = Tæthed
 settings-density-default = Standard
@@ -289,23 +323,55 @@ settings-two-line-preview-detail = Under emnet fylder starten af mailen to linje
 settings-unread-stand-out = Få ulæste mails til at skille sig ud
 settings-unread-stand-out-detail = Ulæste mails med fed, læste mere afdæmpede.
 settings-account-colors = Kontofarver
-settings-account-colors-detail = I en liste med flere konti, som Alle indbakker, viser en smal bjælke til venstre for hver mail kontoens farve.
+settings-account-colors-detail = I en liste med flere konti, som Alle indbakker, viser en smal bjælke til venstre for hver mail kontoens farve. En ring i samme farve omgiver kontoens billede i sidebjælken: højreklik på kontoen der for at ændre farven.
 settings-inbox-zero = Tom indbakke
 # What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
 settings-inbox-zero-daylight = Sol og måne
 settings-inbox-zero-classic = Klassisk
 settings-row-buttons = Knapper på en samtale, op til fire
-settings-row-button-done = Markér som færdig
+settings-worded-buttons = Tekst på værktøjslinjens knapper
+settings-worded-buttons-detail = Hvor der er plads, også med Svar, Svar alle og Videresend.
+settings-column-titles = Kolonnetitler
+settings-column-titles-detail = Fra, Emne og Modtaget over listen.
+settings-checkboxes = Vis altid afkrydsningsfelter
+settings-checkboxes-detail = I stedet for afsendernes billeder, ikke kun under markøren.
+settings-mailbox-names = Navne på postkasser
+settings-mailbox-names-detail = Hvad Sendt, Færdig, Spam og Papirkurv hedder. Intet ændres på serveren.
+# The mark on an email to come back to: a star, or a flag as in Apple Mail and Outlook.
+settings-mark = Stjerne eller flag
+settings-mark-detail = Hvordan en mail, du markerer for at vende tilbage til, vises. I andre mailapps er de det samme mærke.
+settings-mark-star = Stjerne
+settings-mark-flag = Flag
+settings-row-button-done = Marker som færdig
 settings-row-button-snooze = Udsæt
 settings-row-button-remind = Påmind mig, hvis der ikke kommer svar
-settings-row-button-read = Markér som læst eller ulæst
-settings-row-button-star = Stjernemarkér
+settings-row-button-read = Marker som læst eller ulæst
+settings-row-button-star = Stjernemarker
 settings-row-button-trash = Flyt til papirkurv
 settings-row-button-spam = Rapportér spam
 settings-newest-first = Nyeste besked først
 settings-newest-first-detail = Samtaler åbner med den seneste besked øverst.
 settings-conversations = Saml beskeder i samtaler
 settings-conversations-detail = Svar står samlet i én række. Slået fra viser listen hver mail for sig.
+settings-group-by-sender = Gruppér mail efter afsender
+settings-group-by-sender-detail = Samtaler med én person eller tjeneste deler én række.
+# Settings › Appearance: layouts to start from. { $preset } is one's name: Nimbra, Gmail,
+# Apple Mail or Outlook.
+settings-presets = Forudindstillinger
+settings-presets-detail = Et layout at begynde med. Det bestemmer læseruden, listen, værktøjslinjen og postkassernes navne og også samtaler, beskedernes rækkefølge og hvor en ny besked åbnes. Du kan ændre hver enkelt bagefter.
+settings-presets-changed =
+    { $n ->
+        [one] Én indstilling ændret i forhold til { $preset }
+       *[other] { $n } indstillinger ændret i forhold til { $preset }
+    }
+# The dialog before a preset replaces settings changed by hand.
+settings-presets-title = Brug forudindstillingen { $preset }?
+settings-presets-confirm = Brug { $preset }
+settings-presets-asks =
+    { $n ->
+        [one] Den erstatter den ene layoutindstilling, du har ændret.
+       *[other] Den erstatter de { $n } layoutindstillinger, du har ændret.
+    }
 settings-deduplicate-mail = Saml duplikerede e-mails
 settings-deduplicate-mail-detail = Når den samme e-mail når flere af dine konti, vises den som én række i Alle indbakker, og du får kun besked én gang. Det, du gør med den, gælder for alle kopier.
 settings-pictures = Profilbilleder
@@ -363,11 +429,22 @@ settings-mark-read-after =
        *[other] Efter { $n } sekunder
     }
 settings-mark-read-manually = Manuelt
+settings-keep-read = Behold læste mails under Ulæste
+settings-keep-read-detail = En samtale, du åbner under Ulæste, bliver på listen, indtil du forlader listen og vender tilbage.
 settings-space-next-unread = Mellemrum åbner den næste ulæste
 settings-space-next-unread-detail = I slutningen af en besked går mellemrum videre til den næste ulæste samtale.
+# Where in the message list a message lands: top, middle or bottom.
+settings-landing = Rul den næste besked til
+settings-landing-detail = Når ↓ eller J går til en, der ikke er helt synlig.
+settings-landing-top = Øverst
+settings-landing-middle = Midten
+settings-landing-bottom = Nederst
 settings-attachments = Vis vedhæftede filer
 settings-attachments-below = Under beskeden
 settings-attachments-above = Over beskeden
+settings-file-pictures = Vis miniaturer af vedhæftede filer
+settings-file-pictures-detail = Billeder, der hentes, når du åbner en besked med op til 5 MB vedhæftede filer. Aldrig i Spam.
+settings-file-pictures-detail-pdf = Billeder og PDF-filer, der hentes, når du åbner en besked med op til 5 MB vedhæftede filer. Aldrig i Spam.
 settings-original = Vis original formatering
 settings-original-detail = Tryk på ⇧V for at skifte for én besked.
 settings-images = Indlæs eksterne billeder
@@ -577,6 +654,13 @@ settings-notify-about = Giv besked om
 settings-notify-inbox = Indbakke
 settings-notify-all-folders = Alle mapper
 settings-notify-all-folders-detail = Også dine egne mapper og etiketter. Aldrig Spam, Papirkurv eller Sendt.
+settings-notify-except = Undtagen
+settings-notify-except-detail = Mail i disse giver dig aldrig besked.
+settings-notify-except-detail-inbox = Mail i disse giver dig aldrig besked, heller ikke i din indbakke.
+settings-notify-except-add = Tilføj
+settings-notify-unmute = Slå notifikationer til for { $name }
+settings-notify-muted = Lydløs
+settings-notify-except-idle = { $name } betyder kun noget med Alle mapper: mail, der lægges her, giver alligevel ikke besked.
 settings-sound = Afspil en lyd
 settings-sound-hear = Lyt
 settings-notification-pictures = Vis afsenderbilleder
@@ -723,8 +807,11 @@ settings-account-edit = Rediger konto
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = Navn
 settings-account-nickname-detail = Vises i sidebjælken i stedet for adressen. Sendes aldrig.
+settings-account-picture = Billede
+settings-account-site-icon = Brug webstedets ikon
+settings-account-site-icon-detail = Bruger ikonet fra { $site } som billede for denne konto. Webstedet ser din IP-adresse, aldrig din e-mailadresse.
 settings-account-color = Farve
-settings-account-color-detail = Farver det valgte i sidebjælken, mens denne konto vises.
+settings-account-color-detail = Farver det valgte i sidebjælken, mens denne konto vises. Markerer også dens mails, når Kontofarver er slået til under Udseende.
 settings-account-avatar-color = Avatarfarve
 settings-account-avatar-color-detail = Bag dine initialer overalt, hvor der ikke er et foto, også på din mail.
 settings-inbox-categories = Indbakkekategorier
@@ -737,6 +824,7 @@ settings-important-only-important = Kun Vigtigt.
 settings-mailbox-behaviors = Postkasseadfærd
 settings-mailbox-behavior = Postkasseadfærd
 settings-mailbox-archive = Arkiv
+settings-mailbox-archive-detail = Her havner mail, du markerer som færdig. Den vises som Færdig i sidebjælken, ikke under Mapper.
 settings-mailbox-trash = Papirkurv
 settings-mailbox-spam = Spam
 settings-mailbox-sent = Sendt
@@ -782,7 +870,7 @@ settings-account-clear-detail = Frigør omkring { $size }. Mailen bliver på ser
 
 settings-assistants-loading = Indlæser…
 settings-assistants-on = Lad assistenter bruge Nimbra
-settings-assistants-on-detail = Claude, Cursor og andre apps, der taler MCP, kan nå de konti, du tillader nedenfor. Intet deles, før du vælger et niveau for en konto.
+settings-assistants-on-detail = Claude, Cursor og andre apps, der taler MCP, kan nå de konti, du tillader. Intet deles, før du vælger et niveau for en konto.
 settings-assistants-accounts = Konti
 settings-assistants-live = Bruger Nimbra nu
 settings-assistants-off = Fra
@@ -848,6 +936,16 @@ settings-assistants-did-draft = { $name } skrev en kladde
 settings-assistants-did-edit-draft = { $name } redigerede en kladde
 settings-assistants-did-delete-draft = { $name } slettede en kladde
 settings-assistants-did-send = { $name } bad om at sende en kladde
+settings-assistants-did-filters = { $name } viste filtre
+settings-assistants-did-add-filter = { $name } bad om at tilføje et filter
+settings-assistants-did-delete-filter = { $name } bad om at slette et filter
+settings-assistants-did-smart = { $name } viste smarte postkasser
+settings-assistants-did-add-smart = { $name } bad om at tilføje en smart postkasse
+settings-assistants-did-change-smart = { $name } bad om at ændre en smart postkasse
+settings-assistants-did-delete-smart = { $name } bad om at slette en smart postkasse
+settings-assistants-did-settings = { $name } kiggede på dine indstillinger
+settings-assistants-did-change-setting = { $name } bad om at ændre en indstilling
+settings-assistants-did-change-settings = { $name } bad om at ændre dine indstillinger
 settings-assistants-no-activity = Intet endnu.
 settings-assistants-was-refused = Afvist
 settings-assistants-failed = Mislykkedes
@@ -857,11 +955,13 @@ settings-assistants-fact-provider = Mail, som en assistent læser, behandles eft
 settings-assistants-fact-send-title = Du godkender hver besked
 settings-assistants-fact-send = Intet sendes uden dit ja i Nimbra, og du kan stadig fortryde det i nogle sekunder bagefter.
 settings-assistants-fact-never-title = Nogle ting er altid forbudte
-settings-assistants-fact-never = Assistenter kan aldrig slette mail permanent, ændre filtre eller indstillinger eller se dine logins.
+settings-assistants-fact-asks = Assistenter kan aldrig slette mail permanent, se dine logins eller ændre, hvad de må. Filtre, smarte postkasser og nogle få indstillinger ændres kun med dit ja.
 settings-assistants-fact-injection-title = Mail kan indeholde instruktioner
 settings-assistants-fact-injection = En e-mail kan forsøge at give en assistent instruktioner. Giv hver konto kun det niveau, den har brug for.
 settings-sidebar = Indholdsoversigt
 settings-sidebar-inbox-stays = Med én konto er dette vejen til din indbakke, så den bliver.
+settings-sidebar-titles = Hold sektionstitler synlige
+settings-sidebar-titles-detail = Titler, der er rullet ud af syne, venter øverst eller nederst i indholdsoversigten. Klik på en for at gå til dens sektion.
 settings-sidebar-hidden-row = Vis en række for skjulte postkasser
 settings-sidebar-hidden-row-detail = Afslutter en sektion med “4 skjult”, så du kan vise dem et øjeblik. Slået fra, slår du dem til igen her.
 settings-smime = S/MIME
@@ -953,8 +1053,8 @@ settings-openpgp-trust-verified = Bekræftet
 settings-openpgp-trust-changed = Ændret
 settings-openpgp-verify = Bekræft…
 settings-openpgp-verify-ask = Sammenlign dette fingeraftryk med { $address }
-settings-openpgp-verify-detail = Bed personen læse sit op for dig, ansigt til ansigt eller i et opkald. Markér det kun som bekræftet, hvis hver gruppe passer.
-settings-openpgp-mark-verified = Markér som bekræftet
+settings-openpgp-verify-detail = Bed personen læse sit op for dig, ansigt til ansigt eller i et opkald. Marker det kun som bekræftet, hvis hver gruppe passer.
+settings-openpgp-mark-verified = Marker som bekræftet
 settings-openpgp-remove-key-ask = Fjern nøglen for { $address }?
 settings-openpgp-remove-key-detail = Mail til { $address } kan ikke krypteres, før Nimbra igen har en nøgle for adressen.
 settings-notes = Noter
@@ -962,6 +1062,89 @@ settings-row-notes = Vis noter i listevisning
 settings-row-notes-detail = Viser hver note under dens e-mail på listen.
 settings-note-color = Notefarve
 settings-note-color-detail = Bruges til noter på listen og i åbne e-mails.
+
+## Settings › Filters
+settings-filters-what = Sortér ny mail, når den kommer.
+settings-filters-none = Ingen filtre
+settings-filters-how = Vælg Filtrer beskeder som denne i en beskeds ⋯-menu eller Nyt filter for at oprette et.
+settings-filters-when = Filtre sorterer ny mail automatisk. Mail, der kommer, mens Nimbra er lukket, sorteres næste gang du starter Nimbra. Filtre gemmes på denne computer.
+settings-filter-new = Nyt filter
+settings-filter-edit = Rediger filter
+settings-filter-edit-button = Rediger
+settings-filter-delete = Slet
+settings-filter-matches = Når ny mail matcher
+settings-filter-do = Gør dette
+settings-filter-from = Fra
+settings-filter-to = Til
+settings-filter-subject = Emne
+settings-filter-words = Indeholder ordene
+settings-filter-without = Indeholder ikke
+settings-filter-attachment = Har en vedhæftet fil
+settings-filter-from-placeholder = Navn, adresse eller domæne
+settings-filter-any = Alle
+settings-filter-words-placeholder = Ord eller søgeord, f.eks. levering OR afsendt
+settings-filter-none = Ingen
+settings-filter-count =
+    { $count ->
+        [0] Ingen eksisterende samtaler matcher
+        [one] { $count } eksisterende samtale matcher
+       *[other] { $count } eksisterende samtaler matcher
+    }
+settings-filter-count-many = Mere end { $count } eksisterende samtaler matcher
+settings-filter-archive = Spring indbakken over
+settings-filter-read = Marker som læst
+settings-filter-star = Stjernemarker
+settings-filter-label = Tilføj etiketter
+settings-filter-move = Flyt til mappe
+settings-filter-place-none = Ingen
+settings-filter-place-more = Ekstra etiket
+settings-filter-trash = Flyt til papirkurv
+settings-filter-also = Anvend på eksisterende beskeder
+settings-filter-also-count =
+    { $count ->
+        [one] Anvend på { $count } eksisterende samtale
+       *[other] Anvend på { $count } eksisterende samtaler
+    }
+settings-filter-create = Opret filter
+settings-filter-save = Gem
+settings-filter-gone = Den etiket eller mappe findes ikke længere. Rediger filteret for at vælge en anden.
+settings-filter-needs-match = Tilføj noget, som mail skal have for at matche.
+settings-filter-needs-action = Vælg, hvad filteret skal gøre.
+settings-filter-too-many = En konto kan have højst 200 filtre.
+settings-filter-cannot-use = Et filter kan ikke bruge denne søgning. Fjern det, som kun Gmails søgning kender, eller gør den kortere.
+settings-filter-not-saved = Filteret kunne ikke gemmes. Prøv igen.
+settings-filter-applied =
+    { $count ->
+        [one] Anvendt på { $count } samtale.
+       *[other] Anvendt på { $count } samtaler.
+    }
+settings-filter-not-applied = Det kunne ikke anvendes på eksisterende beskeder. Tjek forbindelsen, og rediger filteret for at prøve igen.
+settings-filter-does-archive = spring indbakken over
+settings-filter-does-read = marker som læst
+settings-filter-does-star = stjernemarker
+settings-filter-does-label = etiket { $name }
+settings-filter-does-move = flyt til { $name }
+settings-filter-does-trash = flyt til papirkurv
 settings-attachment-reminder = Påmindelse om vedhæftning
 settings-attachment-reminder-detail = Spørger før afsendelse, når beskeden nævner en vedhæftning, men ikke har nogen.
 settings-compose-in-window = Åbn nye beskeder og svar i et nyt vindue
+
+# Settings › Shortcuts: the list of quick actions, and what they are.
+settings-quick-actions = Hurtighandlinger
+settings-quick-actions-detail = Flere trin med én tast, f.eks. marker som læst, tilføj en etiket og flyt.
+# Settings › Shortcuts: the mailboxes, labels and the like given a key in the command palette.
+settings-palette-keys = Fra kommandopaletten
+settings-palette-keys-detail =
+    { $os ->
+        [macos] Postkasser, etiketter, konti og områder kan også få en genvej. Vælg en der, og tryk på ⌘↵.
+       *[other] Postkasser, etiketter, konti og områder kan også få en genvej. Vælg en der, og tryk på Ctrl+↵.
+    }
+settings-palette-keys-open = Åbn paletten
+
+## Composing › Templates (the composer's saved messages)
+
+settings-templates-new = Ny skabelon
+settings-templates-edit = Rediger skabelon
+settings-templates-delete = Slet skabelon
+settings-templates-deleted = “{ $name }” slettet
+settings-templates-undo = Fortryd

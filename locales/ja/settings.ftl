@@ -12,7 +12,8 @@ settings-tab-reading = 閲覧
 settings-tab-composing = 作成
 settings-tab-notifications = 通知
 settings-tab-privacy = プライバシーとセキュリティ
-settings-tab-assistants = アシスタント MCP
+settings-tab-assistants = MCPアシスタント
+settings-tab-filters = フィルタ
 settings-tab-shortcuts = ショートカット
 settings-tab-about = 情報
 settings-tab-diagnostics = 診断
@@ -24,6 +25,7 @@ settings-cancel = キャンセル
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = 名称未設定
 settings-address-name-placeholder = 山田 太郎
+settings-template-recipients-placeholder = name@example.com
 settings-always-bcc-placeholder = archive@example.com
 settings-alias-name-placeholder = 名前
 settings-search = 設定を検索
@@ -109,6 +111,9 @@ settings-diagnostics-clear-detail = このコンピュータにあるNimbraの�
 settings-diagnostics-clear-confirm = 消去
 settings-diagnostics-clear-failed = ログを消去できませんでした。
 
+settings-screener = Gatekeeper
+settings-screener-what = 知らない人からの最初のメールは、受け入れるかブロックするまでGatekeeperで待ちます。受信ボックスには表示されず、通知もされません。ほかのメールアプリには引き続き表示されます。
+
 # Settings › Privacy & Security › Blocked senders
 
 settings-blocked = ブロックした送信者
@@ -132,6 +137,10 @@ settings-sign-out = サインアウト
 # { $email } is the account's address.
 settings-sign-out-title = { $email }からサインアウトしますか？
 settings-sign-out-detail = Nimbraはこのアカウントからサインアウトし、そのメールとメールに付けたメモをこの{ -device }から削除します。サーバー上のメールとほかのアカウントはそのまま残ります。
+# Under it, when the account still has something waiting; { $n } is how many.
+settings-sign-out-unsent = { $n }件のメッセージがまだ送信されていません。サインアウトすると削除されます。
+settings-sign-out-changes = { $n }件の変更がまだサーバーに反映されていません。サインアウトすると失われます。
+settings-sign-out-scheduled = 送信予定の{ $n }件のメッセージは送信されません。下書きに残ります。
 # The switch beside each account in Settings › Accounts: off, Nimbra stops checking the
 # account and leaves it out of the main window, keeping its sign-in and mail.
 settings-account-turn-off = アカウントをオフにする
@@ -166,8 +175,9 @@ settings-tray-detail =
         [macos] メニューバーのアイコンから、Nimbraを開いたり、新着メールを確認したり、終了したりできます。
        *[other] ウインドウを閉じてもNimbraは通知領域で動作を続け、新着メールを確認して通知します。終了するには、アイコンのメニューを使います。
     }
-# Linux, on a desktop with no tray (GNOME without an extension).
-settings-tray-none = お使いのデスクトップにはNimbraを常駐させる通知領域がないため、ウインドウを閉じるとNimbraは終了します。
+# Linux, on a desktop with no tray (GNOME without an extension): in place of the two above.
+settings-tray-none = Nimbraをバックグラウンドで動作させ続ける
+settings-tray-none-detail = ウインドウを閉じてもNimbraは動作を続け、新着メールを確認して通知します。もう一度Nimbraを開くとウインドウが戻ります。終了するには、ウインドウで{ -mod }Qを押します。
 settings-auto-update = 自動的にアップデート
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -177,6 +187,7 @@ settings-auto-update-detail =
         [windows] 数時間ごとにGitHub上のNimbraのリリースで新しいバージョンを確認し、バックグラウンドでダウンロードしてから、再起動を求めます。確認の際にはリクエスト以外何も送信されません。
        *[linux] 数時間ごとにnimbra.meで新しいバージョンを確認してお知らせします。システムがNimbraのパッケージソースからインストールしたら、再起動してください。確認の際にはリクエスト以外何も送信されません。
     }
+settings-auto-update-detail-github = 数時間ごとにGitHub上のNimbraのリリースで新しいバージョンを確認し、バックグラウンドでダウンロードしてから、再起動を求めます。確認の際にはリクエスト以外何も送信されません。
 settings-mail-app = デフォルトのメールアプリ
 settings-mail-app-make-default = デフォルトにする
 settings-mail-app-windows = Windowsの設定が開きます。そこでメールにNimbraを選択してください。
@@ -225,6 +236,16 @@ settings-colors-tokyonight = Tokyo Night
 settings-colors-gruvbox = Gruvbox
 settings-colors-rosepine = Rosé Pine
 settings-colors-custom = カスタム
+settings-theme-json = テーマのJSON
+settings-theme-json-detail = この配色をコピーして共有するか、共有されたテーマをペーストします。
+settings-theme-json-copied = コピーしました。好きな場所にペーストして共有できます。
+settings-theme-json-pasted = ペーストしたテーマをカスタムの色にしました
+settings-theme-json-pasted-name = 「{ $name }」をカスタムの色にしました
+settings-theme-json-none = クリップボードにテーマがありません。JSONをコピーしてから、ここにペーストしてください。
+settings-theme-json-bad-color = { $field } の「{ $value }」は #6e5cf6 のような色ではありません
+settings-community-themes = コミュニティのテーマ
+settings-community-themes-detail = ブラウザで開くギャラリーです。テーマをコピーして、ここにペーストします。
+settings-community-themes-open = 見る
 settings-custom-start = 元にするセット
 settings-custom-start-detail = セットのライトとダークの色をコピーし、そこから変更します
 settings-custom-start-pick = 選択…
@@ -268,6 +289,7 @@ settings-inbox-default = デフォルト
 settings-inbox-starred-first = スター付きを先頭に
 settings-reading-pane = 閲覧ウインドウ
 settings-pane-right = リストの右
+settings-pane-below = リストの下
 settings-pane-no-split = 分割しない
 settings-density = 表示密度
 settings-density-default = デフォルト
@@ -284,12 +306,25 @@ settings-two-line-preview-detail = 件名の下に、メールの冒頭を1行�
 settings-unread-stand-out = 未読メールを目立たせる
 settings-unread-stand-out-detail = 未読メールを太字に、既読メールを控えめにします。
 settings-account-colors = アカウントの色
-settings-account-colors-detail = 「すべての受信ボックス」など複数アカウントの一覧で、各メールの左に細いバーでアカウントの色を表示します。
+settings-account-colors-detail = 「すべての受信ボックス」など複数アカウントの一覧で、各メールの左に細いバーでアカウントの色を表示します。サイドバーのアカウントの写真も同じ色の輪で囲みます。色を変えるには、そこでアカウントを右クリックします。
 settings-inbox-zero = インボックスゼロ
 # What Inbox Zero shows: the sun or the moon as the clock puts them, or the old big headline.
 settings-inbox-zero-daylight = 太陽と月
 settings-inbox-zero-classic = クラシック
 settings-row-buttons = 会話のボタン（最大4つ）
+settings-worded-buttons = ツールバーのボタンに文字を表示
+settings-worded-buttons-detail = 余裕があるときに表示します。返信、全員に返信、転送も並びます。
+settings-column-titles = 列の見出し
+settings-column-titles-detail = リストの上に差出人、件名、受信日時を表示します。
+settings-checkboxes = チェックボックスを常に表示
+settings-checkboxes-detail = ポインタを合わせたときだけでなく、常に差出人の画像の代わりに表示します。
+settings-mailbox-names = メールボックスの名前
+settings-mailbox-names-detail = 送信済み、完了、迷惑メール、ゴミ箱の呼び方です。サーバー上では何も変わりません。
+# The mark on an email to come back to: a star, or a flag as in Apple Mail and Outlook.
+settings-mark = スターまたはフラグ
+settings-mark-detail = 後で見返すために印を付けたメールの表示方法です。ほかのメールアプリではどちらも同じ印です。
+settings-mark-star = スター
+settings-mark-flag = フラグ
 settings-row-button-done = 完了にする
 settings-row-button-snooze = スヌーズ
 settings-row-button-remind = 返信がなければリマインド
@@ -301,6 +336,23 @@ settings-newest-first = 新しいメッセージを先頭に
 settings-newest-first-detail = 会話を開くと、最新のメッセージがいちばん上に表示されます。
 settings-conversations = メッセージを会話にまとめる
 settings-conversations-detail = 返信を1行にまとめて表示します。オフにすると、メールを1通ずつ表示します。
+settings-group-by-sender = 送信者ごとにメールをまとめる
+settings-group-by-sender-detail = 同じ相手や同じサービスとの会話を1行にまとめます。
+# Settings › Appearance: layouts to start from. { $preset } is one's name: Nimbra, Gmail,
+# Apple Mail or Outlook.
+settings-presets = プリセット
+settings-presets-detail = 出発点になるレイアウトです。閲覧ウインドウ、リスト、ツールバー、メールボックスの名前に加え、会話、メッセージの順序、新規メッセージを開く場所を設定します。あとから個別に変更できます。
+settings-presets-changed =
+    { $n ->
+       *[other] { $preset }から{ $n }個の設定を変更済み
+    }
+# The dialog before a preset replaces settings changed by hand.
+settings-presets-title = { $preset }のプリセットを使用しますか？
+settings-presets-confirm = { $preset }を使用
+settings-presets-asks =
+    { $n ->
+       *[other] 変更した{ $n }個のレイアウト設定が置き換えられます。
+    }
 settings-deduplicate-mail = 重複したメールをまとめる
 settings-deduplicate-mail-detail = 同じメールが複数のアカウントに届いたとき、「すべての受信ボックス」では1行で表示し、通知は1回だけ届きます。そのメールへの操作は、すべてのコピーに適用されます。
 settings-pictures = プロフィール画像
@@ -357,11 +409,22 @@ settings-mark-read-after =
        *[other] { $n }秒後
     }
 settings-mark-read-manually = 手動
+settings-keep-read = 読んだメールを「未読」に残す
+settings-keep-read-detail = 「未読」で開いた会話は、リストを離れて戻るまで表示されたままになります。
 settings-space-next-unread = スペースキーで次の未読を開く
 settings-space-next-unread-detail = メッセージの最後でスペースキーを押すと、次の未読の会話に移動します。
+# Where in the message list a message lands: top, middle or bottom.
+settings-landing = 次のメッセージのスクロール位置
+settings-landing-detail = ↓またはJで、全体が表示されていないメッセージに移動したときの位置です。
+settings-landing-top = 上
+settings-landing-middle = 中央
+settings-landing-bottom = 下
 settings-attachments = 添付ファイルの表示位置
 settings-attachments-below = メッセージの下
 settings-attachments-above = メッセージの上
+settings-file-pictures = 添付ファイルのサムネールを表示
+settings-file-pictures-detail = 画像が対象です。添付ファイルが合計5 MBまでのメッセージを開くとダウンロードされます。迷惑メールでは表示されません。
+settings-file-pictures-detail-pdf = 画像とPDFが対象です。添付ファイルが合計5 MBまでのメッセージを開くとダウンロードされます。迷惑メールでは表示されません。
 settings-original = オリジナルのフォーマットで表示
 settings-original-detail = ⇧Vを押すと、1件のメッセージだけ切り替えられます。
 settings-images = リモート画像を読み込む
@@ -567,6 +630,13 @@ settings-notify-about = 通知の対象
 settings-notify-inbox = 受信ボックス
 settings-notify-all-folders = すべてのフォルダ
 settings-notify-all-folders-detail = 自分で作成したフォルダとラベルも含みます。迷惑メール、ゴミ箱、送信済みは対象外です。
+settings-notify-except = 除外
+settings-notify-except-detail = これらのメールは通知されません。
+settings-notify-except-detail-inbox = これらのメールは受信ボックスにあっても通知されません。
+settings-notify-except-add = 追加
+settings-notify-unmute = { $name } のミュートを解除
+settings-notify-muted = ミュート中
+settings-notify-except-idle = { $name } は「すべてのフォルダ」のときだけ有効です。ここに振り分けられたメールはもともと通知されません。
 settings-sound = サウンドを再生
 settings-sound-hear = 再生
 settings-notification-pictures = 送信者の画像を表示
@@ -708,11 +778,14 @@ settings-account-edit = アカウントを編集
 # What the user calls the account, shown in the sidebar instead of its address.
 settings-account-nickname = 名前
 settings-account-nickname-detail = サイドバーでアドレスの代わりに表示されます。送信されることはありません。
+settings-account-picture = 画像
+settings-account-site-icon = サイトのアイコンを使用
+settings-account-site-icon-detail = { $site }のアイコンをこのアカウントの画像にします。サイトにはお使いのIPアドレスが伝わりますが、メールアドレスが伝わることはありません。
 settings-account-color = カラー
-settings-account-color-detail = このアカウントの表示中、サイドバーの選択をこの色で示します。
+settings-account-color-detail = このアカウントの表示中、サイドバーの選択をこの色で示します。外観の「アカウントの色」がオンのときは、このアカウントのメールにもこの色が付きます。
 settings-account-avatar-color = アバターの色
 settings-account-avatar-color-detail = 写真がない場所でイニシャルの背景に使われます。自分のメールにも反映されます。
-settings-inbox-categories = 受信トレイのカテゴリ
+settings-inbox-categories = 受信ボックスのカテゴリ
 settings-inbox-categories-detail = カテゴリ（人、通知、ニュースレター）または「重要」と「その他」。
 settings-gmail-sorting = Gmail でも振り分ける
 settings-gmail-sorting-detail = 自動送信メールを Gmail 上でも「メイン」から移動し、差出人ごとにメールの振り分け先を選べるようにします。
@@ -722,6 +795,7 @@ settings-important-only-important = 重要のみ。
 settings-mailbox-behaviors = メールボックスの動作
 settings-mailbox-behavior = メールボックスの動作
 settings-mailbox-archive = アーカイブ
+settings-mailbox-archive-detail = 完了にしたメールの移動先です。サイドバーでは「フォルダ」ではなく「完了」として表示されます。
 settings-mailbox-trash = ゴミ箱
 settings-mailbox-spam = 迷惑メール
 settings-mailbox-sent = 送信済み
@@ -767,7 +841,7 @@ settings-account-clear-detail = 約{ $size }の空きができます。メール
 
 settings-assistants-loading = 読み込み中…
 settings-assistants-on = アシスタントにNimbraの使用を許可
-settings-assistants-on-detail = Claude、CursorなどMCPに対応したアプリは、下で許可したアカウントにアクセスできます。アカウントごとにレベルを選ぶまで、何も共有されません。
+settings-assistants-on-detail = Claude、CursorなどMCPに対応したアプリは、許可したアカウントにアクセスできます。アカウントごとにレベルを選ぶまで、何も共有されません。
 settings-assistants-accounts = アカウント
 settings-assistants-live = 現在Nimbraを使用中
 settings-assistants-off = オフ
@@ -833,6 +907,16 @@ settings-assistants-did-draft = { $name }が下書きを作成しました
 settings-assistants-did-edit-draft = { $name }が下書きを編集しました
 settings-assistants-did-delete-draft = { $name }が下書きを削除しました
 settings-assistants-did-send = { $name }が下書きの送信を依頼しました
+settings-assistants-did-filters = { $name }がフィルタを一覧表示しました
+settings-assistants-did-add-filter = { $name }がフィルタの追加を依頼しました
+settings-assistants-did-delete-filter = { $name }がフィルタの削除を依頼しました
+settings-assistants-did-smart = { $name }がスマートメールボックスを一覧表示しました
+settings-assistants-did-add-smart = { $name }がスマートメールボックスの追加を依頼しました
+settings-assistants-did-change-smart = { $name }がスマートメールボックスの変更を依頼しました
+settings-assistants-did-delete-smart = { $name }がスマートメールボックスの削除を依頼しました
+settings-assistants-did-settings = { $name }が設定を確認しました
+settings-assistants-did-change-setting = { $name }が設定の変更を依頼しました
+settings-assistants-did-change-settings = { $name }があなたの設定の変更を依頼しました
 settings-assistants-no-activity = まだありません。
 settings-assistants-was-refused = 拒否
 settings-assistants-failed = 失敗
@@ -842,11 +926,13 @@ settings-assistants-fact-provider = アシスタントが読んだメールは�
 settings-assistants-fact-send-title = すべてのメッセージをあなたが承認します
 settings-assistants-fact-send = Nimbraであなたが承認しない限り、何も送信されません。送信後も数秒間は取り消せます。
 settings-assistants-fact-never-title = 一部の操作はできません
-settings-assistants-fact-never = アシスタントは、メールを完全に削除したり、フィルタや設定を変更したり、サインイン情報を見たりすることはできません。
+settings-assistants-fact-asks = アシスタントは、メールを完全に削除したり、サインイン情報を見たり、自身に許可された操作の範囲を変更したりすることはできません。フィルタ、スマートメールボックス、一部の設定が変更されるのは、あなたが承認したときだけです。
 settings-assistants-fact-injection-title = メールに指示が含まれていることがあります
 settings-assistants-fact-injection = メールがアシスタントに指示を与えようとすることがあります。各アカウントには必要なレベルだけを与えてください。
 settings-sidebar = サイドバー
 settings-sidebar-inbox-stays = アカウントが1つの場合は受信ボックスへの入り口なので、表示されたままです。
+settings-sidebar-titles = セクションのタイトルを常に表示
+settings-sidebar-titles-detail = スクロールで見えなくなったタイトルは、サイドバーの上端または下端に残ります。クリックするとそのセクションに移動します。
 settings-sidebar-hidden-row = 非表示のメールボックスの行を表示
 settings-sidebar-hidden-row-detail = セクションの最後に「4件を非表示」を表示し、一時的に表示できます。オフにした場合は、ここで再び表示できます。
 settings-smime = S/MIME
@@ -946,6 +1032,86 @@ settings-row-notes = リストにメモを表示
 settings-row-notes-detail = リストで各メールの下にメモを表示します。
 settings-note-color = メモの色
 settings-note-color-detail = リストと開いたメールのメモに使います。
+
+## Settings › Filters
+settings-filters-what = 新着メールを受信時に振り分けます。
+settings-filters-none = フィルタはありません
+settings-filters-how = 作成するには、メッセージの ⋯ メニューで「このようなメッセージをフィルタ」を選ぶか、「新しいフィルタ」を選びます。
+settings-filters-when = フィルタは新着メールを自動で振り分けます。Nimbra を閉じている間に届いたメールは、次に Nimbra を起動したときに振り分けられます。フィルタはこのコンピュータに保存されます。
+settings-filter-new = 新しいフィルタ
+settings-filter-edit = フィルタを編集
+settings-filter-edit-button = 編集
+settings-filter-delete = 削除
+settings-filter-matches = 新着メールが次に一致したとき
+settings-filter-do = 実行する処理
+settings-filter-from = 差出人
+settings-filter-to = 宛先
+settings-filter-subject = 件名
+settings-filter-words = 含む語句
+settings-filter-without = 含まない語句
+settings-filter-attachment = 添付ファイルあり
+settings-filter-from-placeholder = 名前、アドレス、ドメイン
+settings-filter-any = すべて
+settings-filter-words-placeholder = 語句や検索キーワード（例: 配送 OR 発送）
+settings-filter-none = なし
+settings-filter-count =
+    { $count ->
+        [0] 一致する既存のスレッドはありません
+       *[other] { $count } 件の既存のスレッドが一致
+    }
+settings-filter-count-many = { $count } 件を超える既存のスレッドが一致
+settings-filter-archive = 受信ボックスをスキップ
+settings-filter-read = 既読にする
+settings-filter-star = スターを付ける
+settings-filter-label = ラベルを付ける
+settings-filter-move = フォルダに移動
+settings-filter-place-none = なし
+settings-filter-place-more = ラベルを追加
+settings-filter-trash = ゴミ箱に移動
+settings-filter-also = 既存のメッセージにも適用
+settings-filter-also-count =
+    { $count ->
+       *[other] 既存の { $count } 件のスレッドに適用
+    }
+settings-filter-create = フィルタを作成
+settings-filter-save = 保存
+settings-filter-gone = そのラベルまたはフォルダはもうありません。フィルタを編集して別のものを選んでください。
+settings-filter-needs-match = 一致させる条件を入力してください。
+settings-filter-needs-action = フィルタで行う処理を選んでください。
+settings-filter-too-many = 1 つのアカウントのフィルタは 200 件までです。
+settings-filter-cannot-use = この検索はフィルタに使えません。Gmailの検索だけが使える語を外すか、短くしてください。
+settings-filter-not-saved = フィルタを保存できませんでした。もう一度お試しください。
+settings-filter-applied =
+    { $count ->
+       *[other] { $count } 件のスレッドに適用しました。
+    }
+settings-filter-not-applied = 既存のメッセージに適用できませんでした。接続を確認し、フィルタを編集してもう一度お試しください。
+settings-filter-does-archive = 受信ボックスをスキップ
+settings-filter-does-read = 既読にする
+settings-filter-does-star = スターを付ける
+settings-filter-does-label = ラベル「{ $name }」
+settings-filter-does-move = { $name } に移動
+settings-filter-does-trash = ゴミ箱に移動
 settings-attachment-reminder = 添付ファイルのリマインダー
 settings-attachment-reminder-detail = 送信前に、本文で添付に触れているのに添付がない場合に確認します。
 settings-compose-in-window = 新規メッセージと返信を新しいウインドウで開く
+
+# Settings › Shortcuts: the list of quick actions, and what they are.
+settings-quick-actions = クイックアクション
+settings-quick-actions-detail = 既読にする、ラベルを付ける、移動するなど、複数のステップを1つのキーで行います。
+# Settings › Shortcuts: the mailboxes, labels and the like given a key in the command palette.
+settings-palette-keys = コマンドパレットから
+settings-palette-keys-detail =
+    { $os ->
+        [macos] メールボックス、ラベル、アカウント、スペースにもショートカットを割り当てられます。パレットで選んで⌘↵を押します。
+       *[other] メールボックス、ラベル、アカウント、スペースにもショートカットを割り当てられます。パレットで選んでCtrl+↵を押します。
+    }
+settings-palette-keys-open = パレットを開く
+
+## Composing › Templates (the composer's saved messages)
+
+settings-templates-new = 新規テンプレート
+settings-templates-edit = テンプレートを編集
+settings-templates-delete = テンプレートを削除
+settings-templates-deleted = 「{ $name }」を削除しました
+settings-templates-undo = 取り消す

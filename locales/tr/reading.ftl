@@ -8,8 +8,13 @@ reading-delete = Sil
 reading-mark-done = Bitti olarak işaretle
 reading-snooze = Ertele
 reading-star = Yıldızla
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = Okundu
+reading-word-unread = Okunmadı
+reading-word-move = Taşı
 reading-remove-star = Yıldızı kaldır
-reading-add-label = Etiket ekle
+reading-labels = Etiketler
+reading-tags = İşaretler
 reading-move-to = Taşı
 reading-move-to-trash = Çöp kutusuna taşı
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = Taslağı düzenle
 reading-edit-draft-tip = Bu taslağı düzenleyicide aç
 reading-previous-thread = Önceki görüşme
 reading-next-thread = Sonraki görüşme
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = Bu görüşmede bul
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } / { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } / { $total }+
+reading-find-none = Eşleşme yok
+reading-find-previous = Önceki eşleşme
+reading-find-next = Sonraki eşleşme
+reading-find-close = Kapat
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = Daraltılmış metindeki eşleşmeleri göster
 
 ## A message's header
 
@@ -79,6 +97,14 @@ reading-save-ask = Kaydet…
 # { $folder } is a folder's name, such as Downloads.
 reading-saved-to = { $folder } klasörüne kaydedildi
 reading-save-to = { $folder } klasörüne kaydet
+reading-save-all = Tümünü kaydet
+reading-save-picked = { $n } dosyayı kaydet
+reading-files-dragged = { $n ->
+    [one] 1 dosya
+   *[other] { $n } dosya
+}
+reading-save-all-to = Tümünü { $folder } klasörüne kaydet
+reading-drag-not-ready = { $name } hâlâ indiriliyor. Birazdan yeniden sürükleyin.
 # An attachment's kind when its name has no extension.
 reading-attachment-kind-file = DOSYA
 reading-attachments-need-account = Ekler için bağlı bir hesap gerekir.
@@ -86,6 +112,7 @@ reading-preview-failed = Dosya önizlenemedi: { $error }
 reading-save-failed = Ek kaydedilemedi: { $error }
 reading-ask-save-failed = Nereye kaydedileceği sorulamadı: { $error }
 reading-download-failed = Ek alınamadı: { $error }
+reading-image-failed = Resim alınamadı: { $error }
 reading-open-not-what-it-says = Bu ekin içeriği adıyla uyuşmadığı için açılmadı.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = { $folder } klasörü bulunamadığı için İndirilenler’e kaydedildi.
@@ -93,6 +120,7 @@ reading-saved-to-downloads = { $folder } klasörü bulunamadığı için İndiri
 ## The thread
 
 reading-remove-label = Etiketi kaldır
+reading-remove-tag = İşareti kaldır
 reading-in-trash-own-server = Çöp Kutusu’nda. Posta sunucunuz bir süre sonra silebilir.
 reading-in-trash-gmail = Çöp Kutusu’nda. Gmail 30 gün sonra kalıcı olarak siler.
 reading-restore = Geri yükle
@@ -105,6 +133,10 @@ reading-unsubscribe-opens-page = Abonelikten çıkmak için listenin sayfasını
 reading-unsubscribe-prepares = Göndermeniz için bir abonelikten çıkma e-postası hazırlar
 reading-unsubscribe-invalid = Bu listenin abonelikten çıkma adresi geçerli değil.
 reading-unsubscribe-busy = Yazdığınızı bitirin veya kapatın, sonra Abonelikten çık’a yeniden tıklayın.
+reading-unsubscribe-asks = Sayfasını açmadan { $host } adresinden aboneliğinizi sonlandırmasını ister
+reading-unsubscribed = Abonelikten çıkıldı
+reading-unsubscribe-sent = Abonelikten çıkma isteğiniz { $host } adresine gönderildi.
+reading-unsubscribe-refused = { $host } isteği kabul etmedi. Sayfasını açmak için Abonelikten çık’a yeniden tıklayın.
 reading-expand-all = Tümünü genişlet
 reading-collapse-all = Tümünü daralt
 # The button on a reply's quoted history.
@@ -175,6 +207,7 @@ reading-images-failed = Bu e-posta göndereninin denetiminden geçemedi, bu yüz
 reading-image-alt = Resim: { $alt }
 reading-no-content = İçerik yok
 reading-load-failed = Bu ileti yüklenemedi.
+reading-message-gone = Bu ileti artık sunucuda değil.
 reading-show-failed = Bu ileti gösterilemedi.
 reading-try-again = Yeniden dene
 # The AI summary over a thread, and how many messages it sums up.
@@ -265,11 +298,36 @@ reading-source-copied = Kaynak kopyalandı
 reading-source-saved = { $name } kaydedildi
 notes-add = Not ekle
 notes-edit = Notu düzenle
-notes-placeholder = Kendine bir not yaz…
+notes-placeholder = Kendinize bir not yazın…
 notes-save = Notu kaydet
 notes-delete = Notu sil
 notes-deleted = Not silindi
 
+
+## Reply later (`reply_later_run.rs`): a pile of conversations to answer, one after another.
+# The pile's name in the sidebar, and what puts a conversation on it.
+reply-later-title = Sonra yanıtla
+reply-later-remove = Sonra yanıtla listesinden kaldır
+reply-later-added = { $n ->
+    [one] Sonra yanıtla listesine eklendi
+   *[other] { $n } öğe Sonra yanıtla listesine eklendi
+}
+reply-later-removed = { $n ->
+    [one] Sonra yanıtla listesinden kaldırıldı
+   *[other] { $n } öğe Sonra yanıtla listesinden kaldırıldı
+}
+# Over the pile's list.
+reply-later-count = { $n ->
+    [one] Yanıtlanacak 1 görüşme
+   *[other] Yanıtlanacak { $n } görüşme
+}
+# Opens a reply to each in turn: sending one opens the next.
+reply-later-start = Sırayla yanıtla
+reply-later-skip = Atla
+reply-later-stop = Durdur
+reply-later-all-answered = Tümü yanıtlandı
+reply-later-empty-title = Yanıtlanacak bir şey yok
+reply-later-empty-line = Sonra yanıtla listesine eklediğiniz görüşmeler burada bekler.
 
 ## For screen readers (VoiceOver, Narrator, Orca)
 
@@ -285,3 +343,62 @@ reading-more-files-a11y =
 reading-labels-a11y = Etiketler
 
 reading-also-in = Şurada da var: { $accounts }
+
+screener-ask = { $name } size ilk kez yazıyor. Postaları kabul edilsin mi?
+screener-yes = Kabul et
+screener-no = Engelle
+screener-yes-tip = Kabul et: postaları bundan sonra gelen kutunuza gider
+screener-no-tip = Engelle: postaları bundan sonra Engellenenler’e gider
+screener-let-in = { $name } artık size yazabilir
+screener-offline = Çevrimdışısınız. Bir göndereni engellemek için bağlantı gerekir.
+screener-not-saved = Bu ayar değiştirilemedi.
+scam-careful = Bu e-postaya dikkat edin.
+scam-title = Bu ileti dolandırıcılık olabilir
+scam-title-company = Bu ileti { $company } tarafından gönderilmemiş olabilir
+scam-look-alike = İletinin geldiği yer: { $domain }. { $like } adresine benziyor ama farklı bir site.
+scam-name-in-domain = İletinin geldiği yer: { $domain }. { $like } adını kullanıyor ama farklı bir site.
+scam-other-ending = İletinin geldiği yer { $like } değil, { $domain }.
+scam-claims-company = Gönderenin adı “{ $name }” ama iletinin geldiği yer: { $domain }.
+scam-personal-mailbox = Gönderenin adı “{ $name }” ama ileti kişisel bir posta kutusundan geldi: { $address }.
+scam-unreadable-sender = Gönderenin adı “{ $name }” ama adresi okunamıyor.
+scam-hosted-page = Bir bağlantı, herkesin sayfa oluşturabildiği bir hizmete gidiyor: { $opens }.
+scam-link-mismatch = Bir bağlantı { $shown } gösteriyor ama { $opens } adresini açıyor.
+scam-link-look-alike = Bir bağlantı { $shown } gösteriyor ama yalnızca aynı siteye benzeyen { $opens } adresini açıyor.
+scam-opens-look-alike = Bir bağlantı, { $like } gibi görünmesi için yapılmış { $opens } adresini açıyor.
+scam-number-link = Bir bağlantı yalnızca sayılardan oluşan bir adres açıyor: { $opens }.
+scam-known-name = { $name } genellikle { $address } adresinden değil, { $usual } adresinden yazar.
+scam-failed-checks = İleti { $domain } adresinden geldiğini söylüyor ama bunu kanıtlayacak denetimleri geçemedi.
+scam-address-in-name = Gönderenin adında kendisine ait olmayan bir e-posta adresi görünüyor: { $name }.
+scam-risky-file = { $name } dosyası bilgisayarınıza zarar verebilir.
+scam-replies-elsewhere = Yanıtlar farklı bir adrese gidiyor: { $address }.
+scam-first-from-domain = { $domain } adresinden genellikle e-posta almazsınız.
+scam-nameless = İleti { $domain } adresinden geldi ama bağlantıları { $opens } adresine gidiyor ve metinde ikisi de geçmiyor.
+scam-hidden-text = İleti çok miktarda metin gizliyor; bu, spam filtrelerini aşmak için kullanılan bir hiledir.
+scam-impossible-address = Gönderenin adresi { $address } gerçek olamaz.
+scam-odd-letters = “{ $text }” içinde görünmez veya başkalarına benzeyen harfler gizli.
+scam-your-name = Gönderenin adı olarak sizin adınız, { $name }, görünüyor ama ileti başka bir yerden geldi.
+scam-mailbox-notice = İleti posta kutunuzla ilgili ama e-posta sağlayıcınızın gönderdiğini gösteren bir şey yok.
+scam-greets-by-address = İleti size adınızla değil, e-posta adresinizle sesleniyor.
+scam-only-picture = İleti yalnızca bir resimden oluşuyor ve kimin gönderdiğini kanıtlayan bir şey yok.
+scam-to-spam = Spam’e taşı
+scam-trust = Bu gönderene güven
+scam-link-title = Bu bağlantı başka bir yere gidiyor
+scam-link-detail = Metinde { $shown } yazıyor ama bağlantı { $opens } adresini açıyor.
+scam-link-stay = Açma
+scam-link-open = Yine de aç
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = { $name } ile geçmiş
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Tümünü göster
+reading-person-none = Başka görüşme yok
+reading-person-about = Gönderen hakkında
+reading-person-count =
+    { $n ->
+       *[other] { $n } görüşme daha
+    }
+reading-person-count-over = { $n } taneden fazla görüşme daha
+reading-person-show-in = Her zaman şurada göster
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

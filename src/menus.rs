@@ -5,13 +5,15 @@ use super::*;
 
 #[path = "notices.rs"]
 mod notices;
-pub(super) use notices::NoticeClock;
+pub(super) use notices::{Failure, NoticeClock};
 use notices::{Slot, notice_role, reading_time};
 
 /// What the reading pane's ⋯ menu can do (what the toolbar leaves out).
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum MoreAction {
     ToggleOriginal,
+    /// The bar that finds words in the conversation (`find_bar.rs`).
+    Find,
     /// Hide or show the conversation's images in the reader (`flip_open_images`).
     ToggleImages,
     /// The Snooze menu with "Only if nobody replies" on (`open_remind_menu`).
@@ -25,23 +27,36 @@ pub(super) enum MoreAction {
     AiTranslate,
     /// The conversation's note, to write or change (`note_card.rs`).
     Note,
+    /// On the Reply later pile, or off it (`reply_later_run.rs`).
+    ReplyLater,
+    /// The inbox categories for the sender of its latest message (`Menu::RowCategory`).
+    Category,
 }
 
 /// What a message's own ⋯ menu (in its header, beside Reply) can do, to that message.
 #[derive(Clone, Copy, PartialEq)]
 pub(super) enum MessageAction {
+    /// Reply, Reply all or Forward, where its header has no room for the buttons
+    /// (`reading::header_fit`).
+    Answer(ComposeKind),
     /// A draft, opened to be written (`edit_message`).
     EditDraft,
     /// To Trash, the rest of the conversation staying (`delete_message`).
     Delete,
+    /// A draft, deleted for good, the rest of the conversation staying (`discard_message`).
+    DiscardDraft,
     /// A message deleted alone, back among the others (`restore_message`).
     Restore,
     /// It and every later one unread, then back to the list (`mark_unread_from`).
     MarkUnreadFromHere,
+    /// A new filter for mail from its sender (Settings › Filters, `open_new_filter`).
+    Filter,
     /// Its sender, by name (`toggle_block_from`); unblocks one whose thread is in Blocked.
     Block,
     /// The emails' text size (`text_size.rs`), from under the ⋯.
     TextSize,
+    /// What was said and sent with its sender lately (`person_card.rs`).
+    Person,
     /// Its email as in the light theme, or back to the dark one (`toggle_light`): a
     /// switch in its row, the menu staying open.
     ToggleLight,
@@ -55,22 +70,46 @@ pub(super) enum MessageAction {
     /// The link to it (`message_links`), by its Message-ID.
     CopyLink,
     Print,
+    /// Every one of its attachments, saved together (`save_message_files`).
+    SaveAll,
     /// The inbox category its sender always goes to, where the inbox is sorted on
     /// this device (`Menu::Category`).
     Category,
 }
 
 impl MessageAction {
-    /// Its group in the menu, a line between one and the next: what keeps or passes the
+    /// Its group in the menu, a line between one and the next: what answers it, what keeps or passes the
     /// message on, how it reads, what is seldom wanted, and what removes it.
     fn group(self) -> u8 {
         match self {
-            Self::EditDraft | Self::MarkUnreadFromHere | Self::ForwardAsAttachment => 0,
-            Self::AiSummarize | Self::AiTranslate | Self::TextSize | Self::ToggleLight => 1,
-            Self::Print | Self::CopyLink | Self::ViewSource => 2,
-            Self::Category | Self::Block | Self::Delete | Self::Restore => 3,
+            Self::Answer(_) => 0,
+            Self::EditDraft | Self::MarkUnreadFromHere | Self::ForwardAsAttachment => 1,
+            Self::AiSummarize | Self::AiTranslate | Self::TextSize | Self::ToggleLight => 2,
+            Self::Print | Self::SaveAll | Self::CopyLink | Self::ViewSource => 3,
+            Self::Person
+            | Self::Category
+            | Self::Filter
+            | Self::Block
+            | Self::Delete
+            | Self::DiscardDraft
+            | Self::Restore => 4,
         }
     }
+}
+
+/// A sender whose mail can be put in an inbox category, on `account`.
+pub(super) struct Sender {
+    address: String,
+    name: SharedString,
+    account: String,
+}
+
+/// A sender put in a category, as Undo takes it back: the category picked for them before.
+pub(super) struct CategoryPut {
+    address: String,
+    pub(super) account: String,
+    client: Arc<mail::Client>,
+    before: Option<nimbra_core::sorting::Category>,
 }
 
 /// What a row's right-click menu can do.
@@ -84,18 +123,38 @@ pub(super) enum RowAction {
     MoveToInbox,
     Trash,
     DeleteForever,
+    /// In Drafts: the draft, deleted for good (`sync`).
+    DiscardDraft,
     ReportSpam,
     /// Opens Move to or Labels beside the menu, for the thread (`row_sub`).
     MoveTo,
     Label,
+    /// Opens the inbox categories for the sender beside the menu, as Move to is.
+    Category,
+    /// Opens the quick actions beside the menu, as Move to and Labels are.
+    Quick,
+    /// A colour rule for mail like it (`color_rule_sheet.rs`).
+    Color,
     /// The thread's note, to write or change (whether it has one), in the reader
     /// (`note_card.rs`).
     Note(bool),
+    /// On the Reply later pile, or off it (whether it is on).
+    ReplyLater(bool),
     OpenInGmail,
     /// The link to the conversation's latest email (`message_links`).
     CopyLink,
     /// Searches for mail related to the thread (`finder::Related`).
     Find(super::finder::Related),
+}
+
+/// What the menu that puts labels on and takes them off is called: tags, where the account keeps
+/// `tags`.
+pub(super) fn label_menu_words(tags: bool) -> SharedString {
+    if tags {
+        t!("reading-tags")
+    } else {
+        t!("reading-labels")
+    }
 }
 
 impl RowAction {
@@ -104,17 +163,23 @@ impl RowAction {
         match self {
             RowAction::MarkRead => ("mail-open", t!("actions-menu-mark-read")),
             RowAction::MarkUnread => ("mail-dot", t!("actions-menu-mark-unread")),
-            RowAction::Star => ("star", t!("actions-menu-star")),
-            RowAction::Unstar => ("star-minus", t!("actions-menu-unstar")),
+            RowAction::Star => (crate::flags::icon("star"), t!("actions-menu-star")),
+            RowAction::Unstar => (crate::flags::icon("star-minus"), t!("actions-menu-unstar")),
             RowAction::Done => ("done", t!("actions-menu-mark-done")),
             RowAction::MoveToInbox => ("inbox", t!("actions-menu-move-to-inbox")),
             RowAction::Trash => ("trash", t!("actions-menu-move-to-trash")),
             RowAction::DeleteForever => ("trash", t!("actions-menu-delete-forever")),
+            RowAction::DiscardDraft => ("trash", t!("reading-discard-draft")),
             RowAction::ReportSpam => ("ban", t!("actions-menu-report-spam")),
             RowAction::MoveTo => ("folder-input", t!("reading-move-to")),
-            RowAction::Label => ("tag", t!("reading-add-label")),
+            RowAction::Label => ("tag", label_menu_words(false)),
+            RowAction::Category => ("inbox", t!("reading-person-show-in")),
+            RowAction::Quick => ("zap", t!("settings-quick-actions")),
+            RowAction::Color => ("palette", t!("shortcuts-action-color-mail")),
             RowAction::Note(false) => ("sticky-note", t!("notes-add")),
             RowAction::Note(true) => ("sticky-note", t!("notes-edit")),
+            RowAction::ReplyLater(false) => ("reply", t!("reply-later-title")),
+            RowAction::ReplyLater(true) => ("reply", t!("reply-later-remove")),
             RowAction::OpenInGmail => ("link", t!("actions-menu-open-in-gmail")),
             RowAction::CopyLink => ("link", t!("actions-menu-copy-nimbra-link")),
             RowAction::Find(related) => (related_icon(related), t!("actions-menu-find-subject")),
@@ -123,22 +188,37 @@ impl RowAction {
 }
 
 impl RowAction {
+    /// The menu it opens beside the row's (`Nimbra::row_sub`).
+    fn opens(self) -> Option<Menu> {
+        match self {
+            RowAction::MoveTo => Some(Menu::MoveTo),
+            RowAction::Label => Some(Menu::Labels),
+            RowAction::Category => Some(Menu::RowCategory),
+            RowAction::Quick => Some(Menu::Quick),
+            _ => None,
+        }
+    }
+
     /// The key that does the same, as a screen reader is told it (empty for none).
     fn key(self) -> SharedString {
         let id = match self {
             RowAction::MarkRead | RowAction::MarkUnread => "mark-unread",
             RowAction::Star | RowAction::Unstar => "toggle-star",
             RowAction::Done => "mark-done",
-            RowAction::Trash => "trash",
+            RowAction::Trash | RowAction::DiscardDraft => "trash",
             RowAction::ReportSpam => "report-spam",
             RowAction::MoveTo => "move-to",
             RowAction::Label => "label",
+            RowAction::Color => "color-mail",
             RowAction::Note(_) => "note",
+            RowAction::ReplyLater(_) => "reply-later",
             RowAction::Find(super::finder::Related::From) => "find-from",
             RowAction::Find(super::finder::Related::With) => "find-with",
             RowAction::Find(super::finder::Related::Subject) => "find-subject",
             RowAction::MoveToInbox
             | RowAction::DeleteForever
+            | RowAction::Category
+            | RowAction::Quick
             | RowAction::OpenInGmail
             | RowAction::CopyLink => return SharedString::default(),
         };
@@ -153,22 +233,35 @@ impl RowAction {
 
 impl Menu {
     /// What a screen reader calls the menu: the words of what opens it, where it has them.
-    pub(super) fn a11y_name(self) -> SharedString {
+    /// `tags`: where it puts tags on, not labels.
+    pub(super) fn a11y_name(self, tags: bool) -> SharedString {
         match self {
-            Menu::Labels => t!("reading-add-label"),
+            Menu::Labels => label_menu_words(tags),
             Menu::More | Menu::Message(_) => t!("reading-more-actions"),
             Menu::From => t!("compose-from"),
             Menu::MoveTo => t!("reading-move-to"),
+            Menu::Quick => t!("settings-quick-actions"),
             Menu::Label(_) | Menu::EveryLabel(_) => t!("actions-menu-label-a11y"),
             Menu::Row(_) => t!("actions-menu-conversation-a11y"),
-            Menu::Mailbox(_) | Menu::Hidden(_) => t!("actions-menu-mailbox-a11y"),
+            Menu::Mailbox(_) | Menu::Subscriptions | Menu::Hidden(_) | Menu::Smart(_) => {
+                t!("actions-menu-mailbox-a11y")
+            }
             Menu::Signature => t!("settings-signatures"),
+            Menu::Templates => t!("compose-templates"),
+            Menu::ReplyWith => t!("shortcuts-action-reply-with"),
             Menu::Answer => t!("compose-answer-tip"),
             Menu::Copy | Menu::Email => t!("actions-menu-copy"),
+            Menu::Image => t!("actions-menu-image-a11y"),
             Menu::Ai(_) => t!("settings-ai-on"),
             Menu::Queue => t!("queue-title"),
             Menu::AvatarColor(_) => t!("actions-menu-avatar-color"),
-            Menu::Category(_) => t!("actions-menu-always-show-in"),
+            // Drawn with its own (`draw_person`).
+            Menu::Person(_) => SharedString::default(),
+            Menu::Account => t!("actions-menu-account-a11y"),
+            Menu::Category(_) | Menu::RowCategory => t!("reading-person-show-in"),
+            Menu::FileKinds => t!("files-kinds-a11y"),
+            Menu::FileSenders => t!("files-senders-a11y"),
+            Menu::SubscriptionMailbox => t!("subscriptions-mailbox-a11y"),
         }
     }
 }
@@ -191,27 +284,39 @@ pub(super) enum Menu {
     From,
     /// Inbox, a label or Spam, for the open thread.
     MoveTo,
+    /// The quick actions, for the open or picked threads, then their settings.
+    Quick,
     /// Edit a label, make one inside it (Gmail's), or delete it (right-click in the
     /// sidebar), by index.
     Label(usize),
-    /// Delete a label of every account's (under All inboxes), by index in `every_labels`.
+    /// The menu of a label under All inboxes, by index in `every_labels`.
     EveryLabel(usize),
+    /// Edit or delete a smart mailbox (right-click in the sidebar), by index.
+    Smart(usize),
     /// The right-click menu of a row in the list (by index into the loaded threads).
     Row(usize),
     /// The right-click menu of a mailbox in the sidebar: hide it, or reset its section.
     Mailbox(View),
+    /// The same for the Subscriptions page's row.
+    Subscriptions,
     /// The right-click menu of a section's "4 hidden" row: show one of them again, all of
     /// them, or Settings › Appearance › Sidebar.
     Hidden(&'static str),
     /// The From account's signatures, from the handle above the composer's signature.
     Signature,
+    /// The composer's templates, Save as template and Manage templates (`templates.rs`).
+    Templates,
+    /// The templates, to answer the open conversation with one.
+    ReplyWith,
     /// Reply, Reply all or Forward, from the composer's switch on an answer (`switch_answer`).
     Answer,
     /// Right-click on the reader's text: Copy (`copy_from` says which reader).
     Copy,
-    /// Right-click in an email the app draws (Linux's WPE views): Copy, its link's items,
+    /// Right-click on a picture in the reader (`image_menu`): Save as, Copy and Open.
+    Image,
+    /// Right-click in an email the app draws (Linux's, and Blitz's): Copy, its link's items,
     /// Select all (`email_menu`).
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(target_os = "windows", allow(dead_code))]
     Email,
     /// Writing help: the composer's menu, the tones, or the languages (`ai_compose.rs`).
     Ai(super::ai_compose::AiPage),
@@ -220,12 +325,28 @@ pub(super) enum Menu {
     /// A message's own ⋯ in the reader, by its place there (0 the latest, k + 1 is
     /// `earlier[k]`).
     Message(usize),
-    /// The colours for the initials of a message's sender, from a click on their avatar
-    /// in the reader (`set_avatar_color`), by the message's place as `Message`'s.
+    /// The colours for the initials of a message's sender, from a click on them on
+    /// the sender's card (`set_avatar_color`), by the message's place as `Message`'s.
     AvatarColor(usize),
+    /// The card of a message's sender, under their name in the reader (`person_card.rs`), by
+    /// the message's place as `Message`'s.
+    Person(usize),
+    /// The right-click menu of an account in the sidebar: its colour, or its page in
+    /// Settings (`menu_account` says which).
+    Account,
     /// Automatic or a inbox category for a message's sender, from its ⋯
     /// (`choose_category`), by the message's place as `Message`'s.
     Category(usize),
+    /// The same for the sender of a conversation's latest message, beside its row's menu or
+    /// from the toolbar's ⋯
+    /// (`Nimbra::row_category`).
+    RowCategory,
+    /// Files' type and sender filters, from their chips in the list header
+    /// (`files_view.rs`).
+    FileKinds,
+    FileSenders,
+    /// The mailbox the Subscriptions page is about, from its top bar (`subscriptions.rs`).
+    SubscriptionMailbox,
 }
 
 /// What an item of the signature menu does.
@@ -546,6 +667,38 @@ pub(super) fn account_face(
     }
 }
 
+/// An account's face as `account_face`, in the same room, inside a ring of the account's
+/// `color` when it has one to show (`Nimbra::account_ring`).
+pub(super) fn ringed_face(
+    initials: &str,
+    email: &str,
+    photo: Option<&Arc<gpui::Image>>,
+    size: f32,
+    color: Option<Hsla>,
+) -> AnyElement {
+    let Some(color) = color else {
+        return account_face(initials, email, photo, size);
+    };
+    div()
+        .relative()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .size(dp(size))
+        // A point past the face's own edge, so the photo inside stays large enough.
+        .child(
+            div()
+                .absolute()
+                .inset(dp(-1.))
+                .rounded_full()
+                .border(dp(2.))
+                .border_color(color),
+        )
+        .child(account_face(initials, email, photo, size - 4.))
+        .into_any_element()
+}
+
 /// An account pill, as Search's row of accounts draws them: its face (an account's photo,
 /// or `every_accounts_face`) and its label, on surface/selected while picked. The caller
 /// adds what a click does.
@@ -789,11 +942,15 @@ pub(super) struct MenuPopup {
     pub(super) focus: gpui::FocusHandle,
     pub(super) owner: gpui::WeakEntity<Nimbra>,
     pub(super) menu: Menu,
+    /// It puts tags on, not labels (`Menu::a11y_name`). Told as it opens: its window may
+    /// draw at once, while the owner is being changed.
+    pub(super) tags: bool,
     pub(super) items: Vec<(&'static str, SharedString, Hsla)>,
     /// The composer's From: the accounts and their aliases, drawn in place of `items`.
     pub(super) from: Vec<FromRow>,
     /// False for a menu that only carries a message (no labels yet).
     pub(super) enabled: bool,
+    /// The theme `items` have their colours from (`follow_theme`).
     pub(super) dark: bool,
     pub(super) was_active: bool,
     pub(super) opened: std::time::Instant,
@@ -804,11 +961,14 @@ pub(super) struct MenuPopup {
     pub(super) arrows: Vec<usize>,
     /// The items with a line over them, starting a group (a message's menu).
     pub(super) breaks: Vec<usize>,
+    /// Words drawn at the right of each item, dimmed (Files' counts).
+    pub(super) trail: Vec<SharedString>,
     /// A message's menu: the row with the light and dark switch (`toggle_light`), and
     /// whether its email is light.
     pub(super) switch: Option<(usize, bool)>,
-    /// A message's menu: the row of colours for its sender's initials (`set_avatar_color`),
-    /// the one picked (None: the automatic one), and the swatches' sideways scroll.
+    /// The row of colours, for a sender's initials (`set_avatar_color`) or an account
+    /// (`set_account_color`): its place, the one picked (None: the automatic one), and the
+    /// swatches' sideways scroll.
     pub(super) colors: Option<(usize, Option<String>, crate::side_scroll::SideScroll)>,
     /// Opened beside a row's menu, as its submenu (`Nimbra::row_sub`).
     pub(super) sub: bool,
@@ -824,10 +984,23 @@ pub(super) struct MenuPopup {
     pub(super) pending: Option<usize>,
     /// Labels and Move to, with labels: a search over them, as a tree.
     pub(super) picker: Option<Picker>,
+    /// Label: each label's tick, by item (`Nimbra::label_ticks`). A label picked here goes
+    /// on, or off when all have it, and the menu stays open for the next.
+    pub(super) ticks: Vec<Tick>,
     /// Actions: the queue as it was last told (`Nimbra::queue_rows`). Kept here, not read
     /// from the owner as it is drawn: a window of its own draws as it opens, while the
     /// owner is still being changed.
     pub(super) queue: Option<super::queue::Rows>,
+    /// A person's card, as it was last told (`Nimbra::person_card`), kept here as `queue` is.
+    pub(super) person: Option<super::person_card::PersonCard>,
+    /// What is picked of the card's name and address.
+    pub(super) person_pick: Option<super::person_card::Pick>,
+    /// The card's line whose Copy shows its check.
+    pub(super) person_copied: Option<usize>,
+    /// The colours over the card's name: open or closed, and since when (sliding), and how
+    /// many times that changed (the slide's id).
+    pub(super) person_turn: (bool, Option<std::time::Instant>),
+    pub(super) person_turns: usize,
     /// The keys, while it is open: ↑ and ↓ move, Return or Space picks, Esc closes. A
     /// pop-up never has the keyboard itself, so they are taken on their way to the window
     /// that has it, before its own keys (Esc would close the composer too).
@@ -904,6 +1077,27 @@ const MENU_ROW: f32 = 32.;
 const MENU_LINE: f32 = 9.;
 /// The widest the picker grows for its labels' names.
 const PICK_WIDTH: f32 = 320.;
+/// The room a Label menu's tick takes after a label's name: the tick and the gap before it.
+const TICK_ROOM: f32 = 15. + 10.;
+
+/// Whether the threads a Label menu is for have a label: none, only some, or all of them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Tick {
+    None,
+    Some,
+    All,
+}
+
+impl Tick {
+    /// The tick for a label that `on` of `of` threads have.
+    pub(super) fn of(on: usize, of: usize) -> Tick {
+        match on {
+            0 => Tick::None,
+            on if on == of => Tick::All,
+            _ => Tick::Some,
+        }
+    }
+}
 
 /// Where an update's progress is shown: over the main window's `frame`, in its look, and
 /// as big as the notice that takes its place when the update is ready.
@@ -979,6 +1173,9 @@ pub(super) struct UpdatePill {
     /// Drawn in the main window (`drawn_in_window`), not in a window of its own.
     pub(super) inline: bool,
 }
+
+/// The card's second line, why an account is held back: it is this much taller for it.
+pub(super) const COOLDOWN_LINE: f32 = 18.;
 
 /// How long the card's content takes to fade from one stage to the next.
 const UPDATE_FADE: Duration = Duration::from_millis(240);
@@ -1069,19 +1266,22 @@ impl UpdatePill {
                     Some(service) => t!("actions-menu-first-sync", service = *service),
                     None => t!("actions-menu-first-sync-mail"),
                 };
-                return self.bar_card(&t, title.to_string(), amount, None, window);
+                return self.bar_card(&t, title.to_string(), None, amount, None, window);
             }
             Pill::Cooldown {
                 account,
                 left,
                 done,
             } => {
-                let title = t!("app-cooldown-card", account = account.as_str()).to_string();
+                let title = t!("app-cooldown-title").to_string();
+                // Why, and whose, on a line of its own: beside the time it was cut away.
+                let why = t!("app-cooldown-card", account = account.as_str()).to_string();
                 let amount = match left {
                     Some(time) => t!("app-cooldown-left", time = time.as_str()),
                     None => t!("app-cooldown-now"),
                 };
-                return self.bar_card(&t, title, amount.to_string(), Some(*done), window);
+                let amount = amount.to_string();
+                return self.bar_card(&t, title, Some(why), amount, Some(*done), window);
             }
         };
         let version = &progress.version;
@@ -1207,11 +1407,7 @@ impl UpdatePill {
                 t!("actions-menu-updating", version = version).to_string(),
                 match progress.fraction() {
                     Some(f) if total.is_some() => format!("{}%", (f * 100.).floor() as u32),
-                    _ => t!(
-                        "actions-menu-downloaded",
-                        size = format!("{:.1}", done as f64 / (1024. * 1024.))
-                    )
-                    .to_string(),
+                    _ => crate::storage::size(done),
                 },
             ),
             Stage::Checking => (system_events::checking_text().to_string(), String::new()),
@@ -1222,15 +1418,17 @@ impl UpdatePill {
         };
         let fraction =
             (progress.stage != Stage::Checking).then(|| progress.fraction().unwrap_or(0.));
-        self.bar_card(&t, label, amount, fraction, window)
+        self.bar_card(&t, label, None, amount, fraction, window)
     }
 
-    /// The card with what is happening, an amount, and a bar: `fraction` of the way, or
-    /// none known (a short piece of it goes back and forth).
+    /// The card with what is happening, why on a line under it if there is one to say, an
+    /// amount, and a bar: `fraction` of the way, or none known (a short piece of it goes
+    /// back and forth).
     fn bar_card(
         &self,
         t: &Theme,
         label: String,
+        why: Option<String>,
         amount: String,
         fraction: Option<f32>,
         window: &mut Window,
@@ -1295,6 +1493,16 @@ impl UpdatePill {
                             )
                             .child(div().flex_none().text_color(t.text3).child(amount)),
                     )
+                    .children(why.map(|why| {
+                        div()
+                            .mt(dp(-10.))
+                            .h(dp(COOLDOWN_LINE))
+                            .whitespace_nowrap()
+                            .overflow_hidden()
+                            .text_ellipsis()
+                            .text_color(t.text2)
+                            .child(why)
+                    }))
                     .child(
                         div()
                             .relative()
@@ -1314,11 +1522,15 @@ impl UpdatePill {
 pub(super) struct NoticeToast {
     pub(super) owner: gpui::WeakEntity<Nimbra>,
     pub(super) toast: Toast,
-    pub(super) dark: bool,
     /// Over a message window (`Nimbra::window_notice`), not the main one.
     pub(super) over: bool,
+    /// The notice it shows, by its text (`toast.text` is broken into lines).
+    pub(super) about: SharedString,
     /// Its whole text for a screen reader (`toast.text` may end in an ellipsis).
     pub(super) said: SharedString,
+    /// A failure under a newer notice (`Nimbra::standing`): said already, and it has no
+    /// time to stand still.
+    pub(super) standing: bool,
     /// It reports a failure (`Nimbra::say_failure`): an alert, said at once.
     pub(super) failed: bool,
     /// Drawn in the main window (`NOTICES_IN_WINDOW`), so it is said from there as it
@@ -1327,20 +1539,43 @@ pub(super) struct NoticeToast {
     pub(super) live: bool,
 }
 
+/// Stops the time of the notice in `slot` while the pointer is over `pill`. It stops as the
+/// pointer moves there, never on `on_hover` alone: a window keeps the last place the pointer
+/// had in it, so drawn again once it left (a small pop-up is left between two moves), the
+/// pill counted as under it again, and stayed for good.
+fn held_under_pointer(
+    pill: gpui::Stateful<Div>,
+    slot: Slot,
+    owner: gpui::WeakEntity<Nimbra>,
+) -> gpui::Stateful<Div> {
+    let left = owner.clone();
+    pill.on_mouse_move(move |_, _, cx| {
+        owner
+            .update(cx, |owner, cx| owner.notice_hovered(slot, true, cx))
+            .ok();
+    })
+    .on_hover(move |over, _, cx| {
+        if !*over {
+            left.update(cx, |owner, cx| owner.notice_hovered(slot, false, cx))
+                .ok();
+        }
+    })
+}
+
 impl Render for NoticeToast {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
         use crate::a11y::Accessible as _;
-        let t = Theme::of(self.dark);
+        let t = Theme::of(crate::theme::shown_dark());
         let owner = self.owner.clone();
-        let hover_owner = self.owner.clone();
         let slot = if self.over {
             Slot::OverWindow
         } else {
             Slot::Main
         };
         let role = notice_role(self.failed);
+        let standing = self.standing;
         div()
             .size_full()
             .p(dp(card_margin(self.live)))
@@ -1354,15 +1589,12 @@ impl Render for NoticeToast {
                     .role(role)
                     .aria_label(self.said.clone())
                     .when_some(
-                        crate::a11y::live_of(role).filter(|_| self.live),
+                        crate::a11y::live_of(role).filter(|_| self.live && !standing),
                         |d, live| d.aria_live(live),
                     )
                     // Its time stands still while the pointer is over it (`notices`).
-                    .on_hover(move |hovered, _, cx| {
-                        let on = *hovered;
-                        hover_owner
-                            .update(cx, |owner, cx| owner.notice_hovered(slot, on, cx))
-                            .ok();
+                    .when(!standing, |d| {
+                        held_under_pointer(d, slot, self.owner.clone())
                     })
                     .flex()
                     .items_center()
@@ -1413,13 +1645,13 @@ impl Render for NoticeToast {
                             .h(dp(toast::DISMISS.1))
                             .press_soft()
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                let over = this.over;
+                                let (over, about) = (this.over, this.about.clone());
                                 owner
                                     .update(cx, |owner, cx| {
                                         if over {
                                             owner.close_window_notice(cx);
                                         } else {
-                                            owner.notice = None;
+                                            owner.put_away(&about);
                                         }
                                         cx.notify();
                                     })
@@ -1430,9 +1662,20 @@ impl Render for NoticeToast {
     }
 }
 
+/// How tall the Undo pill is: a message's (`sending`) has a bar under the label and the button.
+fn undo_height(sending: bool) -> f32 {
+    if sending { 62. } else { 44. }
+}
+
 /// How wide the Undo pill is to show `says` whole beside its `undo` button: 300 at least.
 /// A bulk action's has `cancel` too; a message's (`sending`), Send now.
-fn undo_width(says: &str, undo: &str, cancel: Option<&str>, sending: bool, cx: &App) -> f32 {
+pub(super) fn undo_width(
+    says: &str,
+    undo: &str,
+    cancel: Option<&str>,
+    sending: bool,
+    cx: &App,
+) -> f32 {
     use super::reading::{button_width, key_width};
     let undo = button_width(undo, cx) + key_width(&t!("actions-menu-undo-key"), cx);
     // The padding, the gaps and a little air; an action's ring and rule, Send now's icon.
@@ -1450,7 +1693,6 @@ fn undo_width(says: &str, undo: &str, cancel: Option<&str>, sending: bool, cx: &
 pub(super) struct UndoToast {
     pub(super) owner: gpui::WeakEntity<Nimbra>,
     pub(super) label: SharedString,
-    pub(super) dark: bool,
     /// How long it can still be undone, shown as a bar filling up (`offer_undo_for`).
     pub(super) countdown: Option<Duration>,
     /// Undo still stops it (a message is on its way once its delay is over).
@@ -1477,7 +1719,7 @@ impl Render for UndoToast {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
-        let t = Theme::of(self.dark);
+        let t = Theme::of(crate::theme::shown_dark());
         let owner = self.owner.clone();
         // A click on the pill away from Undo puts it away early (⌘Z still undoes, as once
         // it has gone by itself). Not a message's, whose bar counts down to its sending.
@@ -1489,7 +1731,6 @@ impl Render for UndoToast {
         let shows_undo = self.job.is_none() || self.can_undo;
         // A thread action's stands still under the pointer (`notices`); a message's bar
         // counts down to its sending, and an action's stays while it runs.
-        let hover_owner = self.owner.clone();
         let holds = self.countdown.is_none() && self.job.is_none();
         // What it says, for a screen reader: politely as it comes, but not each step of
         // an action's progress.
@@ -1522,12 +1763,7 @@ impl Render for UndoToast {
                     .aria_label(said)
                     .when(live, |d| d.aria_live(gpui::Live::Polite))
                     .when(holds, |d| {
-                        d.on_hover(move |hovered, _, cx| {
-                            let on = *hovered;
-                            hover_owner
-                                .update(cx, |owner, cx| owner.notice_hovered(Slot::Undo, on, cx))
-                                .ok();
-                        })
+                        held_under_pointer(d, Slot::Undo, self.owner.clone())
                     })
                     .when(closable, |d| {
                         d.on_click(move |_, _, cx| {
@@ -1571,7 +1807,8 @@ impl Render for UndoToast {
                             .children(queue.as_ref().and_then(|toast| toast.cancel).map(|job| {
                                 button(&t, ButtonKind::Ghost, &t!("queue-cancel"), None)
                                     .id("queue-toast-cancel")
-                                    .mr(dp(-10.))
+                                    // Against Undo when it follows; otherwise at the edge.
+                                    .when(shows_undo, |b| b.mr(dp(-10.)))
                                     .press_soft()
                                     .text_color(t.text2)
                                     .on_hover(|hovered, _, _| {
@@ -1624,6 +1861,23 @@ impl Render for UndoToast {
                             // once it is on its way.
                             .when(self.send_now, |d| {
                                 let can_undo = self.can_undo;
+                                if !can_undo {
+                                    // Gone with the message, its room kept.
+                                    let plane = icon("send", 16., t.text2)
+                                        .relative()
+                                        .left(dp(-1.))
+                                        .top(dp(1.));
+                                    return d.child(
+                                        div()
+                                            .flex()
+                                            .flex_none()
+                                            .items_center()
+                                            .justify_center()
+                                            .size(dp(30.))
+                                            .ml(dp(-11.))
+                                            .child(with_motion(plane, Some(Motion::SENT))),
+                                    );
+                                }
                                 let owner = self.owner.clone();
                                 d.child(
                                     // Centred by eye: the plane's tip pulls it up and right.
@@ -1633,22 +1887,17 @@ impl Render for UndoToast {
                                         // at a time (the row's gap is 12).
                                         .ml(dp(-11.))
                                         .press(&t)
-                                        .when(!can_undo, |b| b.invisible())
-                                        .when(can_undo, |b| {
-                                            b.tooltip(tip(t.dark, t!("actions-menu-send-now"), ""))
-                                        })
+                                        .tooltip(tip(t.dark, t!("actions-menu-send-now"), ""))
                                         .on_click(move |_, _, cx| {
                                             cx.stop_propagation();
                                             // After this click: sending changes this pill, whose
                                             // window can't be changed while it handles it.
-                                            if can_undo {
-                                                let owner = owner.clone();
-                                                cx.defer(move |cx| {
-                                                    owner
-                                                        .update(cx, |owner, cx| owner.send_now(cx))
-                                                        .ok();
-                                                });
-                                            }
+                                            let owner = owner.clone();
+                                            cx.defer(move |cx| {
+                                                owner
+                                                    .update(cx, |owner, cx| owner.send_now(cx))
+                                                    .ok();
+                                            });
                                         }),
                                 )
                             }),
@@ -1718,6 +1967,8 @@ impl MenuPopup {
                 } else {
                     owner.menu_window = None;
                     owner.menu_dismissed = Some((menu, std::time::Instant::now()));
+                    // What opened it shows it closed.
+                    cx.notify();
                     owner.close_sub(cx);
                 }
             })
@@ -1746,6 +1997,35 @@ impl MenuPopup {
         } else {
             self.dismiss(window, cx);
         }
+    }
+
+    #[cfg(test)]
+    pub(super) fn words(&self) -> Vec<SharedString> {
+        self.items
+            .iter()
+            .map(|(_, words, _)| words.clone())
+            .collect()
+    }
+
+    /// Its rows, for the user flows to say them in another language.
+    #[cfg(test)]
+    pub(super) fn rows(&mut self) -> &mut Vec<(&'static str, SharedString, Hsla)> {
+        &mut self.items
+    }
+
+    /// The theme shown now. Switched while the menu is open, its rows' icons take the new
+    /// theme's colours too.
+    fn follow_theme(&mut self) -> Theme {
+        let dark = crate::theme::shown_dark();
+        let now = Theme::of(dark);
+        if self.dark != dark {
+            let was = Theme::of(self.dark);
+            for (_, _, tint) in &mut self.items {
+                *tint = was.same_in(&now, *tint);
+            }
+            self.dark = dark;
+        }
+        now
     }
 
     /// The owner has a submenu open beside this menu (`keys`: one that has the keyboard).
@@ -1802,6 +2082,9 @@ impl MenuPopup {
     fn order(&self, cx: &App) -> Vec<usize> {
         if !self.from.is_empty() {
             return (0..self.from.len()).collect();
+        }
+        if let Some(card) = &self.person {
+            return (0..card.presses().len()).collect();
         }
         if !self.enabled {
             return Vec::new();
@@ -1878,6 +2161,15 @@ impl MenuPopup {
             .is_some_and(|p| !p.search.read(cx).text().trim().is_empty())
     }
 
+    /// Whether 1 to 9 pick a row, as its number says: a menu of templates, nothing typed.
+    fn numbered(&self, cx: &App) -> bool {
+        self.templates() && !self.searching(cx)
+    }
+
+    fn templates(&self) -> bool {
+        matches!(self.menu, Menu::Templates | Menu::ReplyWith)
+    }
+
     /// → and ←: shows or folds away the labels inside the lit one; whether it did.
     fn fold_active(&mut self, open: bool, cx: &mut Context<Self>) -> bool {
         let searching = self.searching(cx);
@@ -1902,8 +2194,33 @@ impl MenuPopup {
     }
 
     /// Picks row `index`, as a click on it does.
-    fn choose(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn choose(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         let menu = self.menu;
+        if let Some(card) = &self.person {
+            let press = card.presses().get(index).copied();
+            // Where their mail goes: picked where it is, the card staying open.
+            if let Some(super::person_card::Press::Sort(at)) = press {
+                self.owner
+                    .update(cx, |owner, cx| owner.sort_person(at, cx))
+                    .ok();
+                return;
+            }
+            if press == Some(super::person_card::Press::Color) {
+                self.toggle_person_colors(cx);
+                return;
+            }
+            self.close(window, cx);
+            self.owner
+                .update(cx, |owner, cx| {
+                    owner.menu_window = None;
+                    owner.drop_inline_menu(cx);
+                    if let Some(press) = press {
+                        owner.person_press(press, cx)
+                    }
+                })
+                .ok();
+            return;
+        }
         // The switch flips where it is, the menu staying open.
         if let (Some((row, light)), Menu::Message(at)) = (self.switch, menu)
             && row == index
@@ -1920,6 +2237,19 @@ impl MenuPopup {
             self.owner
                 .update(cx, |owner, cx| owner.row_sub(index, true, cx))
                 .ok();
+            cx.notify();
+            return;
+        }
+        // A label goes on or off where it is, the menu staying open. Gone, or the threads
+        // it was for moved: picked as before, which says so.
+        if index < self.ticks.len()
+            && let Some(ticks) = self
+                .owner
+                .update(cx, |owner, cx| owner.tick_label(index, cx))
+                .ok()
+                .flatten()
+        {
+            self.ticks = ticks;
             cx.notify();
             return;
         }
@@ -2042,12 +2372,54 @@ impl MenuPopup {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        if keystroke.modifiers.modified() || self.keys_elsewhere(cx) || !self.is_open(window, cx) {
+        // A card's buttons: Tab goes through them too, and Shift-Tab back.
+        if self.person.is_some() && keystroke.key == "tab" {
+            let mut held = keystroke.modifiers;
+            let way = if held.shift { "up" } else { "down" };
+            held.shift = false;
+            if !held.modified() {
+                let arrow = gpui::Keystroke::parse(way).unwrap_or_default();
+                return self.key_down(&arrow, window, cx);
+            }
+        }
+        let held = keystroke.modifiers;
+        if keystroke.key == "c" && held.secondary(cx) && !held.shift && self.copy_person_pick(cx) {
+            return true;
+        }
+        // 1 to 9 pick a template, until a search is typed.
+        if self.numbered(cx)
+            && self.is_open(window, cx)
+            && let Some(index) = super::templates::picked_by(keystroke, cx)
+            && index < self.trail.len()
+        {
+            self.choose(index, window, cx);
+            return true;
+        }
+        // Ctrl+N and Ctrl+P move too, also where a letter types in a search.
+        let ctrl_way = if keystroke.modifiers == gpui::Modifiers::control() {
+            match keystroke.key.as_str() {
+                "n" => Some("down"),
+                "p" => Some("up"),
+                _ => None,
+            }
+        } else {
+            None
+        };
+        if (ctrl_way.is_none() && keystroke.modifiers.modified())
+            || self.keys_elsewhere(cx)
+            || !self.is_open(window, cx)
+        {
             return false;
         }
         let order = self.order(cx);
         let rows = order.len();
-        match keystroke.key.as_str() {
+        // J and K move too, except where they type in a search.
+        let key = ctrl_way.unwrap_or_else(|| match keystroke.key.as_str() {
+            "j" if self.picker.is_none() => "down",
+            "k" if self.picker.is_none() => "up",
+            key => key,
+        });
+        match key {
             "escape" => self.dismiss(window, cx),
             // A folder's folders open and fold; then back to the row's menu, or into the
             // one beside it.
@@ -2062,22 +2434,29 @@ impl MenuPopup {
                     self.choose(index, window, cx)
                 }
             }
-            "down" | "up" if rows > 0 => {
-                let by = if keystroke.key == "down" { 1 } else { rows - 1 };
-                let next = match self.active.and_then(|a| order.iter().position(|i| *i == a)) {
-                    Some(at) => (at + by) % rows,
-                    None if by == 1 => 0,
-                    None => rows - 1,
-                };
-                crate::ui::set_keyboard_focus(true);
-                self.active = Some(order[next]);
-                if let Some(picker) = &self.picker {
-                    picker.scroll.scroll_to_item(next);
+            "down" | "up" => {
+                if rows > 0 {
+                    let by = if key == "down" { 1 } else { rows - 1 };
+                    let next = match self.active.and_then(|a| order.iter().position(|i| *i == a)) {
+                        Some(at) => (at + by) % rows,
+                        None if by == 1 => 0,
+                        None => rows - 1,
+                    };
+                    crate::ui::set_keyboard_focus(true);
+                    self.active = Some(order[next]);
+                    if let Some(picker) = &self.picker {
+                        picker.scroll.scroll_to_item(next);
+                    }
+                    cx.notify();
                 }
-                cx.notify();
             }
-            // Space types in the picker's search.
-            "enter" | "space" if keystroke.key == "enter" || self.picker.is_none() => {
+            // Space types in the picker's search, unless it is empty in Label, where it
+            // ticks the lit label as Return does (a search starting with a space is none).
+            "enter" | "space"
+                if keystroke.key == "enter"
+                    || self.picker.is_none()
+                    || (!self.ticks.is_empty() && !self.searching(cx)) =>
+            {
                 if let Some(index) = self.active.filter(|i| order.contains(i)) {
                     self.choose(index, window, cx)
                 }
@@ -2089,9 +2468,9 @@ impl MenuPopup {
 }
 
 impl MenuPopup {
-    /// The colours for a sender's initials, as a Space's menu has them: a heading, then the
-    /// automatic one and each of `label_colors::PALETTE`, scrolling sideways. A click picks
-    /// one; the menu stays open.
+    /// The colours for a sender's initials or an account, as a Space's menu has them: a
+    /// heading, then the automatic one and each of `label_colors::PALETTE`, scrolling
+    /// sideways. A click picks one; the menu stays open.
     fn color_row(
         &self,
         index: usize,
@@ -2100,9 +2479,53 @@ impl MenuPopup {
         t: &Theme,
         cx: &mut Context<Self>,
     ) -> AnyElement {
-        use super::space_menu::{COLOR_GAP, COLOR_HEAD, COLOR_PAD, color_name, swatch};
-        let edge = 6. + COLOR_PAD.3;
-        let swatches = crate::side_scroll::strip(
+        use super::space_menu::{COLOR_GAP, COLOR_HEAD, COLOR_PAD};
+        let swatches = self.swatches(picked, side, 6. + COLOR_PAD.3, t, cx);
+        let (_, label, _) = &self.items[index];
+        // Beside other items, the keys show when they are on it.
+        let lit = self.active == Some(index) && self.items.len() > 1;
+        div()
+            .id(("menu-item", index))
+            .role(gpui::Role::RadioGroup)
+            .aria_label(label.clone())
+            .when(lit, |d| d.bg(t.hover).aria_active_descendant())
+            .when(lit && crate::ui::keyboard_focus(), |d| {
+                d.relative().child(crate::ui::focus_edge(t, 8.))
+            })
+            .flex()
+            .flex_none()
+            .flex_col()
+            .gap(dp(COLOR_GAP))
+            .pt(dp(COLOR_PAD.0))
+            .pr(dp(COLOR_PAD.1))
+            .pb(dp(COLOR_PAD.2))
+            .pl(dp(COLOR_PAD.3))
+            .rounded(dp(8.))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(dp(10.))
+                    .h(dp(COLOR_HEAD))
+                    .child(icon("palette", 16., t.text2))
+                    .child(label.clone()),
+            )
+            .child(swatches)
+            .into_any_element()
+    }
+
+    /// The automatic colour and each of `label_colors::PALETTE`, scrolling sideways, from
+    /// `edge` left of where it starts to as far right of its end.
+    pub(super) fn swatches(
+        &self,
+        picked: Option<&str>,
+        side: &crate::side_scroll::SideScroll,
+        edge: f32,
+        t: &Theme,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        use super::space_menu::{color_name, swatch};
+        crate::side_scroll::strip(
             "avatar-swatches",
             side,
             super::space_menu::swatch_look(super::space_menu::SWATCH_GAP, edge, t.raised),
@@ -2128,32 +2551,7 @@ impl MenuPopup {
                         }))
                 }),
         )
-        .mx(dp(-edge));
-        let (_, label, _) = &self.items[index];
-        div()
-            .id(("menu-item", index))
-            .role(gpui::Role::RadioGroup)
-            .aria_label(label.clone())
-            .flex()
-            .flex_none()
-            .flex_col()
-            .gap(dp(COLOR_GAP))
-            .pt(dp(COLOR_PAD.0))
-            .pr(dp(COLOR_PAD.1))
-            .pb(dp(COLOR_PAD.2))
-            .pl(dp(COLOR_PAD.3))
-            .rounded(dp(8.))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap(dp(10.))
-                    .h(dp(COLOR_HEAD))
-                    .child(icon("palette", 16., t.text2))
-                    .child(label.clone()),
-            )
-            .child(swatches)
-            .into_any_element()
+        .mx(dp(-edge))
     }
 
     /// The colour `by` places after (or before) the one picked, as ← and → step a Space's.
@@ -2170,21 +2568,33 @@ impl MenuPopup {
         self.pick_color(hex, cx);
     }
 
-    /// `hex` (None: the automatic colour) for the sender of the message the menu is for.
+    /// `hex` (None: the automatic colour) for the sender of the message, or the account, the
+    /// menu is for.
     fn pick_color(&mut self, hex: Option<String>, cx: &mut Context<Self>) {
-        let Menu::AvatarColor(at) = self.menu else {
-            return;
-        };
+        let menu = self.menu;
         let Some((_, picked, side)) = &mut self.colors else {
             return;
         };
         side.reveal(super::space_menu::swatch_index(hex.as_deref()));
         *picked = hex.clone();
         self.owner
-            .update(cx, |owner, cx| {
-                if let Some(at) = owner.menu_message_at(at) {
-                    owner.set_avatar_color(at, hex.as_deref(), cx);
+            .update(cx, |owner, cx| match menu {
+                Menu::AvatarColor(at) => {
+                    if let Some(at) = owner.menu_message_at(at) {
+                        owner.set_avatar_color(at, hex.as_deref(), cx);
+                    }
                 }
+                Menu::Account => {
+                    let id = owner.menu_account.clone();
+                    owner.set_account_color(&id, hex.as_deref(), cx);
+                }
+                Menu::Person(_) => {
+                    let key = owner.person_card.as_ref().and_then(|c| c.avatar.clone());
+                    if let Some(key) = key {
+                        owner.set_avatar_color_of(&key, hex.as_deref(), cx);
+                    }
+                }
+                _ => {}
             })
             .ok();
         cx.notify();
@@ -2324,14 +2734,14 @@ impl Render for MenuPopup {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
-        let t = Theme::of(self.dark);
+        let t = self.follow_theme();
         if !self.from.is_empty() {
             return self
                 .draw_from(&t, cx)
                 .id("menu-popup")
                 .track_focus(&self.focus)
                 .role(gpui::Role::Menu)
-                .aria_label(self.menu.a11y_name())
+                .aria_label(self.menu.a11y_name(self.tags))
                 .into_any_element();
         }
         if self.menu == Menu::Queue {
@@ -2340,7 +2750,17 @@ impl Render for MenuPopup {
                 .id("menu-popup")
                 .track_focus(&self.focus)
                 .role(gpui::Role::Dialog)
-                .aria_label(self.menu.a11y_name())
+                .aria_label(self.menu.a11y_name(self.tags))
+                .into_any_element();
+        }
+        if let Some(card) = &self.person {
+            let name = card.person.label().to_string();
+            return self
+                .draw_person(card, &t, window, cx)
+                .id("menu-popup")
+                .track_focus(&self.focus)
+                .role(gpui::Role::Dialog)
+                .aria_label(t!("reading-person-menu", name = name))
                 .into_any_element();
         }
         let card = div()
@@ -2375,9 +2795,10 @@ impl Render for MenuPopup {
         };
         div()
             .id("menu-popup")
+            .debug_selector(|| "menu-popup".into())
             .track_focus(&self.focus)
             .role(gpui::Role::Menu)
-            .aria_label(self.menu.a11y_name())
+            .aria_label(self.menu.a11y_name(self.tags))
             .size_full()
             .p(dp(card_margin(self.inline)))
             .font_family(crate::theme::SANS)
@@ -2422,6 +2843,27 @@ fn appearance_switch(light: bool, t: &Theme) -> Div {
 impl MenuPopup {
     /// The row of item `index`: its icon and label (or `name`), and `after` it: a label's
     /// fold arrow, or the labels it is in.
+    /// A sender in the picker whose name or address is cut short (or left out for room):
+    /// both said whole, "name · address", when its row is pointed at.
+    fn whole_on_hover(
+        &self,
+        row: Stateful<Div>,
+        label: &labels::PickLabel,
+        shown: &str,
+        left: f32,
+        t: &Theme,
+        cx: &App,
+    ) -> Stateful<Div> {
+        if label.note.is_empty() {
+            return row;
+        }
+        let note_whole = left > 0. && sidebar::fit_at(&label.note, left, 13., cx) == label.note;
+        if shown == label.own && note_whole {
+            return row;
+        }
+        row.tooltip(tip(t.dark, format!("{} · {}", label.own, label.note), ""))
+    }
+
     fn row(
         &self,
         index: usize,
@@ -2436,14 +2878,29 @@ impl MenuPopup {
         let label = name.map_or_else(|| label.clone(), SharedString::from);
         let enabled = self.enabled;
         let hover = t.hover;
-        let key = self.keys.get(index).filter(|k| !k.is_empty()).cloned();
+        let numbers_off = self.templates() && self.searching(cx);
+        let key = (self.keys.get(index))
+            .filter(|k| !k.is_empty() && !numbers_off)
+            .cloned();
         let switch = self
             .switch
             .filter(|(row, _)| *row == index)
             .map(|(_, light)| light);
+        let tick = self.ticks.get(index).copied();
         div()
             .id(("menu-item", index))
-            .role(gpui::Role::MenuItem)
+            .role(if tick.is_some() {
+                gpui::Role::MenuItemCheckBox
+            } else {
+                gpui::Role::MenuItem
+            })
+            .when_some(tick, |d, tick| {
+                d.aria_toggled(match tick {
+                    Tick::None => gpui::Toggled::False,
+                    Tick::Some => gpui::Toggled::Mixed,
+                    Tick::All => gpui::Toggled::True,
+                })
+            })
             .aria_label(spoken)
             .aria_position_in_set(index + 1)
             .aria_size_of_set(self.items.len())
@@ -2487,6 +2944,17 @@ impl MenuPopup {
                     .gap(dp(4.))
                     .child(div().min_w(dp(0.)).truncate().child(label))
                     .children(after),
+            )
+            .children(tick.and_then(|tick| match tick {
+                Tick::None => None,
+                Tick::Some => Some(icon("minus", 15., t.text3)),
+                Tick::All => Some(icon("done", 15., t.violet)),
+            }))
+            .children(
+                self.trail
+                    .get(index)
+                    .filter(|n| !n.is_empty() && !numbers_off)
+                    .map(|n| mono(n.clone(), t.text3).text_size(dp(12.))),
             )
             .children(
                 self.switch
@@ -2557,6 +3025,7 @@ impl MenuPopup {
                 })
                 .collect()
         };
+        let chrome = MENU_ROW_CHROME + if self.ticks.is_empty() { 0. } else { TICK_ROOM };
         let labels = shown
             .into_iter()
             .map(|(label, folding)| {
@@ -2588,22 +3057,29 @@ impl MenuPopup {
                 let fit = |text: &str, room: f32| sidebar::fit_at(text, room, 13., cx);
                 if searching {
                     // Its own name, then the labels it is in, dimmed and cut off first.
-                    let room = picker.width - MENU_ROW_CHROME;
+                    let room = picker.width - chrome;
                     let path = label.whole.strip_suffix(&label.own).unwrap_or_default();
                     let path = path.trim_end_matches('/');
                     let left = room - text_width(&label.own, 13., crate::theme::SANS, cx) - 4.;
+                    let path = if label.note.is_empty() {
+                        path
+                    } else {
+                        &label.note
+                    };
                     let within = (!path.is_empty() && left > 0.).then(|| {
                         div()
                             .text_color(t.text3)
                             .child(fit(path, left))
                             .into_any_element()
                     });
-                    self.row(item, Some(fit(&label.own, room)), within, t, cx)
+                    let name = fit(&label.own, room);
+                    self.row(item, Some(name.clone()), within, t, cx)
+                        .map(|d| self.whole_on_hover(d, label, &name, left, t, cx))
                         .into_any_element()
                 } else {
                     // Its own part of the name, in from the label it is under.
                     let room = picker.width
-                        - MENU_ROW_CHROME
+                        - chrome
                         - sidebar::LABEL_INDENT * label.depth as f32
                         - if label.parent {
                             sidebar::FOLD_ARROW + 4.
@@ -2615,7 +3091,12 @@ impl MenuPopup {
                     let path = label.whole.strip_suffix(&label.own).unwrap_or_default();
                     let path = path.trim_end_matches('/');
                     let left = room - text_width(&label.own, 13., crate::theme::SANS, cx) - 4.;
-                    let within = (label.inbox && !path.is_empty() && left > 0.).then(|| {
+                    let (path, shown) = if label.note.is_empty() {
+                        (path, label.inbox)
+                    } else {
+                        (label.note.as_str(), true)
+                    };
+                    let within = (shown && !path.is_empty() && left > 0.).then(|| {
                         div()
                             .text_color(t.text3)
                             .child(fit(path, left))
@@ -2633,8 +3114,10 @@ impl MenuPopup {
                         ),
                         (arrow, within) => arrow.or(within),
                     };
+                    let name = fit(&label.own, room);
                     let row = self
-                        .row(item, Some(fit(&label.own, room)), after, t, cx)
+                        .row(item, Some(name.clone()), after, t, cx)
+                        .map(|d| self.whole_on_hover(d, label, &name, left, t, cx))
                         // As the sidebar's tree: how deep, and whether its labels show.
                         .aria_label(label.own.clone())
                         .aria_level(label.depth + 1)
@@ -2745,6 +3228,20 @@ impl Nimbra {
     /// button. A separate window floats above the email's native web view, so the menu can
     /// overlap the email without moving or hiding it.
     pub(super) fn toggle_menu(&mut self, menu: Menu, window: &mut Window, cx: &mut Context<Self>) {
+        // A person's card goes under the name, in the window showing it: from another that
+        // has the keyboard (Settings), in the main one.
+        if matches!(menu, Menu::Person(_))
+            && window.root::<Nimbra>().flatten().is_none()
+            && window.root::<MessageWindow>().flatten().is_none()
+        {
+            if let Some(main) = crate::main_window(cx) {
+                cx.defer(move |cx| {
+                    main.update(cx, |this, window, cx| this.toggle_menu(menu, window, cx))
+                        .ok();
+                });
+            }
+            return;
+        }
         // A scheduled message has no labels or folder to change.
         if self.in_scheduled()
             && matches!(
@@ -2752,6 +3249,9 @@ impl Nimbra {
                 Menu::Labels | Menu::MoveTo | Menu::More | Menu::Message(_)
             )
         {
+            return;
+        }
+        if menu == Menu::Quick && !self.quick_ready() {
             return;
         }
         let just_dismissed = self.menu_dismissed.take().is_some_and(|(closed, at)| {
@@ -2771,7 +3271,10 @@ impl Nimbra {
         if just_dismissed && beside.is_none() {
             return;
         }
-        if matches!(menu, Menu::More | Menu::Message(_) | Menu::Row(_)) {
+        if matches!(
+            menu,
+            Menu::More | Menu::Message(_) | Menu::Row(_) | Menu::Person(_) | Menu::ReplyWith
+        ) {
             self.more_from = Some(window.window_handle());
             // A message window shows its own design or the reader on its own: it says
             // which (`MessageWindow::on_thread`), from inside its own update.
@@ -2781,9 +3284,13 @@ impl Nimbra {
         }
         self.menu_for = match menu {
             Menu::Row(index) => Some(self.meant_for(&self.row_menu_rows(index))),
-            Menu::Labels | Menu::MoveTo | Menu::More | Menu::Message(_) => {
-                Some(self.meant_for(&self.targets()))
-            }
+            Menu::Labels
+            | Menu::MoveTo
+            | Menu::Quick
+            | Menu::ReplyWith
+            | Menu::RowCategory
+            | Menu::More
+            | Menu::Message(_) => Some(self.meant_for(&self.targets())),
             _ => None,
         };
         self.menu_message = match menu {
@@ -2800,7 +3307,9 @@ impl Nimbra {
             .as_deref()
             .map(|account| self.target_labels(account))
             .unwrap_or_default();
-        let new_label = offers_new_label(&account_labels);
+        // A group's rows are not picked, and the sheet a new one is made in acts on those.
+        let new_label = offers_new_label(&account_labels)
+            && !self.menu_for.as_ref().is_some_and(|meant| meant.group);
         // On Proton Mail Bridge, and on an IMAP account that keeps tags, Label lists only
         // its labels or tags: one of its folders would move the mail, as Move to does.
         let tags_beside = targets_account
@@ -2817,6 +3326,10 @@ impl Nimbra {
             Menu::Labels => account_labels.clone(),
             Menu::Label(index) => self.labels.get(index).cloned().into_iter().collect(),
             _ => Vec::new(),
+        };
+        self.menu_every_label = match menu {
+            Menu::EveryLabel(index) => self.every_labels.get(index).cloned(),
+            _ => None,
         };
         let t = self.theme();
         // Each in its own colour, by where it is among the account's labels (Bridge's
@@ -2859,8 +3372,11 @@ impl Nimbra {
         let mut nowhere = false;
         let mut arrows = Vec::new();
         let mut breaks = Vec::new();
+        // Words at the right of each item (Files' counts).
+        let mut trail: Vec<SharedString> = Vec::new();
         let mut switch = None;
         let mut colors = None;
+        let mut template_tree = Vec::new();
         let items: Vec<(&'static str, SharedString, Hsla)> = match menu {
             Menu::Labels if self.is_demo() => {
                 vec![("tag", t!("actions-menu-labels-need-account"), t.text3)]
@@ -2892,6 +3408,21 @@ impl Nimbra {
                 if targets_account.is_some() && !self.is_demo() && new_label {
                     items.push(("folder", t!("actions-menu-create-new"), t.text2));
                 }
+                // Then each other account that can take them: its folders are picked in
+                // the bar (`open_palette_into`).
+                let others = match targets_account.as_deref() {
+                    Some(own) if !self.in_drafts() => self.across_accounts(own),
+                    _ => Vec::new(),
+                };
+                if !others.is_empty() {
+                    breaks.push(items.len());
+                }
+                self.move_accounts = (items.len(), others.clone());
+                for id in others {
+                    let address = self.email_of(&id).unwrap_or(id);
+                    let label = t!("palette-across-menu-account", account = address.as_str());
+                    items.push(("folder-input", label, t.text2));
+                }
                 nowhere = items.is_empty();
                 if nowhere {
                     vec![("folder", t!("actions-menu-nowhere"), t.text3)]
@@ -2899,54 +3430,65 @@ impl Nimbra {
                     items
                 }
             }
+            Menu::Quick => {
+                let actions = crate::quick_actions::current();
+                self.menu_quick = actions.iter().map(|a| a.id.clone()).collect();
+                breaks.push(actions.len());
+                let actions = actions.into_iter().map(|a| ("zap", a.name.into(), t.text2));
+                let edit = ("settings", t!("quick-menu-edit"), t.text2);
+                actions.chain([edit]).collect()
+            }
             // Drawn from `accounts` below, with their photos.
             Menu::From => Vec::new(),
             // Drawn from the queue (`queue.rs`).
             Menu::Queue => Vec::new(),
+            // Drawn from the card (`person_card.rs`).
+            Menu::Person(_) => Vec::new(),
+            Menu::FileKinds => {
+                let (items, counts) = self.file_kind_items(&t);
+                breaks = vec![1];
+                trail = counts;
+                items
+            }
+            Menu::FileSenders => {
+                let (items, counts) = self.file_sender_items(&t);
+                trail = counts;
+                items
+            }
+            Menu::SubscriptionMailbox => {
+                let (items, counts) = self.subscription_mailbox_items(&t);
+                trail = counts;
+                items
+            }
             Menu::Copy => vec![("copy", t!("actions-menu-copy"), t.text2)],
             Menu::Ai(page) => {
                 self.ai_menu_window = Some(window.window_handle());
-                self.ai_menu_items(page, &t)
+                self.ai_menu_items(page, &t, cx)
             }
             Menu::Email => self.email_menu_items(&t),
+            Menu::Image => super::image_menu::ImageAct::ALL
+                .map(|act| (act.icon(), act.label(), t.text2))
+                .to_vec(),
             // The one the sender goes to has a tick (the one that holds the category they
             // were put in): Automatic when none was picked.
             Menu::Category(at) => {
-                let sender = self.category_sender(at);
-                let chosen = sender
-                    .as_ref()
-                    .and_then(|(address, client)| client.chosen_category(address));
-                let item = |choice: Option<(nimbra_core::sorting::Category, View)>| {
-                    let (icon, label, picked) = match choice {
-                        None => (
-                            "sparkles",
-                            t!("actions-menu-category-automatic"),
-                            chosen.is_none(),
-                        ),
-                        Some((_, view)) => (
-                            super::sidebar::category_icon(view),
-                            self.title(view),
-                            chosen.is_some_and(|c| {
-                                view.holds(&["INBOX".into(), c.label().into()], None) == Some(true)
-                            }),
-                        ),
-                    };
-                    if picked {
-                        ("done", label, t.text)
-                    } else {
-                        (icon, label, t.text2)
+                let (choices, picked) = match self.category_sender(at) {
+                    Some((address, client)) => {
+                        let account = self.account_of(&self.mails[self.selected]);
+                        self.category_choices(&address, account, &client)
                     }
+                    None => (Vec::new(), None),
                 };
-                std::iter::once(None)
-                    .chain(
-                        menu_categories(self.category_style())
-                            .iter()
-                            .copied()
-                            .map(Some),
-                    )
-                    .map(item)
-                    .collect()
+                self.category_items(&choices, picked, &t)
             }
+            Menu::RowCategory => match &self.row_category {
+                Some((sender, client)) => {
+                    let (choices, picked) =
+                        self.category_choices(&sender.address, &sender.account, client);
+                    self.category_items(&choices, picked, &t)
+                }
+                None => Vec::new(),
+            },
             // The one it is has a tick.
             Menu::Answer => {
                 let now = self.compose.as_ref().and_then(|c| c.answer_kind());
@@ -3013,24 +3555,36 @@ impl Nimbra {
                 self.signature_choices = choices;
                 items
             }
+            Menu::Templates | Menu::ReplyWith => {
+                let (items, tree) = self.template_items(menu, &t, cx);
+                trail = (1..=tree.len().min(9))
+                    .map(|n| n.to_string().into())
+                    .collect();
+                template_tree = tree;
+                items
+            }
             // Edit, make one inside, move, delete (`keyboard_menus::SideAction`).
             Menu::Label(_) | Menu::EveryLabel(_) => self
                 .side_actions(menu)
                 .into_iter()
                 .map(|action| self.side_item(menu, action, &t))
                 .collect(),
+            Menu::Smart(_) => vec![
+                ("pencil", t!("smart-edit"), t.text2),
+                ("trash", t!("smart-delete"), t.rose),
+            ],
             // Each hidden one to show again, then them all, then Settings.
             Menu::Hidden(section) => {
                 let mut items: Vec<_> = self
                     .sidebar_now()
-                    .hidden_views(section)
+                    .hidden_rows(section)
                     .into_iter()
-                    .map(|view| {
+                    .map(|row| {
                         (
                             "eye",
                             t!(
                                 "actions-menu-show-mailbox",
-                                name = self.title(view).to_string()
+                                name = self.listed_title(row).to_string()
                             ),
                             t.text2,
                         )
@@ -3041,7 +3595,7 @@ impl Nimbra {
                 items
             }
             // Hide or show, move, Reset order, then Empty (Trash and Spam).
-            Menu::Mailbox(_) => self
+            Menu::Mailbox(_) | Menu::Subscriptions => self
                 .side_actions(menu)
                 .into_iter()
                 .map(|action| self.side_item(menu, action, &t))
@@ -3058,6 +3612,17 @@ impl Nimbra {
                 colors = Some((0, self.avatar_color_at(at), Default::default()));
                 vec![("palette", t!("actions-menu-avatar-color"), t.text2)]
             }
+            // Its colours, then its page in Settings.
+            Menu::Account => {
+                let picked = self
+                    .account_ref(&self.menu_account)
+                    .and_then(|account| account.color.clone());
+                colors = Some((0, picked, Default::default()));
+                vec![
+                    ("palette", t!("settings-account-color"), t.text2),
+                    ("pencil", t!("settings-account-edit"), t.text2),
+                ]
+            }
             Menu::Message(index) => {
                 let menu = self.message_menu(index);
                 self.message_actions = menu.iter().map(|(action, _, _)| *action).collect();
@@ -3073,6 +3638,26 @@ impl Nimbra {
                     .map(|(_, icon, label)| (icon, label, t.text2))
                     .collect()
             }
+            Menu::Row(index) if self.group_at(index).is_some() => {
+                let rows = self.row_menu_rows(index);
+                let tags = self.rows_keep_tags(&rows);
+                let actions = self.group_menu(&rows);
+                let items = actions
+                    .iter()
+                    .map(|action| {
+                        let (name, label) = match action {
+                            RowAction::Label => ("tag", label_menu_words(tags)),
+                            _ => action.label(),
+                        };
+                        (name, label, t.text2)
+                    })
+                    .collect();
+                arrows = (0..actions.len())
+                    .filter(|&i| actions[i].opens().is_some())
+                    .collect();
+                self.row_actions = actions;
+                items
+            }
             Menu::Row(index) => {
                 let rows = self.row_menu_rows(index);
                 let Some(mails) = rows
@@ -3082,6 +3667,7 @@ impl Nimbra {
                 else {
                     return;
                 };
+                let tags = self.rows_keep_tags(&rows);
                 let many = rows.len() > 1;
                 // In the inbox; elsewhere (not Done, Spam or Trash, which offer Move to inbox)
                 // while the thread is still in its inbox.
@@ -3089,19 +3675,21 @@ impl Nimbra {
                     || (self.done_change().is_none()
                         && rows.iter().all(|i| self.can_mark_done(*i)));
                 // For several, as their toolbar's buttons and the keys do.
-                let mut actions = vec![
-                    if mails.iter().all(|m| m.unread) {
+                let mut actions = Vec::new();
+                // Read or unread, and Done: for mail received, not for a draft.
+                if !self.in_drafts() {
+                    actions.push(if mails.iter().all(|m| m.unread) {
                         RowAction::MarkRead
                     } else {
                         RowAction::MarkUnread
-                    },
-                    if mails.iter().all(|m| m.starred) {
-                        RowAction::Unstar
-                    } else {
-                        RowAction::Star
-                    },
-                ];
-                if archivable {
+                    });
+                }
+                actions.push(if mails.iter().all(|m| m.starred) {
+                    RowAction::Unstar
+                } else {
+                    RowAction::Star
+                });
+                if archivable && !self.in_drafts() {
                     actions.push(RowAction::Done);
                 }
                 if matches!(self.mailbox.base(), View::Done | View::Trash | View::Spam) {
@@ -3116,6 +3704,20 @@ impl Nimbra {
                     if !(accounts.all(|a| a == first) && self.only_folders(first)) {
                         actions.push(RowAction::Label);
                     }
+                }
+                let category = (!many).then(|| self.row_category_of(index)).flatten();
+                if category.is_some() {
+                    actions.push(RowAction::Category);
+                }
+                if self.quick_button() {
+                    actions.push(RowAction::Quick);
+                }
+                if !many && self.can_color_mail(index) {
+                    actions.push(RowAction::Color);
+                }
+                if !self.in_drafts() && !self.in_scheduled() {
+                    let on = mails.iter().all(|m| self.is_later(m));
+                    actions.push(RowAction::ReplyLater(on));
                 }
                 if !many {
                     let noted = self.note_of(&self.mails[index]).is_some();
@@ -3147,11 +3749,13 @@ impl Nimbra {
                     actions.push(RowAction::CopyLink);
                 }
                 // What takes it away last, away from the harmless ones (the ⋯ menus' order).
-                if !self.is_demo() && !matches!(self.mailbox.base(), View::Spam | View::Trash) {
+                if self.reports_spam() {
                     actions.push(RowAction::ReportSpam);
                 }
                 if self.mailbox.base() == View::Trash {
                     actions.push(RowAction::DeleteForever);
+                } else if self.mailbox.base() == View::Drafts {
+                    actions.push(RowAction::DiscardDraft);
                 } else {
                     actions.push(RowAction::Trash);
                 }
@@ -3173,14 +3777,16 @@ impl Nimbra {
                                     address = super::finder::shown_address(address)
                                 ),
                             ),
+                            (RowAction::Label, _) => ("tag", label_menu_words(tags)),
                             _ => action.label(),
                         };
                         (name, label, t.text2)
                     })
                     .collect();
                 arrows = (0..actions.len())
-                    .filter(|&i| matches!(actions[i], RowAction::MoveTo | RowAction::Label))
+                    .filter(|&i| actions[i].opens().is_some())
                     .collect();
+                self.row_category = category;
                 self.row_actions = actions;
                 items
             }
@@ -3257,27 +3863,56 @@ impl Nimbra {
             Vec::new()
         };
         let enabled = !(menu == Menu::Labels && self.is_demo()) && !nowhere;
+        let tags = menu == Menu::Labels && self.targets_keep_tags();
         // The labels the menu lists first, as a tree with a search.
         let picking = if let Menu::Ai(super::ai_compose::AiPage::Translate(_)) = menu {
             // Writing help's languages, with the row for a typed one last.
             Some((self.ai_language_tree(), items.len(), Some(items.len() - 1)))
+        } else if matches!(menu, Menu::Templates | Menu::ReplyWith) {
+            // The templates, searched, then Save as template and Manage templates.
+            let rest = template_tree.len();
+            (rest > 0).then_some((template_tree, rest, None))
+        } else if menu == Menu::FileSenders {
+            // Files' senders, to search.
+            Some((self.file_sender_tree(), items.len(), None))
+        } else if menu == Menu::SubscriptionMailbox {
+            // Many mailboxes, to search.
+            (self.subscription_mailbox_tree()).map(|tree| (tree, items.len(), None))
         } else {
             (matches!(menu, Menu::Labels | Menu::MoveTo) && enabled && !tree.is_empty())
                 .then_some((tree, account_labels.len(), None))
         };
+        // Label ticks the labels the threads already have.
+        let ticks = if menu == Menu::Labels && picking.is_some() {
+            self.label_ticks()
+        } else {
+            Vec::new()
+        };
 
-        // Where the menu goes, in window coordinates: under its button.
-        let viewport = window.viewport_size();
-        let pane_left = if self.sidebar_open { self.side_w() } else { 0. }
-            + if self.list_open {
-                self.list_shown()
-            } else {
-                0.
-            };
+        // Where the menu goes, in window coordinates: under its button, and within what the
+        // window draws (`csd::content_area`).
+        let area = crate::csd::content_area(window);
+        let (area_left, area_top) = (from_screen(area.left()), from_screen(area.top()));
+        let (area_right, area_bottom) = (from_screen(area.right()), from_screen(area.bottom()));
+        let (pane_left, pane_top) = self.reader_at();
+        let (pane_left, pane_top) = (area_left + pane_left, area_top + pane_top);
         // Addresses can be longer than the usual menu: From grows to fit its longest one,
         // so it keeps the same space on its right as on its left.
+        let mut person = self
+            .person_card
+            .clone()
+            .filter(|_| matches!(menu, Menu::Person(_)));
+        // A person's card fits under the name it is of, listing fewer where it must.
+        if let Some(card) = &mut person {
+            card.room = Some(self.person_card_room(menu, card.least(), window, cx));
+            if let Some(own) = &mut self.person_card {
+                own.room = card.room;
+            }
+        }
         let width = if menu == Menu::Queue {
             super::queue::QUEUE_WIDTH
+        } else if person.is_some() {
+            super::person_card::CARD_WIDTH
         } else if colors.is_some() {
             super::space_menu::COLOR_STRIP + 2. * (6. + 1.)
         } else if menu == Menu::From {
@@ -3309,9 +3944,20 @@ impl Nimbra {
             // signature's name), rather than cutting it off.
             let longest = items
                 .iter()
-                .map(|(_, label, _)| text_width(label, 13., crate::theme::SANS, cx))
+                .enumerate()
+                .map(|(i, (_, label, _))| {
+                    text_width(label, 13., crate::theme::SANS, cx)
+                        + trail.get(i).map_or(0., |n| {
+                            if n.is_empty() {
+                                0.
+                            } else {
+                                12. + text_width(n, 12., crate::theme::MONO, cx)
+                            }
+                        })
+                })
                 .fold(0., f32::max);
-            let width = MENU_WIDTH.max((longest + MENU_ROW_CHROME).ceil());
+            let tick = if ticks.is_empty() { 0. } else { TICK_ROOM };
+            let width = MENU_WIDTH.max((longest + MENU_ROW_CHROME + tick).ceil());
             // A label's whole name can be long: the picker cuts it off.
             if picking.is_some() {
                 width.min(PICK_WIDTH)
@@ -3327,6 +3973,8 @@ impl Nimbra {
                 + 14.
         } else if menu == Menu::Queue {
             self.queue_rows().height()
+        } else if let Some(card) = &person {
+            card.height()
         } else if menu == Menu::From {
             let dividers = (0..from_rows.len())
                 .filter(|&i| divider_before(&from_rows, i))
@@ -3349,61 +3997,102 @@ impl Nimbra {
             // Under its button, wherever the toolbar has it: Label and Move to start at the
             // button's left edge, ⋯ (at the far right) ends at its right one.
             // Opened from a row's menu, where that was (below).
-            Menu::Labels | Menu::MoveTo if beside.is_none() => match anchored {
+            Menu::Labels | Menu::MoveTo | Menu::Quick | Menu::ReplyWith if beside.is_none() => {
+                match anchored {
+                    Some((left, bottom, _)) => (left, bottom + 4.),
+                    None => (pane_left + 150., pane_top + 50.),
+                }
+            }
+            // Under Files' chips, from their left edge.
+            Menu::FileKinds | Menu::FileSenders => match anchored {
                 Some((left, bottom, _)) => (left, bottom + 4.),
-                None => (pane_left + 150., 50.),
+                None => (pane_left, area_top + 50.),
+            },
+            // Under its button, at the page's right.
+            Menu::SubscriptionMailbox => match anchored {
+                Some((_, bottom, right)) => (right - width, bottom + 4.),
+                None => (area_right - 20. - width, area_top + 50.),
             },
             // Under the list header's pill, from its left edge.
             Menu::Queue => match anchored {
                 Some((left, bottom, _)) => (left, bottom + 6.),
-                None => (pane_left, 50.),
+                None => (pane_left, area_top + 50.),
             },
             // Under the avatar, from its left edge.
             Menu::AvatarColor(_) => match anchored {
                 Some((left, bottom, _)) => (left, bottom + 4.),
-                None => (pane_left + 60., 120.),
+                None => (pane_left + 60., pane_top + 120.),
             },
+            // Under the name, their words in line.
+            Menu::Person(_) => {
+                let left = match anchored {
+                    Some((left, ..)) => left - super::person_card::SIDE,
+                    None => pane_left + 60.,
+                };
+                (left, self.person_card_top(menu, height, window, cx))
+            }
+            // Over it with no room under it: a message's can be low in the window.
             Menu::More | Menu::Message(_) => match anchored {
-                Some((_, bottom, right)) => (right - width, bottom + 4.),
-                None => (from_screen(viewport.width) - 20. - width, 50.),
+                Some((_, bottom, right)) => (
+                    right - width,
+                    drop_top(bottom, 30., 4., height, menu_room(window, cx)),
+                ),
+                None => (area_right - 20. - width, pane_top + 50.),
             },
+            // Above the composer's Templates button, from its left edge.
+            Menu::Templates => (
+                self.menu_at
+                    .0
+                    .min(area_right - width - 8.)
+                    .max(area_left + 8.),
+                (self.menu_at.1 - height - 6.).max(area_top + 8.),
+            ),
             // Under the composer's From button, its photos over the button's.
             Menu::From => {
                 let (left, bottom) = self.from_anchor.get();
                 (left - FROM_ROW_INSET + FROM_PHOTO_INSET, bottom + 4.)
             }
+            // Under the signature chip or handle, flipping above it when near the bottom.
+            Menu::Signature => (
+                self.menu_at.0.min(area_right - width - 8.),
+                drop_top(self.menu_at.1, 24., 4., height, menu_room(window, cx)),
+            ),
             // At the pointer, nudged back inside the window if it would hang over an edge.
             Menu::Row(_)
             | Menu::Labels
             | Menu::MoveTo
+            | Menu::Quick
+            | Menu::ReplyWith
             | Menu::Label(_)
             | Menu::EveryLabel(_)
+            | Menu::Smart(_)
             | Menu::Mailbox(_)
+            | Menu::Subscriptions
+            | Menu::Account
             | Menu::Hidden(_)
-            | Menu::Signature
             | Menu::Answer
             | Menu::Category(_)
+            | Menu::RowCategory
             | Menu::Copy
             | Menu::Email
+            | Menu::Image
             | Menu::Ai(_) => (
-                self.menu_at.0.min(from_screen(viewport.width) - width - 8.),
-                self.menu_at
-                    .1
-                    .min(from_screen(viewport.height) - height - 8.),
+                self.menu_at.0.min(area_right - width - 8.),
+                self.menu_at.1.min(area_bottom - height - 8.),
             ),
         };
         // Beside the row's menu, its search level with the row: on its right, or on its
         // left where the window has no room.
         let (left, top) = match beside {
             Some((menu_left, menu_right, row_top)) => (
-                if menu_right + 2. + width <= from_screen(viewport.width) - 8. {
+                if menu_right + 2. + width <= area_right - 8. {
                     menu_right + 2.
                 } else {
-                    (menu_left - 2. - width).max(8.)
+                    (menu_left - 2. - width).max(area_left + 8.)
                 },
                 (row_top - 7.)
-                    .min(from_screen(viewport.height) - height - 8.)
-                    .max(8.),
+                    .min(area_bottom - height - 8.)
+                    .max(area_top + 8.),
             ),
             None => (left, top),
         };
@@ -3415,13 +4104,19 @@ impl Nimbra {
             menu,
             Menu::Labels
                 | Menu::MoveTo
+                | Menu::Quick
+                | Menu::ReplyWith
                 | Menu::More
                 | Menu::Message(_)
                 | Menu::Queue
+                | Menu::FileKinds
+                | Menu::FileSenders
+                | Menu::SubscriptionMailbox
                 | Menu::AvatarColor(_)
+                | Menu::Person(_)
         ) && beside.is_none()
         {
-            left.min(from_screen(viewport.width) - width - 8.).max(8.)
+            left.min(area_right - width - 8.).max(area_left + 8.)
         } else {
             left
         };
@@ -3442,8 +4137,20 @@ impl Nimbra {
         let display_id = crate::popup::display_of(window, cx);
         let queue_rows = (menu == Menu::Queue).then(|| self.queue_rows());
         // A row's menu: the keys of what its items do, for a screen reader.
-        let item_keys: Vec<SharedString> = if matches!(menu, Menu::Row(_)) {
+        // None on a group's: they do nothing on its row.
+        let item_keys: Vec<SharedString> = if matches!(menu, Menu::Row(_))
+            && !self.menu_for.as_ref().is_some_and(|meant| meant.group)
+        {
             self.row_actions.iter().map(|a| a.key()).collect()
+        } else if menu == Menu::Quick {
+            let keys = crate::quick_actions::current().into_iter().map(|a| {
+                crate::quick_actions::key_of(&a)
+                    .map(|key| crate::shortcuts::glyph(&key).into())
+                    .unwrap_or_default()
+            });
+            keys.collect()
+        } else if matches!(menu, Menu::Templates | Menu::ReplyWith) {
+            trail.clone()
         } else {
             Vec::new()
         };
@@ -3481,10 +4188,28 @@ impl Nimbra {
                     })
                     .detach();
                 }
+                // A person's card is filled as their mail is read, as Actions is.
+                if matches!(menu, Menu::Person(_)) {
+                    cx.observe(&owner_entity, |this: &mut MenuPopup, owner, cx| {
+                        let told = owner.read(cx).person_card.as_ref();
+                        if let (Some(told), Some(card)) = (told, &this.person)
+                            && told.same_opening(card)
+                            && told.told != card.told
+                        {
+                            // Fewer may be listed now: the keys stay on what they were on.
+                            this.active = this.active.and_then(|at| told.press_now(card, at));
+                            this.person = Some(told.clone());
+                            cx.notify();
+                        }
+                    })
+                    .detach();
+                }
                 let picker = picking.map(|(tree, rest, free)| {
                     let t = Theme::of(dark);
                     let placeholder = if free.is_some() {
                         t!("ai-language-search")
+                    } else if matches!(menu, Menu::Templates | Menu::ReplyWith) {
+                        t!("compose-templates-search")
                     } else {
                         t!("actions-menu-search")
                     };
@@ -3499,11 +4224,18 @@ impl Nimbra {
                             this.searched(cx);
                         }
                     });
+                    // Label opens the labels that hold one the threads have, so each tick
+                    // shows.
+                    let open = tree
+                        .iter()
+                        .filter(|l| ticks.get(l.item).is_some_and(|t| *t != Tick::None))
+                        .flat_map(|l| l.above.iter().copied())
+                        .collect();
                     Picker {
                         tree,
                         rest,
                         search,
-                        open: HashSet::new(),
+                        open,
                         folding: HashMap::new(),
                         folds: 0,
                         scroll: gpui::ScrollHandle::new(),
@@ -3520,9 +4252,16 @@ impl Nimbra {
                     inline,
                     focus,
                     picker,
+                    ticks: ticks.clone(),
                     queue: queue_rows,
+                    person: person.clone(),
+                    person_pick: None,
+                    person_copied: None,
+                    person_turn: (false, None),
+                    person_turns: 0,
                     owner,
                     menu,
+                    tags,
                     items,
                     from: from_rows,
                     enabled,
@@ -3532,6 +4271,7 @@ impl Nimbra {
                     active: None,
                     arrows: arrows.clone(),
                     breaks,
+                    trail,
                     switch,
                     colors,
                     sub,
@@ -3704,14 +4444,34 @@ impl Nimbra {
         self.menu_window.is_some() || self.menu_inline.is_some()
     }
 
+    /// Whether an open menu has the keys pressed in `window`: one drawn there (a Space's or
+    /// Home's, in the main one), or a pop-up that takes those of every window. A Space
+    /// deleted in Settings leaves its menu set, with nothing drawn (`space_menu_view`).
+    #[cfg(target_os = "linux")]
+    pub(super) fn menu_has_keys(&self, window: &Window, cx: &App) -> bool {
+        let main = matches!(window.root::<Nimbra>(), Some(Some(_)));
+        let space = self
+            .space_menu
+            .as_ref()
+            .is_some_and(|menu| self.settings.spaces.iter().any(|s| s.id == menu.id));
+        crate::popup::has_keys(cx)
+            || !self.inline_menu_in(window.window_handle()).is_empty()
+            || main && (space || self.home_menu.is_some())
+    }
+
     /// Actions is the menu open.
     pub(super) fn queue_open(&self, cx: &App) -> bool {
+        self.is_open(Menu::Queue, cx)
+    }
+
+    /// `menu` is the one open, in a window of its own or drawn in the main one.
+    pub(super) fn is_open(&self, menu: Menu, cx: &App) -> bool {
         let shown = match (&self.menu_window, &self.menu_inline) {
             (Some(handle), _) => handle.read(cx).ok().map(|popup| popup.menu),
             (None, Some((view, ..))) => Some(view.read(cx).menu),
             (None, None) => None,
         };
-        shown == Some(Menu::Queue)
+        shown == Some(menu)
     }
 
     /// The menu drawn in the main window goes, and the keyboard back to where it was.
@@ -3723,6 +4483,38 @@ impl Nimbra {
             }
             cx.notify();
         }
+    }
+
+    /// How tall a person's card can be under the name it is of (`menu`), down to its floor
+    /// (`menu_room`): then it lists fewer. Where not even its `least` fits there, up to the
+    /// room's top over the name, when that is more (`person_card_top`).
+    fn person_card_room(&self, menu: Menu, least: f32, window: &Window, cx: &App) -> f32 {
+        let bottom = self
+            .menu_anchors
+            .borrow()
+            .get(&(window.window_handle().window_id(), menu))
+            .map_or(120., |(_, bottom, _)| *bottom);
+        let (start, end) = menu_room(window, cx);
+        let under = end - 8. - (bottom + 6.);
+        let over = bottom - super::reading::HEADER_LINE - 6. - (start + 8.);
+        if under < least {
+            under.max(over)
+        } else {
+            under
+        }
+    }
+
+    /// Where a person's card this tall starts in `window`: under the name it is of (`menu`),
+    /// over it where its room (`menu_room`) ends too soon, and as low as it goes where it has
+    /// room for neither.
+    fn person_card_top(&self, menu: Menu, height: f32, window: &Window, cx: &App) -> f32 {
+        let bottom = self
+            .menu_anchors
+            .borrow()
+            .get(&(window.window_handle().window_id(), menu))
+            .map_or(120., |(_, bottom, _)| *bottom);
+        let room = menu_room(window, cx);
+        drop_top(bottom, super::reading::HEADER_LINE, 6., height, room)
     }
 
     /// Closes the menu drawn in the main window on a press anywhere outside it, as a pop-up
@@ -3750,14 +4542,23 @@ impl Nimbra {
                     if shown != &view {
                         return false;
                     }
-                    let (x, y, w, mut h) = (*x, *y, *w, *h);
-                    // Actions grows and shrinks with the queue.
-                    if view.read(cx).menu == Menu::Queue {
-                        h = this.queue_rows().height();
-                        if let Some((_, bounds, _)) = &mut this.menu_inline
-                            && bounds.3 != h
-                        {
-                            bounds.3 = h;
+                    let (x, mut y, w, mut h) = (*x, *y, *w, *h);
+                    // Actions grows and shrinks with the queue, a person's card with what
+                    // is read.
+                    let menu = view.read(cx).menu;
+                    let now = match (menu, &this.person_card) {
+                        (Menu::Queue, _) => Some(this.queue_rows().height()),
+                        (Menu::Person(_), Some(card)) => Some(card.height()),
+                        _ => None,
+                    };
+                    if let Some(now) = now.filter(|now| *now != h) {
+                        h = now;
+                        // The card may no longer fit where it opened.
+                        if matches!(menu, Menu::Person(_)) {
+                            y = this.person_card_top(menu, h, window, cx);
+                        }
+                        if let Some((_, bounds, _)) = &mut this.menu_inline {
+                            (bounds.1, bounds.3) = (y, h);
                             cx.notify();
                         }
                     }
@@ -3766,7 +4567,6 @@ impl Nimbra {
                         .as_ref()
                         .is_some_and(|(.., bounds, _)| !pressed_outside(window, *bounds));
                     if armed && pressed_outside(window, (x, y, w, h)) && !in_sub {
-                        let menu = view.read(cx).menu;
                         this.menu_dismissed = Some((menu, std::time::Instant::now()));
                         this.drop_inline_menu(cx);
                         return false;
@@ -3816,11 +4616,14 @@ impl Nimbra {
             .clone()
             .filter(|(.., opened_in)| *opened_in == window);
         let sub_bounds = sub.as_ref().map(|(_, _, bounds, _)| *bounds);
+        // Drawn from the content's corner, in from the window's where the app draws its frame.
+        let margin = crate::csd::margin(window);
+        let (margin_x, margin_y) = (from_screen(margin.x), from_screen(margin.y));
         let card = |(x, y, w, h): Bounds4| {
             div()
                 .absolute()
-                .left(dp(x))
-                .top(dp(y))
+                .left(dp(x - margin_x))
+                .top(dp(y - margin_y))
                 .w(dp(w))
                 .h(dp(h))
                 .occlude()
@@ -3858,10 +4661,20 @@ impl Nimbra {
         // Several picked: what is done to all of them at once (`toggle_unread`'s way).
         if self.picked.len() >= 2 {
             let mut items = Vec::new();
-            if self.targets().iter().all(|i| self.sent_last(*i)) {
+            let targets = self.targets();
+            if !self.in_drafts() && targets.iter().all(|i| self.sent_last(*i)) {
                 items.push(remind_item());
             }
-            if !demo && self.mailbox.base() != View::Spam {
+            if !self.in_drafts() && !self.in_scheduled() && !targets.is_empty() {
+                let on = targets.iter().all(|&i| self.is_later(&self.mails[i]));
+                let label = if on {
+                    t!("reply-later-remove")
+                } else {
+                    t!("reply-later-title")
+                };
+                items.push((MoreAction::ReplyLater, "reply", label));
+            }
+            if !demo && !self.in_drafts() && self.mailbox.base() != View::Spam {
                 items.push((MoreAction::Spam, "ban", t!("actions-menu-report-spam")));
             }
             return items;
@@ -3879,6 +4692,11 @@ impl Nimbra {
             };
             items.push((MoreAction::ToggleOriginal, "eye", label));
         }
+        items.push((
+            MoreAction::Find,
+            "search",
+            t!("shortcuts-action-find-in-message"),
+        ));
         // In the reader, where the conversation has images: hiding or showing them there.
         if let Some(mail) = self.open_mail()
             && !self.original_on()
@@ -3909,6 +4727,17 @@ impl Nimbra {
         if !draft && self.sent_last(self.selected) {
             items.push(remind_item());
         }
+        if !self.in_drafts()
+            && !self.in_scheduled()
+            && let Some(mail) = self.mails.get(self.selected)
+        {
+            let label = if self.is_later(mail) {
+                t!("reply-later-remove")
+            } else {
+                t!("reply-later-title")
+            };
+            items.push((MoreAction::ReplyLater, "reply", label));
+        }
         // Its note, in a card under the subject (`note_card.rs`).
         if let Some(mail) = self.mails.get(self.selected) {
             let label = if self.note_of(mail).is_some() {
@@ -3917,6 +4746,13 @@ impl Nimbra {
                 t!("notes-add")
             };
             items.push((MoreAction::Note, "sticky-note", label));
+        }
+        if self.row_category_of(self.selected).is_some() {
+            items.push((
+                MoreAction::Category,
+                "inbox",
+                t!("actions-menu-always-show-in"),
+            ));
         }
         // The whole conversation; each message prints alone from its own ⋯.
         let conversation = self
@@ -3938,7 +4774,7 @@ impl Nimbra {
         }
         // Last, as it takes the conversation away. Not in Spam, where the reader's own
         // banner says Not spam.
-        if !demo && self.mailbox.base() != View::Spam {
+        if !demo && !draft && self.mailbox.base() != View::Spam {
             items.push((MoreAction::Spam, "ban", t!("actions-menu-report-spam")));
         }
         items
@@ -3956,12 +4792,21 @@ impl Nimbra {
         let Some(header) = self.message_header_at(at) else {
             return Vec::new();
         };
-        let draft = self.mailbox.base() == View::Drafts && !demo;
-        let mut items = Vec::new();
+        // A draft, in Drafts or in its conversation elsewhere: written, not yet sent.
+        let is_draft = self.draft_message(mail) == Some(at);
+        let draft = is_draft || (self.mailbox.base() == View::Drafts && !demo);
+        let mut items: Vec<_> = self
+            .message_answers
+            .iter()
+            .map(|&kind| {
+                let (icon, label) = super::composer::answer_label(kind);
+                (MessageAction::Answer(kind), icon, label)
+            })
+            .collect();
         // In groups (`MessageAction::group`), each under a line: what keeps or passes it on,
         // how it reads, what is seldom wanted, then what removes it last, away from the
         // harmless ones.
-        if self.draft_message(mail) == Some(at) {
+        if is_draft {
             items.push((MessageAction::EditDraft, "pencil", t!("reading-edit-draft")));
         }
         if !draft {
@@ -4003,6 +4848,14 @@ impl Nimbra {
             ));
         }
         items.push((MessageAction::Print, "printer", t!("actions-menu-print")));
+        // As Save all under its attachments, which it has two or more of.
+        if header.attachments.len() > 1 {
+            items.push((
+                MessageAction::SaveAll,
+                "download",
+                t!("actions-menu-save-all-attachments"),
+            ));
+        }
         if !draft {
             if nimbra_core::links::message_link(&header.message_id).is_some() {
                 items.push((
@@ -4019,6 +4872,15 @@ impl Nimbra {
                 ));
             }
         }
+        // Pushed just above Block, the other item about the sender.
+        let person = self.opens_person(mail, &header).then(|| {
+            let name = short(header.from.label(), 32);
+            (
+                MessageAction::Person,
+                "user-clock",
+                t!("reading-person-menu", name = name),
+            )
+        });
         if self.category_sender(at).is_some() {
             items.push((
                 MessageAction::Category,
@@ -4043,12 +4905,35 @@ impl Nimbra {
             } else {
                 t!("actions-menu-block-name", name = name)
             };
-            items.push((MessageAction::Block, "user-round-x", label));
+            items.push((
+                MessageAction::Filter,
+                "funnel",
+                t!("actions-menu-filter-like-this"),
+            ));
+            items.extend(person);
+            items.push((MessageAction::Block, "user-x", label));
+        } else {
+            items.extend(person);
         }
         // Last. With others beside it, this one alone, out of a bin (there the conversation
         // goes, as the toolbar's Delete); a lone message is its conversation.
         let in_bin = matches!(self.mailbox.base(), View::Trash | View::Spam);
-        if !draft && !in_bin && header.bin == Some(mail::Bin::Trash) {
+        // A lone draft outside Drafts is its conversation: deleted as one (`delete_message`).
+        // One beside another draft goes to Trash: only that is sure to be the one picked.
+        let discards = !mail.earlier.is_empty() && self.discards(mail, at);
+        if is_draft && (self.mailbox.base() == View::Drafts || discards) {
+            items.push((
+                MessageAction::DiscardDraft,
+                "trash",
+                t!("reading-discard-draft"),
+            ));
+        } else if is_draft && (mail.earlier.is_empty() || !header.key.is_empty()) {
+            items.push((
+                MessageAction::Delete,
+                "trash",
+                t!("actions-menu-delete-message"),
+            ));
+        } else if !draft && !in_bin && header.bin == Some(mail::Bin::Trash) {
             // One deleted alone, shown with the others ("Show"): back among them.
             items.push((
                 MessageAction::Restore,
@@ -4067,9 +4952,13 @@ impl Nimbra {
 
     /// The inbox categories of the open conversation's account (`menu_categories`).
     fn category_style(&self) -> nimbra_core::settings::CategoryStyle {
-        self.mails
-            .get(self.selected)
-            .and_then(|mail| self.account_ref(self.account_of(mail)))
+        let open = self.mails.get(self.selected);
+        self.category_style_of(open.map_or("", |mail| self.account_of(mail)))
+    }
+
+    /// The inbox categories of `account`.
+    fn category_style_of(&self, account: &str) -> nimbra_core::settings::CategoryStyle {
+        self.account_ref(account)
             .map_or(nimbra_core::settings::CategoryStyle::Off, |a| {
                 self.settings.categories(a)
             })
@@ -4080,38 +4969,128 @@ impl Nimbra {
     /// (`gmail_sorting::sorts`; on Gmail, the choice moves their mail there on Gmail too).
     fn category_sender(&self, at: usize) -> Option<(String, Arc<mail::Client>)> {
         let account = self.account_of(self.mails.get(self.selected)?);
+        self.category_sender_of(&self.message_header_at(at)?.from.address, account)
+    }
+
+    /// The same for `address`, on `account`.
+    pub(super) fn category_sender_of(
+        &self,
+        address: &str,
+        account: &str,
+    ) -> Option<(String, Arc<mail::Client>)> {
         let sorted = self
             .account_ref(account)
             .is_some_and(|a| crate::gmail_sorting::sorts(&self.settings, a));
-        let address = self
-            .message_header_at(at)?
-            .from
-            .address
-            .trim()
-            .to_lowercase();
+        let address = address.trim().to_lowercase();
         if self.is_demo() || !sorted || !mail::is_address(&address) || self.shown_owns(&address) {
             return None;
         }
         Some((address, self.client_for(Some(account))?))
     }
 
-    /// Opens the categories for the sender of the message at `at`, under its ⋯.
-    fn open_category_menu(&mut self, at: usize, window: &mut Window, cx: &mut Context<Self>) {
-        let width = from_screen(crate::csd::content_size(window).width);
+    /// What "Always show in…" offers for `address`: Automatic (`None`), then the categories
+    /// with their mailboxes, as `account` sorts its inbox (`menu_categories`); and the one
+    /// their mail goes to now.
+    pub(super) fn category_choices(
+        &self,
+        address: &str,
+        account: &str,
+        client: &Arc<mail::Client>,
+    ) -> (
+        Vec<Option<(nimbra_core::sorting::Category, View)>>,
+        Option<usize>,
+    ) {
+        let chosen = client.chosen_category(address);
+        let choices: Vec<_> = std::iter::once(None)
+            .chain(
+                menu_categories(self.category_style_of(account))
+                    .iter()
+                    .copied()
+                    .map(Some),
+            )
+            .collect();
+        let picked = match chosen {
+            None => Some(0),
+            Some(c) => choices.iter().position(|choice| {
+                choice.is_some_and(|(_, view)| {
+                    view.holds(&["INBOX".into(), c.label().into()], None) == Some(true)
+                })
+            }),
+        };
+        (choices, picked)
+    }
+
+    /// The choices of `category_choices` as a menu's items, the one picked with a tick.
+    fn category_items(
+        &self,
+        choices: &[Option<(nimbra_core::sorting::Category, View)>],
+        picked: Option<usize>,
+        t: &Theme,
+    ) -> Vec<(&'static str, SharedString, Hsla)> {
+        choices
+            .iter()
+            .enumerate()
+            .map(|(i, choice)| {
+                let (icon, label) = match choice {
+                    None => ("sparkles", t!("actions-menu-category-automatic")),
+                    Some((_, view)) => (super::sidebar::category_icon(*view), self.title(*view)),
+                };
+                if picked == Some(i) {
+                    ("done", label, t.text)
+                } else {
+                    (icon, label, t.text2)
+                }
+            })
+            .collect()
+    }
+
+    /// Whose mail the row's menu, or the toolbar's ⋯, puts in a category: the sender of the latest message of the
+    /// thread at `index`, when `category_sender_of` has a connection for them.
+    fn row_category_of(&self, index: usize) -> Option<(Sender, Arc<mail::Client>)> {
+        if self.in_drafts() || self.in_scheduled() {
+            return None;
+        }
+        let mail = self.mails.get(index)?;
+        let account = self.account_of(mail).to_string();
+        let from = crate::data::latest_writer(mail)?;
+        let (address, client) = self.category_sender_of(&from.address, &account)?;
+        let name = short(from.label(), 32);
+        Some((
+            Sender {
+                address,
+                name,
+                account,
+            },
+            client,
+        ))
+    }
+
+    /// Opens `menu`, a sender's categories, under the ⋯ that `from` opened from.
+    fn open_category_menu(
+        &mut self,
+        from: Menu,
+        menu: Menu,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let area = crate::csd::content_area(window);
+        let least = from_screen(area.left()) + 8.;
         let anchored = self
             .menu_anchors
             .borrow()
-            .get(&(window.window_handle().window_id(), Menu::Message(at)))
+            .get(&(window.window_handle().window_id(), from))
             .copied();
         self.menu_at = match anchored {
-            Some((_, bottom, right)) => ((right - MENU_WIDTH).max(8.), bottom + 4.),
-            None => ((width - MENU_WIDTH - 24.).max(8.), 56.),
+            Some((_, bottom, right)) => ((right - MENU_WIDTH).max(least), bottom + 4.),
+            None => (
+                (from_screen(area.right()) - MENU_WIDTH - 24.).max(least),
+                from_screen(area.top()) + 56.,
+            ),
         };
-        self.toggle_menu(Menu::Category(at), window, cx);
+        self.toggle_menu(menu, window, cx);
     }
 
-    /// Puts the sender of the message at `at` in a category (`None`: back to Automatic).
-    /// Their threads are sorted again, and the open mailbox and the counts checked.
+    /// Puts the sender of the message at `at` in a category (`put_sender_in`).
     fn choose_category(
         &mut self,
         at: usize,
@@ -4121,12 +5100,103 @@ impl Nimbra {
         let Some((address, client)) = self.category_sender(at) else {
             return;
         };
-        cx.spawn(async move |this, cx| {
-            cx.background_spawn(async move { client.choose_category(&address, category) })
-                .await;
-            this.update(cx, |this, cx| this.reload(cx)).ok();
-        })
-        .detach();
+        let name = self
+            .message_header_at(at)
+            .map(|header| short(header.from.label(), 32))
+            .unwrap_or_else(|| address.clone().into());
+        let account = self.account_of(&self.mails[self.selected]).to_string();
+        let sender = Sender {
+            address,
+            name,
+            account,
+        };
+        self.put_sender_in(sender, client, category, cx);
+    }
+
+    /// Puts a sender's mail in a category (`None`: back to Automatic) and says so, with
+    /// Undo. Not on Gmail, where their threads are moved on the server too: going back to
+    /// Automatic leaves those where they are, so Undo would not be true.
+    fn put_sender_in(
+        &mut self,
+        sender: Sender,
+        client: Arc<mail::Client>,
+        category: Option<nimbra_core::sorting::Category>,
+        cx: &mut Context<Self>,
+    ) {
+        // A choice still to be made (`sort_sender`) is where their mail goes already.
+        let waiting = self
+            .person_sorts
+            .iter()
+            .find(|(who, of, _)| *who == sender.address && Arc::ptr_eq(of, &client))
+            .map(|(_, _, to)| *to);
+        let before = waiting.unwrap_or_else(|| client.chosen_category(&sender.address));
+        if before == category {
+            return;
+        }
+        let view = category.and_then(|category| {
+            menu_categories(self.category_style_of(&sender.account))
+                .iter()
+                .find(|(of, _)| *of == category)
+        });
+        let name = sender.name.clone();
+        let says = match view {
+            Some((_, view)) => t!(
+                "actions-menu-category-put",
+                name = name,
+                category = self.title(*view)
+            ),
+            None => t!("actions-menu-category-put-automatic", name = name),
+        };
+        let gmail = self
+            .account_ref(&sender.account)
+            .is_some_and(|a| a.kind() == nimbra_core::accounts::Kind::Gmail);
+        if gmail {
+            self.notice = Some(says);
+        } else {
+            self.offer_undo(says, cx);
+            // After the pill: offering it forgets what Z did before.
+            self.undo_category = Some(CategoryPut {
+                address: sender.address.clone(),
+                account: sender.account,
+                client: client.clone(),
+                before,
+            });
+        }
+        self.sort_sender(sender.address, client, category, cx);
+    }
+
+    /// Z after a sender was put in a category: their mail goes where it went before.
+    pub(super) fn undo_category_put(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(put) = self.undo_category.take() else {
+            return false;
+        };
+        self.sort_sender(put.address, put.client, put.before, cx);
+        true
+    }
+
+    /// The sender at `address` was put in a category, on `client`: their mail is listed
+    /// again where it goes now, the open mailbox and the counts checked.
+    pub(super) fn sender_sorted(
+        &mut self,
+        address: &str,
+        client: &Arc<mail::Client>,
+        cx: &mut Context<Self>,
+    ) {
+        let accounts: Vec<String> = self
+            .settings
+            .accounts
+            .iter()
+            .filter(|a| {
+                self.client_for(Some(&a.id))
+                    .is_some_and(|of| Arc::ptr_eq(&of, client))
+            })
+            .map(|a| a.id.clone())
+            .collect();
+        for account in accounts {
+            self.pending
+                .sorted_anew(&account, address, &super::mailbox::SPLIT_TABS);
+        }
+        self.reload(cx);
     }
 
     /// Whether the latest message of the thread in that row is your own: a reply to it is
@@ -4143,7 +5213,7 @@ impl Nimbra {
 
     /// Runs `act` in the window the ⋯ menu was opened from (the main one or a message
     /// window), once the menu has closed: for what places something under the reader.
-    fn in_menu_host(
+    pub(super) fn in_menu_host(
         &mut self,
         cx: &mut Context<Self>,
         act: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>) + 'static,
@@ -4195,7 +5265,9 @@ impl Nimbra {
         // alone acts as itself, as the menu's other actions do, leaving what is open and
         // picked as it is (`aside`). New label is made in a sheet, after this: for it the
         // row becomes the open one, as a drag's does.
-        if matches!(menu, Menu::Labels | Menu::MoveTo) && std::mem::take(&mut self.row_picker) {
+        if matches!(menu, Menu::Labels | Menu::MoveTo | Menu::Quick)
+            && std::mem::take(&mut self.row_picker)
+        {
             let threads = meant.as_ref().map_or(&[][..], |m| &m.threads[..]);
             let rows: Vec<usize> = threads
                 .iter()
@@ -4207,9 +5279,12 @@ impl Nimbra {
             }
             let new_label = match menu {
                 Menu::Labels => index == self.menu_labels.len(),
-                _ => index == self.move_targets.len(),
+                // And another account's row: its folder is picked next, for the open one.
+                Menu::MoveTo => index >= self.move_targets.len(),
+                _ => false,
             };
-            if rows.len() >= 2 || new_label {
+            let group = meant.as_ref().is_some_and(|m| m.group);
+            if new_label || (rows.len() >= 2 && !group) {
                 self.act_on(&rows, cx);
             } else {
                 self.targets_for = Some(rows);
@@ -4229,7 +5304,12 @@ impl Nimbra {
     ) {
         if matches!(
             menu,
-            Menu::Labels | Menu::MoveTo | Menu::More | Menu::Message(_)
+            Menu::Labels
+                | Menu::MoveTo
+                | Menu::Quick
+                | Menu::ReplyWith
+                | Menu::More
+                | Menu::Message(_)
         ) && !self.still_meant(&meant, cx)
         {
             return;
@@ -4245,7 +5325,7 @@ impl Nimbra {
             // From several accounts, the menu only said to pick from one.
             (Menu::Labels, _) if self.targets_account().is_none() => {}
             (Menu::Labels, index) if index == self.menu_labels.len() => {
-                self.open_new_label(false, cx)
+                self.open_new_label(false, "", cx)
             }
             (Menu::Labels, index) => {
                 let id = self.menu_labels.get(index).map(|l| l.id.clone());
@@ -4255,23 +5335,59 @@ impl Nimbra {
                     None => self.list_changed(cx),
                 }
             }
-            (Menu::Label(_) | Menu::EveryLabel(_) | Menu::Mailbox(_), index) => {
+            (
+                Menu::Label(_) | Menu::EveryLabel(_) | Menu::Mailbox(_) | Menu::Subscriptions,
+                index,
+            ) => {
                 if let Some(action) = self.side_actions(menu).get(index).copied() {
                     self.run_side_action(menu, action, cx);
                 }
             }
+            (Menu::Smart(at), index) => {
+                if let Some(mailbox) = crate::smart_mailboxes::all().into_iter().nth(at) {
+                    match index {
+                        0 => self.open_smart_sheet(Some(mailbox.id), cx),
+                        _ => self.delete_smart(&mailbox.id, cx),
+                    }
+                }
+            }
+            (Menu::Account, 1) => self.open_account_page(self.menu_account.clone(), cx),
+            (Menu::MoveTo, index)
+                if index >= self.move_accounts.0 && !self.move_accounts.1.is_empty() =>
+            {
+                let account = self
+                    .move_accounts
+                    .1
+                    .get(index - self.move_accounts.0)
+                    .cloned();
+                if let Some(account) = account
+                    && !self.open_palette_into(&account, cx)
+                    && !self.takes_across(&account)
+                {
+                    self.notice = Some(t!("list-drag-other-account"));
+                    cx.notify();
+                }
+            }
             (Menu::MoveTo, index) if index == self.move_targets.len() => {
-                self.open_new_label(true, cx)
+                self.open_new_label(true, "", cx)
             }
             (Menu::MoveTo, index) => {
                 if let Some(target) = self.move_targets.get(index).cloned() {
                     self.move_selected(target, cx);
                 }
             }
+            (Menu::Quick, index) if index == self.menu_quick.len() => {
+                self.open_settings_on(Some(settings_window::Tab::Shortcuts), None, cx)
+            }
+            (Menu::Quick, index) => {
+                if let Some(id) = self.menu_quick.get(index).cloned() {
+                    self.run_quick_action(&id, cx);
+                }
+            }
             (Menu::Hidden(section), index) => {
-                let hidden = self.sidebar_now().hidden_views(section);
-                if let Some(view) = hidden.get(index) {
-                    self.set_hidden(*view, false, cx);
+                let hidden = self.sidebar_now().hidden_rows(section);
+                if let Some(row) = hidden.get(index) {
+                    self.set_hidden(*row, false, cx);
                 } else if index == hidden.len() {
                     self.show_hidden_in(section, cx);
                 } else {
@@ -4282,13 +5398,18 @@ impl Nimbra {
                 Some(MoreAction::ToggleOriginal) => {
                     match self.more_from.and_then(|h| h.downcast::<MessageWindow>()) {
                         Some(host) => cx.defer(move |cx| {
-                            host.update(cx, |host, _, cx| {
-                                host.original = !host.original;
-                                cx.notify();
-                            })
-                            .ok();
+                            host.update(cx, |host, _, cx| host.toggle_original(cx)).ok();
                         }),
                         None => self.toggle_original(cx),
+                    }
+                }
+                Some(MoreAction::Find) => {
+                    match self.more_from.and_then(|h| h.downcast::<MessageWindow>()) {
+                        Some(host) => cx.defer(move |cx| {
+                            host.update(cx, |host, window, cx| host.find_in_mail(window, cx))
+                                .ok();
+                        }),
+                        None => self.find_in_mail(cx),
                     }
                 }
                 Some(MoreAction::ToggleImages) => self.flip_open_images(cx),
@@ -4301,6 +5422,15 @@ impl Nimbra {
                     }
                 }
                 Some(MoreAction::Remind) => self.open_remind_menu(cx),
+                Some(MoreAction::ReplyLater) => self.toggle_later(cx),
+                Some(MoreAction::Category) => {
+                    self.row_category = self.row_category_of(self.selected);
+                    if self.row_category.is_some() {
+                        self.in_menu_host(cx, |this, window, cx| {
+                            this.open_category_menu(Menu::More, Menu::RowCategory, window, cx)
+                        })
+                    }
+                }
                 Some(MoreAction::Print) => {
                     self.print_selected(crate::print::Scope::Conversation, cx)
                 }
@@ -4319,6 +5449,10 @@ impl Nimbra {
                 None => {}
             },
             (Menu::Message(at), index) => match self.message_actions.get(index).copied() {
+                Some(MessageAction::Answer(kind)) => self
+                    .in_menu_host(cx, move |this, window, cx| {
+                        this.answer_message(kind, at, window, cx)
+                    }),
                 Some(MessageAction::EditDraft) => {
                     // From a message window: in a window of its own, not under that one.
                     let in_window = self
@@ -4327,8 +5461,22 @@ impl Nimbra {
                     self.edit_message(at, in_window, cx)
                 }
                 Some(MessageAction::Delete) => self.delete_message(at, cx),
+                Some(MessageAction::DiscardDraft) => self.discard_message(at, cx),
                 Some(MessageAction::Restore) => self.restore_message(at, cx),
                 Some(MessageAction::MarkUnreadFromHere) => self.mark_unread_from(at, cx),
+                Some(MessageAction::Filter) => {
+                    let address = self
+                        .message_header_at(at)
+                        .map(|h| h.from.address.trim().to_lowercase())
+                        .unwrap_or_default();
+                    let account = self
+                        .mails
+                        .get(self.selected)
+                        .map(|mail| self.account_of(mail).to_string());
+                    if let Some(account) = account.filter(|_| !address.is_empty()) {
+                        self.open_new_filter(account, format!("from:{address}"), cx);
+                    }
+                }
                 Some(MessageAction::Block) => {
                     let from = self.message_header_at(at).map(|h| h.from);
                     self.toggle_block_from(from, cx)
@@ -4364,8 +5512,20 @@ impl Nimbra {
                 Some(MessageAction::Print) => {
                     self.print_chosen(crate::print::Scope::Message, Some(at), cx)
                 }
+                Some(MessageAction::SaveAll) => {
+                    if let Some(header) = self.message_header_at(at) {
+                        let account = self.open_mail().and_then(|m| m.account.clone());
+                        let host = self
+                            .more_from
+                            .filter(|h| h.downcast::<MessageWindow>().is_some());
+                        self.save_message_files(&header.attachments, account.as_deref(), host, cx)
+                    }
+                }
+                Some(MessageAction::Person) => {
+                    self.in_menu_host(cx, move |this, window, cx| this.open_person(at, window, cx))
+                }
                 Some(MessageAction::Category) => self.in_menu_host(cx, move |this, window, cx| {
-                    this.open_category_menu(at, window, cx)
+                    this.open_category_menu(Menu::Message(at), Menu::Category(at), window, cx)
                 }),
                 None => {}
             },
@@ -4376,6 +5536,16 @@ impl Nimbra {
                     .and_then(|i| menu_categories(self.category_style()).get(i))
                     .map(|(category, _)| *category);
                 self.choose_category(at, category, cx)
+            }
+            (Menu::RowCategory, index) => {
+                let Some((sender, client)) = self.row_category.take() else {
+                    return;
+                };
+                let (choices, _) = self.category_choices(&sender.address, &sender.account, &client);
+                if let Some(choice) = choices.get(index) {
+                    let category = choice.map(|(category, _)| category);
+                    self.put_sender_in(sender, client, category, cx);
+                }
             }
             // The same list the menu showed (`toggle_menu`).
             (Menu::From, index) => match self.from_choices.get(index).cloned() {
@@ -4393,7 +5563,7 @@ impl Nimbra {
                     self.copy_picked(place, window, cx);
                 }
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
             (Menu::Email, index) => {
                 if let Some(menu) = self.email_menu.take()
                     && let Some(item) = menu.items.get(index)
@@ -4401,8 +5571,15 @@ impl Nimbra {
                     menu.pick(item, cx);
                 }
             }
-            // Only Linux draws emails itself and opens this menu.
-            #[cfg(not(target_os = "linux"))]
+            (Menu::Image, index) => {
+                if let Some(image) = self.image_menu.take()
+                    && let Some(act) = super::image_menu::ImageAct::ALL.get(index)
+                {
+                    self.image_picked(image, *act, cx);
+                }
+            }
+            // Windows draws no email itself: nothing opens this menu.
+            #[cfg(not(any(target_os = "linux", target_os = "macos")))]
             (Menu::Email, _) => {}
             (Menu::Ai(_), index) => self.ai_menu_choice(index, cx),
             (Menu::Answer, index) => {
@@ -4411,6 +5588,8 @@ impl Nimbra {
                     self.switch_answer(kind, cx);
                 }
             }
+            (Menu::Templates, index) => self.template_chosen(index, cx),
+            (Menu::ReplyWith, index) => self.reply_with(index, cx),
             (Menu::Signature, index) => match self.signature_choices.get(index).cloned() {
                 Some(SignatureChoice::Use(id) | SignatureChoice::Reset(id)) => {
                     self.set_compose_signature(Some(id), cx)
@@ -4433,8 +5612,11 @@ impl Nimbra {
                     return;
                 }
                 // They open a menu beside it instead (`row_sub`).
-                if let RowAction::MoveTo | RowAction::Label = action {
+                if action.opens().is_some() {
                     return;
+                }
+                if meant.group {
+                    return self.group_action(action, &meant, cx);
                 }
                 if meant.threads.len() > 1 {
                     return self.picked_action(action, cx);
@@ -4447,7 +5629,9 @@ impl Nimbra {
             }
             // Actions has no items: its rows have buttons of their own; nor the colours,
             // whose swatches pick (`MenuPopup::pick_color`).
-            (Menu::Queue | Menu::AvatarColor(_), _) => {}
+            (Menu::Queue | Menu::AvatarColor(_) | Menu::Account | Menu::Person(_), _) => {}
+            (Menu::FileKinds | Menu::FileSenders, index) => self.pick_file_filter(menu, index, cx),
+            (Menu::SubscriptionMailbox, index) => self.pick_subscription_mailbox(index, cx),
         }
     }
 
@@ -4464,7 +5648,7 @@ impl Nimbra {
     }
 
     /// Opens the right-click menu of an email the app draws, where it was clicked.
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     pub(super) fn open_email_menu(
         &mut self,
         menu: crate::webview::menu::EmailMenu,
@@ -4480,7 +5664,7 @@ impl Nimbra {
 
     /// The items of an email's menu (`open_email_menu`), as the menu shows them.
     fn email_menu_items(&self, t: &Theme) -> Vec<(&'static str, SharedString, Hsla)> {
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
         if let Some(menu) = &self.email_menu {
             use crate::webview::menu::EmailMenuItem;
             return menu
@@ -4496,6 +5680,7 @@ impl Nimbra {
                         ("done", SharedString::from(word.clone()), t.text)
                     }
                     EmailMenuItem::Cut => ("scissors", t!("menu-edit-cut"), t.text2),
+                    EmailMenuItem::Image(act, _) => (act.icon(), act.label(), t.text2),
                     EmailMenuItem::Copy => ("copy", t!("actions-menu-copy"), t.text2),
                     EmailMenuItem::Paste => ("clipboard-paste", t!("menu-edit-paste"), t.text2),
                     EmailMenuItem::SelectAll => {
@@ -4522,23 +5707,24 @@ impl Nimbra {
         self.toggle_menu(Menu::Row(index), window, cx);
     }
 
-    /// What a row's right-click menu acts on: every picked one when it is one of them.
+    /// What a row's right-click menu acts on: a group's conversations on its row, or every
+    /// picked one when it is one of them.
     fn row_menu_rows(&self, index: usize) -> Vec<usize> {
-        if self.picked.len() > 1 && self.picked.contains(&index) {
+        if let Some(group) = self.group_at(index) {
+            group.rows
+        } else if self.picked.len() > 1 && self.picked.contains(&index) {
             self.targets()
         } else {
             vec![index]
         }
     }
 
-    /// Move to (or Label) beside a row's menu, for the row's threads, when its row `index`
-    /// is; any other row closes it. `keys`: opened by a click or a key, it takes the
-    /// keyboard.
+    /// Move to, Label or the quick actions beside a row's menu, for the row's threads, when
+    /// its row `index` is; any other row closes it. `keys`: opened by a click or a key, it
+    /// takes the keyboard.
     pub(super) fn row_sub(&mut self, index: usize, keys: bool, cx: &mut Context<Self>) {
-        let menu = match self.row_actions.get(index) {
-            Some(RowAction::MoveTo) => Menu::MoveTo,
-            Some(RowAction::Label) => Menu::Labels,
-            _ => return self.close_sub(cx),
+        let Some(menu) = self.row_actions.get(index).and_then(|a| a.opens()) else {
+            return self.close_sub(cx);
         };
         if self.sub_menu() == Some(menu) {
             self.sub_keys |= keys;
@@ -4562,6 +5748,10 @@ impl Nimbra {
         cx.defer(move |cx| {
             host.update(cx, |_, window, cx| {
                 this.update(cx, |n, cx| {
+                    // The row's menu closed meanwhile: nothing opens beside it.
+                    if !n.menu_open() {
+                        return;
+                    }
                     n.sub_at = Some((left, left + width, row_top));
                     n.sub_keys = keys;
                     n.targets_for = Some(rows);
@@ -4579,15 +5769,19 @@ impl Nimbra {
             RowAction::MarkRead | RowAction::MarkUnread => self.toggle_unread(cx),
             RowAction::Star | RowAction::Unstar => self.toggle_star(cx),
             RowAction::Done | RowAction::MoveToInbox => self.mark_done(cx),
-            RowAction::Trash | RowAction::DeleteForever => self.trash(cx),
+            RowAction::Trash | RowAction::DeleteForever | RowAction::DiscardDraft => self.trash(cx),
             RowAction::ReportSpam => self.remove_selected(mail::Change::Spam, cx),
+            RowAction::ReplyLater(_) => self.toggle_later(cx),
             // Offered for one thread only; the pickers open from `menu_choice`.
             RowAction::OpenInGmail
             | RowAction::CopyLink
+            | RowAction::Color
             | RowAction::Note(_)
             | RowAction::Find(_)
             | RowAction::MoveTo
-            | RowAction::Label => {}
+            | RowAction::Label
+            | RowAction::Category
+            | RowAction::Quick => {}
         }
     }
 
@@ -4599,22 +5793,29 @@ impl Nimbra {
             RowAction::Star | RowAction::Unstar => {
                 let starred = action == RowAction::Star;
                 self.set_row_starred(row, starred, cx);
+                self.move_icons(Act::Star, &[row], cx);
             }
             RowAction::Done
             | RowAction::MoveToInbox
             | RowAction::Trash
             | RowAction::DeleteForever
+            | RowAction::DiscardDraft
             | RowAction::ReportSpam => {
                 // That row alone. Only if it is the open one does the next open, as with E;
                 // any other leaves what is open as it is, and nothing else is marked read.
                 let open = row == self.selected && self.picked.len() < 2;
                 match action {
-                    RowAction::Trash | RowAction::DeleteForever => {
-                        self.trash_thread(row, cx);
+                    RowAction::Trash | RowAction::DeleteForever | RowAction::DiscardDraft => {
+                        if self.trash_thread(row, cx) && open && self.mailbox.base() != View::Trash
+                        {
+                            self.move_icons(Act::Trash, &[row], cx);
+                        }
                     }
                     RowAction::ReportSpam => self.remove_thread(row, mail::Change::Spam, cx),
                     _ => {
-                        self.done_thread(row, cx);
+                        if self.done_thread(row, cx) && open {
+                            self.move_icons(Act::Done, &[row], cx);
+                        }
                     }
                 }
                 if open && self.done[row] {
@@ -4629,9 +5830,11 @@ impl Nimbra {
                 }
             }
             RowAction::Find(related) => self.find_related(row, related, cx),
+            RowAction::Color => self.color_mail(row, Some(self.menu_at), cx),
             RowAction::Note(_) => self.edit_note(row, cx),
+            RowAction::ReplyLater(_) => self.toggle_later_of(&[row], cx),
             // Opened from `menu_choice`.
-            RowAction::MoveTo | RowAction::Label => {}
+            RowAction::MoveTo | RowAction::Label | RowAction::Category | RowAction::Quick => {}
         }
         cx.notify();
     }
@@ -4701,10 +5904,13 @@ impl Nimbra {
         // A new pill is for what it says: a message deleted before it is not undone, nor one
         // put away for another (`replace_compose`).
         self.undo_message = None;
+        self.undo_discard = None;
         self.replaced = None;
         let countdown = sending.map(|(_, countdown)| countdown);
         // Something else to undo now: Z no longer schedules a cancelled message again.
         self.undo_unscheduled = None;
+        self.undo_answered = None;
+        self.undo_category = None;
         // A message being sent stays until it is sent (`show_sent`); this is in case it
         // never says.
         // An action's stays while it runs, and a few seconds after (`keep_undo`).
@@ -4716,17 +5922,7 @@ impl Nimbra {
         };
         // An action's says the longest of what it will say: how far it is, and what it did.
         let widest = match job.and_then(|job| self.jobs.get(job)) {
-            Some(job) => {
-                let title = super::queue::title(&job.kind);
-                let total = job.total();
-                let running = t!("queue-pill-one", title = title, done = total, total = total);
-                let done = super::queue::finished_line(&job.kind, total);
-                if running.len() > done.len() {
-                    running.to_string()
-                } else {
-                    done
-                }
-            }
+            Some(job) => super::queue::widest_line(job),
             None => label.to_string(),
         };
         let width = undo_width(
@@ -4736,8 +5932,7 @@ impl Nimbra {
             countdown.is_some(),
             cx,
         );
-        // Room for the bar under the label and the button.
-        let size = (width, if countdown.is_some() { 62. } else { 44. });
+        let size = (width, undo_height(countdown.is_some()));
         self.close_undo(cx);
         // What it says, for the main window to say when it is a pop-up (`undo_echo`); not
         // an action's, whose progress would be said at every step.
@@ -4766,7 +5961,6 @@ impl Nimbra {
                 - to_screen(MENU_MARGIN),
         );
         let owner = cx.weak_entity();
-        let dark = self.dark;
         let toast = job
             .and_then(|job| self.jobs.get(job))
             .map(super::queue::Toast::of);
@@ -4822,7 +6016,6 @@ impl Nimbra {
                     UndoToast {
                         owner,
                         label,
-                        dark,
                         countdown,
                         can_undo,
                         sent: None,
@@ -4839,8 +6032,16 @@ impl Nimbra {
             return;
         };
         self.undo_window = Some(floating);
+        // A notice already up is in its place: shown again with the next frame, above it.
+        if over.is_none() && self.notice_window.is_some() {
+            self.notice_shown = None;
+        }
+        if over.is_none() {
+            self.standing_shown.clear();
+        }
         cx.notify();
         self.undo_sending = sending.map(|(serial, _)| serial);
+        self.undo_discarded = None;
         self.undo_gen += 1;
         self.undo_clock = NoticeClock::default();
         if countdown.is_none() && job.is_none() {
@@ -4890,11 +6091,9 @@ impl Nimbra {
         }
         // The time to read it counts only while it is on screen.
         self.notice_gen += 1;
-        let (Some(toast), Some(frame)) = (toast, self.frame.map(|f| self.popup_frame(f, cx)))
-        else {
+        let Some(toast) = toast else {
             return;
         };
-        let (width, height) = (toast.width, toast.height);
         // Long enough to read it (`notices`); a failure, or one with a button to act on,
         // stays until it is put away. Undo of a deleted note goes as Undo send does (its
         // default, "5 s", when that is off).
@@ -4913,10 +6112,60 @@ impl Nimbra {
         } else {
             reading_time(&said)
         };
+        // Above the failures that stay.
+        let standing = self.standing.iter();
+        let under: f32 = standing
+            .filter_map(|(_, floating)| Some(floating.read(cx)?.toast.height + 10.))
+            .sum();
+        let Some(floating) = self.open_notice_toast(said, toast, failed, under, false, cx) else {
+            return;
+        };
+        self.notice_window = Some(floating);
+        cx.notify();
+        self.start_notice_clock(Slot::Main, keep, shown_for, cx);
+    }
+
+    /// Shows the failures that stay under the newer notice (`standing_failures`), the
+    /// oldest at the bottom, each in a small window as the notice's own.
+    pub(super) fn sync_standing(
+        &mut self,
+        failures: Vec<(SharedString, Toast)>,
+        cx: &mut Context<Self>,
+    ) {
+        for (_, floating) in std::mem::take(&mut self.standing) {
+            floating.remove(cx);
+        }
+        let mut under = 0.;
+        for (text, toast) in failures {
+            let height = toast.height;
+            let opened = self.open_notice_toast(text.clone(), toast, true, under, true, cx);
+            if let Some(floating) = opened {
+                self.standing.push((text, floating));
+                under += height + 10.;
+            }
+        }
+        cx.notify();
+    }
+
+    /// Opens the notice `about` at the bottom centre of the main window, `under` it what
+    /// other notices take there.
+    fn open_notice_toast(
+        &self,
+        about: SharedString,
+        toast: Toast,
+        failed: bool,
+        under: f32,
+        standing: bool,
+        cx: &mut Context<Self>,
+    ) -> Option<Floating<NoticeToast>> {
+        let frame = self.popup_frame(self.frame?, cx);
+        let (width, height) = (toast.width, toast.height);
         // With where its button is on the keyboard, for a screen reader.
-        let said = self.notice_spoken(&said);
+        let said = self.notice_spoken(&about);
         // Above the Undo pill when that is showing too.
-        let lift = if self.undo_window.is_some() { 54. } else { 0. } + self.update_lift();
+        let pill = self.undo_window.as_ref();
+        let pill = pill.map_or(0., |_| undo_height(self.undo_sending.is_some()) + 10.);
+        let lift = pill + self.update_lift() + under;
         let origin = gpui::point(
             frame.origin.x + (frame.size.width - to_screen(width)) / 2. - to_screen(MENU_MARGIN),
             frame.origin.y + frame.size.height
@@ -4924,8 +6173,7 @@ impl Nimbra {
                 - to_screen(MENU_MARGIN),
         );
         let owner = cx.weak_entity();
-        let dark = self.dark;
-        let opened = open_notice(
+        open_notice(
             cx,
             Some(((width, height), 24. + lift)),
             gpui::Bounds::new(
@@ -4942,20 +6190,15 @@ impl Nimbra {
                 cx.new(|_| NoticeToast {
                     owner,
                     toast,
-                    dark,
                     over: false,
+                    about,
                     said,
+                    standing,
                     failed,
                     live: window.is_none(),
                 })
             },
-        );
-        let Some(floating) = opened else {
-            return;
-        };
-        self.notice_window = Some(floating);
-        cx.notify();
-        self.start_notice_clock(Slot::Main, keep, shown_for, cx);
+        )
     }
 
     /// Says `text` in the window something was asked in: over the message window
@@ -4994,7 +6237,6 @@ impl Nimbra {
             return;
         }
         self.window_notice_shown = wanted.clone();
-        self.forget_gone_failure();
         let room = from_screen(window.bounds().size.width);
         let toast = wanted.map(|(_, text)| {
             let dismiss = t!("actions-menu-dismiss");
@@ -5037,7 +6279,6 @@ impl Nimbra {
             frame.origin.y + frame.size.height - to_screen(height + 24.) - to_screen(MENU_MARGIN),
         );
         let owner = cx.weak_entity();
-        let dark = self.dark;
         let opened = open_notice(
             cx,
             None,
@@ -5054,9 +6295,10 @@ impl Nimbra {
                 cx.new(|_| NoticeToast {
                     owner,
                     toast,
-                    dark,
                     over: true,
+                    about: said.clone(),
                     said,
+                    standing: false,
                     failed,
                     // Always a pop-up: said from the message window (`window_notice_echo`).
                     live: false,
@@ -5074,10 +6316,11 @@ impl Nimbra {
     /// Puts away the notice over a message window (`window_notice`): its time is up, or
     /// Dismiss.
     pub(super) fn close_window_notice(&mut self, cx: &mut Context<Self>) {
-        self.window_notice = None;
+        if let Some((_, text)) = self.window_notice.take() {
+            self.put_away(&text);
+        }
         self.window_notice_shown = None;
         self.window_notice_gen += 1;
-        self.forget_gone_failure();
         if let Some(floating) = self.window_notice_popup.take() {
             floating.remove(cx);
         }
@@ -5089,7 +6332,13 @@ impl Nimbra {
     /// windows are placed elsewhere (`popup_frame`).
     pub(super) fn inline_notices(&self, viewport: (f32, f32)) -> Vec<(Bounds4, gpui::AnyView)> {
         let left = if self.sidebar_open { self.side_w() } else { 0. };
+        // Not over the Ask panel, whose field is at the bottom.
+        let viewport = (viewport.0 - self.ask_room(), viewport.1);
         let place = |floating: &dyn Fn(&Self) -> Option<(Bounds4, gpui::AnyView)>| floating(self);
+        let standing = self
+            .standing
+            .iter()
+            .filter_map(|(_, f)| Some((f.inline_bounds(viewport, left)?, f.inline_view()?)));
         [
             place(&|this| {
                 let f = this.update_window.as_ref()?;
@@ -5106,6 +6355,7 @@ impl Nimbra {
         ]
         .into_iter()
         .flatten()
+        .chain(standing)
         .collect()
     }
 
@@ -5165,6 +6415,13 @@ impl Nimbra {
         } else {
             frame
         };
+        let frame = gpui::Bounds::new(
+            frame.origin,
+            gpui::size(
+                frame.size.width - to_screen(self.ask_room()),
+                frame.size.height,
+            ),
+        );
         if !cfg!(target_os = "windows") {
             return frame;
         }
@@ -5247,7 +6504,9 @@ impl Nimbra {
     /// update's progress. Not at all once the update is done: its notice then takes the
     /// progress's place while that window is still on its way out.
     fn update_lift(&self) -> f32 {
-        let shows = self.update_progress.is_some() || self.first_sync_pill().is_some();
+        let shows = self.update_progress.is_some()
+            || self.first_sync_pill().is_some()
+            || self.cooldown_pill().is_some();
         match (shows, &self.update_window_for) {
             (true, Some(place)) if self.update_window.is_some() => place.size.1 + 10.,
             _ => 0.,
@@ -5256,6 +6515,7 @@ impl Nimbra {
 
     pub(super) fn close_undo(&mut self, cx: &mut Context<Self>) {
         self.undo_sending = None;
+        self.undo_discarded = None;
         if let Some(floating) = self.undo_window.take() {
             floating.remove(cx);
             cx.notify();
@@ -5340,7 +6600,7 @@ impl Nimbra {
         let panel = div()
             .id("menu")
             .role(gpui::Role::Menu)
-            .aria_label(menu.a11y_name())
+            .aria_label(menu.a11y_name(self.targets_keep_tags()))
             .absolute()
             .top(dp(50.))
             .flex()
@@ -5363,19 +6623,31 @@ impl Nimbra {
             // These menus only exist as pop-up windows.
             Menu::Row(_)
             | Menu::MoveTo
+            | Menu::Quick
             | Menu::Label(_)
             | Menu::EveryLabel(_)
+            | Menu::Smart(_)
             | Menu::From
             | Menu::Signature
+            | Menu::Templates
+            | Menu::ReplyWith
             | Menu::Answer
             | Menu::Category(_)
+            | Menu::RowCategory
             | Menu::Copy
             | Menu::Email
+            | Menu::Image
             | Menu::Ai(_)
             | Menu::Mailbox(_)
+            | Menu::Subscriptions
+            | Menu::Account
             | Menu::Hidden(_)
             | Menu::Queue
-            | Menu::AvatarColor(_) => {
+            | Menu::FileKinds
+            | Menu::FileSenders
+            | Menu::SubscriptionMailbox
+            | Menu::AvatarColor(_)
+            | Menu::Person(_) => {
                 return None;
             }
             Menu::Labels => panel
@@ -5384,6 +6656,8 @@ impl Nimbra {
                     d.child(div().px(dp(10.)).py(dp(7.)).text_color(t.text3).child(
                         if self.is_demo() {
                             t!("actions-menu-labels-need-account")
+                        } else if self.targets_keep_tags() {
+                            t!("actions-menu-no-tags")
                         } else {
                             t!("actions-menu-no-labels")
                         },
@@ -5405,7 +6679,7 @@ impl Nimbra {
                             item(
                                 index,
                                 "tag",
-                                short(self.label_shown(&self.account_id, &label.name), 28),
+                                short(&self.label_shown(&self.account_id, &label.name), 28),
                                 self.label_tint(&t.label_icons(), &self.account_id, at),
                             )
                             .on_click(cx.listener(
@@ -5507,6 +6781,46 @@ pub(super) fn signature_name(name: &str) -> SharedString {
     } else {
         SharedString::from(name.to_string())
     }
+}
+
+/// Where what drops from a button ending at `bottom` starts, `height` tall and `gap` from
+/// it, in the room from `start` to `end`: under it, over it with no room there, and as low
+/// as it goes where there is room for neither.
+pub(super) fn drop_top(
+    bottom: f32,
+    button_height: f32,
+    gap: f32,
+    height: f32,
+    (start, end): (f32, f32),
+) -> f32 {
+    let (first, last) = (start + 8., end - 8. - height);
+    let over = bottom - button_height - gap - height;
+    let top = match bottom + gap {
+        under if under <= last => under,
+        // The button itself can be past the end.
+        _ if over >= first => over.min(last),
+        _ => last,
+    };
+    top.max(first)
+}
+
+/// From where to where a menu or a person's card may be in `window`, down it: all of it, or
+/// for one in a window of its own the screen, which the main window can hang below. On Linux
+/// the Text size card, always a window of its own, keeps to `window` as the menus do.
+pub(super) fn menu_room(window: &Window, cx: &App) -> (f32, f32) {
+    let screen = (!drawn_in_window())
+        .then(|| crate::popup::display_of(window, cx))
+        .flatten()
+        .and_then(|id| cx.find_display(id));
+    let Some(screen) = screen.map(|display| display.visible_bounds()) else {
+        let area = crate::csd::content_area(window);
+        return (from_screen(area.top()), from_screen(area.bottom()));
+    };
+    let top = window.bounds().origin.y;
+    (
+        from_screen(screen.top() - top),
+        from_screen(screen.bottom() - top),
+    )
 }
 
 /// The categories "Always show in…" offers after Automatic in an account's `style`, each

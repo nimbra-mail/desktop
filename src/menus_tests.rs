@@ -4,7 +4,7 @@
 
 use super::*;
 use crate::app::app_tests::{
-    as_gmail_imap, asked_of, inbox, launched_after, launched_with, left_on_all_inboxes,
+    as_gmail_imap, asked_of, inbox, last_job, launched_after, launched_with, left_on_all_inboxes,
     open_the_top, rows, server_with, signed_in, signed_in_to,
 };
 use gpui::VisualTestContext;
@@ -84,6 +84,84 @@ fn a_rows_menu_stars_it_with_the_arrow_keys_and_return() {
 }
 
 #[test]
+fn j_and_k_move_in_a_menu_as_the_arrows_do() {
+    let work = server_with("me@work.example", "w1");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&work));
+    let menu = right_click(&nimbra, cx, 0);
+    // Mark as unread, Star, back, then Star.
+    keys(menu, cx, "j j k j enter");
+    assert!(!menu_open(&nimbra, cx));
+    assert_eq!(asked_of(&work, "w1"), ["Star"]);
+}
+
+#[test]
+fn j_and_k_type_in_a_menu_with_a_search() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    let menu = toolbar(&nimbra, cx, Menu::MoveTo);
+    keys(menu, cx, "j k");
+    let typed = cx.update(|_, cx| {
+        let nimbra = nimbra.read(cx);
+        let popup = match (&nimbra.menu_window, &nimbra.menu_inline) {
+            (Some(handle), _) => handle.read(cx).expect("the menu's window"),
+            (None, Some((view, ..))) => view.read(cx),
+            (None, None) => panic!("the menu is open"),
+        };
+        let picker = popup.picker.as_ref().expect("Move to has a search");
+        picker.search.read(cx).text().to_string()
+    });
+    assert_eq!(typed, "jk");
+}
+
+#[test]
+fn j_and_k_work_in_writing_help_and_type_in_translate() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    // Writing help's main menu has no search, so J and K move the highlight.
+    let menu = toolbar(&nimbra, cx, Menu::Ai(super::ai_compose::AiPage::Compose));
+    keys(menu, cx, "j j k");
+    let active = cx.update(|_, cx| {
+        let nimbra = nimbra.read(cx);
+        let popup = match (&nimbra.menu_window, &nimbra.menu_inline) {
+            (Some(handle), _) => handle.read(cx).expect("the menu's window"),
+            (None, Some((view, ..))) => view.read(cx),
+            (None, None) => panic!("the menu is open"),
+        };
+        popup.active
+    });
+    assert_eq!(active, Some(0));
+    keys(menu, cx, "escape");
+
+    // Writing help's Translate submenu has a language search, so J and K type there.
+    let translate = toolbar(
+        &nimbra,
+        cx,
+        Menu::Ai(super::ai_compose::AiPage::Translate(
+            super::ai_compose::TranslateFor::Draft,
+        )),
+    );
+    keys(translate, cx, "j k");
+    let typed = cx.update(|_, cx| {
+        let nimbra = nimbra.read(cx);
+        let popup = match (&nimbra.menu_window, &nimbra.menu_inline) {
+            (Some(handle), _) => handle.read(cx).expect("the menu's window"),
+            (None, Some((view, ..))) => view.read(cx),
+            (None, None) => panic!("the menu is open"),
+        };
+        popup
+            .picker
+            .as_ref()
+            .expect("Translate has a search")
+            .search
+            .read(cx)
+            .text()
+            .to_string()
+    });
+    assert_eq!(typed, "jk");
+}
+
+#[test]
 fn escape_closes_a_menu_and_nothing_is_done() {
     let work = server_with("me@work.example", "w1");
     let mut app = gpui::TestAppContext::single();
@@ -92,6 +170,32 @@ fn escape_closes_a_menu_and_nothing_is_done() {
     keys(menu, cx, "down escape");
     assert!(!menu_open(&nimbra, cx));
     assert!(asked_of(&work, "w1").is_empty());
+}
+
+/// What the message editor goes by to leave an open menu its keys.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_menu_has_the_keys_of_its_window_while_it_is_open() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let other = cx.cx.add_window(|_, _| gpui::Empty);
+    let has_keys = |cx: &mut VisualTestContext| {
+        let here = cx.update(|window, cx| nimbra.read(cx).menu_has_keys(window, cx));
+        let there = other.update(cx, |_, window, cx| {
+            nimbra.read(cx).menu_has_keys(window, cx)
+        });
+        (here, there.unwrap())
+    };
+    assert_eq!(has_keys(cx), (false, false));
+    let menu = right_click(&nimbra, cx, 0);
+    assert_eq!(has_keys(cx), (true, false));
+    keys(menu, cx, "escape");
+    assert_eq!(has_keys(cx), (false, false));
+    // Home's, as a Space's: neither is a `MenuPopup`.
+    nimbra.update(cx, |n, cx| n.open_home_menu((40., 80.), cx));
+    assert_eq!(has_keys(cx), (true, false));
+    nimbra.update(cx, |n, cx| n.close_home_menu(cx));
+    assert_eq!(has_keys(cx), (false, false));
 }
 
 #[test]
@@ -137,6 +241,189 @@ fn a_messages_own_menu_marks_it_unread_and_goes_back_to_the_list() {
     // A conversation of one message: the thread itself, as Mark as unread.
     assert_eq!(asked_of(&work, "w1"), ["MarkUnread"]);
     assert_eq!(rows(&nimbra, cx), ["w1*"]);
+}
+
+/// The ⋯ of the last message, low in the window: its Delete was past the window's end.
+#[test]
+fn a_message_menu_with_no_room_under_its_button_opens_over_it() {
+    let work = server_with("me@work.example", "w1");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&work));
+    let menu = Menu::Message(0);
+    // Its top and end with the button's bottom at `bottom`, in a window `tall` high.
+    let mut placed = |tall: f32, bottom: f32| {
+        cx.simulate_resize(gpui::size(px(1200.), to_screen(tall)));
+        cx.run_until_parked();
+        cx.update(|window, cx| {
+            let key = (window.window_handle().window_id(), menu);
+            nimbra.update(cx, |n, cx| {
+                let button = (898., bottom, 928.);
+                n.menu_anchors.borrow_mut().insert(key, button);
+                n.toggle_menu(menu, window, cx);
+                let (_, (_, top, _, height), _) = n.menu_inline.as_ref().expect("it opens");
+                let placed = (*top, top + height);
+                n.close_menu_window(cx);
+                n.menu_dismissed = None;
+                placed
+            })
+        })
+    };
+    // With room, under its button.
+    assert_eq!(placed(800., 100.).0, 104.);
+    // With none, over it, whole.
+    let (top, end) = placed(800., 760.);
+    assert!(top >= 8. && end <= 760. - 30., "{top} to {end}");
+    // With room neither under nor over it, as low as it fits.
+    assert_eq!(placed(380., 200.).1, 380. - 8.);
+}
+
+/// In a window of its own (a Mac's and Windows' way), from a main window that hangs below
+/// the screen: the screen's edges count, not the window's.
+#[test]
+fn a_message_menu_of_its_own_window_stays_on_the_screen() {
+    OWN_WINDOW.set(true);
+    let work = server_with("me@work.example", "w1");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&work));
+    let (screen, top) = cx.update(|window, cx| {
+        let display = window.display(cx).expect("a screen");
+        let screen = display.visible_bounds().bottom();
+        (screen, window.bounds().origin.y)
+    });
+    cx.simulate_resize(gpui::size(px(1200.), screen - top + px(400.)));
+    cx.run_until_parked();
+    let menu = Menu::Message(0);
+    cx.update(|window, cx| {
+        let key = (window.window_handle().window_id(), menu);
+        nimbra.update(cx, |n, cx| {
+            let button = (898., from_screen(screen - top) - 20., 928.);
+            n.menu_anchors.borrow_mut().insert(key, button);
+            n.toggle_menu(menu, window, cx);
+        })
+    });
+    let popup = nimbra.read_with(cx, |n, _| n.menu_window.expect("a window of its own"));
+    let bounds = cx.update_window(popup.into(), |_, window, _| window.bounds());
+    OWN_WINDOW.set(false);
+    // Its window keeps a margin around the menu.
+    let end = bounds.expect("open").bottom() - to_screen(MENU_MARGIN);
+    assert!(end <= screen, "{end} past {screen}");
+    // Little of the main window on the screen: over its top.
+    assert_eq!(drop_top(60., 30., 4., 320., (-850., 230.)), -294.);
+    // From a button past the screen's end: up to it.
+    assert_eq!(drop_top(1180., 30., 4., 320., (0., 1080.)), 752.);
+}
+
+/// On GNOME the app draws the window's frame, its content in from the surface's edges: the
+/// pointer and the buttons are placed from the surface's corner, so the menus opened 12
+/// points off and could end past the window.
+#[test]
+fn in_a_frame_of_the_apps_own_a_menu_is_drawn_where_it_was_opened() {
+    crate::csd::FRAMED.set(true);
+    let work = server_with("me@work.example", "w1");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&work));
+    cx.simulate_resize(gpui::size(px(1200.), px(800.)));
+    cx.run_until_parked();
+    let area = cx.update(|window, _| crate::csd::content_area(window));
+    assert!(area.left() > px(0.) && area.bottom() < px(800.), "{area:?}");
+
+    // At the pointer.
+    let mut at_pointer = |x: f32, y: f32| {
+        let at = gpui::point(px(x), px(y));
+        cx.update(|window, cx| nimbra.update(cx, |n, cx| n.open_row_menu(0, at, window, cx)));
+        cx.run_until_parked();
+        let drawn = cx.debug_bounds("menu-popup").expect("the row's menu");
+        nimbra.update(cx, |n, cx| n.close_menu_window(cx));
+        cx.run_until_parked();
+        drawn
+    };
+    let drawn = at_pointer(300., 100.);
+    assert_eq!(drawn.origin, gpui::point(px(300.), px(100.)));
+    // In the window's corner, back inside it.
+    let drawn = at_pointer(1180., 780.);
+    let corner = area.bottom_right() - gpui::point(to_screen(8.), to_screen(8.));
+    assert_eq!(drawn.bottom_right(), corner);
+
+    // Under its button, ending at its right.
+    open_the_top(cx);
+    toolbar(&nimbra, cx, Menu::More);
+    let drawn = cx.debug_bounds("menu-popup").expect("the ⋯ menu");
+    let (_, bottom, right) = cx.update(|window, cx| {
+        let key = (window.window_handle().window_id(), Menu::More);
+        nimbra.read(cx).menu_anchors.borrow()[&key]
+    });
+    let under = gpui::point(to_screen(right), to_screen(bottom + 4.));
+    assert_eq!(drawn.top_right(), under);
+    nimbra.update(cx, |n, cx| n.close_menu_window(cx));
+
+    // Home's, up from the pointer.
+    cx.run_until_parked();
+    let home = cx.debug_bounds("space-home").expect("the Space switcher");
+    let (right, none) = (gpui::MouseButton::Right, gpui::Modifiers::none());
+    cx.simulate_mouse_down(home.center(), right, none);
+    cx.run_until_parked();
+    let drawn = cx.debug_bounds("home-menu").expect("Home's menu");
+    crate::csd::FRAMED.set(false);
+    assert_eq!(drawn.left(), home.center().x);
+    // Its height leaves out its border.
+    let past = drawn.bottom() - home.center().y;
+    assert!((px(0.)..=px(2.)).contains(&past), "{past}");
+}
+
+/// The Text size card opens from a message's ⋯ menu, under the same button, and goes by the
+/// same room.
+#[test]
+fn the_text_size_card_with_no_room_under_its_button_opens_over_it() {
+    let work = server_with("me@work.example", "w1");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&work));
+    cx.simulate_resize(gpui::size(px(1200.), px(800.)));
+    cx.run_until_parked();
+    // Where the card is with its button ending at `bottom`, without its window's margin.
+    let mut card = |bottom: f32| {
+        cx.update(|window, cx| {
+            let key = (window.window_handle().window_id(), 0);
+            nimbra.update(cx, |n, cx| {
+                let button = (898., bottom, 928.);
+                n.text_size_anchors.borrow_mut().insert(key, button);
+                n.toggle_text_size(0, window, cx);
+            })
+        });
+        let popup = nimbra.read_with(cx, |n, _| n.text_size_window.expect("open"));
+        let bounds = cx.update_window(popup.into(), |_, window, _| window.bounds());
+        let bounds = bounds.expect("open");
+        // Closes it.
+        cx.update(|window, cx| nimbra.update(cx, |n, cx| n.toggle_text_size(0, window, cx)));
+        cx.run_until_parked();
+        let margin = to_screen(MENU_MARGIN);
+        (
+            from_screen(bounds.top() + margin),
+            from_screen(bounds.bottom() - margin),
+        )
+    };
+    assert_eq!(card(100.).0, 106., "under it");
+    let (_, end) = card(760.);
+    assert_eq!(end, 760. - 30. - 6., "over it");
+}
+
+#[test]
+fn answers_with_no_room_in_the_header_are_first_in_its_menu() {
+    let work = server_with("me@work.example", "w1");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&work));
+    nimbra.update(cx, |n, _| {
+        n.message_answers = vec![ComposeKind::Reply, ComposeKind::Forward]
+    });
+    toolbar(&nimbra, cx, Menu::Message(0));
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.message_actions[0] == MessageAction::Answer(ComposeKind::Reply));
+        assert!(n.message_actions[1] == MessageAction::Answer(ComposeKind::Forward));
+    });
+    choose(&nimbra, cx, Menu::Message(0), |_| Some(0));
+    nimbra.read_with(cx, |n, _| {
+        let kind = n.compose.as_ref().and_then(|c| c.answer_kind());
+        assert!(kind == Some(ComposeKind::Reply), "a reply is open");
+    });
 }
 
 #[test]
@@ -254,6 +541,22 @@ fn move_to_a_label_takes_every_picked_thread_there_and_out_of_the_inbox() {
     assert_eq!(rows(&nimbra, cx), ["t2*"]);
 }
 
+/// A row's menu closed as Move to was about to open beside it: left open alone, it would
+/// take the keys of a message being written with nothing on screen.
+#[test]
+fn a_submenu_does_not_open_once_its_menu_has_closed() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, inbox());
+    right_click(&nimbra, cx, 2);
+    nimbra.update(cx, |n, cx| {
+        let move_to = n.row_actions.iter().position(|a| *a == RowAction::MoveTo);
+        n.row_sub(move_to.expect("the row menu offers it"), false, cx);
+        n.close_menu_window(cx);
+    });
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |n, _| n.sub_menu().is_none()));
+}
+
 #[test]
 fn undo_of_a_move_to_a_label_takes_it_out_of_the_labels_mailbox_too() {
     let fake = inbox();
@@ -289,6 +592,150 @@ fn undo_of_a_move_to_a_label_takes_it_out_of_the_labels_mailbox_too() {
     nimbra.update(cx, |n, cx| n.select_mailbox(View::Label(work), cx));
     cx.run_until_parked();
     assert!(rows(&nimbra, cx).is_empty());
+}
+
+/// The inbox with conversation t1 at its top, its messages (m1, m2 and so on) with these
+/// labels, and one that is not in Work (`Label_9`) under it.
+fn partly_filed(messages: &[&[&str]]) -> std::sync::Arc<Fake> {
+    let fake = Fake::new("me@example.com");
+    fake.labels
+        .lock()
+        .unwrap()
+        .push(mail::Label::new("Label_9", "Work"));
+    for (n, labels) in messages.iter().enumerate() {
+        fake.add_message("t1", &format!("m{}", n + 1), labels, 2_000 + n as i64);
+    }
+    fake.add_message("t2", "n1", &["INBOX"], 1_000);
+    fake
+}
+
+/// The labels of each message of `thread` on the server, sorted.
+fn each_of(fake: &Fake, thread: &str) -> Vec<Vec<String>> {
+    let sorted = |mut labels: Vec<String>| {
+        labels.sort();
+        labels
+    };
+    let messages = fake.messages_of(thread).into_iter();
+    messages.map(|m| sorted(m.labels)).collect()
+}
+
+/// Moves the open conversation to Work.
+fn move_to_work(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) {
+    nimbra.update(cx, |n, cx| {
+        n.move_selected(MoveTarget::Label("Label_9".into()), cx)
+    });
+}
+
+/// The labels of the row of thread `id`, sorted.
+fn on_row(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext, id: &str) -> Vec<String> {
+    nimbra.read_with(cx, |n, _| {
+        let row = n.mails.iter().find(|m| m.id.as_deref() == Some(id));
+        let mut labels = row.expect("listed").labels.clone();
+        labels.sort();
+        labels
+    })
+}
+
+#[test]
+fn undo_of_a_move_leaves_what_was_in_the_folder_before() {
+    let fake = partly_filed(&[&["Label_9"], &["INBOX"], &["INBOX"]]);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    move_to_work(&nimbra, cx);
+    cx.run_until_parked();
+    assert_eq!(each_of(&fake, "t1"), [["Label_9"]; 3]);
+    cx.simulate_keystrokes("z");
+    cx.run_until_parked();
+    let now = each_of(&fake, "t1");
+    assert!(now[0].contains(&"Label_9".to_string()), "{now:?}");
+    assert_eq!(now[1..], [["INBOX"], ["INBOX"]]);
+    assert_eq!(rows(&nimbra, cx), ["t1", "t2"]);
+    assert_eq!(on_row(&nimbra, cx, "t1"), ["INBOX", "Label_9"]);
+    let off = |id: &str| asked_of(&fake, id).contains(&"relabel +[] -[\"Label_9\"]".to_string());
+    assert!(!off("t1") && !off(&mail::message_row_id("t1", "m1")));
+    assert!(off(&mail::message_row_id("t1", "m2")) && off(&mail::message_row_id("t1", "m3")));
+}
+
+#[test]
+fn undo_of_a_move_of_what_was_all_in_the_folder_takes_nothing_out_of_it() {
+    let fake = partly_filed(&[&["INBOX", "Label_9"], &["INBOX", "Label_9"]]);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    move_to_work(&nimbra, cx);
+    cx.run_until_parked();
+    assert_eq!(each_of(&fake, "t1"), [["Label_9"]; 2]);
+    cx.simulate_keystrokes("z");
+    cx.run_until_parked();
+    assert_eq!(each_of(&fake, "t1"), [["INBOX", "Label_9"]; 2]);
+    assert_eq!(on_row(&nimbra, cx, "t1"), ["INBOX", "Label_9"]);
+}
+
+/// The server does not say which messages were there: off the whole conversation. One with
+/// none there before is not asked about.
+#[test]
+fn undo_of_a_move_takes_the_whole_conversation_out_when_what_was_there_is_not_known() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let fake = partly_filed(&[&["Label_9"], &["INBOX"]]);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    fake.message_rows_fail.store(true, SeqCst);
+    move_to_work(&nimbra, cx);
+    cx.run_until_parked();
+    cx.simulate_keystrokes("z");
+    cx.run_until_parked();
+    assert_eq!(each_of(&fake, "t1"), [["INBOX"], ["INBOX"]]);
+    let last = asked_of(&fake, "t1").pop();
+    assert_eq!(last.as_deref(), Some("relabel +[] -[\"Label_9\"]"));
+    fake.message_rows_fail.store(false, SeqCst);
+    let asked = fake.message_rows_asked.load(SeqCst);
+    let second = nimbra
+        .read_with(cx, |n, _| n.row_of("t2", &n.account_id))
+        .expect("listed");
+    nimbra.update(cx, |n, _| n.selected = second);
+    move_to_work(&nimbra, cx);
+    cx.run_until_parked();
+    assert_eq!(each_of(&fake, "t2"), [["Label_9"]]);
+    assert_eq!(fake.message_rows_asked.load(SeqCst), asked);
+}
+
+#[test]
+fn a_move_cancelled_leaves_what_was_in_the_folder_before() {
+    let fake = partly_filed(&[&["Label_9"], &["INBOX"]]);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    let before = each_of(&fake, "t1");
+    pick(&nimbra, cx, &[0, 1]);
+    move_to_work(&nimbra, cx);
+    let job = last_job(&nimbra, cx);
+    nimbra.update(cx, |n, cx| {
+        n.queue_press(crate::app::queue::Press::Cancel(job), cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(each_of(&fake, "t1"), before);
+    assert_eq!(each_of(&fake, "t2"), [["INBOX"]]);
+    assert_eq!(rows(&nimbra, cx), ["t1", "t2"]);
+    assert_eq!(on_row(&nimbra, cx, "t1"), ["INBOX", "Label_9"]);
+}
+
+/// Messages listed one by one: one that was in the folder already stays there.
+#[test]
+fn undo_of_a_move_of_one_message_leaves_it_in_the_folder_it_was_in() {
+    let fake = partly_filed(&[&["INBOX", "Label_9"]]);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    nimbra.update(cx, |n, cx| n.set_conversations(false, cx));
+    cx.run_until_parked();
+    open_the_top(cx);
+    move_to_work(&nimbra, cx);
+    cx.run_until_parked();
+    assert_eq!(each_of(&fake, "t1"), [["Label_9"]]);
+    cx.simulate_keystrokes("z");
+    cx.run_until_parked();
+    assert_eq!(each_of(&fake, "t1"), [["INBOX", "Label_9"]]);
 }
 
 /// Moved out of Work to the inbox, then to Work again: Undo of the last move alone, which
@@ -414,6 +861,59 @@ fn a_rows_menu_labels_that_thread() {
 }
 
 #[test]
+fn ctrl_n_and_ctrl_p_move_in_a_menu_with_a_search() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    pick(&nimbra, cx, &[0]);
+    let menu = toolbar(&nimbra, cx, Menu::MoveTo);
+    // Work, the one under it, then Work again.
+    keys(menu, cx, "ctrl-n ctrl-n ctrl-p enter");
+    assert_eq!(
+        asked_of(&fake, "t1"),
+        ["relabel +[\"Label_9\"] -[]", "Archive"]
+    );
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.compose.is_none());
+        assert!(n.print_pending.is_none());
+    });
+}
+
+#[test]
+fn ctrl_n_and_ctrl_p_do_not_leak_in_empty_or_non_search_or_popup_window_menus() {
+    // 1. Empty search results (0 navigable rows) must still absorb Ctrl+N / Ctrl+P
+    //    rather than triggering Compose or Print on Linux/Windows.
+    {
+        let fake = inbox();
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        open_the_top(cx);
+        let menu = toolbar(&nimbra, cx, Menu::FileSenders);
+        keys(menu, cx, "z z z z ctrl-n ctrl-p");
+        nimbra.read_with(cx, |n, _| {
+            assert!(n.compose.is_none());
+            assert!(n.print_pending.is_none());
+        });
+        keys(menu, cx, "escape");
+    }
+
+    // 2. Non-search MenuPopup and separate popup window (`OWN_WINDOW = true`).
+    {
+        let work = server_with("me@work.example", "w1");
+        let mut app = gpui::TestAppContext::single();
+        let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&work));
+        OWN_WINDOW.set(true);
+        let menu = right_click(&nimbra, cx, 0);
+        keys(menu, cx, "ctrl-n ctrl-n ctrl-p ctrl-n enter");
+        OWN_WINDOW.set(false);
+        assert!(!menu_open(&nimbra, cx));
+        assert_eq!(asked_of(&work, "w1"), ["Star"]);
+        nimbra.read_with(cx, |n, _| assert!(n.compose.is_none()));
+    }
+}
+
+#[test]
 fn a_rows_menu_moves_another_thread_and_leaves_the_open_one_open() {
     let fake = inbox();
     let mut app = gpui::TestAppContext::single();
@@ -500,6 +1000,7 @@ fn gmail_over_imap_has_labels_and_a_row_keeps_its_place_with_one() {
         assert!(!n.shows_folders());
         assert!(!n.has_folders(&account));
         assert!(!n.only_folders(&account));
+        assert!(!n.rows_keep_tags(&[0]));
     });
     let menu = right_click(&nimbra, cx, 0);
     choose_row(&nimbra, cx, menu, RowAction::Label);
@@ -545,6 +1046,442 @@ fn move_to_inbox_out_of_a_label_takes_the_label_off_and_undo_puts_it_back() {
         ["relabel +[\"Label_9\"] -[\"INBOX\"]"]
     );
     assert_eq!(fake.labels_of("t1"), ["Label_9"]);
+}
+
+/// Two folders, Work (`Label_9`) and Old (`Label_8`), and a tag. In Work: t1 and t2, alone.
+fn two_folders() -> std::sync::Arc<Fake> {
+    let fake = Fake::new("me@example.com");
+    fake.add(Fake::thread("t1", &["Label_9"], 2_000));
+    fake.add(Fake::thread("t2", &["Label_9"], 1_000));
+    let tag = mail::Label {
+        proton: Some(mail::Proton::Labels),
+        ..mail::Label::new("Tag", "Labels/Todo")
+    };
+    fake.labels.lock().unwrap().extend([
+        mail::Label::new("Label_9", "Work"),
+        mail::Label::new("Label_8", "Old"),
+        tag,
+    ]);
+    fake
+}
+
+fn move_into(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext, label: &str) {
+    nimbra.update(cx, |n, cx| {
+        n.move_selected(MoveTarget::Label(label.into()), cx)
+    });
+    cx.run_until_parked();
+}
+
+/// Moved from Work to Old: out of Work in the same change, off its list at once and after a
+/// check, and back in Work alone with Undo.
+fn moves_out_of_the_open_folder(
+    fake: &std::sync::Arc<Fake>,
+    nimbra: &Entity<Nimbra>,
+    cx: &mut VisualTestContext,
+) {
+    open_label_named(nimbra, cx, "Label_9");
+    assert_eq!(rows(nimbra, cx), ["t1", "t2"]);
+    nimbra.update(cx, |n, _| n.selected = 0);
+    move_into(nimbra, cx, "Label_8");
+    assert_eq!(
+        asked_of(fake, "t1"),
+        ["relabel +[\"Label_8\"] -[\"Label_9\"]"]
+    );
+    assert_eq!(rows(nimbra, cx), ["t2"]);
+    nimbra.update(cx, |n, cx| n.refresh(cx));
+    cx.run_until_parked();
+    assert_eq!(rows(nimbra, cx), ["t2"]);
+    undo(nimbra, cx);
+    assert_eq!(
+        asked_of(fake, "t1")[1..],
+        ["relabel +[\"Label_9\"] -[\"Label_8\"]"]
+    );
+    assert_eq!(rows(nimbra, cx), ["t1", "t2"]);
+    let on = fake.labels_of("t1");
+    assert!(on.contains(&"Label_9".into()) && !on.contains(&"Label_8".into()));
+}
+
+/// desktop#1708: it was put in Old and left in Work too.
+#[test]
+fn a_move_from_one_folder_to_another_leaves_the_first_on_imap() {
+    let fake = two_folders();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    moves_out_of_the_open_folder(&fake, &nimbra, cx);
+}
+
+#[test]
+fn a_move_from_one_label_to_another_leaves_the_first_on_gmail() {
+    let fake = two_folders();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    moves_out_of_the_open_folder(&fake, &nimbra, cx);
+}
+
+#[test]
+fn several_picked_leave_the_open_folder_together() {
+    let fake = two_folders();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    open_label_named(&nimbra, cx, "Label_9");
+    pick(&nimbra, cx, &[0, 1]);
+    move_into(&nimbra, cx, "Label_8");
+    assert!(rows(&nimbra, cx).is_empty());
+    assert_eq!(fake.labels_of("t2"), ["Label_8"]);
+    undo(&nimbra, cx);
+    assert_eq!(rows(&nimbra, cx), ["t1", "t2"]);
+    assert_eq!(fake.labels_of("t2"), ["Label_9"]);
+}
+
+/// A tag sits beside the folder: neither into one nor out of one does mail leave.
+#[test]
+fn a_move_to_or_from_a_tag_takes_nothing_off() {
+    let fake = two_folders();
+    fake.add(Fake::thread("t3", &["Tag", "Label_9"], 500));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    open_label_named(&nimbra, cx, "Label_9");
+    nimbra.update(cx, |n, _| n.selected = 0);
+    move_into(&nimbra, cx, "Tag");
+    assert!(fake.labels_of("t1").contains(&"Label_9".into()));
+    open_label_named(&nimbra, cx, "Tag");
+    let row = nimbra
+        .read_with(cx, |n, _| n.row_of("t3", &n.account_id))
+        .expect("listed");
+    nimbra.update(cx, |n, _| n.selected = row);
+    move_into(&nimbra, cx, "Label_8");
+    assert!(fake.labels_of("t3").contains(&"Tag".into()));
+}
+
+/// Refused, it is back in the open folder, with nothing of the move left to undo.
+#[test]
+fn a_refused_move_is_back_in_the_open_folder() {
+    let fake = two_folders();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    open_label_named(&nimbra, cx, "Label_9");
+    nimbra.update(cx, |n, _| n.selected = 0);
+    // The server does not know it any more, so it refuses the folder.
+    fake.threads.lock().unwrap().retain(|t| t.id != "t1");
+    move_into(&nimbra, cx, "Label_8");
+    assert_eq!(rows(&nimbra, cx), ["t1", "t2"]);
+    assert_eq!(on_row(&nimbra, cx, "t1"), ["Label_9"]);
+}
+
+/// One with a message in the other folder already: Undo puts all of it back in the open one
+/// and leaves that message where it was too.
+#[test]
+fn undo_of_a_move_between_folders_keeps_what_was_there_before() {
+    let fake = partly_filed(&[&["Label_9"], &["Label_8", "Label_9"]]);
+    fake.labels
+        .lock()
+        .unwrap()
+        .push(mail::Label::new("Label_8", "Old"));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_label_named(&nimbra, cx, "Label_9");
+    assert_eq!(rows(&nimbra, cx), ["t1"]);
+    move_into(&nimbra, cx, "Label_8");
+    assert_eq!(each_of(&fake, "t1"), [["Label_8"]; 2]);
+    undo(&nimbra, cx);
+    let back: [&[&str]; 2] = [&["Label_9"], &["Label_8", "Label_9"]];
+    assert_eq!(each_of(&fake, "t1"), back);
+}
+
+#[test]
+fn undo_takes_back_a_move_to_inbox_after_going_to_the_inbox() {
+    let fake = Fake::new("me@example.com");
+    fake.add(Fake::thread("t1", &[], 1_000));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Done, cx));
+    cx.run_until_parked();
+    open_the_top(cx);
+    assert_eq!(rows(&nimbra, cx), ["t1"]);
+    nimbra.update(cx, |n, cx| n.mark_done(cx));
+    cx.run_until_parked();
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Inbox, cx));
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["t1"]);
+    nimbra.update(cx, |n, cx| n.undo(cx));
+    cx.run_until_parked();
+    assert!(rows(&nimbra, cx).is_empty());
+    assert_eq!(asked_of(&fake, "t1"), ["Unarchive", "Archive"]);
+}
+
+#[test]
+fn undo_takes_back_a_move_to_inbox_on_an_imap_account_after_going_to_the_inbox() {
+    let fake = Fake::new("me@example.com");
+    fake.add(Fake::thread("i1", &["INBOX"], 2_000));
+    fake.add(Fake::thread("a1", &["ARCHIVE"], 1_000));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Done, cx));
+    cx.run_until_parked();
+    open_the_top(cx);
+    nimbra.update(cx, |n, cx| n.mark_done(cx));
+    cx.run_until_parked();
+    // The Inbox not listed this session: read from disk, slowly, so it shows loading first.
+    nimbra.update(cx, |n, cx| {
+        n.cache.remove(&View::Inbox);
+        n.select_mailbox_now(View::Inbox, cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["i1", "a1"]);
+    nimbra.update(cx, |n, cx| n.undo(cx));
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["i1"]);
+    assert_eq!(asked_of(&fake, "a1"), ["Unarchive", "Archive"]);
+}
+
+#[test]
+fn the_reading_toolbar_offers_move_to_inbox_instead_of_done_for_archived_mail() {
+    let fake = Fake::new("me@example.com");
+    fake.add(Fake::thread("t1", &["Label_9"], 2_000));
+    fake.add(Fake::thread("t2", &["INBOX", "Label_9"], 1_000));
+    fake.labels
+        .lock()
+        .unwrap()
+        .push(mail::Label::new("Label_9", "Work"));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let instead = |nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext| {
+        nimbra.read_with(cx, |n, _| n.done_instead(&n.targets()).map(|(_, w)| w))
+    };
+    let to_inbox = Some(t!("actions-menu-move-to-inbox"));
+    // In the inbox, Done.
+    open_the_top(cx);
+    assert_eq!(instead(&nimbra, cx), None);
+    // In Done, Done would move it back: it says so.
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Done, cx));
+    cx.run_until_parked();
+    open_the_top(cx);
+    assert_eq!(instead(&nimbra, cx), to_inbox);
+    // In a label: Done for mail still in the inbox, Move to inbox for archived mail.
+    let work = nimbra
+        .read_with(cx, |n, _| n.labels.iter().position(|l| l.id == "Label_9"))
+        .expect("Work in the sidebar");
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Label(work), cx));
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["t1", "t2"]);
+    let open = |nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext, id: &str| {
+        nimbra.update(cx, |n, _| {
+            n.selected = n
+                .mails
+                .iter()
+                .position(|m| m.id.as_deref() == Some(id))
+                .unwrap();
+        })
+    };
+    open(&nimbra, cx, "t2");
+    assert_eq!(instead(&nimbra, cx), None);
+    open(&nimbra, cx, "t1");
+    assert_eq!(instead(&nimbra, cx), to_inbox);
+    nimbra.update(cx, |n, cx| n.press_done(cx));
+    cx.run_until_parked();
+    assert_eq!(
+        asked_of(&fake, "t1"),
+        ["relabel +[\"INBOX\"] -[\"Label_9\"]"]
+    );
+}
+
+/// Mail filed in a folder of an IMAP account is out of the inbox: the button moves it back
+/// there, and E, which says it is done already, leaves it where it is.
+#[test]
+fn mail_filed_in_a_folder_is_offered_the_inbox_and_e_leaves_it_there() {
+    let fake = Fake::new("me@example.com");
+    fake.add(Fake::thread("f1", &["Projects"], 1_000));
+    fake.labels
+        .lock()
+        .unwrap()
+        .push(mail::Label::new("Projects", "Projects"));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    open_label_named(&nimbra, cx, "Projects");
+    open_the_top(cx);
+    // A message window's E as well.
+    nimbra.update(cx, |n, cx| {
+        n.mark_done(cx);
+        assert!(!n.done_thread(n.selected, cx));
+    });
+    cx.run_until_parked();
+    assert!(asked_of(&fake, "f1").is_empty());
+    assert_eq!(rows(&nimbra, cx), ["f1"]);
+    nimbra.update(cx, |n, cx| {
+        assert!(n.done_instead(&n.targets()).is_some());
+        assert!(n.press_done_thread(n.selected, cx));
+    });
+    cx.run_until_parked();
+    assert!(rows(&nimbra, cx).is_empty());
+    assert_eq!(
+        asked_of(&fake, "f1"),
+        ["relabel +[\"INBOX\"] -[\"Projects\"]"]
+    );
+}
+
+/// What a search finds in Trash, and mail that was only sent, was never moved out of the
+/// inbox by Done.
+#[test]
+fn trashed_and_sent_mail_is_not_offered_the_inbox() {
+    let fake = Fake::new("me@example.com");
+    fake.add(Fake::thread("t1", &["Label_9"], 1_000));
+    fake.labels
+        .lock()
+        .unwrap()
+        .push(mail::Label::new("Label_9", "Work"));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake);
+    open_label_named(&nimbra, cx, "Label_9");
+    nimbra.update(cx, |n, _| {
+        assert!(n.back_to_inbox(&[0]));
+        for labels in [&["TRASH", "Label_9"][..], &["SENT"], &["SENT", "DRAFT"]] {
+            n.mails[0].labels = labels.iter().map(|l| l.to_string()).collect();
+            assert!(!n.back_to_inbox(&[0]), "{labels:?}");
+        }
+    });
+}
+
+fn open_label_named(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext, id: &str) {
+    let at = nimbra
+        .read_with(cx, |n, _| n.labels.iter().position(|l| l.id == id))
+        .expect("in the sidebar");
+    go_to(nimbra, cx, View::Label(at));
+}
+
+fn go_to(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext, view: View) {
+    nimbra.update(cx, |n, cx| n.select_mailbox(view, cx));
+    cx.run_until_parked();
+}
+
+fn undo(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) {
+    nimbra.update(cx, |n, cx| n.undo(cx));
+    cx.run_until_parked();
+}
+
+/// Archived in the inbox and undone from its label's mailbox: back in the inbox, with its
+/// label, and still listed here.
+#[test]
+fn undo_from_a_labels_mailbox_leaves_the_label_on() {
+    let fake = partly_filed(&[&["INBOX", "Label_9"]]);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    nimbra.update(cx, |n, cx| n.mark_done(cx));
+    cx.run_until_parked();
+    open_label_named(&nimbra, cx, "Label_9");
+    assert!(nimbra.read_with(cx, |n, _| n.can_undo()));
+    undo(&nimbra, cx);
+    assert_eq!(asked_of(&fake, "t1"), ["Archive", "Unarchive"]);
+    assert_eq!(rows(&nimbra, cx), ["t1"]);
+    assert_eq!(on_row(&nimbra, cx, "t1"), ["INBOX", "Label_9"]);
+    // Once: there is nothing more to take back.
+    assert!(!nimbra.read_with(cx, |n, _| n.can_undo()));
+}
+
+/// Undo from another mailbox is of the last change, a move to a label too, never of the one
+/// kept before it.
+#[test]
+fn undo_from_another_mailbox_takes_back_the_last_move_and_not_the_change_before() {
+    let fake = partly_filed(&[&["Label_9"], &["INBOX"]]);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    let second = nimbra
+        .read_with(cx, |n, _| n.row_of("t2", &n.account_id))
+        .expect("listed");
+    nimbra.update(cx, |n, cx| {
+        n.selected = second;
+        n.mark_done(cx)
+    });
+    cx.run_until_parked();
+    go_to(&nimbra, cx, View::Done);
+    go_to(&nimbra, cx, View::Inbox);
+    open_the_top(cx);
+    move_to_work(&nimbra, cx);
+    cx.run_until_parked();
+    assert_eq!(each_of(&fake, "t1"), [["Label_9"]; 2]);
+    go_to(&nimbra, cx, View::Done);
+    undo(&nimbra, cx);
+    assert_eq!(asked_of(&fake, "t2"), ["Archive"]);
+    let now = each_of(&fake, "t1");
+    assert!(now[0].contains(&"Label_9".to_string()), "{now:?}");
+    assert_eq!(now[1], ["INBOX"]);
+    go_to(&nimbra, cx, View::Inbox);
+    assert_eq!(rows(&nimbra, cx), ["t1"]);
+}
+
+#[test]
+fn undo_of_a_snooze_from_another_mailbox_cancels_it() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    cx.simulate_keystrokes("h");
+    let menu = nimbra
+        .read_with(cx, |n, _| n.snooze_window)
+        .expect("the snooze menu opens");
+    cx.cx.simulate_keystrokes(menu.into(), "enter");
+    cx.run_until_parked();
+    assert_eq!(nimbra.read_with(cx, |n, _| n.snoozed.len()), 1);
+    go_to(&nimbra, cx, View::Done);
+    undo(&nimbra, cx);
+    assert!(nimbra.read_with(cx, |n, _| n.snoozed.is_empty()));
+    go_to(&nimbra, cx, View::Inbox);
+    assert!(rows(&nimbra, cx).iter().any(|row| row.starts_with("t1")));
+}
+
+/// Two accounts can know different conversations by the same id: a change made in one is
+/// not undone in the other.
+#[test]
+fn undo_does_not_follow_to_another_account() {
+    let servers = [
+        server_with("me@work.example", "t1"),
+        server_with("me@home.example", "t1"),
+    ];
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &servers);
+    open_the_top(cx);
+    nimbra.update(cx, |n, cx| n.mark_done(cx));
+    cx.run_until_parked();
+    go_to(&nimbra, cx, View::Done);
+    let other = ids
+        .iter()
+        .find(|id| nimbra.read_with(cx, |n, _| n.account_id != **id))
+        .expect("another account")
+        .clone();
+    nimbra.update(cx, |n, cx| n.switch_account(other, cx));
+    cx.run_until_parked();
+    let before = servers.each_ref().map(|server| asked_of(server, "t1"));
+    undo(&nimbra, cx);
+    assert_eq!(
+        servers.each_ref().map(|server| asked_of(server, "t1")),
+        before
+    );
+}
+
+/// Undone at once, before the server has said which messages were in the label.
+#[test]
+fn undo_at_once_of_a_move_leaves_what_was_in_the_folder_before() {
+    let fake = partly_filed(&[&["Label_9"], &["INBOX"]]);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    move_to_work(&nimbra, cx);
+    cx.run_until_parked();
+    // As it is while that is being asked, and its answer after: an Undo in the same moment as
+    // its move would hold the test's one thread, which the move needs to go first.
+    nimbra.update(cx, |n, cx| {
+        let key = ("t1".to_string(), n.account_id.clone());
+        let answer = n.moved_part.insert(key.clone(), None).expect("asked");
+        n.undo(cx);
+        assert_eq!(n.moved_part.get(&key), Some(&None), "still waited for");
+        n.moved_part.insert(key, answer);
+    });
+    cx.run_until_parked();
+    let now = each_of(&fake, "t1");
+    assert!(now[0].contains(&"Label_9".to_string()), "{now:?}");
+    assert_eq!(now[1], ["INBOX"]);
+    assert_eq!(on_row(&nimbra, cx, "t1"), ["INBOX", "Label_9"]);
 }
 
 /// Two accounts, `w1` at work and `h1` at home, both in All inboxes and both picked.
@@ -805,6 +1742,32 @@ fn move_labels(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) -> Vec<Strin
             })
             .collect()
     })
+}
+
+/// A shared mailbox's spam is not labelled `SPAM`, but with that mailbox's own Spam folder.
+#[test]
+fn nothing_is_fetched_for_a_picture_in_a_shared_mailboxs_spam() {
+    let fake = with_a_shared_mailbox();
+    fake.add(Fake::thread("s3", &[mail::SHARED, "S3"], 2_000));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    let shows = |n: &Nimbra, m: &Mail| n.shows_file_pictures(m, &m.header);
+    let folder = |n: &Nimbra, id: &str| {
+        let at = n.labels.iter().position(|l| l.id == id);
+        View::Label(at.expect("the shared folder in the sidebar"))
+    };
+    nimbra.update(cx, |n, cx| n.select_mailbox(folder(n, "S3"), cx));
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["s3"]);
+    let spam = nimbra.read_with(cx, |n, _| n.mails[0].clone());
+    assert!(!nimbra.read_with(cx, |n, _| shows(n, &spam)));
+    // Nor in a window of its own, the main one showing that mailbox's Inbox.
+    open_shared_inbox(&nimbra, cx);
+    assert_eq!(rows(&nimbra, cx), ["s1"]);
+    nimbra.read_with(cx, |n, _| {
+        assert!(!shows(n, &spam));
+        assert!(shows(n, &n.mails[0]));
+    });
 }
 
 #[test]
@@ -1261,11 +2224,17 @@ fn view_source_sits_with_the_seldom_used_and_hides_when_unavailable() {
         .expect("View source is offered");
     // After Print, in the group of what is seldom wanted, before what removes it.
     assert!(src > print);
-    assert!(
-        actions[src + 1..]
-            .iter()
-            .all(|a| matches!(a, MessageAction::Block | MessageAction::Delete))
-    );
+    assert!(actions[src + 1..].iter().all(|a| matches!(
+        a,
+        MessageAction::Person
+            | MessageAction::Filter
+            | MessageAction::Block
+            | MessageAction::Delete
+    )));
+    // History with the sender sits just above Block.
+    let person = actions.iter().position(|a| *a == MessageAction::Person);
+    let block = actions.iter().position(|a| *a == MessageAction::Block);
+    assert_eq!(person.map(|p| p + 1), block);
 
     // Without a key, View source is hidden.
     nimbra.update(cx, |n, _| {
@@ -1438,6 +2407,21 @@ fn on_an_imap_account_with_tags_label_lists_its_tags_and_move_to_its_folders() {
     pick(&nimbra, cx, &[0, 1]);
     let menu = toolbar(&nimbra, cx, Menu::Labels);
     assert_eq!(names(&nimbra, cx), ["Travel"]);
+    // Tags by that name, not labels.
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.targets_keep_tags() && n.rows_keep_tags(&[0, 1]));
+    });
+    assert_eq!(Menu::Labels.a11y_name(true), t!("reading-tags"));
+    // On a Mac the menu's window draws as it opens, while the app is still being changed.
+    cx.update(|window, cx| {
+        nimbra.update(cx, |n, cx| {
+            if let Some((popup, ..)) = n.menu_inline.clone() {
+                popup.update(cx, |popup, cx| {
+                    drop(popup.render(window, cx));
+                });
+            }
+        })
+    });
     keys(menu, cx, "down enter");
     let tagged = ["relabel +[\"k74726176656c\"] -[]"];
     assert_eq!(asked_of(&fake, "w1"), tagged);
@@ -1448,6 +2432,120 @@ fn on_an_imap_account_with_tags_label_lists_its_tags_and_move_to_its_folders() {
     toolbar(&nimbra, cx, Menu::MoveTo);
     let targets = nimbra.read_with(cx, |n, _| n.move_targets.clone());
     assert!(targets.contains(&MoveTarget::Label("f576f726b".into())));
+}
+
+#[test]
+fn label_ticks_what_the_threads_have_and_a_pick_puts_on_or_takes_off_staying_open() {
+    let fake = Fake::new("me@example.com");
+    fake.labels.lock().unwrap().extend([
+        mail::Label::new("L1", "Clients"),
+        mail::Label::new("L2", "Family"),
+    ]);
+    fake.add(Fake::thread("t0", &["INBOX", "L1", "L2"], 2_000));
+    fake.add(Fake::thread("t1", &["INBOX", "L1"], 1_000));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    let ticks = |nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext| {
+        nimbra.read_with(cx, |n, _| n.label_ticks())
+    };
+    pick(&nimbra, cx, &[0, 1]);
+    let menu = toolbar(&nimbra, cx, Menu::Labels);
+    assert_eq!(ticks(&nimbra, cx), [Tick::All, Tick::Some]);
+    // Family, on one of them: Return puts it on the other too, and the menu stays.
+    keys(menu, cx, "down down enter");
+    assert!(menu_open(&nimbra, cx));
+    assert_eq!(asked_of(&fake, "t1"), ["relabel +[\"L2\"] -[]"]);
+    assert_eq!(ticks(&nimbra, cx), [Tick::All, Tick::All]);
+    // Clients, on both: Space (nothing searched) takes it off both.
+    keys(menu, cx, "up space");
+    assert!(menu_open(&nimbra, cx));
+    assert_eq!(ticks(&nimbra, cx), [Tick::None, Tick::All]);
+    for id in ["t0", "t1"] {
+        assert_eq!(asked_of(&fake, id).last().unwrap(), "relabel +[] -[\"L1\"]");
+    }
+    // Esc closes it.
+    keys(menu, cx, "escape");
+    assert!(!menu_open(&nimbra, cx));
+}
+
+#[test]
+fn a_label_ticked_and_unticked_leaves_its_count_its_mailbox_and_the_server_as_they_were() {
+    let fake = Fake::new("me@example.com");
+    fake.labels
+        .lock()
+        .unwrap()
+        .push(mail::Label::new("L1", "Clients"));
+    fake.add(Fake::thread("t0", &["INBOX"], 1_000));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    let state = |nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext| {
+        nimbra.update(cx, |n, _| {
+            let mut listed = Vec::new();
+            n.pending.apply(
+                View::Label(0),
+                &n.account_id,
+                &mut listed,
+                false,
+                |_| false,
+                |_| n.account_id.clone(),
+                |_| true,
+            );
+            (n.counts.get("L1").map_or(0, |c| c.0), listed.len())
+        })
+    };
+    assert_eq!(state(&nimbra, cx), (0, 0));
+    toolbar(&nimbra, cx, Menu::Labels);
+    // On and off, over and over, before the server has answered any of them.
+    nimbra.update(cx, |n, cx| {
+        n.counts.insert("L1".into(), (0, 0));
+        // Unread again: opening it at launch marked it read.
+        n.mails[0].unread = true;
+        for _ in 0..4 {
+            assert_eq!(n.tick_label(0, cx), Some(vec![Tick::All]));
+            assert_eq!(n.counts["L1"].0, 1);
+            assert_eq!(n.tick_label(0, cx), Some(vec![Tick::None]));
+            assert_eq!(n.counts["L1"].0, 0);
+        }
+    });
+    assert_eq!(state(&nimbra, cx), (0, 0));
+    cx.run_until_parked();
+    assert_eq!(
+        asked_of(&fake, "t0"),
+        ["relabel +[\"L1\"] -[]", "relabel +[] -[\"L1\"]"].repeat(4)
+    );
+    assert_eq!(fake.labels_of("t0"), ["INBOX"]);
+}
+
+#[test]
+fn label_opens_the_labels_that_hold_a_ticked_one() {
+    let fake = Fake::new("me@example.com");
+    fake.labels.lock().unwrap().extend([
+        mail::Label::new("L1", "Plans"),
+        mail::Label::new("L2", "Plans/2025"),
+        mail::Label::new("L3", "Trips"),
+        mail::Label::new("L4", "Trips/Rome"),
+    ]);
+    fake.add(Fake::thread("t0", &["INBOX", "L2"], 1_000));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    toolbar(&nimbra, cx, Menu::Labels);
+    let open = nimbra.read_with(cx, |n, cx| {
+        let (popup, _, _) = n.menu_inline.as_ref().expect("drawn in the window");
+        let picker = popup.read(cx).picker.as_ref().expect("a picker");
+        let named = |item: &usize| n.menu_labels[*item].name.clone();
+        let mut open: Vec<String> = picker.open.iter().map(named).collect();
+        open.sort();
+        open
+    });
+    // Plans holds the ticked 2025; Trips holds nothing ticked and stays folded.
+    assert_eq!(open, ["Plans"]);
+}
+
+#[test]
+fn a_tick_is_all_of_them_and_a_dash_only_some() {
+    assert_eq!(Tick::of(0, 3), Tick::None);
+    assert_eq!(Tick::of(2, 3), Tick::Some);
+    assert_eq!(Tick::of(3, 3), Tick::All);
 }
 
 /// Types `name` in the open label sheet and presses Return.
@@ -1556,4 +2654,334 @@ fn a_longer_undo_or_cancel_widens_the_pill_not_cuts_its_words() {
         let cancel = |label: &str| undo_width(&says, "Undo", Some(label), false, cx);
         assert!(cancel("Скасувати") > cancel("Cancel"));
     });
+}
+
+fn quick(name: &str) -> crate::quick_actions::QuickAction {
+    crate::quick_actions::QuickAction {
+        id: format!("quick-{name}"),
+        name: name.into(),
+        ..Default::default()
+    }
+}
+
+/// Another row's menu runs a quick action on that row alone: the open thread stays open, and
+/// the next one is not opened, so not read either.
+#[test]
+fn a_rows_menu_runs_a_quick_action_on_that_row_alone() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let file = crate::quick_actions::QuickAction {
+        star: Some(true),
+        then: crate::quick_actions::Then::Move("Work".into()),
+        ..quick("File")
+    };
+    crate::quick_actions::set_current(vec![quick("Nothing"), file]);
+    open_the_top(cx);
+    let menu = right_click(&nimbra, cx, 2);
+    choose_row(&nimbra, cx, menu, RowAction::Quick);
+    let list = shown(&nimbra, cx);
+    keys(list, cx, "down down enter");
+    assert_eq!(fake.labels_of("t3"), ["STARRED", "Label_9"]);
+    assert!(asked_of(&fake, "t1").is_empty());
+    assert_eq!(rows(&nimbra, cx), ["t1", "t2*"]);
+    assert_eq!(nimbra.read_with(cx, |n, _| n.selected), 0);
+    cx.simulate_keystrokes("z");
+    cx.run_until_parked();
+    assert_eq!(fake.labels_of("t3"), ["INBOX"]);
+    crate::quick_actions::set_current(Vec::new());
+}
+
+/// With others picked, the open thread's own row, not one of them: it leaves, and the next
+/// one shown is not read, as nobody opened it.
+#[test]
+fn a_quick_action_from_a_row_not_picked_leaves_the_picked_ones_alone() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let done = crate::quick_actions::QuickAction {
+        then: crate::quick_actions::Then::Archive,
+        ..quick("Done")
+    };
+    crate::quick_actions::set_current(vec![done]);
+    open_the_top(cx);
+    nimbra.update(cx, |n, _| n.picked = [1, 2].into_iter().collect());
+    let menu = right_click(&nimbra, cx, 0);
+    choose_row(&nimbra, cx, menu, RowAction::Quick);
+    let list = shown(&nimbra, cx);
+    keys(list, cx, "down enter");
+    assert_eq!(asked_of(&fake, "t1"), ["Archive"]);
+    assert_eq!(rows(&nimbra, cx), ["t2*", "t3"]);
+    assert_eq!(nimbra.read_with(cx, |n, _| n.picked.len()), 2);
+    crate::quick_actions::set_current(Vec::new());
+}
+
+#[test]
+fn a_picked_rows_menu_runs_a_quick_action_on_every_picked_thread() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let star = crate::quick_actions::QuickAction {
+        star: Some(true),
+        ..quick("Star")
+    };
+    crate::quick_actions::set_current(vec![star]);
+    pick(&nimbra, cx, &[0, 2]);
+    let menu = right_click(&nimbra, cx, 2);
+    choose_row(&nimbra, cx, menu, RowAction::Quick);
+    let list = shown(&nimbra, cx);
+    keys(list, cx, "down enter");
+    assert_eq!(rows(&nimbra, cx), ["t1+", "t2*", "t3+"]);
+    crate::quick_actions::set_current(Vec::new());
+}
+
+/// Only once there is one, and not where they do nothing. Edit, the last of the list, opens
+/// Settings and changes no thread.
+#[test]
+fn a_rows_menu_offers_quick_actions_only_where_they_run() {
+    let fake = inbox();
+    fake.add(Fake::thread("gone", &["TRASH"], 500));
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    let offered = |cx: &mut VisualTestContext| {
+        right_click(&nimbra, cx, 0);
+        nimbra.read_with(cx, |n, _| n.row_actions.contains(&RowAction::Quick))
+    };
+    crate::quick_actions::set_current(Vec::new());
+    assert!(!offered(cx));
+    crate::quick_actions::set_current(vec![quick("Star")]);
+    assert!(offered(cx));
+    let menu = right_click(&nimbra, cx, 2);
+    choose_row(&nimbra, cx, menu, RowAction::Quick);
+    let list = shown(&nimbra, cx);
+    keys(list, cx, "down down enter");
+    assert!(nimbra.read_with(cx, |n, _| n.settings_window.is_some()));
+    assert!(asked_of(&fake, "t3").is_empty());
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Trash, cx));
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["gone"]);
+    assert!(!offered(cx));
+    crate::quick_actions::set_current(Vec::new());
+}
+
+/// Two threads in Newsletters, listed, on an account whose inbox Nimbra sorts.
+fn newsletters(
+    app: &mut gpui::TestAppContext,
+) -> (
+    crate::app::app_tests::OneApp,
+    Arc<Fake>,
+    Entity<Nimbra>,
+    &mut VisualTestContext,
+) {
+    let fake = Fake::new("me@example.com");
+    fake.add(Fake::thread("t1", &["INBOX", "CATEGORY_PROMOTIONS"], 3_000));
+    fake.add(Fake::thread("t2", &["INBOX", "CATEGORY_PROMOTIONS"], 2_000));
+    let (one, nimbra, cx) = signed_in(app, fake.clone());
+    as_gmail_imap(&nimbra, cx);
+    nimbra.update(cx, |n, cx| {
+        let style = nimbra_core::settings::CategoryStyle::Categories;
+        n.settings
+            .inbox_categories
+            .insert(n.account_id.clone(), style);
+        n.select_mailbox(View::Promotions, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["t1", "t2"]);
+    open_the_top(cx);
+    (one, fake, nimbra, cx)
+}
+
+/// t1's sender is put in Notifications, where the server then has it.
+fn to_notifications(fake: &Fake, nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) {
+    for thread in fake.threads.lock().unwrap().iter_mut() {
+        if thread.id == "t1" {
+            thread.labels = vec!["INBOX".into(), "CATEGORY_FORUMS".into()];
+            thread.message_labels = vec![thread.labels.clone()];
+        }
+    }
+    fake.changes.lock().unwrap().threads = vec!["t1".into()];
+    nimbra.update(cx, |n, cx| {
+        n.selected = n
+            .mails
+            .iter()
+            .position(|m| m.id.as_deref() == Some("t1"))
+            .unwrap();
+        n.choose_category(0, Some(nimbra_core::sorting::Category::Forums), cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(fake.chosen.lock().unwrap().len(), 1);
+}
+
+/// Put back by Undo, and its sender put in Notifications before the list was read again.
+#[test]
+fn a_thread_just_put_back_by_undo_goes_where_its_sender_is_put() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = newsletters(&mut app);
+    cx.simulate_keystrokes("e");
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["t2"]);
+    nimbra.update(cx, |n, cx| n.undo(cx));
+    to_notifications(&fake, &nimbra, cx);
+    assert_eq!(rows(&nimbra, cx), ["t2"]);
+}
+
+/// Just arrived, and its sender put in Notifications.
+#[test]
+fn a_thread_that_just_arrived_goes_where_its_sender_is_put() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = newsletters(&mut app);
+    nimbra.update(cx, |n, cx| {
+        let account = n.account_id.clone();
+        let mail = n.mails[0].clone();
+        n.arrived(&account, vec![mail], cx)
+    });
+    to_notifications(&fake, &nimbra, cx);
+    assert_eq!(rows(&nimbra, cx), ["t2"]);
+}
+
+/// The inbox of `inbox` on an account whose inbox Nimbra sorts into categories.
+fn sorted_inbox(
+    app: &mut gpui::TestAppContext,
+    gmail: bool,
+) -> (
+    crate::app::app_tests::OneApp,
+    Arc<Fake>,
+    Entity<Nimbra>,
+    &mut VisualTestContext,
+) {
+    let fake = inbox();
+    let (one, nimbra, cx) = signed_in(app, fake.clone());
+    if !gmail {
+        as_gmail_imap(&nimbra, cx);
+    }
+    nimbra.update(cx, |n, _| {
+        let id = n.account_id.clone();
+        if gmail {
+            crate::gmail_sorting::set(&id, true);
+        }
+        let style = nimbra_core::settings::CategoryStyle::Categories;
+        n.settings.inbox_categories.insert(id, style);
+    });
+    (one, fake, nimbra, cx)
+}
+
+/// Always show in, from the menu of the list's row `row`, then `down` items down.
+fn always_show_in(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext, row: usize, down: usize) {
+    let menu = right_click(nimbra, cx, row);
+    choose_row(nimbra, cx, menu, RowAction::Category);
+    assert!(nimbra.read_with(cx, |n, _| n.sub_menu() == Some(Menu::RowCategory)));
+    nimbra.update(cx, |n, cx| n.menu_choice(Menu::RowCategory, down, cx));
+    cx.run_until_parked();
+    assert!(!menu_open(nimbra, cx));
+}
+
+fn chosen(fake: &Fake) -> Vec<(String, Option<nimbra_core::sorting::Category>)> {
+    fake.chosen.lock().unwrap().clone()
+}
+
+#[test]
+fn a_rows_menu_puts_its_sender_in_a_category_and_undo_puts_them_back() {
+    use nimbra_core::sorting::Category;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = sorted_inbox(&mut app, false);
+    let to = |category| ("t3@example.com".to_string(), category);
+    // Automatic, People, Notifications.
+    always_show_in(&nimbra, cx, 2, 2);
+    let mut asked = vec![to(Some(Category::Forums))];
+    assert_eq!(chosen(&fake), asked);
+    let said = nimbra.read_with(cx, |n, _| n.undo_said.clone());
+    assert_eq!(
+        said.as_deref(),
+        Some("Sender t3 will always show in Notifications")
+    );
+    // The same again: nothing to do, nor to say.
+    always_show_in(&nimbra, cx, 2, 2);
+    assert_eq!(chosen(&fake), asked);
+    // Newsletters, then Undo: where they went before, not Automatic.
+    always_show_in(&nimbra, cx, 2, 3);
+    asked.push(to(Some(Category::Promotions)));
+    undo(&nimbra, cx);
+    asked.push(to(Some(Category::Forums)));
+    assert_eq!(chosen(&fake), asked);
+    assert!(!nimbra.read_with(cx, |n, _| n.can_undo()), "once");
+    always_show_in(&nimbra, cx, 2, 0);
+    asked.push(to(None));
+    assert_eq!(chosen(&fake), asked);
+    // Something else done since is what Undo takes back.
+    nimbra.update(cx, |n, cx| {
+        n.row_action(0, RowAction::Done, cx);
+    });
+    cx.run_until_parked();
+    undo(&nimbra, cx);
+    assert_eq!(chosen(&fake), asked);
+    assert_eq!(asked_of(&fake, "t1"), ["Archive", "Unarchive"]);
+}
+
+#[test]
+fn the_more_menu_puts_the_open_conversations_sender_in_a_category() {
+    use nimbra_core::sorting::Category;
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = sorted_inbox(&mut app, false);
+    open_the_top(cx);
+    toolbar(&nimbra, cx, Menu::More);
+    choose(&nimbra, cx, Menu::More, |n| {
+        n.more_actions
+            .iter()
+            .position(|a| *a == MoreAction::Category)
+    });
+    assert!(menu_open(&nimbra, cx), "the categories, under the same ⋯");
+    // Automatic, People, Notifications.
+    nimbra.update(cx, |n, cx| n.menu_choice(Menu::RowCategory, 2, cx));
+    cx.run_until_parked();
+    let mut asked = vec![("t1@example.com".to_string(), Some(Category::Forums))];
+    assert_eq!(chosen(&fake), asked);
+    undo(&nimbra, cx);
+    asked.push(("t1@example.com".to_string(), None));
+    assert_eq!(chosen(&fake), asked);
+    // Categories off: not offered.
+    nimbra.update(cx, |n, _| {
+        n.settings.inbox_categories.clear();
+        assert!(
+            !n.more_menu()
+                .iter()
+                .any(|(a, ..)| *a == MoreAction::Category)
+        );
+    });
+}
+
+#[test]
+fn a_category_picked_on_gmail_offers_no_undo() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, fake, nimbra, cx) = sorted_inbox(&mut app, true);
+    always_show_in(&nimbra, cx, 2, 3);
+    assert_eq!(chosen(&fake).len(), 1);
+    assert!(!nimbra.read_with(cx, |n, _| n.can_undo()));
+}
+
+#[test]
+fn a_rows_menu_offers_categories_only_for_one_sender_on_a_sorted_inbox() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = sorted_inbox(&mut app, false);
+    let offered = |cx: &mut VisualTestContext| {
+        let menu = right_click(&nimbra, cx, 2);
+        let offered = nimbra.read_with(cx, |n, _| n.row_actions.contains(&RowAction::Category));
+        keys(menu, cx, "escape");
+        offered
+    };
+    assert!(offered(cx));
+    pick(&nimbra, cx, &[0, 2]);
+    assert!(!offered(cx), "several picked");
+    pick(&nimbra, cx, &[]);
+    // From the user's own address.
+    let me = nimbra.read_with(cx, |n, _| n.settings.accounts[0].email.clone());
+    let was = nimbra.update(cx, |n, _| {
+        let row = &mut n.mails[2].row;
+        std::mem::replace(&mut row.header.from.address, me)
+    });
+    assert!(!offered(cx), "the user's own");
+    nimbra.update(cx, |n, _| {
+        n.mails[2].row.header.from.address = was;
+        n.settings.inbox_categories.clear();
+    });
+    assert!(!offered(cx), "categories off");
 }

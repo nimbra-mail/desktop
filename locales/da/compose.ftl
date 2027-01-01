@@ -18,6 +18,9 @@ compose-body-placeholder = Skriv din besked…
 compose-cc-bcc = Cc Bcc
 compose-add-cc-bcc = Tilføj Cc og Bcc
 compose-hide-cc-bcc = Skjul Cc og Bcc
+# The arrow that opens or folds a reply's From, To, Cc and Bcc.
+compose-show-addresses = Vis adressefelter
+compose-hide-addresses = Skjul adressefelter
 compose-moving-attachments = Flytter bilagene…
 
 # The formatting toolbar (tooltips).
@@ -54,7 +57,11 @@ compose-paste-file-failed = En kopieret fil kunne ikke læses.
 compose-status-sending = Sender…
 compose-status-saving = Gemmer…
 compose-status-saved = Gemt i Kladder
+# The draft could not reach its server (offline, or no answer): kept on this computer for now.
+compose-status-saved-locally = Gemt lokalt
 compose-status-sample = Eksempeltilstand: intet sendes.
+# The account it would be sent from is signed out.
+compose-status-signed-out = Log ind igen for at sende.
 compose-status-drop = Slip filer her for at vedhæfte dem.
 compose-discard-draft = Kassér kladde
 compose-send-later = Send senere
@@ -175,6 +182,8 @@ compose-image-alt-edit = Rediger alt-tekst
 compose-image-alt-placeholder = Beskriv billedet for dem, der ikke kan se det
 compose-image-remove = Fjern
 compose-forgot-attachment = Du skrev “{ $word }”, men intet er vedhæftet. Ville du vedhæfte filer?
+compose-forgot-subject = Denne besked har intet emne.
+compose-add-subject = Tilføj et emne
 compose-send-anyway = Send alligevel
 compose-attachment-words = vedhæftet, vedhæftede, vedhæfter, vedhæftning, vedhæftningen, se vedhæftede
 compose-answer-reply = Svar
@@ -197,3 +206,31 @@ compose-quoted-a11y = Citeret besked
 # name and address (or the address alone), and its place in the list.
 compose-suggestion-a11y = { $name }, { $address }, { $position } af { $count }
 compose-suggestion-address-a11y = { $address }, { $position } af { $count }
+
+## Templates: saved messages to start from (the button beside Attach files)
+
+compose-templates = Skabeloner
+compose-templates-search = Søg i skabeloner
+compose-templates-none = Ingen gemte skabeloner
+compose-templates-none-yet = Ingen skabeloner endnu. Opret en med “Ny skabelon” i Indstillinger › Skrivning eller med “Gem som skabelon”, mens du skriver en besked.
+compose-templates-save = Gem som skabelon…
+compose-templates-manage = Administrer skabeloner…
+compose-templates-save-title = Gem som skabelon
+compose-templates-save-detail = Gemmer emnet og beskeden. Modtagere, vedhæftede filer, din signatur og citeret tekst kommer ikke med.
+compose-templates-name = Skabelonens navn
+# The name a template gets when none is typed.
+compose-templates-untitled = Uden navn
+compose-templates-replace = Erstat
+compose-templates-do-save = Gem
+compose-templates-replaces = Der findes allerede en skabelon med dette navn. Vil du erstatte den?
+# Under the name field until a name already used is typed.
+compose-templates-replace-how = Skriv navnet på en eksisterende skabelon for at erstatte den.
+compose-templates-saved = Gemt som skabelonen “{ $name }”
+compose-templates-empty = Skriv noget i beskeden for at gemme den som skabelon.
+compose-templates-too-large = For stor til en skabelon. Fjern et billede, og prøv igen.
+compose-templates-full = Du kan højst have { $n } skabeloner. Slet en i Indstillinger › Skrivning.
+compose-templates-no-room = Der er ikke plads til flere skabeloner. Slet en i Indstillinger › Skrivning.
+compose-templates-taken = En anden skabelon har allerede dette navn.
+scam-reply-note = Denne besked blev sendt fra { $name } <{ $address }>, men svar går til { $reply }, en adresse, du aldrig har skrevet til.
+scam-reply-warned = Den e-mail, du svarer på, kan være svindel. Dit svar ville gå til { $reply }, en adresse, du aldrig har skrevet til, ikke til { $address }.
+scam-reply-instead = Svar til { $address } i stedet

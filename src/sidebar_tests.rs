@@ -1,11 +1,14 @@
 //! The sidebar's labels in a window too short for them all: only those in view are made
 //! (`Nimbra::label_in_view`), and nothing shows, scrolls, drags or opens otherwise for it.
 
-use super::super::app_tests::{OneApp, launched_with, server_with};
+use super::super::app_tests::{OneApp, launched_with, rows, server_with};
+use super::super::bulk_tests::both_connected;
 use super::super::spaces_tests::launched_in_spaces;
 use super::*;
 use gpui::{Bounds, Modifiers, Pixels, ScrollDelta, ScrollEvent, VisualTestContext, point};
 use nimbra_core::listing::NamedLabel;
+use nimbra_core::settings::CategoryStyle;
+use nimbra_core::testing::Fake;
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -140,10 +143,21 @@ fn the_labels_in_view_are_drawn_as_when_every_one_is_made() {
             assert_eq!(painted(cx, view), shown, "zoom {zoom}, at {y:?}");
             make_every_row(&nimbra, cx, false);
             assert_eq!(every.len(), N);
-            // Exactly the rows that show, where they are when all are made.
+            // Exactly the rows that show between the docked titles, where they are when all
+            // are made.
+            let mut open = view;
+            for title in ["mailbox", "labels"].map(|key| docked(cx, key)) {
+                let Some(title) = title else { continue };
+                if title.center().y < view.center().y {
+                    open.size.height = open.bottom() - title.bottom();
+                    open.origin.y = title.bottom();
+                } else {
+                    open.size.height = open.size.height.min(title.top() - open.top());
+                }
+            }
             let in_view: Vec<_> = every
                 .into_iter()
-                .filter(|(_, row)| row.intersects(&view))
+                .filter(|(_, row)| row.intersects(&open))
                 .collect();
             assert_eq!(some, in_view, "zoom {zoom}, at {y:?}");
             assert!(some.len() < N / 2, "{} rows made", some.len());
@@ -162,7 +176,7 @@ fn a_wheel_brings_labels_into_view_ready_to_open() {
     for _ in 0..12 {
         cx.simulate_event(ScrollEvent {
             position: view.center(),
-            delta: ScrollDelta::Pixels(point(px(0.), px(-97.))),
+            delta: ScrollDelta::Pixels(point(px(0.), px(-113.))),
             ..Default::default()
         });
         // Each step's own frame has its rows, one under the other with no gap.
@@ -448,4 +462,506 @@ fn all_inboxes_labels_are_made_in_view_too() {
     scroll_to(&nimbra, cx, end);
     assert!(row_of(cx, row(59)).is_some());
     assert_eq!(row_of(cx, row(0)), None);
+}
+
+/// Labels that fill more than the window, and a tag under them.
+fn labels_and_a_tag() -> Vec<mail::Label> {
+    let mut labels = a_tree_of(60);
+    let mut tag = mail::Label::new("T", "Todo");
+    tag.kind = mail::LabelKind::Tag;
+    labels.push(tag);
+    labels
+}
+
+/// Where the docked title of the section `key` was drawn last, if it is docked.
+fn docked(cx: &mut VisualTestContext, key: &str) -> Option<Bounds<Pixels>> {
+    cx.debug_bounds(format!("docked-{key}").leak())
+}
+
+/// Clicks the docked title of the section `key`, and waits until the sidebar is there.
+fn go_to(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext, key: &str) {
+    let title = docked(cx, key).expect("docked");
+    cx.simulate_click(title.center(), Modifiers::default());
+    for _ in 0..500 {
+        if nimbra.read_with(cx, |nimbra, _| nimbra.sidebar_glide.is_none()) {
+            break;
+        }
+        frames(cx, 1);
+    }
+    frames(cx, 2);
+    assert!(nimbra.read_with(cx, |nimbra, _| nimbra.sidebar_glide.is_none()));
+}
+
+#[gpui::test]
+fn a_docked_title_scrolls_to_its_section_and_back(app: &mut gpui::TestAppContext) {
+    let (_one, nimbra, cx) = with_labels(app, labels_and_a_tag());
+    frames(cx, 3);
+    let tag = View::Label(60);
+    let view = nimbra.read_with(cx, |nimbra, _| nimbra.sidebar_scroll.bounds());
+    // The tags are far below: their title is at the bottom, and no label shows under it.
+    let title = docked(cx, "tags").expect("the tags' title is docked");
+    assert!((title.bottom() - view.bottom()).abs() < px(1.));
+    assert_eq!(docked(cx, "mailbox"), None);
+
+    go_to(&nimbra, cx, "tags");
+    assert_eq!(docked(cx, "tags"), None);
+    let row = row_of(cx, tag).expect("the tag is drawn");
+    assert!(row.top() >= view.top() && row.bottom() <= view.bottom());
+    // What is above is at the top now, in order.
+    let (mailbox, labels) = (docked(cx, "mailbox"), docked(cx, "labels"));
+    let (mailbox, labels) = (mailbox.expect("docked"), labels.expect("docked"));
+    assert_eq!(mailbox.bottom(), labels.top());
+
+    go_to(&nimbra, cx, "mailbox");
+    assert_eq!(docked(cx, "mailbox"), None);
+    assert!(docked(cx, "tags").is_some());
+}
+
+#[gpui::test]
+fn each_account_docks_its_tags_after_all_inboxes_too(app: &mut gpui::TestAppContext) {
+    let servers = [
+        server_with("me@work.example", "w1"),
+        server_with("me@home.example", "h1"),
+    ];
+    let (_one, ids, nimbra, cx) = launched_with(app, &servers);
+    cx.simulate_resize(gpui::size(px(1200.), px(640.)));
+    let go = |row: SidebarRow, cx: &mut VisualTestContext| {
+        nimbra.update(cx, |nimbra, cx| {
+            nimbra.go_to_row(row, cx);
+        });
+        cx.run_until_parked();
+        nimbra.update(cx, |nimbra, cx| {
+            nimbra.labels = labels_and_a_tag();
+            nimbra.every_labels = (0..60)
+                .map(|i| NamedLabel {
+                    name: format!("Label {i:02}"),
+                    ids: vec![(ids[0].clone(), format!("L{i}"))],
+                })
+                .collect();
+            nimbra.sidebar_scroll.set_offset(point(px(0.), px(0.)));
+            cx.notify();
+        });
+        frames(cx, 4);
+    };
+    for id in [&ids[1], &ids[0]] {
+        go(SidebarRow::Account(id.clone()), cx);
+        assert!(docked(cx, "tags").is_some(), "at the top");
+        scroll_to(&nimbra, cx, px(700.));
+        frames(cx, 2);
+        for key in ["accounts", "mailbox", "labels", "tags"] {
+            assert!(docked(cx, key).is_some(), "{key} halfway");
+        }
+        go_to(&nimbra, cx, "tags");
+        assert!(row_of(cx, View::Label(60)).is_some());
+        // And from every account's mailboxes to the next account.
+        go(SidebarRow::AllInboxes, cx);
+        assert!(nimbra.read_with(cx, |nimbra, _| nimbra.every_mode()));
+    }
+}
+
+#[gpui::test]
+fn no_title_docks_with_the_setting_off(app: &mut gpui::TestAppContext) {
+    let (_one, nimbra, cx) = with_labels(app, labels_and_a_tag());
+    let set = |on: bool, cx: &mut VisualTestContext| {
+        nimbra.update(cx, |nimbra, cx| {
+            let mut prefs = nimbra.sidebar_prefs;
+            prefs.titles_in_view = on;
+            nimbra.set_sidebar_prefs(prefs, cx);
+        });
+        frames(cx, 3);
+    };
+    scroll_to(&nimbra, cx, px(700.));
+    frames(cx, 2);
+    assert!(docked(cx, "mailbox").is_some() && docked(cx, "tags").is_some());
+    set(false, cx);
+    for key in ["mailbox", "labels", "tags"] {
+        assert_eq!(docked(cx, key), None, "{key}");
+    }
+    // The rows go up to the sidebar's own edges again.
+    let view = nimbra.read_with(cx, |nimbra, _| nimbra.sidebar_scroll.bounds());
+    let rows = made(cx, 60);
+    assert!(rows.first().expect("rows").1.top() <= view.top());
+    assert!(rows.last().expect("rows").1.bottom() >= view.bottom());
+    set(true, cx);
+    assert!(docked(cx, "mailbox").is_some() && docked(cx, "tags").is_some());
+}
+
+#[gpui::test]
+fn a_docked_title_unfolds_its_section(app: &mut gpui::TestAppContext) {
+    let (_one, nimbra, cx) = with_labels(app, labels_and_a_tag());
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.settings.collapsed.push("tags".into());
+        cx.notify();
+    });
+    frames(cx, 3);
+    go_to(&nimbra, cx, "tags");
+    let open = nimbra.read_with(cx, |n, _| !n.settings.collapsed.iter().any(|k| k == "tags"));
+    assert!(open);
+    let view = nimbra.read_with(cx, |nimbra, _| nimbra.sidebar_scroll.bounds());
+    let row = row_of(cx, View::Label(60)).expect("the tag is drawn");
+    assert!(row.bottom() <= view.bottom());
+}
+
+#[gpui::test]
+fn the_wheel_scrolls_the_rows_over_a_docked_title_and_stops_its_glide(
+    app: &mut gpui::TestAppContext,
+) {
+    let (_one, nimbra, cx) = with_labels(app, labels_and_a_tag());
+    frames(cx, 3);
+    let title = docked(cx, "tags").expect("docked");
+    cx.simulate_click(title.center(), Modifiers::default());
+    cx.simulate_event(ScrollEvent {
+        position: title.center(),
+        delta: ScrollDelta::Pixels(point(px(0.), px(-100.))),
+        ..Default::default()
+    });
+    frames(cx, 3);
+    let (at, gliding) = nimbra.read_with(cx, |nimbra, _| {
+        (
+            nimbra.sidebar_scroll.offset().y,
+            nimbra.sidebar_glide.is_some(),
+        )
+    });
+    // The wheel's way, and no more than the glide's first steps with it.
+    assert!(at <= px(-100.) && at > px(-200.), "{at:?}");
+    assert!(!gliding);
+}
+
+/// The sidebar's titles that are docked.
+fn docked_titles(cx: &mut VisualTestContext) -> Vec<&'static str> {
+    let keys = ["accounts", "mailbox", "labels", "tags"];
+    keys.into_iter()
+        .filter(|key| docked(cx, key).is_some())
+        .collect()
+}
+
+/// Turns the wheel far past the sidebar's top (`up`) or bottom, where it is: its very next
+/// frame docks the titles the last one did.
+fn wheel_past(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext, up: bool) {
+    let view = nimbra.read_with(cx, |nimbra, _| nimbra.sidebar_scroll.bounds());
+    frames(cx, 2);
+    let titles = docked_titles(cx);
+    cx.simulate_event(ScrollEvent {
+        position: view.center(),
+        delta: ScrollDelta::Pixels(point(px(0.), px(if up { 900. } else { -900. }))),
+        ..Default::default()
+    });
+    assert_eq!(docked_titles(cx), titles, "up: {up}");
+}
+
+#[gpui::test]
+fn no_title_docks_when_the_wheel_turns_over_a_sidebar_that_fits(app: &mut gpui::TestAppContext) {
+    let (_one, nimbra, cx) = with_labels(app, a_tree_of(3));
+    cx.simulate_resize(gpui::size(px(1200.), px(900.)));
+    frames(cx, 3);
+    let end = nimbra.read_with(cx, |nimbra, _| nimbra.sidebar_scroll.max_offset().y);
+    assert_eq!(end, px(0.), "everything fits");
+    assert!(docked_titles(cx).is_empty());
+    for up in [false, true] {
+        wheel_past(&nimbra, cx, up);
+    }
+}
+
+#[gpui::test]
+fn the_wheel_past_an_end_docks_no_other_title(app: &mut gpui::TestAppContext) {
+    let (_one, nimbra, cx) = with_labels(app, labels_and_a_tag());
+    frames(cx, 3);
+    wheel_past(&nimbra, cx, true);
+    let end = nimbra.read_with(cx, |nimbra, _| nimbra.sidebar_scroll.max_offset().y);
+    scroll_to(&nimbra, cx, end);
+    assert!(!docked_titles(cx).contains(&"tags"), "in view at the end");
+    wheel_past(&nimbra, cx, false);
+}
+
+#[gpui::test]
+fn a_row_held_at_the_docked_titles_scrolls_the_rows_beside_them(app: &mut gpui::TestAppContext) {
+    use gpui::MouseButton;
+    let (_one, nimbra, cx) = with_labels(app, labels_and_a_tag());
+    let none = Modifiers::none();
+    scroll_to(&nimbra, cx, px(700.));
+    frames(cx, 2);
+    let (labels, tags) = (docked(cx, "labels"), docked(cx, "tags"));
+    let (labels, tags) = (labels.expect("docked"), tags.expect("docked"));
+    let middle = labels.bottom() + (tags.top() - labels.bottom()) / 2.;
+    let from = point(labels.center().x, middle);
+    cx.simulate_mouse_down(from, MouseButton::Left, none);
+    cx.simulate_mouse_move(from + point(px(0.), px(6.)), MouseButton::Left, none);
+    assert!(cx.update(|_, cx| cx.has_active_drag()), "a label drags");
+    frames(cx, 3);
+    let at = |cx: &mut VisualTestContext| {
+        nimbra.read_with(cx, |nimbra, _| nimbra.sidebar_scroll.offset().y)
+    };
+    let start = at(cx);
+    assert_eq!(start, px(-700.), "it holds still in the middle");
+    // Over the last row before the titles at the bottom, then the first after those on top.
+    cx.simulate_mouse_move(point(from.x, tags.top() - px(6.)), MouseButton::Left, none);
+    frames(cx, 10);
+    let down = at(cx);
+    assert!(down < start, "{down:?}");
+    cx.simulate_mouse_move(
+        point(from.x, labels.bottom() + px(6.)),
+        MouseButton::Left,
+        none,
+    );
+    frames(cx, 10);
+    assert!(at(cx) > down, "{:?}", at(cx));
+    cx.simulate_mouse_up(from, MouseButton::Left, none);
+}
+
+#[gpui::test]
+fn the_keys_keep_their_row_clear_of_the_docked_titles(app: &mut gpui::TestAppContext) {
+    let (_one, nimbra, cx) = with_labels(app, labels_and_a_tag());
+    frames(cx, 3);
+    nimbra.update(cx, |nimbra, cx| nimbra.focus_sidebar(cx));
+    let rows = nimbra.read_with(cx, |nimbra, _| nimbra.sidebar_now().rows());
+    let steps = (0..rows.len()).chain((0..rows.len()).rev());
+    for at in steps {
+        nimbra.update(cx, |nimbra, cx| {
+            nimbra.sidebar_cursor = at;
+            nimbra.reveal_cursor.set(true);
+            cx.notify();
+        });
+        frames(cx, 2);
+        let SidebarRow::Mailbox(view @ View::Label(_)) = rows[at] else {
+            continue;
+        };
+        let row = row_of(cx, view).expect("the row with the keys is made");
+        for key in ["mailbox", "labels", "tags"] {
+            if let Some(title) = docked(cx, key) {
+                assert!(!title.intersects(&row), "{key} covers row {at}");
+            }
+        }
+    }
+}
+
+/// Two accounts with mail in their inbox categories, signed in, with these styles, on All
+/// inboxes.
+fn all_inboxes_with(
+    app: &mut gpui::TestAppContext,
+    styles: [CategoryStyle; 2],
+) -> (OneApp, Vec<String>, Entity<Nimbra>, &mut VisualTestContext) {
+    let (work, home) = (Fake::new("me@work.example"), Fake::new("me@home.example"));
+    let mail = [
+        (&work, "w-ann", "CATEGORY_PERSONAL", 5_000),
+        (&work, "w-news", "CATEGORY_PROMOTIONS", 4_000),
+        (&home, "h-bob", "CATEGORY_PERSONAL", 3_000),
+        (&home, "h-bill", "CATEGORY_UPDATES", 2_000),
+    ];
+    for (server, id, category, at) in mail {
+        server.add(Fake::thread(id, &["INBOX", "UNREAD", category], at));
+    }
+    let (one, ids, nimbra, cx) = both_connected(app, &[work, home]);
+    nimbra.update(cx, |nimbra, cx| {
+        for (id, style) in ids.iter().zip(styles) {
+            nimbra.settings.inbox_categories.insert(id.clone(), style);
+        }
+        nimbra.select_mailbox(View::ALL_INBOXES, cx);
+    });
+    cx.run_until_parked();
+    (one, ids, nimbra, cx)
+}
+
+/// The inbox categories the sidebar lists.
+fn categories(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext) -> Vec<View> {
+    nimbra.read_with(cx, |nimbra, _| nimbra.sidebar_now().section("split"))
+}
+
+#[test]
+fn a_category_under_all_inboxes_lists_every_accounts_mail() {
+    let mut app = gpui::TestAppContext::single();
+    let on = CategoryStyle::Categories;
+    let (_one, _, nimbra, cx) = all_inboxes_with(&mut app, [on, on]);
+    let [people, notifications, newsletters] =
+        [View::Primary, View::Updates, View::Promotions].map(View::every);
+    // Newest first, `*` for unread.
+    let listed = [
+        (people, vec!["w-ann*", "h-bob*"]),
+        (notifications, vec!["h-bill*"]),
+        (newsletters, vec!["w-news*"]),
+    ];
+    for (view, ids) in listed {
+        nimbra.update(cx, |n, cx| n.go_to_row(SidebarRow::Mailbox(view), cx));
+        cx.run_until_parked();
+        assert_eq!(rows(&nimbra, cx), ids, "{view:?}");
+        // Every account's categories still, each with every account's unread.
+        assert_eq!(
+            categories(&nimbra, cx),
+            [people, notifications, newsletters]
+        );
+        let count = nimbra.read_with(cx, |n, _| n.every_count(view));
+        assert_eq!(count, Some(ids.len().to_string()), "{view:?}");
+    }
+    // Archiving there takes it out of the category and its count, in its own account.
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.go_to_row(SidebarRow::Mailbox(people), cx)
+    });
+    cx.run_until_parked();
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.selected = (0..nimbra.mails.len())
+            .find(|&i| nimbra.mails[i].id.as_deref() == Some("h-bob"))
+            .expect("the other account's is listed");
+        nimbra.remove_selected(mail::Change::Archive, cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["w-ann*"]);
+    let count = nimbra.read_with(cx, |n, _| n.every_count(people));
+    assert_eq!(count, Some("1".to_string()));
+}
+
+#[test]
+fn all_inboxes_lists_only_the_categories_some_account_has() {
+    let mut app = gpui::TestAppContext::single();
+    let (on, off) = (CategoryStyle::Categories, CategoryStyle::Off);
+    let (_one, ids, nimbra, cx) = all_inboxes_with(&mut app, [on, off]);
+    // One account has them: listed, with its mail alone.
+    let people = View::every(View::Primary);
+    nimbra.update(cx, |n, cx| n.go_to_row(SidebarRow::Mailbox(people), cx));
+    cx.run_until_parked();
+    assert_eq!(rows(&nimbra, cx), ["w-ann*"]);
+    // None has: no section, nor its title.
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.settings.inbox_categories.insert(ids[0].clone(), off);
+        nimbra.select_mailbox(View::ALL_INBOXES, cx);
+    });
+    cx.run_until_parked();
+    assert!(categories(&nimbra, cx).is_empty());
+    assert!(!nimbra.read_with(cx, |n, _| n.sidebar_now().titled("split")));
+}
+
+#[test]
+fn moving_a_category_under_all_inboxes_keeps_the_inbox_first() {
+    let mut app = gpui::TestAppContext::single();
+    let on = CategoryStyle::Categories;
+    let (_one, ids, nimbra, cx) = all_inboxes_with(&mut app, [on, on]);
+    let people = View::every(View::Primary);
+    nimbra.update(cx, |nimbra, cx| {
+        assert!(nimbra.move_sidebar_row(people, 1, cx))
+    });
+    assert_eq!(
+        categories(&nimbra, cx),
+        [View::Updates, View::Primary, View::Promotions].map(View::every)
+    );
+    // An account's own section has the same order, under its Inbox.
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.go_to_row(SidebarRow::Account(ids[1].clone()), cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        categories(&nimbra, cx),
+        [View::Inbox, View::Updates, View::Primary, View::Promotions]
+    );
+}
+
+#[test]
+fn a_category_has_only_the_mail_of_accounts_with_it() {
+    let mut app = gpui::TestAppContext::single();
+    let styles = [CategoryStyle::Categories, CategoryStyle::ImportantOther];
+    let (_one, _, nimbra, cx) = all_inboxes_with(&mut app, styles);
+    // Work has People and the like, home Important and Other: each its own mail alone.
+    for (view, ids) in [
+        (View::Primary, vec!["w-ann*"]),
+        (View::Updates, vec![]),
+        (View::Priority, vec!["h-bob*", "h-bill*"]),
+        (View::Other, vec![]),
+    ] {
+        let view = View::every(view);
+        nimbra.update(cx, |n, cx| n.go_to_row(SidebarRow::Mailbox(view), cx));
+        cx.run_until_parked();
+        assert_eq!(rows(&nimbra, cx), ids, "{view:?}");
+        let count = nimbra.read_with(cx, |n, _| n.every_count(view));
+        let unread = (!ids.is_empty()).then(|| ids.len().to_string());
+        assert_eq!(count, unread, "{view:?}");
+    }
+}
+
+#[test]
+fn new_mail_of_an_account_without_categories_stays_out_of_them() {
+    let mut app = gpui::TestAppContext::single();
+    let styles = [CategoryStyle::Categories, CategoryStyle::Off];
+    let (_one, ids, nimbra, cx) = all_inboxes_with(&mut app, styles);
+    let people = View::every(View::Primary);
+    nimbra.update(cx, |n, cx| n.go_to_row(SidebarRow::Mailbox(people), cx));
+    cx.run_until_parked();
+    let arrive = |cx: &mut VisualTestContext, account: &String, id: &str| {
+        let mut mail = nimbra.read_with(cx, |n, _| n.mails[0].clone());
+        (mail.id, mail.account) = (Some(id.to_string()), Some(account.clone()));
+        nimbra.update(cx, |n, cx| n.arrived(account, vec![mail], cx));
+        cx.run_until_parked();
+    };
+    arrive(cx, &ids[1], "h-new");
+    assert_eq!(rows(&nimbra, cx), ["w-ann*"]);
+    // The other account's does show.
+    arrive(cx, &ids[0], "w-new");
+    let mut listed = rows(&nimbra, cx);
+    listed.sort();
+    assert_eq!(listed, ["w-ann*", "w-new*"]);
+}
+
+#[test]
+fn a_category_no_account_has_any_more_gives_way_to_all_inboxes() {
+    let mut app = gpui::TestAppContext::single();
+    let styles = [CategoryStyle::Categories, CategoryStyle::Off];
+    let (_one, ids, nimbra, cx) = all_inboxes_with(&mut app, styles);
+    let people = View::every(View::Primary);
+    let open = |cx: &mut VisualTestContext| nimbra.read_with(cx, |n, _| n.mailbox);
+    nimbra.update(cx, |n, cx| n.go_to_row(SidebarRow::Mailbox(people), cx));
+    cx.run_until_parked();
+    assert_eq!(open(cx), people);
+    // As when its account is turned off or leaves the Space: the list is checked again.
+    nimbra.update(cx, |nimbra, cx| {
+        let off = CategoryStyle::Off;
+        nimbra.settings.inbox_categories.insert(ids[0].clone(), off);
+        nimbra.refresh(cx);
+    });
+    cx.run_until_parked();
+    assert_eq!(open(cx), View::ALL_INBOXES);
+    // Nor is it gone back to.
+    nimbra.update(cx, |nimbra, cx| nimbra.select_mailbox(people, cx));
+    cx.run_until_parked();
+    assert_eq!(open(cx), View::ALL_INBOXES);
+}
+
+#[test]
+fn a_notification_leaves_a_category_its_account_does_not_have() {
+    let mut app = gpui::TestAppContext::single();
+    let styles = [CategoryStyle::Categories, CategoryStyle::Off];
+    let (_one, ids, nimbra, cx) = all_inboxes_with(&mut app, styles);
+    let people = View::every(View::Primary);
+    for (account, thread, view) in [(0, "w-ann", people), (1, "h-bob", View::ALL_INBOXES)] {
+        nimbra.update(cx, |n, cx| n.go_to_row(SidebarRow::Mailbox(people), cx));
+        cx.run_until_parked();
+        let id = format!("acct:{}:{thread}", ids[account]);
+        nimbra.update(cx, |nimbra, cx| nimbra.open_thread(id, cx));
+        cx.run_until_parked();
+        let (open, selected) = nimbra.read_with(cx, |nimbra, _| {
+            (nimbra.mailbox, nimbra.mails[nimbra.selected].id.clone())
+        });
+        assert_eq!((open, selected.as_deref()), (view, Some(thread)));
+    }
+}
+
+#[test]
+fn reset_order_on_a_category_under_all_inboxes_resets_the_categories() {
+    let mut app = gpui::TestAppContext::single();
+    let on = CategoryStyle::Categories;
+    let (_one, _, nimbra, cx) = all_inboxes_with(&mut app, [on, on]);
+    let before = categories(&nimbra, cx);
+    let mailboxes = |cx: &mut VisualTestContext| {
+        nimbra.read_with(cx, |n, _| n.sidebar_now().section("mailbox"))
+    };
+    let first = mailboxes(cx)[0];
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.move_sidebar_row(before[0], 1, cx);
+        nimbra.set_hidden(before[2], true, cx);
+        nimbra.move_sidebar_row(first, 1, cx);
+    });
+    let moved = mailboxes(cx);
+    assert_eq!(categories(&nimbra, cx), [before[1], before[0]]);
+    nimbra.update(cx, |nimbra, cx| {
+        let reset = super::super::keyboard_menus::SideAction::ResetOrder;
+        nimbra.run_side_action(Menu::Mailbox(before[0]), reset, cx)
+    });
+    assert_eq!(categories(&nimbra, cx), before);
+    // The mailboxes keep the order they were put in.
+    assert_eq!(mailboxes(cx), moved);
 }

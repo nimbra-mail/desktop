@@ -6,7 +6,7 @@
 //! Heights come from the page (`HtmlView::measure`) once it has loaded, and again when its
 //! width or zoom changes; they arrive as `Event`s the window's owner hands to `handle`.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -22,8 +22,9 @@ pub struct Look {
     /// Remote images allowed.
     pub images: bool,
     pub dark: bool,
-    /// Light emails given a dark page (`dark_mail.js`).
-    pub darkened: bool,
+    /// Light emails given a dark page (`dark_mail.js`), and its colour (`Theme::dark_surface`):
+    /// the page is painted with it as it loads, so other colours chosen load it again.
+    pub darkened: Option<[u8; 3]>,
 }
 
 /// Where a conversation was scrolled to at the last frame and when that changed, to tell
@@ -89,8 +90,8 @@ impl Cover {
     }
 }
 
-/// A message to show: its key (`message_key`) and its HTML. A message's HTML never
-/// changes under its key, so it is only read when the view is made or its look changes.
+/// A message to show: its key (`message_key`) and its HTML, read when the view is made, its
+/// look changes or it opens: only a draft's changes under its key (`outdated`).
 pub struct Wanted<'a> {
     pub key: String,
     pub html: &'a str,
@@ -123,9 +124,37 @@ impl Wanted<'_> {
         Look {
             images: (look.images && !self.ahead) || self.images,
             dark: look.dark && !self.light,
-            darkened: look.darkened && !self.light,
+            darkened: look.darkened.filter(|_| !self.light),
         }
     }
+
+    /// Whether the page its view has, loaded as `page`, does for `look` (its own). One of a
+    /// conversation beside the open one may have been open itself: it keeps the remote
+    /// images it was shown with, rather than load again without them and once more with
+    /// them on the way back. An open one matches exactly, so it loads again when images are
+    /// turned off, and a page without images never counts as one with them.
+    fn does(&self, page: Option<Look>, look: Look) -> bool {
+        let with_images = Look {
+            images: true,
+            ..look
+        };
+        page == Some(look) || (self.ahead && !self.open && page == Some(with_images))
+    }
+
+    /// Whether it opens now (`open`: it was already) and the view kept of it shows other
+    /// HTML (`content`, a `content_of`): a draft saved again, here or in another app, may
+    /// keep its Message-ID, and so its key.
+    fn outdated(&self, open: bool, content: u64) -> bool {
+        self.open && !open && content_of(self.html) != content
+    }
+}
+
+/// Tells an email's HTML from another's without keeping it (`Slot::content`).
+fn content_of(html: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    html.hash(&mut hasher);
+    hasher.finish()
 }
 
 pub enum Event {
@@ -135,8 +164,8 @@ pub enum Event {
     Height(u64, f32),
     /// Where in that view's email the first word a search found is, in points.
     Found(u64, f32),
-    /// A picture of that view's email, read, at the width and height it was taken at.
-    Snapshot(u64, Option<Arc<RenderImage>>, f32, f32),
+    /// A picture of that view's email, read, and what it covered when taken.
+    Snapshot(u64, Option<Arc<RenderImage>>, Capture),
     /// The process drawing that view's page has gone: it is blank until made again.
     Ended(u64),
     /// The reader asked for that view's email again (`Slot::retry`).
@@ -145,18 +174,27 @@ pub enum Event {
     Link(u64, Option<String>),
     /// Where that view's links are, for the keyboard (`Slot::links`).
     Links(u64, Vec<crate::webview::PageLink>),
-    /// A click in that view's email began: the reader lets go of what it picked.
-    Pressed,
+    /// The words looked for in that view's email, and how far down its page each one is
+    /// (`Slot::find`).
+    Finds(u64, String, Vec<f32>),
+    /// A click in that view's email began: the reader lets go of what it picked, and the
+    /// email's own selection may be dragged from there (`MailViews::follow_press`).
+    Pressed(u64),
+    /// No email has been shown for `REST`.
+    Rested,
 }
 
 /// The link under the pointer in an email, for the window to show where it goes, and
-/// where it shows. It is drawn by the app, over a hole in the email (`hole`).
+/// where it shows. It is drawn by the app, over a hole in the email (`peek_hole`), and on
+/// Windows in a window over the email (`link_window`).
 #[derive(Default)]
 pub struct Peek {
     /// The view it is in, and where it goes.
     link: Option<(u64, String)>,
     /// Where it was last drawn (window pixels), set as it is drawn.
     pub drawn: Rc<Cell<Option<gpui::Bounds<gpui::Pixels>>>>,
+    /// The window over the emails that shows it, on Windows.
+    pub window: Rc<RefCell<crate::link_window::LinkWindow>>,
     /// The app heard the pointer move under an email: on the Mac it hears every move,
     /// over the emails too (`pointer_moved`).
     over_email: Rc<Cell<bool>>,
@@ -165,8 +203,42 @@ pub struct Peek {
 /// A picture of an email as drawn, and the size it was drawn at (`Slot::snapshot`).
 struct Snapshot {
     image: Arc<RenderImage>,
+    area: Capture,
+}
+
+/// The layout when a picture was requested. A tall Windows email is seen through a
+/// shorter view, so the picture starts partway down it and is only as tall as the view.
+#[derive(Clone, Copy)]
+pub struct Capture {
     width: f32,
     height: f32,
+    top: f32,
+    version: u64,
+}
+
+impl Capture {
+    #[cfg(target_os = "windows")]
+    fn shown(self) -> f32 {
+        self.height.min(crate::webview::TALLEST_PICTURE)
+    }
+
+    fn same_page(self, now: Self) -> bool {
+        self.version == now.version
+            && (self.width - now.width).abs() <= 0.5
+            && (self.height - now.height).abs() <= 0.5
+    }
+
+    fn current(self, now: Self) -> bool {
+        self.same_page(now) && self.top == now.top
+    }
+
+    #[cfg(target_os = "windows")]
+    fn covers(self, width: f32, top: f32, bottom: f32) -> bool {
+        (self.width - width).abs() <= 0.5
+            && top < bottom
+            && top >= self.top - 0.01
+            && bottom <= self.top + self.shown() + 0.01
+    }
 }
 
 /// The record a window's first look is kept in, in the account's store (`Kept`).
@@ -188,7 +260,8 @@ pub struct Kept {
     zoom: f32,
     images: bool,
     dark: bool,
-    darkened: bool,
+    /// The dark page's colour (`Look::darkened`).
+    surface: Option<[u8; 3]>,
     /// PNG at the screen's pixels, in base64.
     png: String,
 }
@@ -227,7 +300,7 @@ impl Kept {
             look: Look {
                 images: self.images,
                 dark: self.dark,
-                darkened: self.darkened,
+                darkened: self.surface,
             },
             image: Arc::new(RenderImage::new([image::Frame::new(pixels)])),
             shown,
@@ -246,12 +319,16 @@ pub struct Slot {
     width: Cell<f32>,
     /// Whether it has been placed in a column (`HtmlView::place`) at least once.
     placed: Cell<bool>,
+    /// Where it was last placed and what of it showed (window points), for the pointer
+    /// held in it (`Held`).
+    last: Cell<Option<(crate::webview::Bounds, crate::webview::Bounds)>>,
     /// The latest message's: it does not open to its height, it is there.
     latest: Cell<bool>,
-    /// When it was made, for how long it may keep the reader waiting (`waiting`).
+    /// When it was made, for how long its page's process has lived (`STEADY_LIFE`).
     made: std::time::Instant,
-    /// When its height was last asked for while it has none (`measure_waiting`).
-    asked: Cell<Option<std::time::Instant>>,
+    /// When it was made, or opened with no height yet, for how long it may keep the reader
+    /// waiting (`waiting`).
+    waited_since: Cell<std::time::Instant>,
     /// The zoom its height was measured at.
     zoom: Cell<f32>,
     /// Shown as its message is open (`Wanted::open`).
@@ -260,10 +337,12 @@ pub struct Slot {
     loaded: Cell<bool>,
     /// When its height last changed: a picture is taken once it holds still.
     steady_since: Cell<std::time::Instant>,
-    /// A picture of it is on its way.
+    /// A picture of it is scheduled or on its way.
     snapping: Cell<bool>,
     /// The picture the app draws in its place while things move (`take_snapshots`).
     snapshot: std::cell::RefCell<Option<Snapshot>>,
+    /// A capture may finish after the page changed, even to one of exactly the same size.
+    picture_version: Cell<u64>,
     /// Last time's picture of it, drawn in its place until it has loaded (`FirstLook`):
     /// the picture, the width it was taken at and how much of the email it shows.
     first_look: std::cell::RefCell<Option<(Arc<RenderImage>, f32, f32)>>,
@@ -272,7 +351,7 @@ pub struct Slot {
     first_under: Cell<Option<std::time::Instant>>,
     /// Its view is clear, last time's picture showing in its place (`hold_view`).
     held: Cell<bool>,
-    /// How many frames in a row its picture has been drawn in its place (`stand_in`).
+    /// How many frames in a row its picture has been drawn under the view (`picture_ready`).
     standing: Cell<u32>,
     /// When to ask for its height once more after its width changed (`measure_again`).
     again: Cell<Option<std::time::Instant>>,
@@ -282,17 +361,28 @@ pub struct Slot {
     /// The column's width as last placed, shared by the window's views.
     column: Rc<Cell<f32>>,
     page: Cell<Option<Look>>,
+    /// The HTML its page was loaded from (`content_of`).
+    content: Cell<u64>,
     /// Its email has quoted history to leave out.
     has_history: Cell<bool>,
     /// Its page's process went too often (`RESTARTS`): it is not made again by itself.
     gave_up: Cell<bool>,
     /// Where the first word a search found is in it, in points (`Event::Found`).
     found: Cell<Option<f32>>,
+    /// What its page marks for the find bar: the words, and which one is lit (`find`).
+    finding: std::cell::RefCell<(String, Option<usize>)>,
+    /// Its page changed since, and may have lost the marks.
+    unmarked: Cell<bool>,
+    /// What the page answered: the words, and how far down it each one is (CSS pixels).
+    finds: std::cell::RefCell<(String, Vec<f32>)>,
     /// Its links, for the keyboard (`reader_keys`): asked for whenever its height changes,
     /// as they move with it (`Event::Links`).
     links: std::cell::RefCell<Rc<[crate::webview::PageLink]>>,
     /// The link its page rings for the keyboard (`mark_link`).
     marked: Cell<Option<usize>>,
+    /// Handed to another message (`MailViews::hand_over`): its page is loaded again, in
+    /// place, if that one's HTML is other than what it shows.
+    handed: Cell<bool>,
     tell: UnboundedSender<Event>,
 }
 
@@ -333,8 +423,28 @@ impl Slot {
         self.height.get()
     }
 
+    /// What its page shows changed at the same size (a selection, a ringed link): on Windows,
+    /// where the picture is what scrolls, another is taken.
+    fn look_changed(&self) {
+        if cfg!(target_os = "windows") {
+            self.drop_snapshot();
+            self.steady_since.set(std::time::Instant::now());
+        }
+    }
+
+    /// Whether it is on screen or a few screens away, where it was last placed.
+    fn is_near(&self) -> bool {
+        const NEAR: f32 = 4000.;
+        self.last
+            .get()
+            .is_some_and(|(full, _)| full.1 < NEAR && full.1 + full.3 > -NEAR)
+    }
+
     /// Lets its picture go.
     fn drop_snapshot(&self) {
+        self.picture_version
+            .set(self.picture_version.get().wrapping_add(1));
+        self.standing.set(0);
         if let Some(old) = self.snapshot.borrow_mut().take() {
             self.dropped.borrow_mut().push(old.image);
         }
@@ -384,13 +494,9 @@ impl Slot {
         hold
     }
 
-    /// Notes a frame drawn with (`drawing`) or without its picture in its place, and says
-    /// whether its view is to step aside. Not in the first frames: the view leaves the
-    /// screen at once, while the frame with the picture shows a frame or two later
-    /// (`SHOWN_AFTER`), and between them the email was blank. Until then the view stays,
-    /// where the picture will be.
-    pub fn stand_in(&self, drawing: bool) -> bool {
-        /// The frames the app's drawing takes to reach the screen, at most.
+    /// Whether the view can step aside if the email moves. The view leaves the screen
+    /// at once, while a new picture underneath can take a frame or two to show.
+    pub fn picture_ready(&self, drawing: bool) -> bool {
         const SHOWN_AFTER: u32 = 2;
         let frames = if drawing {
             self.standing.get().saturating_add(1)
@@ -433,25 +539,83 @@ impl Slot {
         }
     }
 
+    fn capture(&self) -> Capture {
+        Capture {
+            width: self.width.get(),
+            height: self.height.get(),
+            #[cfg(target_os = "windows")]
+            top: self.view.anchor(),
+            #[cfg(not(target_os = "windows"))]
+            top: 0.,
+            version: self.picture_version.get(),
+        }
+    }
+
     /// The picture of the email as it is drawn now (its size unchanged since), if any.
     pub fn snapshot(&self) -> Option<Arc<RenderImage>> {
         let snapshot = self.snapshot.borrow();
         let snapshot = snapshot.as_ref()?;
-        ((snapshot.width - self.width.get()).abs() <= 0.5
-            && (snapshot.height - self.height.get()).abs() <= 0.5)
+        snapshot
+            .area
+            .current(self.capture())
             .then(|| snapshot.image.clone())
+    }
+
+    /// On Windows keep the picture behind the view even at rest. A neighbouring
+    /// section can keep covering the scroll while the live page moves on underneath.
+    #[cfg(target_os = "windows")]
+    pub fn paint_snapshot(
+        &self,
+        bounds: gpui::Bounds<gpui::Pixels>,
+        window: &mut gpui::Window,
+    ) -> bool {
+        let snapshot = self.snapshot.borrow();
+        let Some(snapshot) = snapshot.as_ref() else {
+            return false;
+        };
+        let area = snapshot.area;
+        let clip = window.content_mask().bounds.intersect(&bounds);
+        let top = f32::from(clip.top() - bounds.top());
+        let bottom = f32::from(clip.bottom() - bounds.top());
+        if !area.same_page(self.capture())
+            || clip.size.width <= gpui::px(0.)
+            || top >= bottom
+            || top >= area.top + area.shown()
+            || bottom <= area.top
+        {
+            return false;
+        }
+        // Keep even a partial overlap underneath, but only a complete picture
+        // successfully drawn can replace the live view.
+        let mut image = bounds;
+        image.origin.y += gpui::px(area.top);
+        image.size.height = gpui::px(area.shown());
+        window
+            .paint_image(
+                image,
+                image,
+                Default::default(),
+                snapshot.image.clone(),
+                0,
+                false,
+            )
+            .is_ok()
+            && area.covers(bounds.size.width.into(), top, bottom)
     }
 
     /// Its page is still loading or being measured, for a while at most: one that never
     /// answers does not keep the reader waiting.
     pub fn waiting(&self) -> bool {
-        !self.gave_up.get() && self.height.get() <= 0. && self.made.elapsed() < LONGEST
+        !self.gave_up.get()
+            && self.height.get() <= 0.
+            && self.waited_since.get().elapsed() < LONGEST
     }
 
     /// Its email could not be shown: its page never answered in time, or its process
     /// kept going. The reader offers to try again (`retry`).
     pub fn failed(&self) -> bool {
-        self.gave_up.get() || (self.height.get() <= 0. && self.made.elapsed() >= LONGEST)
+        self.gave_up.get()
+            || (self.height.get() <= 0. && self.waited_since.get().elapsed() >= LONGEST)
     }
 
     /// Makes its view again, from nothing, at the owner's next frame.
@@ -478,8 +642,35 @@ impl Slot {
 
     /// Puts the email at `full` (window points), shown inside `clip`. A new width asks for
     /// its height again.
-    pub fn place(&self, full: (f32, f32, f32, f32), clip: (f32, f32, f32, f32)) {
-        self.view.place(full, clip);
+    pub fn place(
+        &self,
+        full: crate::webview::Bounds,
+        clip: crate::webview::Bounds,
+        aside: bool,
+        _window: &gpui::Window,
+    ) {
+        #[cfg(target_os = "windows")]
+        {
+            let previous = self.view.anchor();
+            self.view.place(full, clip, aside);
+            if previous != self.view.anchor() {
+                // Give WebView2 time to paint the new section before taking its picture.
+                self.steady_since.set(std::time::Instant::now());
+                // This placement can be the last frame of a jump. Check again
+                // now that take_snapshots can see the new anchor.
+                _window.on_next_frame(|window, _| window.refresh());
+            }
+        }
+        #[cfg(not(target_os = "windows"))]
+        self.view.place(
+            full,
+            if aside {
+                (full.0, full.1, 0., 0.)
+            } else {
+                clip
+            },
+        );
+        self.last.set(Some((full, clip)));
         self.placed.set(true);
         self.column.set(full.2);
         if (self.width.replace(full.2) - full.2).abs() > 0.5 {
@@ -496,6 +687,15 @@ impl Slot {
         if other_width {
             self.first_under.set(None);
             self.drop_first_look();
+        }
+    }
+
+    /// Its conversation is left. A page wider than the column scrolls sideways by itself:
+    /// it goes back to its left edge, where it opens again.
+    fn leave(&self) {
+        if self.open.replace(false) {
+            self.view
+                .run_script("window.scrollTo(0,window.scrollY)", |_| {});
         }
     }
 
@@ -524,6 +724,38 @@ impl Slot {
         });
     }
 
+    /// Marks `words` in its page, the `lit`th strongest, or takes the marks away (no words):
+    /// the find bar's (`find_bar.rs`). The page answers where they are (`finds`).
+    pub fn find(&self, words: &str, lit: Option<usize>) {
+        let unmarked = self.unmarked.take();
+        {
+            let mut now = self.finding.borrow_mut();
+            let same = now.0 == words && now.1 == lit;
+            if same && (words.is_empty() || !unmarked) {
+                return;
+            }
+            *now = (words.to_string(), lit);
+        }
+        self.look_changed();
+        let (id, tell, asked) = (self.id, self.tell.clone(), words.to_string());
+        self.view
+            .run_script(&crate::webview::find_script(words, lit), move |answer| {
+                let at = crate::webview::finds(&answer);
+                let _ = tell.unbounded_send(Event::Finds(id, asked.clone(), at));
+            });
+    }
+
+    /// How many times its page has `words`; `None` until it has answered.
+    pub fn finds(&self, words: &str) -> Option<usize> {
+        let finds = self.finds.borrow();
+        (finds.0 == words).then_some(finds.1.len())
+    }
+
+    /// How far down the email its `nth` find is, in points.
+    pub fn find_at(&self, nth: usize) -> Option<f32> {
+        self.finds.borrow().1.get(nth).map(|y| y * self.zoom.get())
+    }
+
     /// Its links, where they are in its page (CSS pixels; `zoom` makes them points).
     pub fn links(&self) -> Rc<[crate::webview::PageLink]> {
         self.links.borrow().clone()
@@ -537,6 +769,7 @@ impl Slot {
     /// Rings its link `index` (`PageLink::index`) for the keyboard, in `color`, or none.
     pub fn mark_link(&self, index: Option<usize>, color: (u8, u8, u8)) {
         if self.marked.replace(index) != index {
+            self.look_changed();
             self.view
                 .run_script(&crate::webview::mark_link(index, color), |_| {});
         }
@@ -544,9 +777,9 @@ impl Slot {
 
     /// Whether the app draws its email itself (Blitz's), and so can draw over it.
     pub fn drawn_by_app(&self) -> bool {
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
         return self.view.drawn_by_app();
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
         false
     }
 
@@ -576,6 +809,10 @@ const MEASURE_AGAIN_AFTER: std::time::Duration = std::time::Duration::from_milli
 /// latest message when that was open), or its latest when none was.
 const KEEP_LEFT: usize = 1;
 
+/// How long the view kept (`KEEP_LEFT`) stays while no email is shown (`MailViews::rest`):
+/// its web process holds tens of megabytes.
+const REST: std::time::Duration = std::time::Duration::from_secs(120);
+
 /// The web views of the conversation a window shows.
 pub struct MailViews {
     /// The words a search found, marked in the emails (`lit_html`).
@@ -583,6 +820,8 @@ pub struct MailViews {
     slots: HashMap<String, Rc<Slot>>,
     /// The slots not wanted now, kept for a return (`KEEP_LEFT`), most recently left first.
     left: std::collections::VecDeque<String>,
+    /// Counts down to letting the view kept go, while no email is shown (`rest`).
+    resting: Option<gpui::Task<()>>,
     next: u64,
     tell: UnboundedSender<Event>,
     zoom: f32,
@@ -608,10 +847,96 @@ pub struct MailViews {
     /// Where the app's notices sit over the emails (design points), cut out of every open
     /// one (`set_notches`).
     notches: Vec<(f32, f32, f32, f32)>,
-    /// The engine the views were made by (Linux): another one chosen lets them all go, in
+    /// The engine the views were made by (macOS, Linux): another one chosen lets them all go, in
     /// every window, so they are made again by it (`sync`).
-    #[cfg(target_os = "linux")]
-    engine: Option<crate::webview::linux::Engine>,
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    engine: Option<crate::webview::engines::Engine>,
+    /// The view a press has just begun in, until it is followed (`follow_press`).
+    pressed: Option<u64>,
+    /// Counts the presses followed: a newer one ends the frames of the one before.
+    press: Rc<Cell<u64>>,
+    /// When an email's selection last scrolled its conversation (`selecting`).
+    selected: Rc<Cell<Option<std::time::Instant>>>,
+}
+
+/// The button held down in an email (`MailViews::follow_press`): with text being selected
+/// and the pointer at the top or bottom of the conversation, that scrolls and the selection
+/// goes on to what comes into view, whether the pointer moves or not.
+struct Held {
+    slot: Rc<Slot>,
+    scroll: gpui::ScrollHandle,
+    /// From the first frame, which says where the pointer is.
+    drag: Option<crate::edge_scroll::TextDrag>,
+    /// The last frame scrolled: the selection is still to be taken on.
+    scrolled: bool,
+    /// Its page has said that text is being selected (`webview::SELECTING`), and when it was
+    /// last asked.
+    selecting: Arc<std::sync::atomic::AtomicBool>,
+    asked: Option<std::time::Instant>,
+    /// `MailViews::press`, and this one's count.
+    press: (Rc<Cell<u64>>, u64),
+    selected: Rc<Cell<Option<std::time::Instant>>>,
+}
+
+impl Held {
+    /// Its frames, until it is over. They draw nothing but where the conversation scrolls.
+    fn follow(mut self, window: &gpui::Window) {
+        window.on_next_frame(move |window, _| {
+            if self.frame(window) {
+                self.follow(window);
+            }
+        });
+    }
+
+    /// One frame: whether the button is still down in the email.
+    fn frame(&mut self, window: &mut gpui::Window) -> bool {
+        use std::sync::atomic::Ordering::Relaxed;
+        /// How often the page is asked, while the pointer is at an edge.
+        const ASK_EVERY: std::time::Duration = std::time::Duration::from_millis(50);
+        if self.press.0.get() != self.press.1 || !self.slot.open.get() {
+            return false;
+        }
+        let at = self.slot.view.held_at(window);
+        // Where the last step brought the email, now that it is drawn there.
+        if std::mem::take(&mut self.scrolled)
+            && let (Some(at), Some((full, clip))) = (at, self.slot.last.get())
+        {
+            #[cfg(target_os = "linux")]
+            self.slot.view.hold_at(at);
+            let at = (f32::from(at.x), f32::from(at.y));
+            let (x, y) = crate::webview::held_point(at, full, clip, self.slot.zoom.get());
+            self.slot
+                .view
+                .run_script(&crate::webview::select_to(x, y), |_| {});
+        }
+        let Some(at) = at else {
+            return false;
+        };
+        let zoom = crate::ui::zoom();
+        let drag = self
+            .drag
+            .get_or_insert_with(|| crate::edge_scroll::TextDrag::from(at.y));
+        if self.selecting.load(Relaxed) {
+            if drag.step(&self.scroll, at.y, zoom) != gpui::px(0.) {
+                self.selected.set(Some(std::time::Instant::now()));
+                self.scrolled = true;
+                window.refresh();
+            }
+        } else if drag.scrolls(&self.scroll, at.y, zoom)
+            && self.asked.is_none_or(|asked| asked.elapsed() >= ASK_EVERY)
+        {
+            self.asked = Some(std::time::Instant::now());
+            let selecting = self.selecting.clone();
+            // Handed back as it is, or quoted.
+            let heard = move |answer: String| {
+                if answer.trim_matches(['"', ' ']) == "1" {
+                    selecting.store(true, Relaxed);
+                }
+            };
+            self.slot.view.run_script(crate::webview::SELECTING, heard);
+        }
+        true
+    }
 }
 
 impl Drop for Slot {
@@ -627,11 +952,18 @@ impl Drop for Slot {
 /// shrunk to.
 fn picture(bytes: &[u8], width: f32) -> Option<Arc<RenderImage>> {
     let read = image::load_from_memory_with_format(bytes, crate::webview::SNAPSHOT_FORMAT).ok()?;
-    let wanted = width.round().max(1.) as u32;
+    let mut wanted = width.round().max(1.) as u32;
+    // The actual pixels can differ from the layout at a fractional display scale.
+    if cfg!(target_os = "windows") {
+        let limit = (MOST_PIXELS * read.width() as f32 / read.height() as f32).sqrt();
+        wanted = wanted.min(limit.floor().max(1.) as u32);
+    }
     let read = if read.width() > wanted {
         let height = (read.height() as f32 * wanted as f32 / read.width() as f32)
             .round()
             .max(1.) as u32;
+        #[cfg(target_os = "windows")]
+        let height = height.min((MOST_PIXELS as u32 / wanted).max(1));
         // In whole pixels, with no buffer of floats the size of the picture beside it.
         read.thumbnail_exact(wanted, height)
     } else {
@@ -653,6 +985,7 @@ impl MailViews {
             MailViews {
                 slots: HashMap::new(),
                 left: std::collections::VecDeque::new(),
+                resting: None,
                 next: 0,
                 tell,
                 zoom: 1.,
@@ -667,8 +1000,11 @@ impl MailViews {
                 lit: Vec::new(),
                 peek: Peek::default(),
                 notches: Vec::new(),
-                #[cfg(target_os = "linux")]
+                #[cfg(any(target_os = "linux", target_os = "macos"))]
                 engine: None,
+                pressed: None,
+                press: Rc::default(),
+                selected: Rc::default(),
             },
             events,
         )
@@ -708,15 +1044,36 @@ impl MailViews {
         for image in self.dropped.borrow_mut().drain(..) {
             let _ = window.drop_image(image);
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
         {
-            let engine = crate::webview::linux::engine();
+            let engine = crate::webview::engines::engine();
             if self.engine.replace(engine).is_some_and(|was| was != engine) {
                 self.clear();
             }
         }
-        // Nothing else of the app's over the emails: a hole where the link shows.
-        let cover = cover.or_else(|| self.peek_hole());
+        if !wanted.is_empty() {
+            self.resting = None;
+        }
+        // A view kept of a draft's old text goes: it opens in a new one, which shows once it
+        // has the new text.
+        for want in &wanted {
+            let kept = self.slots.get(&want.key);
+            if kept.is_some_and(|slot| want.outdated(slot.open.get(), slot.content.get())) {
+                self.forget(&want.key);
+            }
+        }
+        // The link under the pointer goes with its email: when that one is opened again, the
+        // pointer may be elsewhere.
+        let slots = &self.slots;
+        self.peek.link.take_if(|(id, _)| {
+            !wanted
+                .iter()
+                .any(|w| w.open && slots.get(&w.key).is_some_and(|slot| slot.id == *id))
+        });
+        // Nothing else of the app's over the emails: a hole where the link shows, unless a
+        // window over them shows it.
+        let over = self.peek.window.borrow().takes(window);
+        let cover = cover.or_else(|| self.peek_hole().filter(|_| !over));
         // Left now: hidden, and kept if among the last `KEEP_LEFT` left; older ones go.
         // Of those left together, an open message goes in last (the latest message before
         // other open ones; the latest when none was open), so it is the one kept.
@@ -732,6 +1089,7 @@ impl MailViews {
         });
         for key in gone {
             if let Some(slot) = self.slots.get(&key) {
+                slot.leave();
                 slot.view.set_visible(false);
                 // Pictures are for the conversation on screen only (they are large).
                 slot.drop_snapshot();
@@ -760,6 +1118,13 @@ impl MailViews {
             || self.slots.values().any(|slot| slot.first_look.borrow().is_some());
         for want in wanted {
             let look = want.look(look);
+            let page = self.slots.get(&want.key).and_then(|slot| slot.page.get());
+            // Handed over from another message (`hand_over`): its HTML is loaded in place,
+            // over what that one showed, when it is other.
+            let handed = self.slots.get(&want.key).is_some_and(|slot| {
+                slot.handed.take() && slot.content.get() != content_of(want.html)
+            });
+            let does = want.does(page, look) && !handed;
             let Wanted {
                 key,
                 html,
@@ -767,6 +1132,7 @@ impl MailViews {
                 latest,
                 account: own,
                 history,
+                ahead,
                 ..
             } = want;
             let slot = match self.slots.get(&key) {
@@ -793,7 +1159,7 @@ impl MailViews {
                             let _ = hovered.unbounded_send(Event::Link(id, link));
                         },
                         move || {
-                            let _ = pressed.unbounded_send(Event::Pressed);
+                            let _ = pressed.unbounded_send(Event::Pressed(id));
                         },
                     ) else {
                         return false;
@@ -805,15 +1171,17 @@ impl MailViews {
                         opening: Cell::new(None),
                         width: Cell::new(0.),
                         placed: Cell::new(false),
+                        last: Cell::new(None),
                         latest: Cell::new(latest),
                         made: std::time::Instant::now(),
-                        asked: Cell::new(None),
+                        waited_since: Cell::new(std::time::Instant::now()),
                         zoom: Cell::new(zoom),
                         open: Cell::new(open),
                         loaded: Cell::new(false),
                         steady_since: Cell::new(std::time::Instant::now()),
                         snapping: Cell::new(false),
                         snapshot: std::cell::RefCell::new(None),
+                        picture_version: Cell::new(0),
                         first_look: std::cell::RefCell::new(None),
                         first_under: Cell::new(None),
                         held: Cell::new(false),
@@ -822,11 +1190,16 @@ impl MailViews {
                         dropped: self.dropped.clone(),
                         column: self.column.clone(),
                         page: Cell::new(None),
+                        content: Cell::new(0),
                         has_history: Cell::new(false),
                         gave_up: Cell::new(false),
                         found: Cell::new(None),
+                        finding: Default::default(),
+                        unmarked: Cell::new(false),
+                        finds: Default::default(),
                         links: Default::default(),
                         marked: Cell::new(None),
+                        handed: Cell::new(false),
                         tell,
                     });
                     // The open email's view, made at launch: last time's picture of it, as
@@ -847,17 +1220,24 @@ impl MailViews {
                     slot
                 }
             };
-            slot.open.set(open);
+            if ahead && !open {
+                slot.leave();
+            }
+            // Loaded ahead, it has no height while its pictures are on their way: the reader
+            // waits for it only from now.
+            if !slot.open.replace(open) && open && slot.height.get() <= 0. {
+                slot.waited_since.set(std::time::Instant::now());
+            }
             // Left blank (`RESTARTS`): nothing is loaded or shown until it is tried again.
             if slot.gave_up.get() {
                 slot.view.set_visible(false);
                 continue;
             }
-            if slot.page.get() != Some(look) {
+            if !does {
                 // Another page: its picture is of the old one.
                 slot.loaded.set(false);
                 slot.drop_snapshot();
-                slot.view.set_dark(look.dark, look.darkened);
+                slot.view.set_dark(look.dark, look.darkened.is_some());
                 let parts = crate::quoted::split(html);
                 slot.has_history.set(!history && parts.is_some());
                 let page = parts.map(|(own, old)| if history { old } else { own });
@@ -867,10 +1247,15 @@ impl MailViews {
                     Some(own.unwrap_or(account)),
                 );
                 slot.page.set(Some(look));
+                slot.content.set(content_of(html));
+            } else if ahead {
+                // Pictures are for the conversation on screen only.
+                slot.drop_snapshot();
             }
             slot.view.set_zoom(zoom);
             // Measured at another zoom (or kept while the zoom changed): measured again.
             if (slot.zoom.replace(zoom) - zoom).abs() > f32::EPSILON {
+                slot.drop_snapshot();
                 slot.measure();
             }
             if open {
@@ -909,6 +1294,40 @@ impl MailViews {
         true
     }
 
+    /// The open mail has no email to show: it is plain text, or not read yet. The next one
+    /// may, so the view left last is kept, hidden, as `sync` keeps it, and with it the
+    /// emails' web process, which takes longer to start than an email to show. Only for a
+    /// while (`REST`).
+    pub fn rest(&mut self, window: &mut gpui::Window, cx: &gpui::App) {
+        let look = Look {
+            images: false,
+            dark: false,
+            darkened: None,
+        };
+        self.sync(Vec::new(), look, "", self.zoom, false, None, window);
+        if self.resting.is_none() && !self.slots.is_empty() {
+            let (timer, tell) = (cx.background_executor(), self.tell.clone());
+            let rest = timer.timer(REST);
+            self.resting = Some(timer.spawn(async move {
+                rest.await;
+                let _ = tell.unbounded_send(Event::Rested);
+            }));
+        }
+    }
+
+    /// Lets the view kept for a return go when its account has (signed out, removed or
+    /// turned off): `here` says, by the account's id, whether it is still shown.
+    pub fn keep_left_of(&mut self, here: impl Fn(&str) -> bool) {
+        let gone = self
+            .left
+            .iter()
+            .find(|key| !key.split_once(':').is_some_and(|(id, _)| here(id)))
+            .cloned();
+        if let Some(key) = gone {
+            self.forget(&key);
+        }
+    }
+
     /// A reply shown from Send gives way to its own copy (`sent`: the Message-ID it showed
     /// with, and its copy's): the copy takes over its view, which keeps its height and what
     /// it shows until the copy's page has loaded, instead of a new one that starts blank.
@@ -929,6 +1348,22 @@ impl MailViews {
             if let Some(slot) = self.slots.remove(&old) {
                 self.left.retain(|left| *left != old);
                 self.restarts.remove(&old);
+                self.slots.insert(new, slot);
+            }
+        }
+    }
+
+    /// Messages that took another's place in the reader (`moved`: the key it showed under,
+    /// and the one it shows under now, in order): each takes over the view of the one
+    /// before, which keeps its height and what it shows until its own page has loaded in
+    /// it, instead of a new view that starts blank. Before `sync`.
+    pub fn hand_over(&mut self, moved: &[(String, String)]) {
+        let keys: Vec<String> = self.slots.keys().cloned().collect();
+        for (old, new) in handed_over(keys, moved) {
+            if let Some(slot) = self.slots.remove(&old) {
+                self.left.retain(|left| *left != old);
+                self.restarts.remove(&old);
+                slot.handed.set(true);
                 self.slots.insert(new, slot);
             }
         }
@@ -964,6 +1399,14 @@ impl MailViews {
             .values()
             .any(|slot| slot.id == *id && slot.open.get());
         (self.shown && open).then_some(link.as_str())
+    }
+
+    /// With no link to show, the window that showed one shows nothing (`link_window`): each
+    /// frame, as what draws the address may not be drawn any more.
+    pub fn settle_link(&self, window: &gpui::Window, cx: &mut gpui::App) {
+        if self.link().is_none() {
+            crate::link_window::show(&self.peek.window, None, window, cx);
+        }
     }
 
     /// Where the link shows, as a hole in the emails (design points).
@@ -1008,15 +1451,37 @@ impl MailViews {
     /// Takes an event in; true when a height changed, so the column is laid out again.
     pub fn handle(&mut self, event: Event) -> bool {
         match event {
-            // The reader's own, not the views' (`Nimbra::clear_reader_selection`).
-            Event::Pressed => false,
+            // Followed from the next frame, which has the window. (What the reader picked is
+            // its own to let go of: `Nimbra::clear_reader_selection`.)
+            Event::Pressed(id) => {
+                self.pressed = Some(id);
+                if let Some(slot) = self.slots.values().find(|s| s.id == id) {
+                    slot.look_changed();
+                }
+                true
+            }
+            Event::Rested => {
+                // Not when an email was shown meanwhile.
+                if self.resting.is_some() {
+                    self.clear();
+                }
+                false
+            }
             Event::Loaded(id) => {
+                // The hidden ones that waited for it are made at the next frame (`sync`).
+                let mut draw = std::mem::take(&mut self.deferred);
                 if let Some(slot) = self.slots.values().find(|s| s.id == id) {
                     slot.loaded.set(true);
+                    slot.unmarked.set(true);
+                    slot.look_changed();
                     slot.measure();
+                    // Its text may already have been measured. Even if its height stays
+                    // the same, Windows needs a frame to arrange its scroll picture.
+                    draw |= (crate::webview::moves_ahead_while_scrolling()
+                        || !slot.finding.borrow().0.is_empty())
+                        && slot.open.get();
                 }
-                // The hidden ones that waited for it are made at the next frame (`sync`).
-                std::mem::take(&mut self.deferred)
+                draw
             }
             Event::Ended(id) => {
                 let Some(key) = self.key_of(id) else {
@@ -1058,19 +1523,22 @@ impl MailViews {
                 self.forget(&key);
                 true
             }
-            Event::Snapshot(id, picture, width, height) => {
+            Event::Snapshot(id, picture, area) => {
                 let Some(slot) = self.slots.values().find(|s| s.id == id) else {
                     return false;
                 };
                 slot.snapping.set(false);
+                if !area.current(slot.capture()) {
+                    // Try again for the new page, size or section.
+                    return slot.open.get() && self.shown;
+                }
                 let Some(picture) = picture else {
                     return false;
                 };
                 slot.drop_snapshot();
                 *slot.snapshot.borrow_mut() = Some(Snapshot {
                     image: picture,
-                    width,
-                    height,
+                    area: slot.capture(),
                 });
                 true
             }
@@ -1098,6 +1566,17 @@ impl MailViews {
                 };
                 slot.found.replace(Some(found)) != Some(found)
             }
+            Event::Finds(id, words, at) => {
+                let Some(slot) = self.slots.values().find(|s| s.id == id) else {
+                    return false;
+                };
+                // Of what was typed before: the answer for what is typed now follows.
+                if slot.finding.borrow().0 != words {
+                    return false;
+                }
+                let now = (words, at);
+                slot.finds.replace(now.clone()) != now
+            }
             Event::Height(id, height) => {
                 let Some(slot) = self.slots.values().find(|s| s.id == id) else {
                     return false;
@@ -1116,8 +1595,9 @@ impl MailViews {
                 let old = slot.height.replace(height);
                 if (old - height).abs() > 0.5 {
                     slot.steady_since.set(std::time::Instant::now());
-                    // Its links moved with its text.
+                    // Its links moved with its text, and what is found in it.
                     slot.ask_links();
+                    slot.unmarked.set(true);
                 }
                 // Its first height: a message opened opens to it (unless motion is reduced);
                 // the latest, which the conversation opens on, is there at once.
@@ -1132,50 +1612,106 @@ impl MailViews {
         }
     }
 
-    /// Asks the shown emails that have no height yet for one, every so often (each frame
-    /// asks; this keeps it to `EVERY`), so they show as soon as their text is laid out.
+    /// Each frame: a press that has begun in an email since the last is followed until it is
+    /// let go. An email is as tall as its page, so selecting text in it, its web view has
+    /// nothing to scroll at the edge of the pane: the conversation (`scroll`) scrolls
+    /// instead (`Held`).
+    pub fn follow_press(&mut self, scroll: &gpui::ScrollHandle, window: &mut gpui::Window) {
+        let Some(id) = self.pressed.take() else {
+            return;
+        };
+        let Some(slot) = self.slots.values().find(|slot| slot.id == id) else {
+            return;
+        };
+        let turn = self.press.get().wrapping_add(1);
+        self.press.set(turn);
+        slot.view.run_script(crate::webview::HELD, |_| {});
+        Held {
+            slot: slot.clone(),
+            scroll: scroll.clone(),
+            drag: None,
+            scrolled: false,
+            selecting: Arc::default(),
+            asked: None,
+            press: (self.press.clone(), turn),
+            selected: self.selected.clone(),
+        }
+        .follow(window);
+    }
+
+    /// Whether an email's selection is scrolling its conversation, or did a moment ago: its
+    /// view stays, where another scroll has its picture stand in (`Scrolled::moving`),
+    /// which has no selection to see grow. Until that scroll is over too.
+    pub fn selecting(&self) -> bool {
+        self.selected
+            .get()
+            .is_some_and(|at| at.elapsed() < Scrolled::STILL_AFTER * 2)
+    }
+
+    /// Asks the shown emails that have no height yet for one, each frame, so they show as
+    /// soon as their text is laid out. Until then the answer costs nothing (`MEASURE`).
     pub fn measure_waiting(&self) {
-        const EVERY: std::time::Duration = std::time::Duration::from_millis(50);
         if !self.shown {
             return;
         }
         for slot in self.slots.values() {
-            if slot.height.get() > 0.
-                || !slot.placed.get()
-                || slot.asked.get().is_some_and(|at| at.elapsed() < EVERY)
-            {
-                continue;
+            if slot.height.get() <= 0. && slot.placed.get() {
+                slot.measure_early();
             }
-            slot.asked.set(Some(std::time::Instant::now()));
-            slot.measure_early();
         }
     }
 
     /// Takes a picture of each open email that has loaded and holds still, unless it has
-    /// one of it as it is: the app draws it in the email's place while things move
-    /// (`reading::email_frame`). Not while they move, nor of emails too large to keep; at
-    /// the screen's `scale` when the picture fits, else one pixel per point
-    /// (`picture_scale`).
-    pub fn take_snapshots(&self, moving: bool, scale: f32) {
+    /// one of the section now in view. The app draws it in the email's place while
+    /// things move (`reading::email_frame`).
+    pub fn take_snapshots<T: 'static>(&self, moving: bool, scale: f32, cx: &gpui::Context<T>) {
         const STEADY: std::time::Duration = std::time::Duration::from_millis(250);
         if moving || !self.shown {
             return;
         }
         for slot in self.slots.values() {
-            let (width, height) = (slot.width.get(), slot.height.get());
+            // On Windows long emails have pictures too: only those a scroll can soon reach,
+            // or a conversation of many would keep some 24 MB for each.
+            if cfg!(target_os = "windows") && !slot.is_near() {
+                if slot.snapshot.borrow().is_some() {
+                    slot.drop_snapshot();
+                }
+                continue;
+            }
+            let area = slot.capture();
             if !slot.open.get()
                 || !slot.placed.get()
                 || !slot.loaded.get()
                 || slot.snapping.get()
-                || height <= 0.
-                || slot.steady_since.get().elapsed() < STEADY
+                || area.height <= 0.
+                || area.width <= 0.
                 || slot.snapshot().is_some()
             {
                 continue;
             }
-            let Some(per_point) = picture_scale(width, height, scale) else {
+            let Some(per_point) = picture_scale(area.width, area.height, scale) else {
                 continue;
             };
+            if let Some(wait) = STEADY.checked_sub(slot.steady_since.get().elapsed()) {
+                // An idle window may not draw again until the first wheel step. Wake
+                // it once to check the size and take the picture before that happens.
+                if crate::webview::moves_ahead_while_scrolling() {
+                    slot.snapping.set(true);
+                    let slot = Rc::downgrade(slot);
+                    let timer = cx.background_executor().timer(wait);
+                    cx.spawn(async move |this, cx| {
+                        timer.await;
+                        if let Some(slot) = slot.upgrade() {
+                            slot.snapping.set(false);
+                            if slot.open.get() {
+                                this.update(cx, |_, cx| cx.notify()).ok();
+                            }
+                        }
+                    })
+                    .detach();
+                }
+                continue;
+            }
             slot.snapping.set(true);
             let (id, tell) = (slot.id, slot.tell.clone());
             slot.view.snapshot(per_point, move |bytes| {
@@ -1183,11 +1719,11 @@ impl MailViews {
                 std::thread::spawn(move || {
                     let image = bytes
                         .as_deref()
-                        .and_then(|bytes| picture(bytes, width * per_point));
+                        .and_then(|bytes| picture(bytes, area.width * per_point));
                     // The full-size picture it was read from is let go: tens of megabytes.
                     drop(bytes);
                     crate::memory::settle();
-                    let _ = tell.unbounded_send(Event::Snapshot(id, image, width, height));
+                    let _ = tell.unbounded_send(Event::Snapshot(id, image, area));
                 });
             });
         }
@@ -1294,7 +1830,7 @@ impl MailViews {
                         zoom,
                         images: look.images,
                         dark: look.dark,
-                        darkened: look.darkened,
+                        surface: look.darkened,
                         png: base64::engine::general_purpose::STANDARD.encode(&png),
                     });
                     crate::memory::settle();
@@ -1303,10 +1839,10 @@ impl MailViews {
     }
 
     /// Something of the app's opens over the emails: they go at once, before the next draw,
-    /// where they would sit over it (`webview::OVER_THE_APP`). Elsewhere they stay, and only
+    /// where they would sit over it (`webview::over_the_app`). Elsewhere they stay, and only
     /// give the keyboard back.
     pub fn hide(&mut self) {
-        if !crate::webview::OVER_THE_APP {
+        if !crate::webview::over_the_app() {
             self.release_keyboard();
             return;
         }
@@ -1322,6 +1858,7 @@ impl MailViews {
         }
         self.slots.clear();
         self.left.clear();
+        self.resting = None;
         self.restarts.clear();
     }
 
@@ -1451,17 +1988,20 @@ pub fn history_key(key: &str) -> String {
     format!("{key} history")
 }
 
-/// The pixels per point a picture of an email `width` by `height` points is taken at, or
-/// `None` for none: no taller than the platform's view can picture
-/// (`webview::TALLEST_PICTURE`), and some 24 MB at most (a newsletter of about 8000
-/// points at one pixel per point, where a platform pictures long emails). At the
-/// screen's `scale` when that fits, so the text is as sharp while it moves as at rest;
-/// else at one pixel per point, softer. A larger one moves itself.
+/// About 24 MB for a decoded picture.
+const MOST_PIXELS: f32 = 6_000_000.;
+
+/// Prefer the screen's scale, then one pixel per point. WebView2 captures only the
+/// section in its view, at the most pixels the same budget has for it.
 fn picture_scale(width: f32, height: f32, scale: f32) -> Option<f32> {
-    const MOST_PIXELS: f32 = 6_000_000.;
+    #[cfg(target_os = "windows")]
+    let height = height.min(crate::webview::TALLEST_PICTURE);
     let scale = scale.max(1.);
     let pixels = width * height;
-    if height > crate::webview::TALLEST_PICTURE || pixels > MOST_PIXELS {
+    if cfg!(target_os = "windows") {
+        // As sharp as the budget allows: long emails scroll as their pictures too.
+        Some(scale.min((MOST_PIXELS / pixels).sqrt()))
+    } else if height > crate::webview::TALLEST_PICTURE || pixels > MOST_PIXELS {
         None
     } else if pixels * scale * scale <= MOST_PIXELS {
         Some(scale)
@@ -1490,6 +2030,23 @@ pub fn message_key(thread: &str, mail: &crate::data::Row, index: usize) -> Strin
     }
 }
 
+/// Which views move to which keys for `MailViews::hand_over`, in order, given the keys of
+/// the views there are: a message's view goes to the one that took its place, unless that
+/// one has a view already; one moved can move on, by a later step.
+fn handed_over(mut keys: Vec<String>, moved: &[(String, String)]) -> Vec<(String, String)> {
+    let mut steps = Vec::new();
+    for (old, new) in moved {
+        if old == new || keys.contains(new) {
+            continue;
+        }
+        if let Some(at) = keys.iter().position(|key| key == old) {
+            keys[at] = new.clone();
+            steps.push((old.clone(), new.clone()));
+        }
+    }
+    steps
+}
+
 /// The key (`message_key`) of a reply's own copy, `copy`, when `key` is the one of the
 /// reply as it showed from Send, `shown`.
 fn taken_over(key: &str, shown: &str, copy: &str) -> Option<String> {
@@ -1516,14 +2073,81 @@ mod tests {
     }
 
     #[test]
+    fn a_draft_s_server_copy_takes_over_the_view_of_what_stood_in_for_it() {
+        let mut row = crate::data::Row::default();
+        row.header.message_id = "nimbra-stands-in:3".into();
+        let stood = message_key("a:dt1", &row, 0);
+        // Saved as a new thread on IMAP: the row is listed under it, still standing in.
+        let moved = message_key("a:dt2", &row, 0);
+        row.header.message_id = "<saved@example.com>".into();
+        let copy = message_key("a:dt2", &row, 0);
+        let pairs = [
+            (stood.clone(), moved.clone()),
+            (moved.clone(), copy.clone()),
+        ];
+        // One view, from what stood in to the copy, through the new thread.
+        assert_eq!(
+            handed_over(vec![stood.clone(), "a:x<y>".into()], &pairs),
+            vec![
+                (stood.clone(), moved.clone()),
+                (moved.clone(), copy.clone())
+            ]
+        );
+        // Already there: the copy's own view shows.
+        assert_eq!(
+            handed_over(vec![stood.clone(), copy.clone()], &pairs),
+            vec![(stood.clone(), moved.clone())]
+        );
+        // None stood in: nothing moves.
+        assert!(handed_over(vec!["a:x<y>".into()], &pairs).is_empty());
+    }
+
+    #[test]
     fn pictures_are_kept_within_the_platforms_limit_and_memory() {
         let tallest = crate::webview::TALLEST_PICTURE;
         assert!(picture_scale(300., tallest, 1.).is_some());
-        assert_eq!(picture_scale(300., tallest + 1., 2.), None);
-        // Some 24 MB at most, however tall the platform pictures: a very wide pane's
-        // email is left out at a height a narrower one's is taken at.
         assert!(picture_scale(760., 1500., 1.).is_some());
-        assert_eq!(picture_scale(4100., 1500., 2.), None);
+        if cfg!(target_os = "windows") {
+            // WebView2 captures the same number of rows however long the email is.
+            assert_eq!(picture_scale(300., tallest * 20., 2.), Some(2.));
+            let scale = picture_scale(3000., 50_000., 2.).unwrap();
+            assert!(scale > 0. && scale < 1.);
+            assert!(3000. * tallest * scale * scale <= MOST_PIXELS * 1.001);
+        } else {
+            assert_eq!(picture_scale(300., tallest + 1., 2.), None);
+            assert_eq!(picture_scale(4100., 1500., 2.), None);
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn a_picture_must_cover_the_whole_visible_part_of_a_long_email() {
+        let middle = Capture {
+            width: 800.,
+            height: 12_000.,
+            top: 3200.,
+            version: 7,
+        };
+        assert!(middle.covers(800., 3200., 4100.));
+        assert!(middle.covers(800., 6300., 7200.));
+        assert!(!middle.covers(800., 3199., 4100.));
+        assert!(!middle.covers(800., 6300., 7201.));
+        assert!(!middle.covers(800., 7200., 7200.));
+        assert!(!middle.covers(900., 3200., 4100.));
+        let end = Capture {
+            top: 8000.,
+            ..middle
+        };
+        assert!(end.covers(800., 11_100., 12_000.));
+        assert!(!middle.current(end));
+        assert!(!middle.current(Capture {
+            version: 8,
+            ..middle
+        }));
+        assert!(!middle.current(Capture {
+            height: 9500.,
+            ..middle
+        }));
     }
 
     #[test]
@@ -1532,14 +2156,20 @@ mod tests {
         assert_eq!(picture_scale(1230., 1200., 2.), Some(2.));
         // Too large at 2x but within the budget at 1x: one pixel per point, as before
         // (no taller than any platform pictures).
-        assert_eq!(picture_scale(1230., 1300., 2.), Some(1.));
+        if cfg!(target_os = "windows") {
+            let scale = picture_scale(1230., 1300., 2.).unwrap();
+            assert!(scale > 1.9 && scale < 2., "{scale}");
+        } else {
+            assert_eq!(picture_scale(1230., 1300., 2.), Some(1.));
+        }
         // A 1x screen, or a scale below it, is one pixel per point.
         assert_eq!(picture_scale(760., 1000., 1.), Some(1.));
         assert_eq!(picture_scale(760., 1000., 0.), Some(1.));
         // Never more pixels than the budget.
         for (width, height) in [(1230., 1200.), (1230., 1300.), (300., 16384.)] {
             if let Some(scale) = picture_scale(width, height, 2.) {
-                assert!(width * height * scale * scale <= 6_000_000.);
+                let shown = height.min(crate::webview::TALLEST_PICTURE);
+                assert!(width * shown * scale * scale <= MOST_PIXELS * 1.001);
             }
         }
     }
@@ -1587,7 +2217,7 @@ mod tests {
             zoom: 1.,
             images: true,
             dark: false,
-            darkened: false,
+            surface: None,
             png: base64::engine::general_purpose::STANDARD.encode(&png),
         };
         let kept: Kept = serde_json::from_slice(&serde_json::to_vec(&kept).unwrap()).unwrap();
@@ -1609,7 +2239,7 @@ mod tests {
             zoom: 1.,
             images: false,
             dark: false,
-            darkened: false,
+            surface: None,
             png: "bm90IGEgcGljdHVyZQ==".into(),
         };
         assert!(kept.read().is_none());
@@ -1722,7 +2352,7 @@ mod tests {
         let thread = Look {
             images: true,
             dark: false,
-            darkened: false,
+            darkened: None,
         };
         let want = |ahead, images| Wanted {
             key: "k".into(),
@@ -1746,6 +2376,106 @@ mod tests {
             ..thread
         };
         assert!(!want(false, false).look(held).images);
+    }
+
+    #[test]
+    fn an_email_left_keeps_its_images_until_it_is_opened_without_them() {
+        let with = Look {
+            images: true,
+            dark: false,
+            darkened: None,
+        };
+        let without = Look {
+            images: false,
+            ..with
+        };
+        let want = |open, ahead| Wanted {
+            key: "k".into(),
+            html: "",
+            open,
+            latest: true,
+            account: None,
+            history: false,
+            images: false,
+            light: false,
+            ahead,
+        };
+        // Moved off, beside the open one: as it was shown, not loaded again.
+        assert!(want(false, true).does(Some(with), without));
+        assert!(want(false, true).does(Some(without), without));
+        // Images turned off: the open one loads again, and the folded ones with it.
+        assert!(!want(true, false).does(Some(with), without));
+        assert!(!want(false, false).does(Some(with), without));
+        // Loaded without images, it never counts as having them.
+        assert!(!want(false, true).does(Some(without), with));
+        assert!(!want(true, false).does(Some(without), with));
+        // Another theme, or nothing loaded yet: loaded.
+        let dark = Look {
+            dark: true,
+            ..without
+        };
+        assert!(!want(false, true).does(Some(with), dark));
+        // Darkened in the colours chosen before: painted again in the new ones, unless it is
+        // shown as in the light theme.
+        let darkened = |surface| Look {
+            darkened: Some(surface),
+            ..dark
+        };
+        let (was, now) = (darkened([14, 14, 20]), darkened([40, 42, 54]));
+        assert!(want(true, false).does(Some(was), was));
+        assert!(!want(true, false).does(Some(was), now));
+        let light = Wanted {
+            light: true,
+            ..want(true, false)
+        };
+        assert!(light.does(Some(light.look(was)), light.look(now)));
+        assert!(!want(false, true).does(None, without));
+    }
+
+    #[test]
+    fn a_draft_saved_again_does_not_open_in_the_view_of_its_old_text() {
+        let want = |html, open| Wanted {
+            key: "k".into(),
+            html,
+            open,
+            latest: true,
+            account: None,
+            history: false,
+            images: false,
+            light: false,
+            ahead: !open,
+        };
+        let old = content_of("<p>Old</p>");
+        // Opened again, from beside the open one or after a plain mail.
+        assert!(want("<p>New</p>", true).outdated(false, old));
+        assert!(!want("<p>Old</p>", true).outdated(false, old));
+        // Not looked at again at every frame, nor while hidden.
+        assert!(!want("<p>New</p>", true).outdated(true, old));
+        assert!(!want("<p>New</p>", false).outdated(false, old));
+    }
+
+    #[test]
+    fn an_email_kept_goes_with_its_account() {
+        let (mut views, _events) = MailViews::new();
+        // The first account's id is "".
+        for (key, account) in [("b2:t1#0", "b2"), (":t1#0", "")] {
+            views.left.push_front(key.into());
+            views.keep_left_of(|id| id == account);
+            assert_eq!(views.left, [key]);
+            views.keep_left_of(|id| id == "c3");
+            assert!(views.left.is_empty());
+        }
+    }
+
+    #[gpui::test]
+    fn the_link_under_the_pointer_goes_with_its_email(cx: &mut gpui::TestAppContext) {
+        let (mut views, _events) = MailViews::new();
+        views.handle(Event::Link(7, Some("https://example.com/".into())));
+        assert!(views.peek.link.is_some());
+        // A plain mail opened: the next email starts with no link.
+        cx.add_empty_window()
+            .update(|window, cx| views.rest(window, cx));
+        assert!(views.peek.link.is_none());
     }
 
     #[test]

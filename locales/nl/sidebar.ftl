@@ -17,6 +17,16 @@ sidebar-offline-waiting =
        *[other] Offline · { $n } acties wachtend
     }
 sidebar-offline-detail = Wijzigingen worden bewaard en verstuurd zodra de verbinding terug is
+# The pill in place of Offline when the mail server is reached but slow; $name is the
+# service (Gmail) or the server's address.
+sidebar-slow = { $name } reageert traag
+# What waits to go out, alone or after sidebar-slow; $n is how many.
+sidebar-waiting =
+    { $n ->
+        [one] { $n } actie wachtend
+       *[other] { $n } acties wachtend
+    }
+sidebar-waiting-detail = Wijzigingen worden bewaard en verstuurd zodra de server antwoordt
 
 ## Search field
 
@@ -45,6 +55,10 @@ sidebar-hide-again = Verberg ze weer
 sidebar-new-label = Nieuw label
 sidebar-new-folder = Nieuwe map
 sidebar-new-tag = Nieuwe tag
+sidebar-account-folders-a11y = { $account }, mappen
+sidebar-account-labels-a11y = { $account }, labels
+sidebar-new-folder-in = Nieuwe map in { $account }
+sidebar-new-label-in = Nieuw label in { $account }
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = Toon labels hierin
 sidebar-show-folders-inside = Toon mappen hierin

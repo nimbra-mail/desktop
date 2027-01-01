@@ -1,12 +1,15 @@
 //! Writing help in the composer: ⌘J (or the sparkles in the toolbar) opens its menu, and
 //! the answer comes back on a card above the message, as it is written. It works on what is
 //! selected in the message, or on the whole message when nothing is: never the signature or
-//! the quoted message. Nothing goes into the message until Replace (or Insert), as one step
-//! Undo takes back.
+//! the quoted message. What is written anew goes into the message only on Replace (or Insert),
+//! as one step Undo takes back. What changes the text there is done in it, to accept or reject
+//! (`proofread.rs`); without the web editor, that is on the card too.
 //!
 //! The menu is one of the app's pop-up menus (`Menu::Ai`), with pages for the tones and
-//! the languages. What needs words (Write, Reply, Ask, another language) asks for them on
-//! the card. The reader's Translate uses the same list of languages (`ai_ui.rs`).
+//! the languages. What needs words (Write, Change) asks for them in the
+//! message's own bar, or on the card without the web editor. Reply needs none: it writes one at once: what only the user knows is left blank in
+//! it, and the card offers other directions taken from the mail, and a field to change it.
+//! The reader's Translate uses the same list of languages (`ai_ui.rs`).
 //!
 //! The card is the composer's, so it goes with it: closing or sending the message drops
 //! the request, which stops it (`StopOnDrop`).
@@ -47,7 +50,6 @@ pub(super) enum TranslateFor {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum AskFor {
     Write,
-    Reply,
     Ask,
 }
 
@@ -63,21 +65,28 @@ pub(super) enum AiChoice {
     Typed(TranslateFor),
 }
 
-/// The composer menu's items. Reply only when the message answers a conversation.
-pub(super) fn compose_choices(replying: bool) -> Vec<AiChoice> {
+/// The composer menu's items. Reply only when the message answers a conversation. Write is
+/// for an empty message; one already started (`written`) is changed instead, so only one of
+/// the two is ever offered.
+pub(super) fn compose_choices(replying: bool, written: bool) -> Vec<AiChoice> {
     let mut out = Vec::new();
     if replying {
-        out.push(AiChoice::Ask(AskFor::Reply));
+        out.push(AiChoice::Run(Action::Reply {
+            intent: String::new(),
+        }));
     }
-    out.push(AiChoice::Ask(AskFor::Write));
+    if !written {
+        out.push(AiChoice::Ask(AskFor::Write));
+        return out;
+    }
     out.extend([
+        AiChoice::Ask(AskFor::Ask),
         AiChoice::Run(Action::Improve),
         AiChoice::Run(Action::FixGrammar),
         AiChoice::Run(Action::Shorten),
         AiChoice::Run(Action::Expand),
         AiChoice::Page(AiPage::Tone),
         AiChoice::Page(AiPage::Translate(TranslateFor::Draft)),
-        AiChoice::Ask(AskFor::Ask),
     ]);
     out
 }
@@ -122,16 +131,14 @@ pub(super) fn typed_language(typed: &str) -> Option<String> {
     (!cut.is_empty()).then_some(cut)
 }
 
-/// The action for what was asked, with the user's words. `None` when there are none
-/// (only Reply goes without them).
+/// The action for what was asked, with the user's words. `None` when there are none.
 pub(super) fn asked(what: AskFor, words: &str) -> Option<Action> {
     let words = words.trim().to_string();
-    if words.is_empty() && what != AskFor::Reply {
+    if words.is_empty() {
         return None;
     }
     Some(match what {
         AskFor::Write => Action::Write { instruction: words },
-        AskFor::Reply => Action::Reply { intent: words },
         AskFor::Ask => Action::Ask { instruction: words },
     })
 }
@@ -160,7 +167,6 @@ pub(super) fn target(action: &Action, selection: &str) -> Target {
 pub(super) fn choice_label(choice: &AiChoice) -> (&'static str, SharedString) {
     match choice {
         AiChoice::Ask(AskFor::Write) => ("draft", t!("ai-menu-write")),
-        AiChoice::Ask(AskFor::Reply) => ("reply", t!("ai-menu-reply")),
         AiChoice::Ask(AskFor::Ask) => ("sparkles", t!("ai-menu-ask")),
         // Drawn with what was typed (`menus.rs`).
         AiChoice::Typed(_) => ("languages", SharedString::default()),
@@ -183,7 +189,7 @@ fn action_icon(action: &Action) -> &'static str {
         Action::Tone(_) => "font",
         Action::Translate { .. } | Action::TranslateMessage { .. } => "languages",
         Action::Write { .. } => "draft",
-        Action::Reply { .. } => "reply",
+        Action::Reply { .. } | Action::Revise { .. } => "reply",
         Action::Ask { .. } | Action::Summarize | Action::Signature { .. } => "sparkles",
     }
 }
@@ -192,7 +198,7 @@ fn action_icon(action: &Action) -> &'static str {
 pub(super) fn action_name(action: &Action) -> SharedString {
     match action {
         Action::Write { .. } => t!("ai-action-write"),
-        Action::Reply { .. } => t!("ai-action-reply"),
+        Action::Reply { .. } | Action::Revise { .. } => t!("ai-action-reply"),
         Action::Improve => t!("ai-action-improve"),
         Action::FixGrammar => t!("ai-action-fix-grammar"),
         Action::Shorten => t!("ai-action-shorten"),
@@ -207,6 +213,49 @@ pub(super) fn action_name(action: &Action) -> SharedString {
     }
 }
 
+impl ReviewCard {
+    /// Whether it writes a reply, which can take another direction.
+    fn replies(&self) -> bool {
+        matches!(
+            self.action,
+            Some(Action::Reply { .. } | Action::Revise { .. })
+        )
+    }
+
+    /// Whether a change is typed under the reply and not asked for yet.
+    fn asks_change(&self, cx: &App) -> bool {
+        self.replies()
+            && matches!(self.state, ReviewState::Done)
+            && self
+                .field
+                .as_ref()
+                .is_some_and(|(input, _)| !input.read(cx).text().trim().is_empty())
+    }
+
+    /// The answer so far, without a reply's line of directions.
+    fn shown(&self) -> &str {
+        if self.replies() {
+            prompt::directions(&self.text, false).0
+        } else {
+            &self.text
+        }
+    }
+
+    /// The answer is over: tidied, and a reply's directions kept apart from it.
+    fn settle(&mut self) {
+        if self.replies() {
+            let (text, options) = prompt::directions(&self.text, true);
+            let text = prompt::tidy(text);
+            if self.options.is_empty() {
+                self.options = options;
+            }
+            self.text = text;
+        } else {
+            self.text = prompt::tidy(&self.text);
+        }
+    }
+}
+
 /// Writing help on one message being written.
 #[derive(Default)]
 pub(super) struct ComposeAi {
@@ -216,6 +265,15 @@ pub(super) struct ComposeAi {
     /// opening a page of the menu or the card may move the message's own.
     pub(super) pinned: String,
     pub(super) card: Option<ReviewCard>,
+    /// The proofread on its way (`proofread.rs`), stopped when dropped.
+    pub(super) proofread: Option<super::proofread::Proofread>,
+    /// What the words typed in the message's bar are for (`Nimbra::ask_in_message`).
+    pub(super) asking: Option<AskFor>,
+    /// A change to the message is on its way, or waits for a yes (`Nimbra::review_first`).
+    pub(super) reviewing: bool,
+    /// The text an assistant suggests, until the page has the message to mark it in
+    /// (`Nimbra::start_suggestion`).
+    pub(super) suggestion: Option<String>,
 }
 
 pub(super) enum ReviewState {
@@ -243,12 +301,18 @@ pub(super) struct ReviewCard {
     /// Done, but stopped at the limit (Settings › AI) before the answer was finished: it
     /// can still be put in, under a warning.
     cut: bool,
+    /// A reply's other directions, offered with its first answer (`prompt::directions`).
+    options: Vec<String>,
+    /// The reply as it was before the one being written: shown until that one comes, and what
+    /// a change is made to.
+    before: String,
     /// Where it runs: "On this computer · qwen3.5:9b".
     source: String,
     /// How many of the user's own emails it was shown, to write like them (`ai::voice`).
     voice: usize,
     run: u64,
-    /// The field for the user's words, and its subscription.
+    /// The field for the user's words, or for what to change in a reply, and its
+    /// subscription.
     field: Option<(Entity<crate::input::TextInput>, gpui::Subscription)>,
     /// The card itself, for Return (Replace) and Esc (Discard).
     focus: FocusHandle,
@@ -300,13 +364,15 @@ impl Nimbra {
         &mut self,
         page: AiPage,
         t: &Theme,
+        cx: &App,
     ) -> Vec<(&'static str, SharedString, Hsla)> {
         let replying = self
             .compose
             .as_ref()
             .is_some_and(|c| c.dock_on.is_some() || c.reply.is_some());
+        let written = self.compose.as_ref().is_some_and(|c| c.written(cx));
         let choices = match page {
-            AiPage::Compose => compose_choices(replying),
+            AiPage::Compose => compose_choices(replying, written),
             AiPage::Tone => tone_choices(),
             AiPage::Translate(of) => language_choices(&ai_settings::load().last_language, of),
         };
@@ -329,7 +395,11 @@ impl Nimbra {
         match choice {
             AiChoice::Page(page) => self.open_ai_page(page, cx),
             AiChoice::Run(action) => self.start_review(action, cx),
-            AiChoice::Ask(what) => self.show_review_card(None, ReviewState::Words(what), cx),
+            AiChoice::Ask(what) => {
+                if !self.ask_in_message(what, cx) {
+                    self.show_review_card(None, ReviewState::Words(what), cx);
+                }
+            }
             AiChoice::TranslateMessage(language) => self.ai_translate_message_to(language, cx),
             AiChoice::Typed(of) => {
                 let Some(language) = typed_language(&std::mem::take(&mut self.ai_typed)) else {
@@ -371,6 +441,7 @@ impl Nimbra {
                     .find(|l| l.label() == language)
                     .map(|l| l.english().to_string())
                     .unwrap_or_default(),
+                note: String::new(),
             })
             .collect()
     }
@@ -403,25 +474,19 @@ impl Nimbra {
         let Some(composer) = self.compose.as_mut() else {
             return;
         };
+        // Not a card over the message and its own bar under it at once.
+        let anew = action.as_ref().is_none_or(|a| a.needs() != Needs::Text)
+            || matches!(state, ReviewState::Notice | ReviewState::Empty);
+        if anew && let Some(editor) = self.editor.as_ref().filter(|_| composer.rich) {
+            editor.proofread_keep();
+        }
         let field = match &state {
             ReviewState::Words(what) => {
                 let placeholder = match what {
                     AskFor::Write => t!("ai-ask-write"),
-                    AskFor::Reply => t!("ai-ask-reply"),
                     AskFor::Ask => t!("ai-ask-ask"),
                 };
-                let input =
-                    cx.new(|cx| crate::input::TextInput::new(cx, &placeholder, t.faint, t.violet));
-                let serial = composer.serial;
-                let subscription = cx.subscribe(
-                    &input,
-                    move |this, _, event: &crate::input::InputEvent, cx| {
-                        if matches!(event, crate::input::InputEvent::Enter) {
-                            this.on_serial(serial, cx, |this, cx| this.submit_review_words(cx));
-                        }
-                    },
-                );
-                Some((input, subscription))
+                Some(words_field(&placeholder, composer.serial, &t, cx))
             }
             _ => None,
         };
@@ -438,6 +503,8 @@ impl Nimbra {
             text: String::new(),
             state,
             cut: false,
+            options: Vec::new(),
+            before: String::new(),
             source: super::ai_ui::source(&settings),
             voice: 0,
             run: 0,
@@ -485,12 +552,33 @@ impl Nimbra {
         }
     }
 
-    /// Return in the card's field: what was typed becomes the request.
-    fn submit_review_words(&mut self, cx: &mut Context<Self>) {
+    /// Writes the card's reply again: in another direction, or changed. What it was stays in
+    /// view until the new one comes.
+    fn rewrite_reply(&mut self, action: Action, cx: &mut Context<Self>) {
+        let Some(card) = self.compose.as_mut().and_then(|c| c.ai.card.as_mut()) else {
+            return;
+        };
+        // Picked while one is on its way: that one is no reply yet.
+        if matches!(card.state, ReviewState::Done) {
+            card.before = card.text.clone();
+        }
+        card.action = Some(action);
+        self.run_review(cx);
+    }
+
+    /// A direction picked under the reply; the one it already takes goes back to the first.
+    fn take_direction(&mut self, option: &str, cx: &mut Context<Self>) {
         let Some(card) = self.compose.as_ref().and_then(|c| c.ai.card.as_ref()) else {
             return;
         };
-        let ReviewState::Words(what) = card.state else {
+        let taken = matches!(&card.action, Some(Action::Reply { intent }) if intent == option);
+        let intent = if taken { "" } else { option }.to_string();
+        self.rewrite_reply(Action::Reply { intent }, cx);
+    }
+
+    /// Return in the card's field: what was typed becomes the request.
+    fn submit_review_words(&mut self, cx: &mut Context<Self>) {
+        let Some(card) = self.compose.as_ref().and_then(|c| c.ai.card.as_ref()) else {
             return;
         };
         let words = card
@@ -498,6 +586,20 @@ impl Nimbra {
             .as_ref()
             .map(|(input, _)| input.read(cx).text())
             .unwrap_or_default();
+        if card.replies() {
+            if matches!(card.state, ReviewState::Done) && !words.trim().is_empty() {
+                let instruction = words.trim().to_string();
+                if let Some((input, _)) = &card.field {
+                    let input = input.clone();
+                    input.update(cx, |input, cx| input.set(String::new(), usize::MAX, cx));
+                }
+                self.rewrite_reply(Action::Revise { instruction }, cx);
+            }
+            return;
+        }
+        let ReviewState::Words(what) = card.state else {
+            return;
+        };
         let Some(action) = asked(what, &words) else {
             return;
         };
@@ -510,7 +612,7 @@ impl Nimbra {
 
     /// The thread a reply answers, as the model reads it: the conversation when it's loaded
     /// here, or else the quoted message alone.
-    fn reply_thread(&self) -> Option<Thread> {
+    pub(super) fn reply_thread(&self) -> Option<Thread> {
         let composer = self.compose.as_ref()?;
         let key = composer.dock_on.as_ref()?;
         if let Some(mail) = self
@@ -518,7 +620,10 @@ impl Nimbra {
             .iter()
             .find(|m| m.loaded && &self.thread_key(m) == key)
         {
-            return Some(Thread::from_row(mail));
+            let thread = Thread::to_answer(mail);
+            if !thread.messages.is_empty() {
+                return Some(thread);
+            }
         }
         let quoted = composer.quoted.as_ref()?;
         Some(Thread {
@@ -533,7 +638,11 @@ impl Nimbra {
 
     /// Where the user's own emails are, for an answer written like them: those sent from the
     /// message's account. `None` while that is off (Settings › AI).
-    fn voice_source(&self, settings: &ai_settings::Settings, cx: &App) -> Option<voice::Source> {
+    pub(super) fn voice_source(
+        &self,
+        settings: &ai_settings::Settings,
+        cx: &App,
+    ) -> Option<voice::Source> {
         if !settings.voice {
             return None;
         }
@@ -557,12 +666,9 @@ impl Nimbra {
         })
     }
 
-    /// Sends the card's request.
-    fn run_review(&mut self, cx: &mut Context<Self>) {
-        let settings = ai_settings::load();
-        let thread = self.reply_thread();
-        let me = self
-            .compose_from()
+    /// The name of who the message is from.
+    pub(super) fn writer(&self) -> String {
+        self.compose_from()
             .and_then(|account| {
                 self.settings
                     .accounts
@@ -570,7 +676,15 @@ impl Nimbra {
                     .find(|a| a.id == account)
                     .map(|a| a.name.clone())
             })
-            .unwrap_or_default();
+            .unwrap_or_default()
+    }
+
+    /// Sends the card's request.
+    fn run_review(&mut self, cx: &mut Context<Self>) {
+        let t = self.theme();
+        let settings = ai_settings::load();
+        let thread = self.reply_thread();
+        let me = self.writer();
         let voice = self.voice_source(&settings, cx);
         let Some(composer) = self.compose.as_mut() else {
             return;
@@ -601,15 +715,32 @@ impl Nimbra {
             let language = language.clone();
             ai_settings::change(|s| s.last_language = language);
         }
+        // In the message itself, where it can be: the card is for what writes anew.
+        if (action.needs() == Needs::Text || matches!(action, Action::Write { .. }))
+            && self.proofread(&action, cx)
+        {
+            return;
+        }
+        let Some(card) = self.compose.as_mut().and_then(|c| c.ai.card.as_mut()) else {
+            return;
+        };
         let job = Job {
-            thread: matches!(action, Action::Write { .. } | Action::Reply { .. })
-                .then_some(thread)
-                .flatten(),
+            thread: matches!(
+                action,
+                Action::Write { .. } | Action::Reply { .. } | Action::Revise { .. }
+            )
+            .then_some(thread)
+            .flatten(),
             subject,
-            text: card.input.clone(),
+            text: match action {
+                Action::Revise { .. } => card.before.clone(),
+                _ => card.input.clone(),
+            },
             me,
+            markup: None,
             budget: settings.budget(),
             voice: None,
+            offers: card.options.is_empty(),
         };
         let voice = voice.filter(|_| action.writes_as_the_user());
         let source = super::ai_ui::source(&settings);
@@ -642,9 +773,13 @@ impl Nimbra {
                                 Update::Voice(count) => card.voice = count,
                                 Update::Text(text) => card.text.push_str(&text),
                                 Update::Done | Update::Cut => {
-                                    card.text = prompt::tidy(&card.text);
+                                    card.settle();
                                     card.cut = matches!(update, Update::Cut);
                                     card.state = ReviewState::Done;
+                                    if card.replies() && card.field.is_none() {
+                                        let hint = t!("ai-ask-ask");
+                                        card.field = Some(words_field(&hint, serial, &t, cx));
+                                    }
                                 }
                                 Update::Failed(e) => card.state = ReviewState::Failed(e),
                             }
@@ -677,15 +812,23 @@ impl Nimbra {
         self.run_review(cx);
     }
 
-    /// Return on the card: Continue on the notice, Replace once the answer is in.
+    /// Return on the card: Continue on the notice, the change typed under a reply, or
+    /// Replace once the answer is in.
     fn review_confirm(&mut self, cx: &mut Context<Self>) {
         let notice = self
             .compose
             .as_ref()
             .and_then(|c| c.ai.card.as_ref())
             .is_some_and(|c| matches!(c.state, ReviewState::Notice));
+        let change = self
+            .compose
+            .as_ref()
+            .and_then(|c| c.ai.card.as_ref())
+            .is_some_and(|c| c.asks_change(cx));
         if notice {
             self.review_continue(cx);
+        } else if change {
+            self.submit_review_words(cx);
         } else {
             self.review_apply(cx);
         }
@@ -696,6 +839,7 @@ impl Nimbra {
         if let Some(card) = self.compose.as_mut().and_then(|c| c.ai.card.as_mut())
             && matches!(card.state, ReviewState::Running(_))
         {
+            card.settle();
             card.state = ReviewState::Failed(AiError::Cancelled);
             cx.notify();
         }
@@ -717,7 +861,7 @@ impl Nimbra {
 
     /// The keyboard goes back to the message: the editor, which takes it again as it shows,
     /// or the plain composer's last line.
-    fn back_to_message(&mut self, cx: &App) {
+    pub(super) fn back_to_message(&mut self, cx: &App) {
         let Some(composer) = self.compose.as_mut() else {
             return;
         };
@@ -761,7 +905,7 @@ impl Nimbra {
     }
 
     /// The plain composer (no web editor): its lines become `text`'s.
-    fn replace_plain_lines(&mut self, text: &str, cx: &mut Context<Self>) {
+    pub(super) fn replace_plain_lines(&mut self, text: &str, cx: &mut Context<Self>) {
         let lines: Vec<String> = text.lines().take(400).map(str::to_string).collect();
         let mut fields = Vec::new();
         for n in 1..lines.len() {
@@ -781,7 +925,7 @@ impl Nimbra {
         self.composer_changed(cx);
     }
 
-    fn open_ai_settings_from_composer(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn open_ai_settings_from_composer(&mut self, cx: &mut Context<Self>) {
         self.review_discard(cx);
         self.open_settings_on(Some(settings_window::Tab::Ai), None, cx);
     }
@@ -798,7 +942,6 @@ impl Nimbra {
             (Some(action), _) => action_name(action),
             (None, ReviewState::Words(what)) => match what {
                 AskFor::Write => t!("ai-action-write"),
-                AskFor::Reply => t!("ai-action-reply"),
                 AskFor::Ask => t!("ai-action-ask"),
             },
             _ => t!("ai-card-title"),
@@ -870,40 +1013,12 @@ impl Nimbra {
                     })),
                 )
                 .into_any_element(),
-            ReviewState::Words(what) => {
-                let what = *what;
-                let field = card.field.as_ref().map(|(input, _)| input.clone());
-                let mut column = div().flex().flex_col().gap(dp(10.)).child(
-                    div()
-                        .px(dp(10.))
-                        .py(dp(6.))
-                        .rounded(dp(8.))
-                        .border_1()
-                        .border_color(t.border_strong)
-                        .bg(t.surface)
-                        .children(field),
-                );
-                if what == AskFor::Reply {
-                    let chip = |id: &'static str, key: &'static str| {
-                        let words = crate::i18n::lookup(key, None).to_string();
-                        small(id, ButtonKind::Secondary, crate::i18n::lookup(key, None)).on_click(
-                            cx.listener(move |this, _, _, cx| {
-                                this.start_review(
-                                    Action::Reply {
-                                        intent: words.clone(),
-                                    },
-                                    cx,
-                                );
-                            }),
-                        )
-                    };
-                    column = column.child(
-                        row()
-                            .child(chip("ai-chip-accept", "ai-chip-accept"))
-                            .child(chip("ai-chip-decline", "ai-chip-decline"))
-                            .child(chip("ai-chip-more-time", "ai-chip-more-time")),
-                    );
-                }
+            ReviewState::Words(_) => {
+                let column = div()
+                    .flex()
+                    .flex_col()
+                    .gap(dp(10.))
+                    .children(card.field.as_ref().map(|(input, _)| words_box(input, t)));
                 column
                     .child(
                         row()
@@ -966,24 +1081,30 @@ impl Nimbra {
                     ReviewState::Failed(e) => Some(*e),
                     _ => None,
                 };
-                let text = if card.text.trim().is_empty() {
+                let so_far = card.shown();
+                // Until a rewritten reply's first words come, the one before, faded.
+                let waits = running && so_far.trim().is_empty() && !card.before.is_empty();
+                let text = if waits {
+                    Some(answer_text(&card.before, t).text_color(t.faint))
+                } else if so_far.trim().is_empty() {
                     None
                 } else {
-                    Some(answer_text(&card.text, t))
+                    Some(answer_text(so_far, t))
+                };
+                let thinking = || {
+                    div()
+                        .id("ai-review-thinking")
+                        .role(gpui::Role::Status)
+                        .aria_live(gpui::Live::Polite)
+                        .aria_label(t!("ai-card-thinking"))
+                        .child(crate::ui::ai_working(
+                            t,
+                            words(t!("ai-card-thinking"), t.text3),
+                        ))
                 };
                 let mut column = div().flex().flex_col().gap(dp(10.));
                 if running && text.is_none() {
-                    column = column.child(
-                        div()
-                            .id("ai-review-thinking")
-                            .role(gpui::Role::Status)
-                            .aria_live(gpui::Live::Polite)
-                            .aria_label(t!("ai-card-thinking"))
-                            .child(crate::ui::ai_working(
-                                t,
-                                words(t!("ai-card-thinking"), t.text3),
-                            )),
-                    );
+                    column = column.child(thinking());
                 }
                 if let Some(text) = text {
                     column = column.child(
@@ -992,7 +1113,11 @@ impl Nimbra {
                             // The answer so far, as a screen reader reads it.
                             .when(listening, |d| {
                                 d.role(gpui::Role::Label)
-                                    .aria_label(SharedString::from(card.text.clone()))
+                                    .aria_label(SharedString::from(if waits {
+                                        card.before.clone()
+                                    } else {
+                                        so_far.to_string()
+                                    }))
                             })
                             .max_h(dp(220.))
                             .overflow_y_scroll()
@@ -1024,19 +1149,48 @@ impl Nimbra {
                         )
                     };
                 }
-                let set_up = failed.is_some_and(|e| {
-                    matches!(
-                        e,
-                        AiError::NotSetUp
-                            | AiError::CliMissing
-                            | AiError::CliSignedOut
-                            | AiError::Unauthorized
-                            | AiError::NoSuchModel
-                            | AiError::BadEndpoint
-                    )
-                });
+                // A reply's other directions, and the field to change it in words: they stay
+                // in place while it is written again.
+                if card.replies() && failed.is_none() {
+                    if !card.options.is_empty() {
+                        column = column.child(row().children(card.options.iter().enumerate().map(
+                            |(n, option)| {
+                                let taken = matches!(
+                                    &card.action,
+                                    Some(Action::Reply { intent }) if intent == option
+                                );
+                                let pick = option.clone();
+                                button(t, ButtonKind::Secondary, option, None)
+                                    .id(("ai-review-option", n))
+                                    .a11y_button(SharedString::from(option.clone()))
+                                    .aria_toggled(if taken {
+                                        gpui::Toggled::True
+                                    } else {
+                                        gpui::Toggled::False
+                                    })
+                                    .when(taken, |b| b.bg(t.selected).border_color(t.violet))
+                                    .press_soft()
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.take_direction(&pick, cx)
+                                    }))
+                            },
+                        )));
+                    }
+                    column =
+                        column.children(card.field.as_ref().map(|(input, _)| words_box(input, t)));
+                }
+                let set_up = failed.is_some_and(AiError::set_up);
                 let mut buttons = row();
-                if done && !card.text.trim().is_empty() {
+                if card.asks_change(cx) {
+                    // What is typed goes first: putting the reply in now would drop it.
+                    buttons = buttons.child(
+                        button(t, ButtonKind::Primary, &t!("ai-review-go"), Some("↵"))
+                            .id("ai-review-change")
+                            .a11y_button(t!("ai-review-go"))
+                            .press_soft()
+                            .on_click(cx.listener(|this, _, _, cx| this.submit_review_words(cx))),
+                    );
+                } else if done && !card.text.trim().is_empty() {
                     let label = if card.target == Target::Body && card.input.trim().is_empty() {
                         t!("ai-review-insert")
                     } else {
@@ -1057,7 +1211,10 @@ impl Nimbra {
                         )
                         .on_click(cx.listener(|this, _, _, cx| this.review_stop(cx))),
                     );
-                } else {
+                    if waits {
+                        buttons = buttons.child(thinking());
+                    }
+                } else if !(done && card.replies()) {
                     buttons = buttons.child(
                         small(
                             "ai-review-again",
@@ -1120,12 +1277,15 @@ impl Nimbra {
                 // Replace; the field takes its own. Under the composer Return is bound to
                 // nothing, so the key comes here; where it is the app's Confirm, that
                 // action does it. Esc discards.
-                .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
+                .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
                     let words = this
                         .compose
                         .as_ref()
                         .and_then(|c| c.ai.card.as_ref())
-                        .is_some_and(|c| matches!(c.state, ReviewState::Words(_)));
+                        .and_then(|c| c.field.as_ref())
+                        .is_some_and(|(input, _)| {
+                            input.read(cx).focus_handle(cx).is_focused(window)
+                        });
                     if event.keystroke.key == "enter"
                         && !event.keystroke.modifiers.modified()
                         && !words
@@ -1153,7 +1313,43 @@ fn card_source(source: &str, voice: usize) -> SharedString {
     format!("{source} · {}", t!("ai-card-voice", count = voice)).into()
 }
 
-/// The reader card's frame (`reading::brief_frame`), sized for the composer.
+/// A field for the user's words on the card of the message numbered `serial`, sent with
+/// Return.
+fn words_field(
+    placeholder: &str,
+    serial: u64,
+    t: &Theme,
+    cx: &mut Context<Nimbra>,
+) -> (Entity<crate::input::TextInput>, gpui::Subscription) {
+    let input = cx.new(|cx| crate::input::TextInput::new(cx, placeholder, t.faint, t.violet));
+    let subscription = cx.subscribe(
+        &input,
+        move |this, _, event: &crate::input::InputEvent, cx| {
+            if matches!(event, crate::input::InputEvent::Enter) {
+                this.on_serial(serial, cx, |this, cx| this.submit_review_words(cx));
+            }
+            // The card's button follows whether something is typed.
+            if matches!(event, crate::input::InputEvent::Changed) {
+                cx.notify();
+            }
+        },
+    );
+    (input, subscription)
+}
+
+/// The box around that field.
+fn words_box(input: &Entity<crate::input::TextInput>, t: &Theme) -> Div {
+    div()
+        .px(dp(10.))
+        .py(dp(6.))
+        .rounded(dp(8.))
+        .border_1()
+        .border_color(t.border_strong)
+        .bg(t.surface)
+        .child(input.clone())
+}
+
+/// The composer's writing help frame.
 fn review_frame(t: &Theme, inner: Div) -> Div {
     div()
         .p(dp(1.))
@@ -1170,7 +1366,7 @@ fn review_frame(t: &Theme, inner: Div) -> Div {
 }
 
 /// The answer as plain text: each line its own, more room between paragraphs. At the size
-/// of the message it goes into (`editor.html`: 15px, 1.6 lines).
+/// of the message it goes into (`editor.html`: 15px, 1.6 lines), its blanks lit.
 fn answer_text(text: &str, t: &Theme) -> Div {
     div()
         .flex()
@@ -1184,10 +1380,15 @@ fn answer_text(text: &str, t: &Theme) -> Div {
                 .map(str::trim)
                 .filter(|p| !p.is_empty())
                 .map(|p| {
-                    div().flex().flex_col().children(
-                        p.lines()
-                            .map(|line| div().child(line.trim_end().to_string())),
-                    )
+                    div().flex().flex_col().children(p.lines().map(|line| {
+                        let line = line.trim_end();
+                        let lit = gpui::HighlightStyle {
+                            background_color: Some(t.amber.opacity(0.2)),
+                            ..Default::default()
+                        };
+                        let blanks = prompt::blanks(line).into_iter().map(|at| (at, lit));
+                        div().child(StyledText::new(line.to_string()).with_highlights(blanks))
+                    }))
                 }),
         )
 }
@@ -1198,13 +1399,27 @@ mod tests {
 
     #[test]
     fn reply_only_when_replying() {
-        let new = compose_choices(false);
-        assert!(!new.contains(&AiChoice::Ask(AskFor::Reply)));
-        let reply = compose_choices(true);
-        assert_eq!(reply[0], AiChoice::Ask(AskFor::Reply));
-        assert!(reply.contains(&AiChoice::Run(Action::Improve)));
-        assert!(reply.contains(&AiChoice::Page(AiPage::Tone)));
-        assert!(reply.contains(&AiChoice::Page(AiPage::Translate(TranslateFor::Draft))));
+        let at_once = AiChoice::Run(Action::Reply {
+            intent: String::new(),
+        });
+        for written in [false, true] {
+            assert!(!compose_choices(false, written).contains(&at_once));
+            let reply = compose_choices(true, written);
+            assert_eq!(reply[0], at_once, "it asks for nothing first");
+        }
+    }
+
+    #[test]
+    fn an_empty_message_is_written_and_a_started_one_is_changed() {
+        let write = AiChoice::Ask(AskFor::Write);
+        let change = AiChoice::Ask(AskFor::Ask);
+        assert_eq!(compose_choices(false, false), std::slice::from_ref(&write));
+        let started = compose_choices(false, true);
+        assert_eq!(started[0], change);
+        assert!(!started.contains(&write));
+        assert!(started.contains(&AiChoice::Run(Action::Improve)));
+        assert!(started.contains(&AiChoice::Page(AiPage::Tone)));
+        assert!(started.contains(&AiChoice::Page(AiPage::Translate(TranslateFor::Draft))));
     }
 
     #[test]
@@ -1242,12 +1457,6 @@ mod tests {
     #[test]
     fn words_make_the_action() {
         assert_eq!(asked(AskFor::Write, "   "), None);
-        assert_eq!(
-            asked(AskFor::Reply, ""),
-            Some(Action::Reply {
-                intent: String::new()
-            })
-        );
         assert_eq!(
             asked(AskFor::Ask, " make it a list "),
             Some(Action::Ask {
@@ -1339,6 +1548,23 @@ mod window_tests {
 
     fn review(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, action: Action) {
         nimbra.update(cx, |nimbra, cx| nimbra.start_review(action, cx));
+    }
+
+    #[test]
+    fn the_menu_follows_what_is_in_the_message() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        write_new(cx, "mira@example.com", "Lunch", "");
+        let first = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
+            nimbra.update(cx, |n, cx| {
+                n.ai_menu_items(AiPage::Compose, &Theme::dark(), cx);
+                n.ai_choices[0].clone()
+            })
+        };
+        assert_eq!(first(&nimbra, cx), AiChoice::Ask(AskFor::Write));
+        nimbra.update(cx, |n, cx| n.close_compose(cx));
+        write_new(cx, "mira@example.com", "Lunch", "hi there");
+        assert_eq!(first(&nimbra, cx), AiChoice::Ask(AskFor::Ask));
     }
 
     #[test]
@@ -1502,6 +1728,79 @@ mod window_tests {
             assert!(row.subject.starts_with("Subject sent"));
             assert!(!asked.contains(&row.subject), "{}", row.subject);
         }
+    }
+
+    #[test]
+    fn a_reply_is_written_at_once_then_takes_another_direction_or_a_change() {
+        use crate::app::a11y_tests::{A11yTree, press, screen_reader_on};
+        let server = Loopback::start(|_| {
+            Answer::Stream(vec![
+                "Hi,\n\nThursday: [yes or no].\nOPT".into(),
+                "IONS: Yes for Thursday | Another day".into(),
+            ])
+        });
+        let fake = Fake::new("me@example.com");
+        fake.add_message(
+            "t1",
+            "m1",
+            &["INBOX"],
+            crate::app::composer::now_ms() - 60_000,
+        );
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        let _ai = LocalAi::on(&server);
+        nimbra.update(cx, |n, cx| {
+            let account = n.account_id.clone();
+            assert!(n.open_listed(&account, "t1", cx), "t1 is listed");
+        });
+        cx.executor()
+            .advance_clock(std::time::Duration::from_secs(1));
+        cx.run_until_parked();
+        nimbra.update(cx, |n, cx| n.open_compose(ComposeKind::Reply, cx));
+        cx.run_until_parked();
+        screen_reader_on(cx);
+
+        // Picked in the menu, it asks for nothing first.
+        nimbra.update(cx, |n, cx| {
+            n.ai_choices = compose_choices(true, false);
+            n.ai_menu_choice(0, cx);
+        });
+        let done = |state: &ReviewState, _: &str| matches!(state, ReviewState::Done);
+        let first = "Hi,\n\nThursday: [yes or no].";
+        assert_eq!(card_when(&nimbra, cx, done), first);
+        assert_eq!(typed(&nimbra, cx), "", "nothing goes in by itself");
+
+        // A direction from the mail writes it again, and stays picked.
+        let option = A11yTree::of(cx).expect("Button", "Yes for Thursday");
+        press(cx, &option);
+        card_when(&nimbra, cx, done);
+        let asked = &server.asked()[1].body;
+        assert!(asked.contains("Yes for Thursday") && !asked.contains("OPTIONS:"));
+        A11yTree::of(cx).expect("Button", "Another day");
+
+        // Words in the field change the reply shown: while some are typed, the button asks
+        // for that instead of putting the reply in.
+        nimbra.update(cx, |n, cx| {
+            let card = n.compose.as_ref().unwrap().ai.card.as_ref().unwrap();
+            let input = card.field.as_ref().expect("a field").0.clone();
+            n.pending_focus = Some(input.read(cx).focus_handle(cx));
+            cx.notify();
+        });
+        cx.run_until_parked();
+        cx.simulate_input("shorter");
+        cx.run_until_parked();
+        let tree = A11yTree::of(cx);
+        assert!(!tree.dump().contains("\"Insert\""), "{}", tree.dump());
+        press(cx, &tree.expect("Button", "Go"));
+        card_when(&nimbra, cx, done);
+        cx.run_until_parked();
+        A11yTree::of(cx).expect("Button", "Insert");
+        let asked = &server.asked()[2].body;
+        assert!(asked.contains("shorter") && asked.contains("DRAFT SO FAR"));
+        assert!(asked.contains("Thursday: [yes or no]."));
+
+        nimbra.update(cx, |n, cx| n.review_apply(cx));
+        assert_eq!(typed(&nimbra, cx), first, "never the line of directions");
     }
 
     #[test]

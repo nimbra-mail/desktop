@@ -8,8 +8,13 @@ reading-delete = Radera
 reading-mark-done = Markera som klar
 reading-snooze = Snooza
 reading-star = Stjärnmärk
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = Läst
+reading-word-unread = Oläst
+reading-word-move = Flytta
 reading-remove-star = Ta bort stjärna
-reading-add-label = Lägg till en etikett
+reading-labels = Etiketter
+reading-tags = Taggar
 reading-move-to = Flytta till
 reading-move-to-trash = Flytta till papperskorgen
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = Redigera utkast
 reading-edit-draft-tip = Öppna utkastet i redigeraren
 reading-previous-thread = Föregående konversation
 reading-next-thread = Nästa konversation
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = Sök i den här konversationen
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } av { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } av { $total }+
+reading-find-none = Inga träffar
+reading-find-previous = Föregående träff
+reading-find-next = Nästa träff
+reading-find-close = Stäng
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = Visa träffar i ihopfälld text
 
 ## A message's header
 
@@ -79,6 +97,14 @@ reading-save-ask = Spara…
 # { $folder } is a folder's name, such as Downloads.
 reading-saved-to = Sparad i { $folder }
 reading-save-to = Spara i { $folder }
+reading-save-all = Spara alla
+reading-save-picked = Spara { $n }
+reading-files-dragged = { $n ->
+    [one] 1 fil
+   *[other] { $n } filer
+}
+reading-save-all-to = Spara alla i { $folder }
+reading-drag-not-ready = { $name } laddas fortfarande ned. Dra ut den igen om en stund.
 # An attachment's kind when its name has no extension.
 reading-attachment-kind-file = FIL
 reading-attachments-need-account = Bilagor kräver ett anslutet konto.
@@ -86,6 +112,7 @@ reading-preview-failed = Det gick inte att förhandsvisa filen: { $error }
 reading-save-failed = Det gick inte att spara bilagan: { $error }
 reading-ask-save-failed = Det gick inte att fråga var den ska sparas: { $error }
 reading-download-failed = Det gick inte att hämta bilagan: { $error }
+reading-image-failed = Det gick inte att hämta bilden: { $error }
 reading-open-not-what-it-says = Den här bilagan är inte det som namnet säger, så den öppnades inte.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = { $folder } finns inte, så den sparades i Hämtade filer.
@@ -93,6 +120,7 @@ reading-saved-to-downloads = { $folder } finns inte, så den sparades i Hämtade
 ## The thread
 
 reading-remove-label = Ta bort etikett
+reading-remove-tag = Ta bort tagg
 reading-in-trash-own-server = I papperskorgen. Din e-postserver kan radera den efter en tid.
 reading-in-trash-gmail = I papperskorgen. Gmail raderar den för gott efter 30 dagar.
 reading-restore = Återställ
@@ -105,6 +133,10 @@ reading-unsubscribe-opens-page = Öppnar listans sida i webbläsaren för att av
 reading-unsubscribe-prepares = Förbereder ett avregistreringsmejl som du kan skicka
 reading-unsubscribe-invalid = Listans avregistreringsadress är inte giltig.
 reading-unsubscribe-busy = Avsluta eller stäng det du skriver och klicka sedan på Avsluta prenumeration igen.
+reading-unsubscribe-asks = Ber { $host } att avsluta din prenumeration, utan att öppna sidan
+reading-unsubscribed = Prenumeration avslutad
+reading-unsubscribe-sent = { $host } har ombetts att avsluta din prenumeration.
+reading-unsubscribe-refused = { $host } godtog inte begäran. Klicka på Avsluta prenumeration igen för att öppna sidan.
 reading-expand-all = Fäll ut alla
 reading-collapse-all = Fäll ihop alla
 # The button on a reply's quoted history.
@@ -175,6 +207,7 @@ reading-images-failed = Det här mejlet klarade inte avsändarens kontroll, så 
 reading-image-alt = Bild: { $alt }
 reading-no-content = Inget innehåll
 reading-load-failed = Meddelandet kunde inte läsas in.
+reading-message-gone = Meddelandet finns inte längre på servern.
 reading-show-failed = Meddelandet kunde inte visas.
 reading-try-again = Försök igen
 # The AI summary over a thread, and how many messages it sums up.
@@ -271,6 +304,31 @@ notes-delete = Radera anteckning
 notes-deleted = Anteckning raderad
 
 
+## Reply later (`reply_later_run.rs`): a pile of conversations to answer, one after another.
+# The pile's name in the sidebar, and what puts a conversation on it.
+reply-later-title = Svara senare
+reply-later-remove = Ta bort från Svara senare
+reply-later-added = { $n ->
+    [one] Tillagd i Svara senare
+   *[other] { $n } tillagda i Svara senare
+}
+reply-later-removed = { $n ->
+    [one] Borttagen från Svara senare
+   *[other] { $n } borttagna från Svara senare
+}
+# Over the pile's list.
+reply-later-count = { $n ->
+    [one] 1 att svara på
+   *[other] { $n } att svara på
+}
+# Opens a reply to each in turn: sending one opens the next.
+reply-later-start = Svara i rad
+reply-later-skip = Hoppa över
+reply-later-stop = Stoppa
+reply-later-all-answered = Alla besvarade
+reply-later-empty-title = Inget att svara på
+reply-later-empty-line = Konversationer du lägger i Svara senare väntar här.
+
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Meddelande från { $sender }, { $when }
@@ -285,3 +343,63 @@ reading-more-files-a11y =
 reading-labels-a11y = Etiketter
 
 reading-also-in = Även i { $accounts }
+
+screener-ask = { $name } skriver till dig för första gången. Vill du godkänna deras e-post?
+screener-yes = Godkänn
+screener-no = Blockera
+screener-yes-tip = Godkänn: deras e-post hamnar i inkorgen från och med nu
+screener-no-tip = Blockera: deras e-post hamnar i Blockerat från och med nu
+screener-let-in = { $name } kan nu skriva till dig
+screener-offline = Du är offline. Att blockera en avsändare kräver en anslutning.
+screener-not-saved = Inställningen kunde inte ändras.
+scam-careful = Var försiktig med det här mejlet.
+scam-title = Det här meddelandet kan vara ett bedrägeri
+scam-title-company = Det här kanske inte är från { $company }
+scam-look-alike = Meddelandet kom från { $domain }, som liknar { $like } men är en annan webbplats.
+scam-name-in-domain = Meddelandet kom från { $domain }, som använder namnet på { $like } men är en annan webbplats.
+scam-other-ending = Meddelandet kom från { $domain }, inte { $like }.
+scam-claims-company = Avsändarens namn är ”{ $name }”, men meddelandet kom från { $domain }.
+scam-personal-mailbox = Avsändarens namn är ”{ $name }”, men meddelandet kom från en privat brevlåda, { $address }.
+scam-unreadable-sender = Avsändarens namn är ”{ $name }”, men adressen går inte att läsa.
+scam-hosted-page = En länk går till { $opens }, en tjänst där vem som helst kan göra en sida.
+scam-link-mismatch = En länk visar { $shown } men öppnar { $opens }.
+scam-link-look-alike = En länk visar { $shown } men öppnar { $opens }, som bara ser ut som samma webbplats.
+scam-opens-look-alike = En länk öppnar { $opens }, gjord för att likna { $like }.
+scam-number-link = En länk öppnar en ren sifferadress, { $opens }.
+scam-known-name = { $name } skriver vanligtvis från { $usual }, inte { $address }.
+scam-failed-checks = Meddelandet uppger sig vara från { $domain }, men klarade inte kontrollerna som skulle bevisa det.
+scam-address-in-name = Avsändarens namn visar en e-postadress som inte är avsändarens: { $name }.
+scam-risky-file = Filen { $name } kan skada din dator.
+scam-replies-elsewhere = Svar går till en annan adress, { $address }.
+scam-first-from-domain = Du brukar inte få e-post från { $domain }.
+scam-nameless = Meddelandet kom från { $domain }, men länkarna går till { $opens }, och texten nämner ingen av dem.
+scam-hidden-text = Meddelandet döljer mycket text, ett knep för att ta sig förbi skräppostfilter.
+scam-impossible-address = Avsändarens adress, { $address }, kan inte vara äkta.
+scam-odd-letters = Osynliga eller förväxlingsbara bokstäver är dolda i ”{ $text }”.
+scam-your-name = Avsändarens namn visar { $name }, som är ditt, men meddelandet kom från något annat håll.
+scam-mailbox-notice = Meddelandet handlar om din brevlåda, men inget visar att din e-postleverantör skickade det.
+scam-greets-by-address = Meddelandet hälsar dig med din e-postadress, inte ditt namn.
+scam-only-picture = Meddelandet är bara en bild, och inget bevisar vem som skickade det.
+scam-to-spam = Flytta till Skräppost
+scam-trust = Lita på avsändaren
+scam-link-title = Den här länken går någon annanstans
+scam-link-detail = Texten säger { $shown }, men länken öppnar { $opens }.
+scam-link-stay = Öppna inte
+scam-link-open = Öppna ändå
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = Historik med { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Visa alla
+reading-person-none = Inga andra konversationer
+reading-person-about = Om avsändaren
+reading-person-count =
+    { $n ->
+        [one] { $n } annan konversation
+       *[other] { $n } andra konversationer
+    }
+reading-person-count-over = Fler än { $n } andra konversationer
+reading-person-show-in = Visa alltid i
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

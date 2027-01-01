@@ -33,6 +33,7 @@ pub(super) struct PageScope {
     query: String,
     pane: Pane,
     scroll: gpui::ScrollHandle,
+    tops: super::sidebar_docks::Tops,
 }
 
 /// The pages beside the Space shown, drawn this frame: how far the Space shown's page is
@@ -150,6 +151,7 @@ impl Nimbra {
         let scroll = self.space_scrolls.remove(id).unwrap_or_default();
         let kept = std::mem::replace(&mut self.sidebar_scroll, scroll);
         self.space_scrolls.insert(left, kept);
+        self.sidebar_glide = None;
         self.settings.switch_space(id);
         let to = self.space_index();
         let instant = crate::system::reduces_motion() || !self.spaces_shown();
@@ -227,7 +229,7 @@ impl Nimbra {
                 .cloned()
                 .unwrap_or_default()
         };
-        let every_labels = nimbra_core::listing::labels_by_name(
+        let every_labels = super::mailbox::labels_by_account(
             self.settings
                 .accounts_in_space(id)
                 .map(|a| (a.id.as_str(), self.labels_of(&a.id))),
@@ -243,10 +245,9 @@ impl Nimbra {
                         .and_then(|l| labels.iter().position(|x| &x.id == l))
                         .map(View::Label);
                     let every = place.every_label.as_ref().and_then(|name| {
-                        let name = name.to_lowercase();
                         every_labels
                             .iter()
-                            .position(|l| l.name.to_lowercase() == name)
+                            .position(|l| super::sidebar::is_every_label(l, name))
                             .map(|i| View::every(View::Label(i)))
                     });
                     label.or(every).unwrap_or(View::Inbox)
@@ -265,6 +266,7 @@ impl Nimbra {
             query: String::new(),
             pane: Pane::List,
             scroll: self.space_scrolls.get(id).cloned().unwrap_or_default(),
+            tops: Default::default(),
         }
     }
 
@@ -280,6 +282,7 @@ impl Nimbra {
         swap(&mut self.query, &mut scope.query);
         swap(&mut self.pane, &mut scope.pane);
         swap(&mut self.sidebar_scroll, &mut scope.scroll);
+        swap(&mut self.sidebar_tops, &mut scope.tops);
         self.sidebar_preview = !self.sidebar_preview;
     }
 

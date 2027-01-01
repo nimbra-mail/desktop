@@ -30,8 +30,6 @@ actions-menu-version = Nimbra { $version }
 actions-menu-restart = Genstart
 actions-menu-update = Opdater
 actions-menu-updating = Opdaterer til Nimbra { $version }…
-# How much of the update was downloaded, in megabytes. { $size } is a number like 12.4.
-actions-menu-downloaded = { $size } MB
 actions-menu-checking = Tjekker Nimbra { $version }…
 
 # Notices and the Undo pill.
@@ -51,6 +49,7 @@ actions-menu-no-matches = Ingen resultater
 actions-menu-labels-need-account = Etiketter kræver en forbundet konto.
 actions-menu-one-account = Vælg samtaler fra én konto.
 actions-menu-no-labels = Du har ingen etiketter endnu.
+actions-menu-no-tags = Du har ingen tags endnu.
 actions-menu-create-new = Opret ny…
 
 # Move to: the system mailboxes, then labels.
@@ -61,6 +60,9 @@ actions-menu-nowhere = Der er ikke noget sted at flytte dette til endnu.
 actions-menu-copy = Kopiér
 actions-menu-open-link = Åbn link
 actions-menu-copy-link = Kopiér link
+actions-menu-save-image = Gem billede som…
+actions-menu-copy-image = Kopiér billede
+actions-menu-open-image = Åbn billede
 actions-menu-copy-nimbra-link = Kopiér Nimbra-link
 actions-link-copied = Link kopieret
 actions-address-copied = Adresse kopieret
@@ -81,6 +83,8 @@ actions-menu-delete-label = Slet etiket…
 actions-menu-delete-tag = Slet tag…
 actions-menu-move-up = Flyt op
 actions-menu-move-down = Flyt ned
+actions-menu-mute-notifications = Slå notifikationer fra
+actions-menu-unmute-notifications = Slå notifikationer til
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Vis i indholdsoversigt
@@ -93,6 +97,7 @@ actions-menu-reset-order =
     { $section ->
         [split] Nulstil rækkefølgen af indbakkekategorier
         [labels] Nulstil rækkefølgen af etiketter
+        [folders] Nulstil rækkefølgen af mapper
        *[other] Nulstil rækkefølgen af postkasser
     }
 # Deletes everything in Trash or Spam for good. { $bin } is "spam" or "trash".
@@ -108,9 +113,13 @@ actions-menu-original = Original visning
 actions-menu-forward-attachment = Videresend som bilag
 actions-menu-print-conversation = Udskriv samtale
 actions-menu-print = Udskriv
+actions-menu-save-all-attachments = Gem alle vedhæftede filer
 actions-menu-avatar-color = Avatarfarve
 actions-menu-always-show-in = Vis altid i…
 actions-menu-category-automatic = Automatisk
+actions-menu-category-put = { $name } vises altid i { $category }
+actions-menu-category-put-automatic = { $name } sorteres automatisk igen
+actions-menu-filter-like-this = Filtrer beskeder som denne
 actions-menu-block-name = Bloker { $name }
 actions-menu-unblock-name = Fjern blokering af { $name }
 actions-menu-delete-message = Slet denne besked
@@ -171,11 +180,19 @@ actions-snooze-next-week = Næste uge
 actions-snooze-no-reply-three-days = Påmind mig, hvis intet svar om 3 dage
 actions-snooze-no-reply-week = Påmind mig, hvis intet svar om en uge
 
-# After snoozing. { $when } is the date and time it comes back ("Fri, Nov 21, 9:41 PM").
+# After snoozing. { $when } is when it comes back, as said in a sentence: "today at 9:41 PM",
+# "tomorrow at 9:00 AM", "Mon 9:00 AM" or "Fri, Nov 21, 9:41 PM".
 actions-snoozed-reminder = Jeg henter den tilbage { $when }, hvis ingen svarer
 actions-snoozed-until = Udsat til { $when }
 # The same, as a notice: { $said } is one of the two above.
 actions-snoozed-notice = { $said }.
+# The server refused a change (Archive, Star, a move). { $error } is its own explanation, often in
+# English; { $back } is "yes" when the conversation had left the list and is in it again.
+actions-change-refused =
+    { $back ->
+        [yes] “{ $subject }” kunne ikke ændres og er tilbage på listen: { $error }
+       *[no] “{ $subject }” kunne ikke ændres: { $error }
+    }
 
 # A snoozed conversation coming back: the notification's title.
 actions-woke-no-reply = Intet svar endnu
@@ -232,7 +249,9 @@ actions-menu-appearance = Udseende
 # right-click menu, a mailbox's, a label's).
 actions-menu-conversation-a11y = Handlinger for samtale
 actions-menu-mailbox-a11y = Handlinger for postkasse
+actions-menu-account-a11y = Handlinger for konto
 actions-menu-label-a11y = Handlinger for etiket
+actions-menu-image-a11y = Handlinger for billede
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = Forrige måned
 actions-snooze-next-month-a11y = Næste måned

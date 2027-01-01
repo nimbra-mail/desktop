@@ -32,8 +32,6 @@ actions-menu-version = Nimbra { $version }
 actions-menu-restart = Перезапустити
 actions-menu-update = Оновити
 actions-menu-updating = Оновлення до Nimbra { $version }…
-# How much of the update was downloaded, in megabytes. { $size } is a number like 12.4.
-actions-menu-downloaded = { $size } МБ
 actions-menu-checking = Перевірка Nimbra { $version }…
 
 # Notices and the Undo pill.
@@ -53,6 +51,7 @@ actions-menu-no-matches = Немає збігів
 actions-menu-labels-need-account = Для міток потрібен підключений обліковий запис.
 actions-menu-one-account = Виберіть розмови з одного облікового запису.
 actions-menu-no-labels = У вас ще немає міток.
+actions-menu-no-tags = У вас ще немає тегів.
 actions-menu-create-new = Створити нову…
 
 # Move to: the system mailboxes, then labels.
@@ -63,6 +62,9 @@ actions-menu-nowhere = Поки немає куди це перемістити.
 actions-menu-copy = Копіювати
 actions-menu-open-link = Відкрити посилання
 actions-menu-copy-link = Копіювати посилання
+actions-menu-save-image = Зберегти зображення як…
+actions-menu-copy-image = Копіювати зображення
+actions-menu-open-image = Відкрити зображення
 actions-menu-copy-nimbra-link = Копіювати посилання Nimbra
 actions-link-copied = Посилання скопійовано
 actions-address-copied = Адресу скопійовано
@@ -83,6 +85,8 @@ actions-menu-delete-label = Видалити мітку…
 actions-menu-delete-tag = Видалити тег…
 actions-menu-move-up = Перемістити вгору
 actions-menu-move-down = Перемістити вниз
+actions-menu-mute-notifications = Вимкнути сповіщення
+actions-menu-unmute-notifications = Увімкнути сповіщення
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Показувати на бічній панелі
@@ -95,6 +99,7 @@ actions-menu-reset-order =
     { $section ->
         [split] Скинути порядок категорій вхідних
         [labels] Скинути порядок міток
+        [folders] Скинути порядок тек
        *[other] Скинути порядок скриньок
     }
 # Deletes everything in Trash or Spam for good. { $bin } is "spam" or "trash".
@@ -110,9 +115,13 @@ actions-menu-original = Оригінальний вигляд
 actions-menu-forward-attachment = Переслати як вкладення
 actions-menu-print-conversation = Друкувати розмову
 actions-menu-print = Друкувати
+actions-menu-save-all-attachments = Зберегти всі вкладення
 actions-menu-avatar-color = Колір аватара
 actions-menu-always-show-in = Завжди показувати в…
 actions-menu-category-automatic = Автоматично
+actions-menu-category-put = { $name }: завжди показувати в «{ $category }»
+actions-menu-category-put-automatic = { $name }: знову сортується автоматично
+actions-menu-filter-like-this = Фільтрувати схожі листи
 actions-menu-block-name = Заблокувати { $name }
 actions-menu-unblock-name = Розблокувати { $name }
 actions-menu-delete-message = Видалити цей лист
@@ -177,11 +186,19 @@ actions-snooze-next-week = Наступного тижня
 actions-snooze-no-reply-three-days = Нагадати, якщо немає відповіді 3 дні
 actions-snooze-no-reply-week = Нагадати, якщо немає відповіді тиждень
 
-# After snoozing. { $when } is the date and time it comes back ("Fri, Nov 21, 9:41 PM").
+# After snoozing. { $when } is when it comes back, as said in a sentence: "today at 9:41 PM",
+# "tomorrow at 9:00 AM", "Mon 9:00 AM" or "Fri, Nov 21, 9:41 PM".
 actions-snoozed-reminder = Поверну її { $when }, якщо ніхто не відповість
 actions-snoozed-until = Відкладено до { $when }
 # The same, as a notice: { $said } is one of the two above.
 actions-snoozed-notice = { $said }.
+# The server refused a change (Archive, Star, a move). { $error } is its own explanation, often in
+# English; { $back } is "yes" when the conversation had left the list and is in it again.
+actions-change-refused =
+    { $back ->
+        [yes] Не вдалося змінити «{ $subject }», лист знову в списку: { $error }
+       *[no] Не вдалося змінити «{ $subject }»: { $error }
+    }
 
 # A snoozed conversation coming back: the notification's title.
 actions-woke-no-reply = Відповіді ще немає
@@ -238,7 +255,9 @@ actions-menu-appearance = Оформлення
 # right-click menu, a mailbox's, a label's).
 actions-menu-conversation-a11y = Дії з розмовою
 actions-menu-mailbox-a11y = Дії зі скринькою
+actions-menu-account-a11y = Дії з обліковим записом
 actions-menu-label-a11y = Дії з міткою
+actions-menu-image-a11y = Дії із зображенням
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = Попередній місяць
 actions-snooze-next-month-a11y = Наступний місяць

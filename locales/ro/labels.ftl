@@ -27,12 +27,11 @@ labels-new-label = Etichetă nouă
 labels-edit-tag = Editează marcajul
 labels-new-tag = Marcaj nou
 # The line under the sheet's fields, saying where the label or folder is made or changed.
-labels-sheet-rename-every = Redenumită în fiecare cont care o are, inclusiv pe serverele lor de e-mail. Etichetele din interior se mută odată cu ea.
 labels-sheet-new-every = Creată în fiecare cont care nu o are încă: pe serverele lor de e-mail și în Gmail.
 labels-sheet-rename-folder = Redenumit și mutat și pe serverul de e-mail. Dosarele din interior se mută odată cu el.
 labels-sheet-rename-server = Redenumită și mutată și pe serverul de e-mail. Etichetele din interior se mută odată cu ea.
 labels-sheet-new-jmap = Etichetele sunt păstrate pe serverul de e-mail: este creată și acolo.
-labels-sheet-new-server = Este creată și pe serverul de e-mail.
+labels-sheet-new-server = Este creat și pe serverul de e-mail.
 labels-sheet-rename-gmail = Modificată și în Gmail. Etichetele din interior se mută odată cu ea.
 labels-sheet-new-gmail-apply = Se adaugă la această conversație și la lista de etichete din Gmail.
 labels-sheet-new-gmail = Se adaugă la lista de etichete din Gmail.
@@ -58,6 +57,7 @@ labels-proton-labels = Etichete
 labels-created = „{ $name }” a fost creată.
 labels-moved = Mutat în „{ $name }”
 labels-labelled = Etichetat cu „{ $name }”.
+labels-tagged = Marcajul „{ $name }” a fost adăugat.
 labels-every-account-has = Toate conturile au deja „{ $name }”.
 labels-created-everywhere = „{ $name }” a fost creată în toate conturile.
 # { $refused } lists the accounts that refused it, each "address: the server's error".

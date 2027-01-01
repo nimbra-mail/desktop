@@ -17,6 +17,16 @@ sidebar-offline-waiting =
        *[other] Jashtë linje · { $n } veprime në pritje
     }
 sidebar-offline-detail = Ndryshimet ruhen dhe dërgohen kur të kthehet lidhja
+# The pill in place of Offline when the mail server is reached but slow; $name is the
+# service (Gmail) or the server's address.
+sidebar-slow = { $name } po vonon të përgjigjet
+# What waits to go out, alone or after sidebar-slow; $n is how many.
+sidebar-waiting =
+    { $n ->
+        [one] { $n } veprim në pritje
+       *[other] { $n } veprime në pritje
+    }
+sidebar-waiting-detail = Ndryshimet ruhen dhe dërgohen sapo të përgjigjet serveri
 
 ## Search field
 
@@ -45,6 +55,10 @@ sidebar-hide-again = Fshihi përsëri
 sidebar-new-label = Etiketë e re
 sidebar-new-folder = Dosje e re
 sidebar-new-tag = Shenjë e re
+sidebar-account-folders-a11y = { $account }, dosjet
+sidebar-account-labels-a11y = { $account }, etiketat
+sidebar-new-folder-in = Dosje e re në { $account }
+sidebar-new-label-in = Etiketë e re në { $account }
 # Tooltips on a label's arrow, which folds the labels nested in it away or back.
 sidebar-show-labels-inside = Shfaq etiketat brenda
 sidebar-show-folders-inside = Shfaq dosjet brenda

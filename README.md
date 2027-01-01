@@ -65,7 +65,7 @@
 - **Private.** Your mail stays on your computer, encrypted, offline too.
 - **[AI writing help](https://nimbra.me/ai).** With the model you choose, off until you want it.
 - **[Assistants](https://nimbra.me/assistants).** Claude, Cursor or any MCP app, in the accounts you allow.
-- **Light and dark,** with emails darkened to match.
+- **Light and dark [themes](https://nimbra.me/themes),** plus [community ones](https://themes.nimbra.me/).
 - **Speaks your language,** following your system's.
 - **[Accessible to everyone](https://nimbra.me/accessibility).** Screen readers and the keyboard, everywhere.
 
@@ -73,7 +73,7 @@
 
 ## Themes
 
-Ten color sets, each in light and dark, and the list laid out your way: beside the reading pane or across the window, at three densities. All in Settings › Appearance. [Try them all on nimbra.me/themes](https://nimbra.me/themes).
+Ten color sets, each in light and dark, and the list laid out your way: beside the reading pane, above it or across the window, at three densities. All in Settings › Appearance. [Try them all on nimbra.me/themes](https://nimbra.me/themes).
 
 ### Layouts
 
@@ -192,6 +192,8 @@ Ten color sets, each in light and dark, and the list laid out your way: beside t
     </td>
   </tr>
 </table>
+
+Looking for more? [Browse the community themes](https://themes.nimbra.me/), or share your own.
 
 ## Accounts
 

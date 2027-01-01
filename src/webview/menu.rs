@@ -3,6 +3,8 @@
 
 use std::cell::RefCell;
 
+use crate::app::image_menu::ImageAct;
+
 /// What a right-click in an email (or WebKit's message editor) offers.
 pub struct EmailMenu {
     /// The window the email is in, and where in it the menu opens (window points).
@@ -21,6 +23,8 @@ pub enum EmailMenuItem {
     /// The link under the pointer, to the system's browser (or Nimbra's composer).
     OpenLink(String),
     CopyLink(String),
+    /// The picture under the pointer (its address), and what to do with it.
+    Image(ImageAct, String),
     /// A spelling suggestion for the word clicked in the editor: its place among the
     /// suggestions, and the word.
     Guess(usize, String),

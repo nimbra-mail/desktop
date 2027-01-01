@@ -30,8 +30,6 @@ actions-menu-version = Nimbra { $version }
 actions-menu-restart = Rinis
 actions-menu-update = Përditëso
 actions-menu-updating = Po përditësohet në Nimbra { $version }…
-# How much of the update was downloaded, in megabytes. { $size } is a number like 12.4.
-actions-menu-downloaded = { $size } MB
 actions-menu-checking = Po kontrollohet Nimbra { $version }…
 
 # Notices and the Undo pill.
@@ -51,6 +49,7 @@ actions-menu-no-matches = Asnjë përputhje
 actions-menu-labels-need-account = Etiketat kërkojnë një llogari të lidhur.
 actions-menu-one-account = Zgjidhni biseda nga një llogari.
 actions-menu-no-labels = Nuk keni ende etiketa.
+actions-menu-no-tags = Nuk keni ende shenja.
 actions-menu-create-new = Krijo të re…
 
 # Move to: the system mailboxes, then labels.
@@ -61,6 +60,9 @@ actions-menu-nowhere = Ende s’ka ku të zhvendoset.
 actions-menu-copy = Kopjo
 actions-menu-open-link = Hap lidhjen
 actions-menu-copy-link = Kopjo lidhjen
+actions-menu-save-image = Ruaj imazhin si…
+actions-menu-copy-image = Kopjo imazhin
+actions-menu-open-image = Hap imazhin
 actions-menu-copy-nimbra-link = Kopjo lidhjen e Nimbra
 actions-link-copied = Lidhja u kopjua
 actions-address-copied = Adresa u kopjua
@@ -81,6 +83,8 @@ actions-menu-delete-label = Fshi etiketën…
 actions-menu-delete-tag = Fshi shenjën…
 actions-menu-move-up = Ngrije lart
 actions-menu-move-down = Ule poshtë
+actions-menu-mute-notifications = Hesht njoftimet
+actions-menu-unmute-notifications = Aktivizo njoftimet
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Shfaq në shiritin anësor
@@ -93,6 +97,7 @@ actions-menu-reset-order =
     { $section ->
         [split] Rivendos renditjen e kategorive të kutisë hyrëse
         [labels] Rivendos renditjen e etiketave
+        [folders] Rivendos renditjen e dosjeve
        *[other] Rivendos renditjen e kutive
     }
 # Deletes everything in Trash or Spam for good. { $bin } is "spam" or "trash".
@@ -108,9 +113,13 @@ actions-menu-original = Pamja origjinale
 actions-menu-forward-attachment = Përcill si bashkëngjitje
 actions-menu-print-conversation = Printo bisedën
 actions-menu-print = Printo
+actions-menu-save-all-attachments = Ruaji të gjitha bashkëngjitjet
 actions-menu-avatar-color = Ngjyra e avatarit
 actions-menu-always-show-in = Shfaq gjithmonë te…
 actions-menu-category-automatic = Automatike
+actions-menu-category-put = { $name } do të shfaqet gjithmonë te { $category }
+actions-menu-category-put-automatic = { $name } renditet sërish automatikisht
+actions-menu-filter-like-this = Filtro mesazhe si ky
 actions-menu-block-name = Blloko { $name }
 actions-menu-unblock-name = Zhblloko { $name }
 actions-menu-delete-message = Fshi këtë mesazh
@@ -171,11 +180,19 @@ actions-snooze-next-week = Javën e ardhshme
 actions-snooze-no-reply-three-days = Më kujto nëse s’ka përgjigje për 3 ditë
 actions-snooze-no-reply-week = Më kujto nëse s’ka përgjigje për një javë
 
-# After snoozing. { $when } is the date and time it comes back ("Fri, Nov 21, 9:41 PM").
-actions-snoozed-reminder = Do të kthehet më { $when } nëse askush nuk përgjigjet
-actions-snoozed-until = E shtyrë deri më { $when }
+# After snoozing. { $when } is when it comes back, as said in a sentence: "today at 9:41 PM",
+# "tomorrow at 9:00 AM", "Mon 9:00 AM" or "Fri, Nov 21, 9:41 PM".
+actions-snoozed-reminder = Do të kthehet { $when } nëse askush nuk përgjigjet
+actions-snoozed-until = E shtyrë deri { $when }
 # The same, as a notice: { $said } is one of the two above.
 actions-snoozed-notice = { $said }.
+# The server refused a change (Archive, Star, a move). { $error } is its own explanation, often in
+# English; { $back } is "yes" when the conversation had left the list and is in it again.
+actions-change-refused =
+    { $back ->
+        [yes] “{ $subject }” nuk u ndryshua dot dhe u kthye në listë: { $error }
+       *[no] “{ $subject }” nuk u ndryshua dot: { $error }
+    }
 
 # A snoozed conversation coming back: the notification's title.
 actions-woke-no-reply = Ende pa përgjigje
@@ -232,7 +249,9 @@ actions-menu-appearance = Pamja
 # right-click menu, a mailbox's, a label's).
 actions-menu-conversation-a11y = Veprimet e bisedës
 actions-menu-mailbox-a11y = Veprime për kutinë
+actions-menu-account-a11y = Veprime për llogarinë
 actions-menu-label-a11y = Veprime për etiketën
+actions-menu-image-a11y = Veprime për imazhin
 # For screen readers: the arrows beside the month in the Snooze and Send later calendar.
 actions-snooze-previous-month-a11y = Muaji i mëparshëm
 actions-snooze-next-month-a11y = Muaji tjetër

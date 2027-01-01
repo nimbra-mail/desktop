@@ -8,8 +8,13 @@ reading-delete = Törlés
 reading-mark-done = Késznek jelölés
 reading-snooze = Halasztás
 reading-star = Csillagozás
+# Words on the toolbar's buttons (Settings › Appearance): as short as they can be.
+reading-word-read = Olvasott
+reading-word-unread = Olvasatlan
+reading-word-move = Áthelyezés
 reading-remove-star = Csillag eltávolítása
-reading-add-label = Címke hozzáadása
+reading-labels = Címkék
+reading-tags = Kulcsszavak
 reading-move-to = Áthelyezés
 reading-move-to-trash = Áthelyezés a Kukába
 # In Drafts, the trash button deletes the draft.
@@ -21,6 +26,19 @@ reading-edit-draft = Piszkozat szerkesztése
 reading-edit-draft-tip = A piszkozat megnyitása a szerkesztőben
 reading-previous-thread = Előző beszélgetés
 reading-next-thread = Következő beszélgetés
+
+# The bar that finds words in the open conversation.
+reading-find-placeholder = Keresés ebben a beszélgetésben
+# Which of the ones found is lit, and how many there are.
+reading-find-count = { $at } / { $total }
+# The same, when there are more than are counted.
+reading-find-count-more = { $at } / { $total }+
+reading-find-none = Nincs találat
+reading-find-previous = Előző találat
+reading-find-next = Következő találat
+reading-find-close = Bezárás
+# A button: folded messages or hidden quoted text have the words too, and it opens them.
+reading-find-unfold = Találatok mutatása az összecsukott szövegben
 
 ## A message's header
 
@@ -79,6 +97,14 @@ reading-save-ask = Mentés…
 # { $folder } is a folder's name, such as Downloads.
 reading-saved-to = Mentve ide: { $folder }
 reading-save-to = Mentés ide: { $folder }
+reading-save-all = Összes mentése
+reading-save-picked = { $n } mentése
+reading-files-dragged = { $n ->
+    [one] 1 fájl
+   *[other] { $n } fájl
+}
+reading-save-all-to = Összes mentése ide: { $folder }
+reading-drag-not-ready = A(z) { $name } még töltődik. Egy pillanat múlva húzd ki újra.
 # An attachment's kind when its name has no extension.
 reading-attachment-kind-file = FÁJL
 reading-attachments-need-account = A mellékletekhez csatlakoztatott fiók kell.
@@ -86,6 +112,7 @@ reading-preview-failed = Nem sikerült megtekinteni a fájlt: { $error }
 reading-save-failed = Nem sikerült menteni a mellékletet: { $error }
 reading-ask-save-failed = Nem sikerült megkérdezni, hová mentsen: { $error }
 reading-download-failed = Nem sikerült letölteni a mellékletet: { $error }
+reading-image-failed = Nem sikerült letölteni a képet: { $error }
 reading-open-not-what-it-says = Ez a melléklet nem az, aminek a neve mutatja, ezért nem nyílt meg.
 # { $folder } is the folder chosen in Settings, which is missing.
 reading-saved-to-downloads = Nem található: { $folder }, ezért a Letöltések mappába került.
@@ -93,6 +120,7 @@ reading-saved-to-downloads = Nem található: { $folder }, ezért a Letöltések
 ## The thread
 
 reading-remove-label = Címke eltávolítása
+reading-remove-tag = Kulcsszó eltávolítása
 reading-in-trash-own-server = A Kukában van. A levelezőszerver egy idő után törölheti.
 reading-in-trash-gmail = A Kukában van. A Gmail 30 nap után véglegesen törli.
 reading-restore = Visszaállítás
@@ -105,6 +133,10 @@ reading-unsubscribe-opens-page = A leiratkozáshoz megnyitja a lista oldalát a 
 reading-unsubscribe-prepares = Előkészít egy leiratkozó e-mailt, amelyet Ön küld el
 reading-unsubscribe-invalid = A lista leiratkozási címe nem érvényes.
 reading-unsubscribe-busy = Fejezze be vagy zárja be, amit ír, majd kattintson újra a Leiratkozásra.
+reading-unsubscribe-asks = Leiratkozási kérést küld ide, az oldal megnyitása nélkül: { $host }
+reading-unsubscribed = Leiratkozva
+reading-unsubscribe-sent = Leiratkozási kérés elküldve ide: { $host }.
+reading-unsubscribe-refused = { $host } nem fogadta el a kérést. Az oldal megnyitásához kattintson újra a Leiratkozásra.
 reading-expand-all = Összes kibontása
 reading-collapse-all = Összes összecsukása
 # The button on a reply's quoted history.
@@ -175,6 +207,7 @@ reading-images-failed = Ez az e-mail nem felelt meg a feladója ellenőrzéséne
 reading-image-alt = Kép: { $alt }
 reading-no-content = Nincs tartalom
 reading-load-failed = Ezt az üzenetet nem sikerült betölteni.
+reading-message-gone = Ez az üzenet már nincs a szerveren.
 reading-show-failed = Ezt az üzenetet nem sikerült megjeleníteni.
 reading-try-again = Újra
 # The AI summary over a thread, and how many messages it sums up.
@@ -259,17 +292,42 @@ reading-source-save-eml = Forrás mentése
 reading-source-loading = Forrás betöltése…
 reading-source-unavailable = Ehhez az üzenethez nem érhető el a forráskód.
 reading-source-failed = Nem sikerült betölteni a forrást: { $error }
-reading-source-truncated = Az első 256 KB látszik a gyors megjelenítéshez. A teljes üzenethez használd a Forrás másolása vagy Forrás mentése gombot.
-reading-source-too-large = Ez az üzenet nagyobb mint 10 MB, ezért nem került a vágólapra. Használd inkább a Forrás mentése gombot.
+reading-source-truncated = Az első 256 KB látszik a gyors megjelenítéshez. A teljes üzenethez használja a Forrás másolása vagy Forrás mentése gombot.
+reading-source-too-large = Ez az üzenet nagyobb mint 10 MB, ezért nem került a vágólapra. Használja inkább a Forrás mentése gombot.
 reading-source-copied = Forrás másolva
 reading-source-saved = Mentve: { $name }
 notes-add = Jegyzet hozzáadása
 notes-edit = Jegyzet szerkesztése
-notes-placeholder = Írj magadnak egy jegyzetet…
+notes-placeholder = Írjon magának egy jegyzetet…
 notes-save = Jegyzet mentése
 notes-delete = Jegyzet törlése
 notes-deleted = Jegyzet törölve
 
+
+## Reply later (`reply_later_run.rs`): a pile of conversations to answer, one after another.
+# The pile's name in the sidebar, and what puts a conversation on it.
+reply-later-title = Válasz később
+reply-later-remove = Eltávolítás a Válasz később listáról
+reply-later-added = { $n ->
+    [one] Hozzáadva a Válasz később listához
+   *[other] { $n } hozzáadva a Válasz később listához
+}
+reply-later-removed = { $n ->
+    [one] Eltávolítva a Válasz később listáról
+   *[other] { $n } eltávolítva a Válasz később listáról
+}
+# Over the pile's list.
+reply-later-count = { $n ->
+    [one] 1 megválaszolandó
+   *[other] { $n } megválaszolandó
+}
+# Opens a reply to each in turn: sending one opens the next.
+reply-later-start = Válasz egymás után
+reply-later-skip = Kihagyás
+reply-later-stop = Leállítás
+reply-later-all-answered = Mind megválaszolva
+reply-later-empty-title = Nincs megválaszolandó
+reply-later-empty-line = A Válasz később listára tett beszélgetések itt várakoznak.
 
 ## For screen readers (VoiceOver, Narrator, Orca)
 
@@ -285,3 +343,62 @@ reading-more-files-a11y =
 reading-labels-a11y = Címkék
 
 reading-also-in = Itt is: { $accounts }
+
+screener-ask = { $name } először ír Önnek. Elfogadja a leveleit?
+screener-yes = Elfogadás
+screener-no = Letiltás
+screener-yes-tip = Elfogadás: a levelei mostantól a Bejövőbe kerülnek
+screener-no-tip = Letiltás: a levelei mostantól a Letiltott címkéhez kerülnek
+screener-let-in = { $name } mostantól írhat Önnek
+screener-offline = Ön offline. A feladó letiltásához kapcsolat kell.
+screener-not-saved = Ezt a beállítást nem sikerült módosítani.
+scam-careful = Legyen óvatos ezzel az e-maillel.
+scam-title = Ez az üzenet csalás lehet
+scam-title-company = Lehet, hogy ez nem innen jött: { $company }
+scam-look-alike = Az üzenet innen jött: { $domain }. Hasonlít erre: { $like }, de másik webhely.
+scam-name-in-domain = Az üzenet innen jött: { $domain }. A { $like } nevét használja, de másik webhely.
+scam-other-ending = Az üzenet innen jött: { $domain }, nem innen: { $like }.
+scam-claims-company = A feladó neve „{ $name }”, de az üzenet innen jött: { $domain }.
+scam-personal-mailbox = A feladó neve „{ $name }”, de az üzenet egy magánpostafiókból jött: { $address }.
+scam-unreadable-sender = A feladó neve „{ $name }”, de a címe nem olvasható.
+scam-hosted-page = Egy hivatkozás ide vezet: { $opens }. Ez olyan szolgáltatás, ahol bárki készíthet oldalt.
+scam-link-mismatch = Egy hivatkozás ezt mutatja: { $shown }, de ezt nyitja meg: { $opens }.
+scam-link-look-alike = Egy hivatkozás ezt mutatja: { $shown }, de ezt nyitja meg: { $opens }. Ez csak hasonlít ugyanarra a webhelyre.
+scam-opens-look-alike = Egy hivatkozás ezt nyitja meg: { $opens }. Ezt úgy készítették, hogy erre hasonlítson: { $like }.
+scam-number-link = Egy hivatkozás puszta számcímet nyit meg: { $opens }.
+scam-known-name = { $name } általában innen ír: { $usual }, nem innen: { $address }.
+scam-failed-checks = Az üzenet azt állítja, hogy innen jött: { $domain }, de nem ment át az ezt igazoló ellenőrzéseken.
+scam-address-in-name = A feladó neve olyan e-mail-címet mutat, amely nem az övé: { $name }.
+scam-risky-file = A(z) { $name } fájl kárt tehet a számítógépében.
+scam-replies-elsewhere = A válaszok másik címre mennek: { $address }.
+scam-first-from-domain = Innen általában nem kap e-mailt: { $domain }.
+scam-nameless = Az üzenet innen jött: { $domain }, de a hivatkozásai ide vezetnek: { $opens }, és a szöveg egyiket sem említi.
+scam-hidden-text = Az üzenet sok szöveget rejt el, ami a spamszűrők kijátszására szolgáló trükk.
+scam-impossible-address = A feladó címe, { $address }, nem lehet valódi.
+scam-odd-letters = Láthatatlan vagy megtévesztően hasonló betűk rejtőznek itt: „{ $text }”.
+scam-your-name = A feladó neve { $name }, ami az Öné, de az üzenet máshonnan jött.
+scam-mailbox-notice = Az üzenet a postafiókjáról szól, de semmi sem mutatja, hogy az e-mail-szolgáltatója küldte.
+scam-greets-by-address = Az üzenet az e-mail-címén szólítja meg, nem a nevén.
+scam-only-picture = Az üzenet csak egy kép, és semmi sem bizonyítja, ki küldte.
+scam-to-spam = Áthelyezés a Spam mappába
+scam-trust = Megbízom ebben a feladóban
+scam-link-title = Ez a hivatkozás máshová vezet
+scam-link-detail = A szövegben ez áll: { $shown }, de a hivatkozás ezt nyitja meg: { $opens }.
+scam-link-stay = Ne nyissa meg
+scam-link-open = Megnyitás mégis
+
+# A person's card, under the sender's name: the last conversations and files with them.
+# Opens it, from the message's ⋯ menu or the name; $name is the person's.
+reading-person-menu = Előzmények: { $name }
+# Beside "Conversations" and beside "Files", each listing the last three.
+reading-person-show-all = Összes megjelenítése
+reading-person-none = Nincs más beszélgetés
+reading-person-about = A feladóról
+reading-person-count =
+    { $n ->
+       *[other] { $n } további beszélgetés
+    }
+reading-person-count-over = Több mint { $n } további beszélgetés
+reading-person-show-in = Mindig itt jelenjen meg
+# The latest message's text, after who wrote it: a first name, or "You".
+reading-person-said = { $name }: { $text }

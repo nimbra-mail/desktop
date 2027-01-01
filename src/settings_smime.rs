@@ -172,8 +172,17 @@ impl SettingsWindow {
             prompt: Some(t!("settings-smime-import-prompt")),
         });
         cx.spawn(async move |this, cx| {
-            let Ok(Ok(Some(paths))) = picked.await else {
-                return;
+            let paths = match crate::picker::answer(picked.await) {
+                Ok(Some(paths)) => paths,
+                Ok(None) => return,
+                Err(said) => {
+                    this.update(cx, |this, cx| {
+                        this.smime_note = Some((account.id.clone(), said));
+                        cx.notify();
+                    })
+                    .ok();
+                    return;
+                }
             };
             let Some(path) = paths.into_iter().next() else {
                 return;
@@ -375,7 +384,8 @@ impl SettingsWindow {
                         .id("smime-remove-now")
                         .a11y_button(t!("settings-smime-remove"))
                         .aria_description(ask.clone())
-                        .bg(t.rose)
+                        .bg(t.removing().0)
+                        .text_color(t.removing().1)
                         .stop(self.stops.get("smime-remove-now", cx), t)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.smime_removing = None;

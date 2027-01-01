@@ -18,6 +18,9 @@ compose-body-placeholder = Напишіть свій лист…
 compose-cc-bcc = Копія й прихована
 compose-add-cc-bcc = Додати копію й приховану копію
 compose-hide-cc-bcc = Сховати копію й приховану копію
+# The arrow that opens or folds a reply's From, To, Cc and Bcc.
+compose-show-addresses = Показати поля адрес
+compose-hide-addresses = Сховати поля адрес
 compose-moving-attachments = Переміщення вкладень…
 
 # The formatting toolbar (tooltips).
@@ -54,7 +57,11 @@ compose-paste-file-failed = Не вдалося прочитати скопій�
 compose-status-sending = Надсилання…
 compose-status-saving = Збереження…
 compose-status-saved = Збережено в «Чернетках»
+# The draft could not reach its server (offline, or no answer): kept on this computer for now.
+compose-status-saved-locally = Збережено локально
 compose-status-sample = Демо-режим: нічого не надсилається.
+# The account it would be sent from is signed out.
+compose-status-signed-out = Увійдіть знову, щоб надіслати.
 compose-status-drop = Перетягніть файли сюди, щоб вкласти їх.
 compose-discard-draft = Відхилити чернетку
 compose-send-later = Надіслати пізніше
@@ -187,6 +194,8 @@ compose-image-alt-edit = Змінити альтернативний текст
 compose-image-alt-placeholder = Опишіть зображення для тих, хто не може його побачити
 compose-image-remove = Вилучити
 compose-forgot-attachment = Ви написали «{ $word }», але нічого не вкладено. Хотіли прикріпити файли?
+compose-forgot-subject = Цей лист не має теми.
+compose-add-subject = Додати тему
 compose-send-anyway = Усе одно надіслати
 compose-attachment-words = у вкладенні, вкладення, прикріпив, прикріпила, прикріплюю, додаю файл
 compose-answer-reply = Відповісти
@@ -209,3 +218,31 @@ compose-quoted-a11y = Цитований лист
 # name and address (or the address alone), and its place in the list.
 compose-suggestion-a11y = { $name }, { $address }, { $position } з { $count }
 compose-suggestion-address-a11y = { $address }, { $position } з { $count }
+
+## Templates: saved messages to start from (the button beside Attach files)
+
+compose-templates = Шаблони
+compose-templates-search = Пошук шаблонів
+compose-templates-none = Немає збережених шаблонів
+compose-templates-none-yet = Шаблонів ще немає. Створіть шаблон кнопкою «Новий шаблон» у розділі «Параметри › Написання» або командою «Зберегти як шаблон», коли пишете лист.
+compose-templates-save = Зберегти як шаблон…
+compose-templates-manage = Керувати шаблонами…
+compose-templates-save-title = Зберегти як шаблон
+compose-templates-save-detail = Зберігає тему й текст листа. Одержувачі, вкладення, підпис і цитата не зберігаються.
+compose-templates-name = Назва шаблону
+# The name a template gets when none is typed.
+compose-templates-untitled = Без назви
+compose-templates-replace = Замінити
+compose-templates-do-save = Зберегти
+compose-templates-replaces = Шаблон із такою назвою вже є. Замінити його?
+# Under the name field until a name already used is typed.
+compose-templates-replace-how = Щоб замінити наявний шаблон, введіть його назву.
+compose-templates-saved = Збережено як шаблон «{ $name }»
+compose-templates-empty = Напишіть щось у листі, щоб зберегти його як шаблон.
+compose-templates-too-large = Завеликий для шаблону. Приберіть зображення й спробуйте ще раз.
+compose-templates-full = Шаблонів може бути не більше { $n }. Видаліть один у розділі «Параметри › Написання».
+compose-templates-no-room = Для шаблонів більше немає місця. Видаліть один у розділі «Параметри › Написання».
+compose-templates-taken = Шаблон із такою назвою вже є.
+scam-reply-note = Цей лист надіслано від { $name } <{ $address }>, але відповіді надходять на { $reply }, адресу, на яку ви ніколи не писали.
+scam-reply-warned = Лист, на який ви відповідаєте, може бути шахрайським. Ваша відповідь надійде не на { $address }, а на { $reply }, адресу, на яку ви ніколи не писали.
+scam-reply-instead = Відповісти на { $address }

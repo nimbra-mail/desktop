@@ -27,12 +27,11 @@ labels-new-label = Nieuw label
 labels-edit-tag = Wijzig tag
 labels-new-tag = Nieuwe tag
 # The line under the sheet's fields, saying where the label or folder is made or changed.
-labels-sheet-rename-every = Hernoemd in elk account dat het heeft, ook op hun mailservers. De labels erin gaan mee.
 labels-sheet-new-every = Aangemaakt in elk account dat het nog niet heeft: op hun mailservers en in Gmail.
 labels-sheet-rename-folder = Ook hernoemd en verplaatst op je mailserver. De mappen erin gaan mee.
 labels-sheet-rename-server = Ook hernoemd en verplaatst op je mailserver. De labels erin gaan mee.
 labels-sheet-new-jmap = Labels staan op je mailserver: het wordt daar ook aangemaakt.
-labels-sheet-new-server = Het wordt ook op je mailserver aangemaakt.
+labels-sheet-new-server = Deze wordt ook op je mailserver aangemaakt.
 labels-sheet-rename-gmail = Ook gewijzigd in Gmail. De labels erin gaan mee.
 labels-sheet-new-gmail-apply = Het wordt aan dit gesprek en aan de labellijst van Gmail toegevoegd.
 labels-sheet-new-gmail = Het wordt aan de labellijst van Gmail toegevoegd.
@@ -58,6 +57,7 @@ labels-proton-labels = Labels
 labels-created = “{ $name }” aangemaakt.
 labels-moved = Verplaatst naar “{ $name }”
 labels-labelled = Gelabeld met “{ $name }”.
+labels-tagged = Tag “{ $name }” toegevoegd.
 labels-every-account-has = Elk account heeft “{ $name }” al.
 labels-created-everywhere = “{ $name }” aangemaakt in elk account.
 # { $refused } lists the accounts that refused it, each "address: the server's error".
