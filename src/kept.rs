@@ -2105,50 +2105,57 @@ impl Nimbra {
         let labels = self.label_ids();
         let generation = self.account_gen;
         let shown = self.account_id.clone();
+        let depths = self.kept_depths();
         cx.spawn(async move |this, cx| {
-            let mails = cx
-                .background_spawn(kept_search_rows(
-                    asked,
-                    own,
-                    request,
-                    labels,
+            for most in depths {
+                let rows = kept_search_rows(
+                    asked.clone(),
+                    own.clone(),
+                    request.clone(),
+                    labels.clone(),
                     view.is_every(),
-                    shown,
+                    shown.clone(),
                     false,
-                ))
-                .await;
-            this.update(cx, |this, cx| {
-                if this.account_gen != generation || this.mailbox != view || this.query != query {
-                    return;
-                }
-                let full = mails.len() >= listing::PAGE;
-                eprintln!(
-                    "nimbra: Search from the kept mail alone ({} threads)",
-                    mails.len()
+                    *most,
                 );
-                // A full page goes on from the kept mail as the list is scrolled; its total
-                // is the servers' count until the last page is in (`search_total`).
-                let start: SearchCursors = ids.iter().map(|id| (id.clone(), None)).collect();
-                let cursors = cursors_after(
-                    &start,
-                    &mails,
-                    |m| this.account_of(m).to_string(),
-                    &HashSet::new(),
-                );
-                match kept_search_token(&cursors).filter(|_| full) {
-                    Some(token) => {
-                        this.next_pages.insert(view, token);
+                let mails = cx.background_spawn(rows).await;
+                let full = mails.len() >= *most;
+                this.update(cx, |this, cx| {
+                    if this.account_gen != generation || this.mailbox != view || this.query != query
+                    {
+                        return;
                     }
-                    None => {
-                        this.next_pages.remove(&view);
-                        this.search_total = Some((query, (mails.len(), true)));
+                    eprintln!(
+                        "nimbra: Search from the kept mail alone ({} threads)",
+                        mails.len()
+                    );
+                    // A full page goes on from the kept mail as the list is scrolled; its total
+                    // is the servers' count until the last page is in (`search_total`).
+                    let start: SearchCursors = ids.iter().map(|id| (id.clone(), None)).collect();
+                    let cursors = cursors_after(
+                        &start,
+                        &mails,
+                        |m| this.account_of(m).to_string(),
+                        &HashSet::new(),
+                    );
+                    match kept_search_token(&cursors).filter(|_| full) {
+                        Some(token) => {
+                            this.next_pages.insert(view, token);
+                        }
+                        None => {
+                            this.next_pages.remove(&view);
+                            this.search_total = Some((query.clone(), (mails.len(), true)));
+                        }
                     }
+                    this.install(mails, cx);
+                    this.status = Status::Ready;
+                    cx.notify();
+                })
+                .ok();
+                if !full {
+                    break;
                 }
-                this.install(mails, cx);
-                this.status = Status::Ready;
-                cx.notify();
-            })
-            .ok();
+            }
         })
         .detach();
         true
@@ -2232,107 +2239,145 @@ impl Nimbra {
         let generation = self.account_gen;
         let shown = self.account_id.clone();
         self.search_here = Some((check, None));
+        let depths = self.kept_depths();
         cx.spawn(async move |this, cx| {
-            let mails = cx
-                .background_spawn(kept_search_rows(
-                    asked,
-                    own,
-                    request,
-                    labels,
+            for most in depths {
+                let rows = kept_search_rows(
+                    asked.clone(),
+                    own.clone(),
+                    request.clone(),
+                    labels.clone(),
                     view.is_every(),
-                    shown,
+                    shown.clone(),
                     messages,
-                ))
-                .await;
-            this.update(cx, |this, cx| {
-                // Why no server answered, if none did meanwhile.
-                let unanswered = match &this.search_here {
-                    Some((of, _)) if *of == check => {
-                        // No longer looking (`searching_here`), whatever was found.
-                        cx.notify();
-                        this.search_here.take().and_then(|(_, why)| why)
-                    }
-                    _ => None,
-                };
-                // The search changed, or another check started since: not for it. A check
-                // over already had its servers' answer (or every account's, failed or out of
-                // time): the kept mail's hits go in beside it.
-                let current = this.checks.is_current(check, view, &query);
-                if this.account_gen != generation
-                    || this.mailbox != view
-                    || this.query != query
-                    || !this.checks.is_latest(check)
-                {
-                    return;
-                }
-                if mails.is_empty() {
-                    if let Some(why) = unanswered
-                        && this.mails.is_empty()
-                        && this.status == Status::Loading
-                    {
-                        this.status = Status::Failed(why);
-                        cx.notify();
-                    }
-                    return;
-                }
-                this.search_found_here = Some((check, mails.clone()));
-                // Some servers have answered already: the hits go in at their dates, those of
-                // accounts still to answer until their servers do, those of the others
-                // beside their answers (as new as their last rows, while they have more).
-                if !current || (view.is_every() && this.status != Status::Loading) {
-                    let pages = if view.is_every() {
-                        this.all_next.get(&view)
-                    } else {
-                        None
-                    };
-                    let more = |id: &str| {
-                        if view.is_every() {
-                            this.search_heard_from(check, id)
-                                && pages.is_some_and(|pages| pages.contains_key(id))
-                        } else {
-                            this.next_pages.contains_key(&view)
-                        }
-                    };
-                    let mut list = this.listed();
-                    let before = list.len();
-                    crate::listing::with_found_here(
-                        &mut list,
-                        mails,
-                        |m| this.account_of(m).to_string(),
-                        |id| more(id),
-                        |m| this.thread_key(m),
-                        |m| m.timestamp_ms,
-                    );
-                    if list.len() > before {
-                        eprintln!(
-                            "nimbra: Search from the kept mail, beside the servers' ({} threads)",
-                            list.len() - before
-                        );
-                        this.install_found_here(list, current, cx);
-                        // Every server failed, but this Mac has matches: they show, not the
-                        // error.
-                        if unanswered.is_some() || matches!(this.status, Status::Failed(_)) {
-                            this.status = Status::Ready;
-                            this.search_on_from_kept();
-                        }
-                        cx.notify();
-                    }
-                    return;
-                }
-                // Count only; never the words searched for.
-                eprintln!(
-                    "nimbra: Search from the kept mail ({} threads)",
-                    mails.len()
+                    *most,
                 );
-                this.install_found_here(mails, true, cx);
-                if this.status == Status::Loading {
-                    this.status = Status::Ready;
+                let mails = cx.background_spawn(rows).await;
+                let full = mails.len() >= *most;
+                this.update(cx, |this, cx| {
+                    // Why no server answered, if none did meanwhile.
+                    let unanswered = match &this.search_here {
+                        Some((of, _)) if *of == check => {
+                            // No longer looking (`searching_here`), whatever was found.
+                            cx.notify();
+                            this.search_here.take().and_then(|(_, why)| why)
+                        }
+                        _ => None,
+                    };
+                    // The search changed, or another check started since: not for it.
+                    if this.account_gen == generation
+                        && this.mailbox == view
+                        && this.query == query
+                        && this.checks.is_latest(check)
+                    {
+                        this.list_found_here(check, mails, unanswered, cx);
+                    }
+                })
+                .ok();
+                if !full {
+                    break;
                 }
-                cx.notify();
-            })
-            .ok();
+            }
         })
         .detach();
+    }
+
+    /// How many rows the kept mail is asked for, one after the other, while each is a full
+    /// answer: a page, and for a smart mailbox then all it has, as a mailbox lists its mail
+    /// however slow the servers are.
+    fn kept_depths(&self) -> &'static [usize] {
+        match self.smart_shown() {
+            Some(_) => &[listing::PAGE, MOST_AT_ONCE],
+            None => &[listing::PAGE],
+        }
+    }
+
+    /// Lists what the kept mail found for the search of `check` (`search_kept_first`).
+    /// `unanswered`: why no server answered it, if none did meanwhile.
+    fn list_found_here(
+        &mut self,
+        check: u64,
+        mails: Vec<Mail>,
+        unanswered: Option<SharedString>,
+        cx: &mut Context<Self>,
+    ) {
+        let view = self.mailbox;
+        // A check over already had its servers' answer (or every account's, failed or out of
+        // time): the kept mail's hits go in beside it.
+        let current = self.checks.is_current(check, view, &self.query);
+        if mails.is_empty() {
+            if let Some(why) = unanswered
+                && self.mails.is_empty()
+                && self.status == Status::Loading
+            {
+                self.status = Status::Failed(why);
+                cx.notify();
+            }
+            return;
+        }
+        self.search_found_here = Some((check, mails.clone()));
+        // Some servers have answered already: the hits go in at their dates, those of
+        // accounts still to answer until their servers do, those of the others
+        // beside their answers (as new as their last rows, while they have more).
+        if !current || (view.is_every() && self.status != Status::Loading) {
+            let pages = if view.is_every() {
+                self.all_next.get(&view)
+            } else {
+                None
+            };
+            let smart = self.smart_shown().is_some();
+            let more = |id: &str| {
+                if smart {
+                    false
+                } else if view.is_every() {
+                    self.search_heard_from(check, id)
+                        && pages.is_some_and(|pages| pages.contains_key(id))
+                } else {
+                    self.next_pages.contains_key(&view)
+                }
+            };
+            let mut list = self.listed();
+            let before = list.len();
+            crate::listing::with_found_here(
+                &mut list,
+                mails,
+                |m| self.account_of(m).to_string(),
+                |id| more(id),
+                |m| self.thread_key(m),
+                |m| m.timestamp_ms,
+            );
+            if list.len() > before {
+                eprintln!(
+                    "nimbra: Search from the kept mail, beside the servers' ({} threads)",
+                    list.len() - before
+                );
+                self.install_found_here(list, current, cx);
+                // Every server failed, but this Mac has matches: they show, not the
+                // error.
+                if unanswered.is_some() || matches!(self.status, Status::Failed(_)) {
+                    self.status = Status::Ready;
+                    self.search_on_from_kept();
+                } else if (self.next_pages.get(&view))
+                    .is_some_and(|token| as_kept_search(token).is_some())
+                {
+                    // It went on from the kept mail already, after the rows before these.
+                    self.next_pages.remove(&view);
+                    self.search_on_from_kept();
+                }
+                cx.notify();
+            }
+            return;
+        }
+        // Count only; never the words searched for.
+        eprintln!(
+            "nimbra: Search from the kept mail ({} threads)",
+            mails.len()
+        );
+        self.install_found_here(mails, true, cx);
+        if self.status == Status::Loading {
+            self.status = Status::Ready;
+        }
+        cx.notify();
     }
 
     /// The accounts the search shown looks in, with their kept mail.
@@ -2398,6 +2443,7 @@ impl Nimbra {
 /// its messages kept one by one with `messages` (`MailStore::search_messages`),
 /// marked with their account's when `every` account is searched or it is not the one shown.
 /// Trash and Spam only when the search says to look there (`in:`), as the servers.
+#[allow(clippy::too_many_arguments)]
 async fn kept_search_rows(
     asked: Vec<(String, Arc<MailStore>)>,
     own: HashMap<String, Vec<String>>,
@@ -2406,6 +2452,7 @@ async fn kept_search_rows(
     every: bool,
     shown: String,
     messages: bool,
+    most: usize,
 ) -> Vec<Mail> {
     let anywhere = request.has_place();
     let request = searchable(&request);
@@ -2414,9 +2461,9 @@ async fn kept_search_rows(
         let label = |name: &str| labels.id(Some(&account), name);
         let request = with_me(&request, &own, &account);
         let rows = if messages {
-            db.search_messages(&request, listing::PAGE, label)
+            db.search_messages(&request, most, label)
         } else {
-            db.search(&request, listing::PAGE, label)
+            db.search(&request, most, label)
         }
         .unwrap_or_default();
         let mark = (every || account != shown).then_some(account.as_str());
@@ -2427,7 +2474,7 @@ async fn kept_search_rows(
         );
     }
     mails.sort_by_key(|mail| std::cmp::Reverse(mail.timestamp_ms));
-    mails.truncate(listing::PAGE);
+    mails.truncate(most);
     mails
 }
 
@@ -2512,6 +2559,7 @@ mod tests {
                 false,
                 "a".into(),
                 false,
+                listing::PAGE,
             ))
         };
         let rows = found("subject");

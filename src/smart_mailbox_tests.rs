@@ -655,3 +655,52 @@ fn the_next_pages_leave_out_what_was_deleted_before_the_kept_mail_is_written() {
     let left: Vec<String> = (80..100).map(|n| format!("t{n}")).collect();
     assert_eq!(listed(&nimbra, cx), left);
 }
+
+/// Every mail it has is listed at once, not a page of it until the servers answer or the
+/// list is scrolled, and Select all takes them all.
+#[test]
+fn one_lists_all_its_mail_at_once() {
+    for servers in [1, 2] {
+        for answers in [false, true] {
+            let now = chrono::Utc::now().timestamp_millis();
+            let fakes: Vec<_> = (0..servers)
+                .map(|at| {
+                    let fake = Fake::new(&format!("me{at}@example.com"));
+                    for n in 0..70 {
+                        let id = format!("{at}t{n:02}");
+                        let mut row = Fake::thread(&id, &["INBOX"], now - 1_000 * (n + 1));
+                        row.sender_address = "dana@example.com".into();
+                        row.senders = vec![row.sender_address.clone()];
+                        fake.add(row);
+                    }
+                    fake
+                })
+                .collect();
+            let mut app = gpui::TestAppContext::single();
+            let (_one, _, nimbra, cx) = launched_with(&mut app, &fakes);
+            super::app_tests::downloaded(&nimbra, cx);
+            for fake in &fakes {
+                fake.searches_fail.store(!answers, Ordering::SeqCst);
+            }
+            let _smart = Smart::new(vec![danas()]);
+            nimbra.update(cx, |nimbra, cx| nimbra.open_smart("dana", cx));
+            settle(cx);
+            let mut expected: Vec<String> = (0..servers)
+                .flat_map(|at| (0..70).map(move |n| format!("{at}t{n:02}")))
+                .collect();
+            let mut all = listed(&nimbra, cx);
+            all.sort();
+            expected.sort();
+            assert_eq!(
+                all, expected,
+                "{servers} accounts, servers answer: {answers}"
+            );
+            nimbra.update(cx, |nimbra, cx| nimbra.select_all(cx));
+            nimbra.read_with(cx, |nimbra, _| {
+                assert_eq!(nimbra.picked.len(), 70 * servers);
+                let dates: Vec<i64> = nimbra.mails.iter().map(|m| m.timestamp_ms).collect();
+                assert!(dates.is_sorted_by(|a, b| a >= b), "newest first");
+            });
+        }
+    }
+}

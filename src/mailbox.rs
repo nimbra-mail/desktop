@@ -3955,7 +3955,8 @@ impl Nimbra {
     /// A search's answer of `check` from the servers (`answer`), with what the kept mail
     /// found for it (`search_found_here`) of the accounts `heard` put in at its dates
     /// (`listing::with_found_here`): an account whose answer has a next page (`more`) takes
-    /// only the hits as new as its last row.
+    /// only the hits as new as its last row. A smart mailbox keeps them all: its next pages
+    /// go in at their dates (`append_page`).
     pub(super) fn with_found_here(
         &self,
         check: u64,
@@ -3969,6 +3970,7 @@ impl Nimbra {
         if *of != check {
             return;
         }
+        let smart = self.smart_shown().is_some();
         let here: Vec<Mail> = here
             .iter()
             .filter(|m| heard(self.account_of(m)))
@@ -3978,7 +3980,7 @@ impl Nimbra {
             answer,
             here,
             |m| self.account_of(m).to_string(),
-            |account| more(account),
+            |account| !smart && more(account),
             |m| self.thread_key(m),
             |m| m.timestamp_ms,
         );
@@ -5701,6 +5703,18 @@ impl Nimbra {
     /// group (`Mail::beyond`), the page goes in before them.
     pub(super) fn append_page(&mut self, mut fresh: Vec<Mail>, cx: &mut Context<Self>) {
         self.search_page_now(&mut fresh);
+        // What the kept mail found goes further down than the servers' pages so far.
+        if self.smart_shown().is_some() && !fresh.is_empty() {
+            let mut list = self.listed();
+            crate::listing::insert_by_date(
+                &mut list,
+                fresh,
+                |m| self.thread_key(m),
+                |m| m.timestamp_ms,
+            );
+            self.put_on_screen(list, false, cx);
+            return;
+        }
         if self.mails.iter().any(|mail| mail.beyond) {
             let mut list = self.listed();
             list.extend(fresh);
