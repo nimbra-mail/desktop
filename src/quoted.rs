@@ -148,11 +148,13 @@ fn label(text: &str) -> Option<String> {
     (!label.is_empty() && label.chars().count() <= 20).then_some(label)
 }
 
+/// What an earlier message's header block starts with, in the common languages.
+const FROM: &str =
+    "from|von|de|van|da|från|fra|od|от|lähettäjä|kimden|发件人|寄件者|差出人|보낸 사람";
+
 /// An earlier message's header block as Outlook writes it: a "From:" line, then at least
 /// two more of its fields, in any of the common languages.
 fn is_header(lines: &[Line], i: usize) -> bool {
-    const FROM: &str =
-        "from|von|de|van|da|från|fra|od|от|lähettäjä|kimden|发件人|寄件者|差出人|보낸 사람";
     const FIELDS: &str = "\
         sent|date|to|cc|subject|gesendet|datum|an|betreff|envoyé|à|objet|enviado|enviado el|\
         enviada em|fecha|data|para|asunto|assunto|verzonden|aan|onderwerp|inviato|a|oggetto|\
@@ -289,6 +291,9 @@ const QUOTE_CLASSES: &[&str] = &["gmail_quote", "yahoo_quoted", "protonmail_quot
 /// The email's HTML in two pages: without its trailing history (see the module), and
 /// that history alone. `None` when it has none.
 pub fn split(html: &str) -> Option<(String, String)> {
+    if !may_have_history(html) {
+        return None;
+    }
     let mut own = Html::parse_document(html);
     let (lines, starts) = lines_of(&own);
     let mut cut = starts[history(&lines)?];
@@ -312,6 +317,119 @@ pub fn split(html: &str) -> Option<(String, String)> {
     cut_off(&mut own, cut, true);
     cut_off(&mut history, cut, false);
     Some((own.html(), history.html()))
+}
+
+/// Whether `html` has anything that `history` starts at, told from its text alone: parsing a
+/// large newsletter to find that it has none takes longer than drawing it. Yes when in doubt.
+/// (A label with markup inside its word is missed: its history shows.)
+fn may_have_history(html: &str) -> bool {
+    let bytes = html.as_bytes();
+    let starts = |at: usize, word: &str| {
+        bytes
+            .get(at..at + word.len())
+            .is_some_and(|b| b.eq_ignore_ascii_case(word.as_bytes()))
+    };
+    // A `>` here begins a line: only space, tags and entities (a space's, maybe) before it.
+    let begins_line = |at: usize| {
+        let before = html[..at].trim_end();
+        before.is_empty() || before.ends_with(['>', ';'])
+    };
+    if QUOTE_CLASSES.iter().any(|class| html.contains(class)) {
+        return true;
+    }
+    let mut dashes = false;
+    let mut next = 0;
+    while let Some(byte) = bytes.get(next) {
+        let at = next;
+        next += 1;
+        let found = match byte {
+            // Nothing in a tag begins a history. Past a `>` in one of its attributes, the
+            // rest of it is read as text, which finds no less.
+            b'<' if bytes
+                .get(at + 1)
+                .is_some_and(|c| c.is_ascii_alphabetic() || matches!(c, b'/' | b'!' | b'?')) =>
+            {
+                let Some(end) = html[at..].find('>') else {
+                    break;
+                };
+                next = at + end + 1;
+                starts(at + 1, "blockquote")
+            }
+            b'>' => begins_line(at),
+            b'&' if bytes.get(at + 1) == Some(&b'#') => {
+                // Plain letters and signs are only written so to hide them.
+                let digits = &html[at + 2..];
+                let (digits, radix) = match digits.strip_prefix(['x', 'X']) {
+                    Some(hex) => (hex, 16),
+                    None => (digits, 10),
+                };
+                let end = digits
+                    .find(|c: char| !c.is_digit(radix))
+                    .unwrap_or(digits.len());
+                u32::from_str_radix(&digits[..end], radix).is_ok_and(|c| {
+                    char::from_u32(c).is_some_and(|c| {
+                        c.is_ascii_alphabetic() || matches!(c, '>' | ':' | '：' | '-')
+                    })
+                })
+            }
+            b'&' => starts(at + 1, "colon") || starts(at + 1, "gt") && begins_line(at),
+            b':' => ends_as_from(&html[..at]),
+            // The first byte of `：`.
+            0xef => html[at..].starts_with('：') && ends_as_from(&html[..at]),
+            b'-' => {
+                dashes |= starts(at, "-----");
+                false
+            }
+            _ => false,
+        };
+        if found {
+            return true;
+        }
+    }
+    dashes && {
+        let lower = html.to_lowercase();
+        ["origin", "urspr", "oorspronkelijk"]
+            .iter()
+            .any(|word| lower.contains(word))
+    }
+}
+
+/// Whether what comes before a colon ends as the first line of a header block does (`FROM`),
+/// space and tags after it aside. Yes when an entity is in its last word.
+fn ends_as_from(html: &str) -> bool {
+    let mut text = html;
+    loop {
+        text = text.trim_end();
+        if text.ends_with('>') {
+            let Some(tag) = text.rfind('<') else {
+                return false;
+            };
+            text = &text[..tag];
+        } else if let Some(before) = ["&nbsp;", "&#160;", "&#xa0;", "&#xA0;"]
+            .iter()
+            .find_map(|space| text.strip_suffix(space))
+        {
+            text = before;
+        } else {
+            break;
+        }
+    }
+    let before = text.trim_end_matches(char::is_alphanumeric);
+    let word = &text[before.len()..];
+    // An entity: `&` and a few letters or digits.
+    if let Some(entity) = before.strip_suffix(';') {
+        let name = entity.trim_end_matches(|c: char| c.is_ascii_alphanumeric() || c == '#');
+        if name.ends_with('&') && entity.len() - name.len() <= 10 {
+            return true;
+        }
+    }
+    // No label is longer; a long run of letters is not lowercased.
+    if word.is_empty() || word.len() > 40 {
+        return false;
+    }
+    let word = word.to_lowercase();
+    FROM.split('|')
+        .any(|from| from.rsplit(' ').next() == Some(word.as_str()))
 }
 
 /// Takes out of the body all after `cut` and `cut` itself (`after`), or all before it.
@@ -561,6 +679,59 @@ mod tests {
         let html = "<p>Agreed.</p><p><b>From:</b> Ben<br><b>Sent:</b> Friday<br><b>To:</b> Ana</p>\
             <p>Why not?</p><p><b>From:</b> Ana<br><b>Sent:</b> Thursday<br><b>To:</b> Ben</p><p>No.</p>";
         assert_eq!(shown(html), "Agreed.");
+    }
+
+    /// Told from the text alone, as the parsed mail would be (`may_have_history`).
+    #[test]
+    fn history_written_in_entities_and_tags_is_found() {
+        for (own, html) in [
+            ("Ok.", "<p>Ok.</p><p>&gt; Lunch?<br>&gt; Ben</p>"),
+            ("Ok.", "<p>Ok.</p>> Lunch?<br>> Ben"),
+            ("Ok.", "<p>Ok.</p><p>&nbsp;&GT; Lunch?</p>"),
+            ("Ok.", "<p>Ok.</p><p>&#62; Lunch?</p>"),
+            ("Ok.", "<p>Ok.</p><p>&#x3E; Lunch?</p>"),
+            ("Ok.", "<p>Ok.</p><BLOCKQUOTE TYPE=cite>Lunch?</BLOCKQUOTE>"),
+            (
+                "Ok.",
+                "<p>Ok.</p><p>-----Urspr&uuml;ngliche Nachricht-----<br>Alt</p>",
+            ),
+            (
+                "Ok.",
+                "<p>Ok.</p><p><b>FROM<span> </span></b>\n: Ben<br>Sent: Friday<br>To: Ana</p>",
+            ),
+            (
+                "Ok.",
+                "<p>Ok.</p><p>From&#58; Ben<br>Sent: Friday<br>To: Ana</p>",
+            ),
+            (
+                "Tack.",
+                "<p>Tack.</p><p>Fr&aring;n: Ben<br>Skickat: fredag<br>Till: Ana</p>",
+            ),
+            (
+                "Да.",
+                "<p>Да.</p><p>&#1054;&#1090;: Ben<br>Дата: пт<br>Кому: Ana</p>",
+            ),
+            (
+                "De.",
+                "<p>De.</p><p><b>De&nbsp;:</b> Ben<br>Envoyé : ven<br>À : Ana</p>",
+            ),
+            (
+                "네.",
+                "<p>네.</p><p>보낸 사람: Ben<br>date: 금<br>to: Ana</p>",
+            ),
+            (
+                "好。",
+                "<p>好。</p><p>发件人：Ben<br>发送时间：周五<br>收件人：Ana</p>",
+            ),
+        ] {
+            assert_eq!(shown(html), own, "{html}");
+        }
+        // A newsletter's own signs are none of them, so it is not parsed for them.
+        assert!(!may_have_history(
+            "<!--[if mso]><style>a{color:red;-ms-interpolation-mode:bicubic}</style><![endif]-->\
+             <p style=\"font-size:14px;color:#123;\">Only today: 20 % off &#8203;&nbsp; \
+             <a href=\"https://example.com/?a=1&amp;b=2\">See more &gt;</a></p>"
+        ));
     }
 
     /// A mail of a few hundred kilobytes of blank lines froze the app for minutes.
