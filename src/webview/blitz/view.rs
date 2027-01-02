@@ -19,7 +19,7 @@ use gpui::{
 };
 
 use super::doc::{EmailDoc, Look, Mail, Pointer, PointerAt};
-use super::{FIRST_ID, Job, VIEWS, run_on, send};
+use super::{Job, VIEWS, lane_of, new_id, run_on, send};
 use crate::app::image_menu::{ImageAct, MailImage, offered};
 use crate::webview::menu::{EmailMenu, EmailMenuItem};
 use crate::webview::tiles::Frame;
@@ -150,9 +150,8 @@ impl BlitzView {
         if !super::installed() {
             return None;
         }
-        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(FIRST_ID);
-        let id = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        if !send(Job::Make(id)) {
+        let id = new_id();
+        if !send(lane_of(id), Job::Make(id)) {
             return None;
         }
         let scale = window.scale_factor();
@@ -660,7 +659,7 @@ impl Shared {
             alt: modifiers.alt,
         };
         if kind == Pointer::Move && at.buttons == 0 {
-            send(Job::Hover(self.id, at));
+            send(lane_of(self.id), Job::Hover(self.id, at));
         } else {
             run_on(self.id, move |doc| doc.pointer(at));
         }
@@ -786,7 +785,7 @@ impl Drop for BlitzView {
     fn drop(&mut self) {
         let id = self.shared.id;
         VIEWS.with(|views| views.borrow_mut().remove(&id));
-        send(Job::Forget(id));
+        send(lane_of(id), Job::Forget(id));
     }
 }
 

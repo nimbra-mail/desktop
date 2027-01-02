@@ -3,16 +3,18 @@
 //! (`super::wpe`). The other engine emails can be shown with, as the user picks
 //! (`super::linux::engine`).
 //!
-//! - The emails' documents live only on Blitz's thread ("nimbra-blitz", `doc.rs`); the app
-//!   hands it work with `run_on`, and what it says comes back to the main thread as
-//!   `Event`s, handled by the task `install` starts.
+//! - The emails' documents live only on Blitz's threads ("nimbra-blitz", `doc.rs`), each on
+//!   one of them from when it is made (`Lane`), so that one being loaded, ahead or after it
+//!   was left, holds up none opened meanwhile. The app hands them work with `run_on`, and
+//!   what they say comes back to the main thread as `Event`s, handled by the task `install`
+//!   starts.
 //! - Its frames are WPE's: tiles of `tiles::TILE` device pixels, BGRA, posted to
 //!   `tiles::PENDING` and painted by `tiles::Frame`. Only the tiles near what shows are
 //!   painted.
 //! - No script of the email's or Nimbra's runs: Blitz has none. What a page asks for goes
 //!   through `net.rs`.
-//! - An email's styles and text are worked out on several threads at once (Stylo's pool,
-//!   which Blitz's thread is one of), everything else of it on Blitz's thread.
+//! - An email's styles and text are worked out on several threads at once (`join_pool`),
+//!   everything else of it on its own.
 //! - A panic in Blitz is the email's, not the app's: the email shows in Nimbra's own reader
 //!   instead (`Event::Ended`, as a web view that went away), as does one too big to lay out.
 
@@ -29,7 +31,8 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::rc::Weak;
-use std::sync::{OnceLock, mpsc};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, OnceLock, mpsc};
 use std::time::{Duration, Instant};
 
 use futures::StreamExt as _;
@@ -45,7 +48,7 @@ pub use view::BlitzView;
 /// as their frames share `tiles::PENDING`.
 const FIRST_ID: u64 = 1 << 61;
 
-/// What Blitz's thread is handed.
+/// What Blitz's threads are handed.
 enum Job {
     /// Readies the thread for the first email (`warm`).
     Warm,
@@ -56,7 +59,7 @@ enum Job {
 }
 
 thread_local! {
-    /// On Blitz's thread, the documents let go of and not freed yet: freeing a large one
+    /// On Blitz's threads, the documents let go of and not freed yet: freeing a large one
     /// takes as long as a good part of loading the next, which would wait for it.
     static LEFT: RefCell<Option<Vec<HtmlDocument>>> = const { RefCell::new(None) };
 }
@@ -65,8 +68,8 @@ thread_local! {
 /// out of sight, further down its conversation, never is.
 pub(crate) const UNDRAWN: Duration = Duration::from_millis(250);
 
-/// The most documents that wait to be freed: past them, one is freed at once.
-const MOST_LEFT: usize = 8;
+/// The most documents that wait to be freed on a thread: past them, one is freed at once.
+const MOST_LEFT: usize = 3;
 
 /// How long no job has come before documents are freed: the app lets go of the emails it
 /// leaves just before it hands over the one it opens, which would wait for that.
@@ -102,44 +105,126 @@ fn free_one() {
     let _ = catch_unwind(AssertUnwindSafe(move || drop(doc)));
 }
 
-static WORK: OnceLock<mpsc::Sender<Job>> = OnceLock::new();
-
-/// Hands Blitz's thread a job, starting it the first time; false when it could not start.
-fn send(job: Job) -> bool {
-    let work = WORK.get_or_init(|| {
-        let (send, receive) = mpsc::channel();
-        let started = std::thread::Builder::new()
-            .name("nimbra-blitz".into())
-            .spawn(move || work(receive));
-        if let Err(error) = started {
-            eprintln!("nimbra: Blitz's thread did not start: {error}");
-        }
-        send
-    });
-    work.send(job).is_ok()
+/// One of Blitz's threads, as the app sees it.
+struct Lane {
+    jobs: mpsc::Sender<Job>,
+    /// How much it has to do: the jobs it was handed and has not done, and one more while it
+    /// has work of its own left.
+    load: Arc<AtomicUsize>,
 }
 
-/// Readies Blitz's thread for the first email, in the background: its fonts found and its
+/// How many of Blitz's threads there are: for the email open, and those before and after it.
+const LANES: usize = 3;
+
+/// How many threads each but the first works out text on (`join_pool`).
+const HELPERS: usize = 4;
+
+/// Blitz's threads, started the first time.
+fn lanes() -> &'static [Lane] {
+    static WORK: OnceLock<Vec<Lane>> = OnceLock::new();
+    WORK.get_or_init(|| {
+        // Closed once the first has started Stylo's threads (`join_pool`).
+        let (started, pool) = mpsc::channel::<()>();
+        let (mut started, pool) = (Some(started), Arc::new(std::sync::Mutex::new(pool)));
+        (0..LANES)
+            .map(|lane| {
+                let (send, receive) = mpsc::channel();
+                let load = Arc::<AtomicUsize>::default();
+                let (own, started, pool) = (load.clone(), started.take(), pool.clone());
+                let thread = std::thread::Builder::new()
+                    .name("nimbra-blitz".into())
+                    .spawn(move || {
+                        if started.is_none() {
+                            let _ = pool.lock().map(|pool| pool.recv());
+                        }
+                        join_pool(lane);
+                        drop(started);
+                        work(receive, &own)
+                    });
+                if let Err(error) = thread {
+                    eprintln!("nimbra: Blitz's thread did not start: {error}");
+                }
+                Lane { jobs: send, load }
+            })
+            .collect()
+    })
+}
+
+/// Makes the calling thread, the `lane`th of Blitz's, one of a pool, on which Blitz works out
+/// an email's text when it is asked to from it. The first is one of Stylo's own, which does
+/// the styles of every email, and has to be before any other asks for styles: a pool takes in
+/// only the thread that starts it. Each other has a few threads of its own.
+fn join_pool(lane: usize) {
+    if lane == 0 {
+        std::sync::LazyLock::force(&style::global_style_data::STYLE_THREAD_POOL);
+        return;
+    }
+    let cores = std::thread::available_parallelism().map_or(1, usize::from);
+    let pool = rayon::ThreadPoolBuilder::new()
+        .use_current_thread()
+        .num_threads(HELPERS.min(cores * 3 / 4).max(1))
+        .thread_name(|_| "nimbra-blitz-text".into())
+        .build();
+    match pool {
+        // It lasts as long as the thread, which is as long as the app.
+        Ok(pool) => std::mem::forget(pool),
+        Err(error) => eprintln!("nimbra: Blitz's threads did not start: {error}"),
+    }
+}
+
+/// Which of Blitz's threads view `id` is on.
+fn lane_of(id: u64) -> usize {
+    (id % LANES as u64) as usize
+}
+
+/// An id for a new view, on the thread that has the least to do.
+fn new_id() -> u64 {
+    static NEXT: AtomicU64 = AtomicU64::new(FIRST_ID / LANES as u64 + 1);
+    static LAST: AtomicUsize = AtomicUsize::new(LANES - 1);
+    let loads = std::array::from_fn(|lane| lanes()[lane].load.load(Ordering::Relaxed));
+    let lane = freest(loads, LAST.load(Ordering::Relaxed));
+    LAST.store(lane, Ordering::Relaxed);
+    NEXT.fetch_add(1, Ordering::Relaxed) * LANES as u64 + lane as u64
+}
+
+/// The thread with the smallest load; of those, the first after `last`.
+fn freest(loads: [usize; LANES], last: usize) -> usize {
+    (1..=LANES)
+        .map(|n| (last + n) % LANES)
+        .min_by_key(|&lane| loads[lane])
+        .unwrap_or(0)
+}
+
+/// Hands one of Blitz's threads a job; false when it could not start.
+fn send(lane: usize, job: Job) -> bool {
+    let lane = &lanes()[lane];
+    lane.load.fetch_add(1, Ordering::Relaxed);
+    lane.jobs.send(job).is_ok()
+}
+
+/// Readies Blitz's threads for the first email, in the background: its fonts found and its
 /// engine started, which the first email would otherwise wait for. Once; at launch when
 /// Blitz is the engine, or when it is chosen.
 pub fn warm() {
     static WARMED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    if !WARMED.swap(true, std::sync::atomic::Ordering::Relaxed) {
-        send(Job::Warm);
+    if !WARMED.swap(true, Ordering::Relaxed) {
+        (0..LANES).for_each(|lane| {
+            send(lane, Job::Warm);
+        });
     }
 }
 
-/// Runs `work` on view `id`'s document on Blitz's thread, if it is still there.
+/// Runs `work` on view `id`'s document on its thread, if it is still there.
 fn run_on(id: u64, work: impl FnOnce(&mut EmailDoc) + Send + 'static) {
-    send(Job::Run(id, Box::new(work)));
+    send(lane_of(id), Job::Run(id, Box::new(work)));
 }
 
-/// Blitz's thread: does the jobs it is handed, a burst at a time, then lays out and paints
+/// One of Blitz's threads: does the jobs it is handed, a burst at a time, then lays out and paints
 /// what shows of what the burst changed, once. When no job waits, the tiles ahead are
 /// painted, one email at a time: around what shows first, then the first screen of the
 /// emails loaded ahead, hidden, in the order they came. Once it is quiet, the documents let
 /// go of are freed.
-fn work(jobs: mpsc::Receiver<Job>) {
+fn work(jobs: mpsc::Receiver<Job>, load: &AtomicUsize) {
     LEFT.set(Some(Vec::new()));
     let mut docs: HashMap<u64, EmailDoc> = HashMap::new();
     let mut touched: Vec<u64> = Vec::new();
@@ -147,6 +232,8 @@ fn work(jobs: mpsc::Receiver<Job>) {
     // Stop taking jobs periodically so a continuous pointer stream cannot starve paint.
     let mut batch = Vec::with_capacity(64);
     let mut last_job = Instant::now();
+    // Counted in `load`: the jobs of the last round, and work of its own.
+    let (mut taken, mut busy) = (0, false);
     loop {
         // Emails that show and move by themselves are drawn again when their next frame is
         // due; the tiles ahead are not held up by them.
@@ -168,6 +255,15 @@ fn work(jobs: mpsc::Receiver<Job>) {
                 .min()
                 .map(|next| next.saturating_duration_since(now))
         };
+        let more = wait == Some(Duration::ZERO);
+        if more != std::mem::replace(&mut busy, more) {
+            if more {
+                load.fetch_add(1, Ordering::Relaxed);
+            } else {
+                load.fetch_sub(1, Ordering::Relaxed);
+            }
+        }
+        load.fetch_sub(std::mem::take(&mut taken), Ordering::Relaxed);
         let first = match wait {
             Some(wait) => match jobs.recv_timeout(wait) {
                 Ok(job) => Some(job),
@@ -194,6 +290,7 @@ fn work(jobs: mpsc::Receiver<Job>) {
             }
         }
         for job in first.into_iter().chain(jobs.try_iter()).take(64) {
+            taken += 1;
             if let Job::Hover(id, at) = &job
                 && let Some(Job::Hover(previous, last)) = batch.last_mut()
                 && id == previous
@@ -497,6 +594,53 @@ pub(super) fn redraw(
         Some(view) => cx.notify(view),
         None => {
             let _ = cx.update_window(window, |_, window, _| window.refresh());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn views_go_to_the_thread_with_the_least_to_do() {
+        assert_eq!(freest([0, 0, 0], 2), 0);
+        assert_eq!(freest([0, 0, 0], 0), 1);
+        assert_eq!(freest([4, 1, 1], 2), 1);
+        assert_eq!(freest([4, 1, 1], 1), 2);
+        assert_eq!(freest([1, 2, 3], 0), 0);
+        let id = new_id();
+        assert!(id > FIRST_ID && lane_of(id) < LANES);
+    }
+
+    #[test]
+    fn emails_are_laid_out_on_every_thread_at_once() {
+        let (tell, told) = mpsc::channel();
+        let words = "<div style=\"height:20px\"><b>Words</b> and more</div>".repeat(500);
+        for lane in 0..LANES {
+            // Apart from those `new_id` gives, and the other tests'.
+            let id = (1 << 40) * LANES as u64 + lane as u64;
+            send(lane, Job::Make(id));
+            for turn in 0..4 {
+                let (words, tell) = (words.repeat(turn + 1), tell.clone());
+                run_on(id, move |doc| {
+                    doc.place(400., None);
+                    doc.show(&words, false);
+                    doc.measure(Box::new(move |height, _| {
+                        let _ = tell.send((turn, height));
+                    }));
+                });
+                std::thread::sleep(Duration::from_millis(2));
+            }
+            run_on(id, |doc| doc.place(300., None));
+        }
+        drop(tell);
+        let heights: Vec<_> = (0..LANES)
+            .filter_map(|_| told.recv_timeout(Duration::from_secs(60)).ok())
+            .collect();
+        assert_eq!(heights.len(), LANES);
+        for (turn, height) in heights {
+            assert!(height >= 10_000. * (turn + 1) as f32, "{turn}: {height}");
         }
     }
 }
