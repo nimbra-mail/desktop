@@ -493,15 +493,6 @@ impl WpeView {
         }
     }
 
-    /// Only the Mac's view draws clear over a picture (`mail_views`): here it is always
-    /// drawn as it is.
-    pub fn set_opaque(&self, _opaque: bool) {}
-
-    /// No picture of the page's top for the next launch (only the Mac's view makes one).
-    pub fn snapshot_top(&self, _height: f32, answer: impl Fn(Option<Vec<u8>>) + 'static) {
-        answer(None);
-    }
-
     /// No picture to stand in for the email while things move: the app draws the email
     /// itself, in step with everything else.
     pub fn snapshot(&self, _per_point: f32, answer: impl Fn(Option<Vec<u8>>) + 'static) {

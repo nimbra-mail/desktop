@@ -1513,19 +1513,6 @@ impl Nimbra {
         .detach();
     }
 
-    /// Keeps a picture of the open email in the account's store, for the next launch to
-    /// open with (`mail_views::FirstLook`).
-    pub(super) fn keep_first_look(&mut self) {
-        let Some(store) = self.store.clone() else {
-            return;
-        };
-        self.mail_views.keep_first_look(move |kept| {
-            if store.save(crate::mail_views::KEPT_LOOK, &kept).is_err() {
-                eprintln!("nimbra: could not keep the open email's look");
-            }
-        });
-    }
-
     /// The store opened (`open_store`): what it kept is shown, and brought up to date.
     fn store_opened(
         &mut self,
@@ -1546,7 +1533,6 @@ impl Nimbra {
             unsent,
             later,
             snoozed,
-            first_look,
             tally,
             elsewhere,
         }) = opened
@@ -1573,9 +1559,6 @@ impl Nimbra {
         .detach();
         self.scheduled = later;
         self.snoozed = snoozed;
-        if let Some(first) = first_look {
-            self.mail_views.set_first_look(first);
-        }
         self.store = Some(store);
         self.inbox_rows_saved = None;
         // The counts last known, until the first check: the sidebar, the account's row and
@@ -6850,6 +6833,10 @@ pub(super) struct OpenStore {
     pub(super) db: Option<Arc<nimbra_core::mailstore::MailStore>>,
 }
 
+/// A picture of the email open last, which earlier versions kept to open with. Nothing opens
+/// at launch any more.
+const OLD_LOOK: &str = "first-look";
+
 /// The store, opened, and what the mailbox shown first has in it.
 pub(super) struct StoreOpened {
     pub(super) view: View,
@@ -6861,8 +6848,6 @@ pub(super) struct StoreOpened {
     unsent: nimbra_core::sending::Recovery,
     later: Vec<Scheduled>,
     snoozed: Vec<Snooze>,
-    /// The open email as it was last drawn (`mail_views::FirstLook`).
-    first_look: Option<crate::mail_views::FirstLook>,
     /// The counts last known (`tally::Kept`).
     tally: Option<crate::tally::Kept>,
     /// The other accounts' labels and counts, as their stores kept them.
@@ -7008,9 +6993,7 @@ impl StoreRead {
             }
             Job::recover(&account, &client, &store)
         });
-        let first_look = store
-            .load::<crate::mail_views::Kept>(crate::mail_views::KEPT_LOOK)
-            .and_then(crate::mail_views::Kept::read);
+        store.remove(OLD_LOOK);
         let tally = (!reused)
             .then(|| store.load::<crate::tally::Kept>(crate::tally::RECORD))
             .flatten();
@@ -7024,7 +7007,6 @@ impl StoreRead {
             unsent,
             later,
             snoozed,
-            first_look,
             tally,
             elsewhere: Vec::new(),
         })

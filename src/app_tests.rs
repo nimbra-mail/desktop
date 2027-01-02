@@ -2575,7 +2575,6 @@ fn an_account_signed_out_leaves_what_another_store_keeps() {
         };
         scheduled::add(&store, item).unwrap();
     }
-    store.save(crate::mail_views::KEPT_LOOK, &1).unwrap();
     accounts::forget_mail_in(&store, "gone").unwrap();
     let kept: Vec<Row> = store.load(&record(View::Snoozed, None)).unwrap();
     let kept: Vec<_> = kept.iter().filter_map(|row| row.id.as_deref()).collect();
@@ -2586,8 +2585,6 @@ fn an_account_signed_out_leaves_what_another_store_keeps() {
     // Never listed, it still has no record: it loads when it is first opened.
     let reminders: Option<Vec<Row>> = store.load(&record(View::Reminders, None));
     assert!(reminders.is_none());
-    let look: Option<u8> = store.load(crate::mail_views::KEPT_LOOK);
-    assert!(look.is_none());
 }
 
 /// The accounts saved as turned off, by id.

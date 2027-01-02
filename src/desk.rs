@@ -194,9 +194,7 @@ impl Nimbra {
                     window.focus(&this.focus, cx);
                 }
             } else {
-                // Left for another window or app: what it let go goes back to the system,
-                // and the open email is kept as it looks, for the next launch.
-                this.keep_first_look();
+                // Left for another window or app: what it let go goes back to the system.
                 crate::memory::settle();
             }
         });

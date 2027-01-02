@@ -379,48 +379,6 @@ impl HtmlView {
         }
     }
 
-    /// Clear (`false`) or as it is: a clear view still lays out and paints its page, so
-    /// it shows at once, painted, when made opaque again.
-    pub fn set_opaque(&self, opaque: bool) {
-        use objc2::msg_send;
-        use objc2::runtime::AnyObject;
-        use wry::WebViewExtMacOS as _;
-        let webview = self.view.webview();
-        let webview = &*webview as *const _ as *mut AnyObject;
-        let alpha: f64 = if opaque { 1. } else { 0. };
-        // SAFETY: main thread, a live WKWebView.
-        unsafe {
-            let _: () = msg_send![webview, setAlphaValue: alpha];
-        }
-    }
-
-    /// A picture of the page's top `height` points, at the screen's pixels (`snapshot`
-    /// takes all of it).
-    pub fn snapshot_top(&self, height: f32, answer: impl Fn(Option<Vec<u8>>) + 'static) {
-        use objc2::runtime::AnyObject;
-        use objc2::{class, msg_send};
-        use wry::WebViewExtMacOS as _;
-        let webview = self.view.webview();
-        let webview = &*webview as *const _ as *mut AnyObject;
-        // SAFETY: main thread, a live WKWebView; the configuration is owned (+1) and
-        // handed over as such.
-        unsafe {
-            let bounds: crate::appkit::NSRect = msg_send![webview, bounds];
-            let config: *mut AnyObject = msg_send![class!(WKSnapshotConfiguration), new];
-            // From the page's top, whichever way the view counts.
-            let flipped: bool = msg_send![webview, isFlipped];
-            let height = f64::from(height).min(bounds.size.height);
-            let top = if !flipped {
-                bounds.size.height - height
-            } else {
-                0.
-            };
-            let rect = crate::appkit::NSRect::new(0., top, bounds.size.width, height);
-            let _: () = msg_send![config, setRect: rect];
-            take_snapshot(webview, config, answer);
-        }
-    }
-
     /// Where the pointer is in `window`, while a button is held down. Asked of AppKit: a
     /// press in the page is WebKit's, and GPUI is not told of its moves.
     pub fn held_at(&self, window: &gpui::Window) -> Option<gpui::Point<gpui::Pixels>> {
