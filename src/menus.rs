@@ -380,6 +380,7 @@ pub(super) enum Floating<V: 'static> {
         /// The size and offset for a notice anchored to the main window.
         main_anchor: Option<((f32, f32), f32)>,
         origin: gpui::Point<gpui::Pixels>,
+        placed_frame: Option<gpui::Bounds<gpui::Pixels>>,
     },
     /// Drawn `size` (design points) at the bottom centre of the window's mail area, `above`
     /// its bottom edge (`Nimbra::inline_notices`).
@@ -426,11 +427,13 @@ impl<V: 'static + Render> Floating<V> {
             handle,
             main_anchor: Some((size, above)),
             origin,
+            placed_frame,
         } = self
         {
             let next = bottom_notice_origin(frame, *size, *above + clearance);
-            if next != *origin {
+            if next != *origin || *placed_frame != Some(frame) {
                 *origin = next;
+                *placed_frame = Some(frame);
                 handle
                     .update(cx, |_, window, _| crate::popup::move_to(window, next))
                     .ok();
@@ -502,6 +505,7 @@ pub(super) fn open_notice<V: 'static + Render>(
         handle,
         main_anchor: inline,
         origin: bounds.origin,
+        placed_frame: None,
     })
 }
 

@@ -197,6 +197,13 @@ fn trash_activity_leaves_the_subscriptions_controls_clear() {
             n.jobs.fresh = Some(job.expect("a bulk trash action"));
             n.offer_undo(t!("actions-removed-trash"), cx);
         });
+        let unlifted_y = nimbra.read_with(cx, |n, _| {
+            match n.undo_window.as_ref().expect("the activity") {
+                Floating::Window { origin, .. } => Some(origin.y),
+                Floating::Inline { .. } => None,
+            }
+        });
+        assert_eq!(unlifted_y.is_some(), own_window);
         page(&nimbra, cx, "https://list.example/u");
         redraw(cx);
 
@@ -242,6 +249,24 @@ fn trash_activity_leaves_the_subscriptions_controls_clear() {
         nimbra.read_with(cx, |n, _| {
             assert!(n.subscriptions.picked.is_empty());
             assert_eq!(n.bottom_notice_clearance, 0.);
+        });
+        click(cx, "subscription-pick deals@city.example");
+        redraw(cx);
+        nimbra.read_with(cx, |n, _| {
+            assert!(n.bottom_notice_clearance > 0.);
+            if let Floating::Window { origin, .. } = n.undo_window.as_ref().expect("the activity") {
+                assert!(origin.y < unlifted_y.expect("own window"));
+            }
+        });
+        nimbra.update(cx, |n, cx| n.close_subscriptions(cx));
+        redraw(cx);
+        nimbra.read_with(cx, |n, _| {
+            assert_eq!(n.bottom_notice_clearance, 0.);
+            let closed_y = match n.undo_window.as_ref().expect("the activity") {
+                Floating::Window { origin, .. } => Some(origin.y),
+                Floating::Inline { .. } => None,
+            };
+            assert_eq!(closed_y, unlifted_y);
         });
     }
     OWN_WINDOW.set(false);

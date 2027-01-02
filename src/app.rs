@@ -7317,7 +7317,16 @@ impl Nimbra {
         if self.bottom_notice_clearance > 0.
             && (!self.subscriptions.is_open() || self.in_empty_space())
         {
-            self.place_bottom_notices(0., cx);
+            let owner = cx.weak_entity();
+            window.defer(cx, move |_, cx| {
+                owner
+                    .update(cx, |this, cx| {
+                        if !this.subscriptions.is_open() || this.in_empty_space() {
+                            this.place_bottom_notices(0., cx);
+                        }
+                    })
+                    .ok();
+            });
         }
         // The update's progress stays on screen while Nimbra is the app in use. Asked of the
         // app, not of its key window: opening or clicking the card itself moves the key
