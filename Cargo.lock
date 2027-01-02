@@ -5147,7 +5147,7 @@ dependencies = [
 [[package]]
 name = "nimbra-core"
 version = "0.1.149"
-source = "git+https://github.com/MDrueke/core?branch=composer-editor#16973c2aa9699227e08d384713527b8e50c45a19"
+source = "git+https://github.com/MDrueke/core?branch=composer-editor#99ec94f0343a907c020116c6838427d28d08022a"
 dependencies = [
  "anyhow",
  "apple-native-keyring-store",
