@@ -416,7 +416,7 @@ impl Slot {
     }
 
     /// Whether it has loaded and, where Blitz draws it, its first tiles came and it is there
-    /// whole: those loaded ahead share Blitz's thread, and would be laid out before.
+    /// whole: those loaded ahead share Blitz's threads, and would slow it down.
     fn on_screen(&self) -> bool {
         #[cfg(target_os = "linux")]
         if self.view.drawn_by_app()
@@ -1261,6 +1261,10 @@ impl MailViews {
                 slot.view.set_visible(false);
                 continue;
             }
+            // Told before it loads: of a large one, what fills the screen is laid out first. The
+            // latest email of a conversation beside it is painted ahead too, to open at once; a
+            // folded one only laid out.
+            slot.view.paint_ahead((latest && !open).then_some(screen));
             if open && shown {
                 slot.view.open(screen);
             }
@@ -1305,7 +1309,6 @@ impl MailViews {
                 slot.measure();
             }
             if open {
-                slot.view.paint_ahead(None);
                 let (hole, left) = Cover::in_window(cover, crate::ui::zoom());
                 slot.view.set_hole(hole);
                 slot.view.set_left(left);
@@ -1322,12 +1325,9 @@ impl MailViews {
                 continue;
             }
             slot.view.set_visible(false);
-            // The latest email of a conversation beside it is painted ahead too, to open at
-            // once; a folded one only laid out.
             // At the window's scale, as when it shows (the open one's is given as it is
             // drawn), so it opens without being laid out again.
             slot.view.set_scale(window.scale_factor());
-            slot.view.paint_ahead(latest.then_some(screen));
             // Laid out where it will show, so its height is known before it opens. (Once
             // placed, it keeps the frame its column gave it.)
             let column = self.column.get();

@@ -373,8 +373,13 @@ impl EmailDoc {
         self.take(parsed, false);
     }
 
-    /// Parses a mail: of a large one just opened only its start, which shows while the rest
-    /// is read (`start::of`). Its remote pictures are left to the whole.
+    /// How much of its top (points) shows as soon as it is laid out, or is painted ahead.
+    fn screen(&self) -> Option<f32> {
+        self.opening.or(self.first_screen)
+    }
+
+    /// Parses a mail: of a large one just opened, or to be opened next, only its start, which
+    /// shows while the rest is read (`start::of`). Its remote pictures are left to the whole.
     fn parse_mail(&self, mail: Mail) -> Parsed {
         let darkened = self.look.dark && self.look.darken;
         let most = if darkened {
@@ -383,7 +388,7 @@ impl EmailDoc {
             MOST_NODES
         };
         let start = self
-            .opening
+            .screen()
             .filter(|_| mail.body.len() <= LARGEST)
             .and_then(|screen| start::of(&mail.body, screen / self.zoom.max(0.01), most));
         match start {
@@ -553,7 +558,7 @@ impl EmailDoc {
         self.relayout = false;
         let viewport = self.new_viewport.then(|| self.viewport());
         self.new_viewport = false;
-        let first = !self.laid_out;
+        let (first, screen) = (!self.laid_out, self.screen());
         let laying = Instant::now();
         let Some(doc) = self.doc.as_mut() else {
             return;
@@ -601,9 +606,7 @@ impl EmailDoc {
         // A start that does not fill the screen is none: what follows it would show late.
         if first
             && self.rest.is_some()
-            && self
-                .opening
-                .is_some_and(|screen| measure(doc) * self.zoom < screen)
+            && screen.is_some_and(|screen| measure(doc) * self.zoom < screen)
         {
             self.finish();
             return self.settle();
@@ -782,6 +785,11 @@ impl EmailDoc {
     /// Whether it is on screen, or will be as soon as the app has placed it.
     pub(super) fn open_now(&self) -> bool {
         self.shows() || self.opening.is_some()
+    }
+
+    /// Hidden, and not loaded ahead to be opened next either: it was left.
+    pub(super) fn was_left(&self) -> bool {
+        !self.open_now() && self.first_screen.is_none()
     }
 
     pub(super) fn set_scale(&mut self, scale: f32) {
@@ -3106,6 +3114,7 @@ mod tests {
         doc.pointer(press(Pointer::Down, 10., 10.));
         assert!(doc.unfinished().is_none());
         doc.pointer(press(Pointer::Up, 10., 10.));
+        doc.settle();
         assert!(doc.unfinished().is_some());
 
         doc.finish();
@@ -3126,8 +3135,8 @@ mod tests {
     }
 
     #[test]
-    fn only_a_large_email_just_opened_shows_its_start() {
-        // Loaded ahead, small, or with a start that does not fill the screen: whole at once.
+    fn only_a_large_email_shows_its_start_when_its_first_screen_is_wanted() {
+        // Only laid out, small, or with a start that does not fill the screen: whole at once.
         let hidden = format!("<p>Words</p><div hidden>{}</div>", long(20_000));
         for (opens, body, whole) in [
             (false, long(20_000), 20. * 20_000.),

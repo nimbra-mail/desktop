@@ -219,11 +219,11 @@ fn run_on(id: u64, work: impl FnOnce(&mut EmailDoc) + Send + 'static) {
     send(lane_of(id), Job::Run(id, Box::new(work)));
 }
 
-/// One of Blitz's threads: does the jobs it is handed, a burst at a time, then lays out and paints
-/// what shows of what the burst changed, once. When no job waits, the tiles ahead are
-/// painted, one email at a time: around what shows first, then the first screen of the
-/// emails loaded ahead, hidden, in the order they came. Once it is quiet, the documents let
-/// go of are freed.
+/// One of Blitz's threads: does the jobs it is handed, a burst at a time, then lays out and
+/// paints what shows of what the burst changed, once. When no job waits, the rest of a large
+/// email follows its start, and the tiles ahead are painted, one email at a time: around what
+/// shows first, then the first screen of the emails loaded ahead, hidden, in the order they
+/// came. Once it is quiet, the documents let go of are freed.
 fn work(jobs: mpsc::Receiver<Job>, load: &AtomicUsize) {
     LEFT.set(Some(Vec::new()));
     let mut docs: HashMap<u64, EmailDoc> = HashMap::new();
@@ -244,7 +244,7 @@ fn work(jobs: mpsc::Receiver<Job>, load: &AtomicUsize) {
             || unfinished
                 && docs
                     .values()
-                    .any(|doc| doc.open_now() && doc.unfinished().is_some())
+                    .any(|doc| !doc.was_left() && doc.unfinished().is_some())
         {
             Some(Duration::ZERO)
         } else {
@@ -350,13 +350,20 @@ fn work(jobs: mpsc::Receiver<Job>, load: &AtomicUsize) {
             }
         }
         // Then the rest of a large email whose start shows: before all that is done ahead, and
-        // not put off for long by what moves over it. Of one hidden since, once it is quiet.
+        // not put off for long by what moves over it. Of one loaded ahead, once its start is
+        // painted; of one left since, once it is quiet.
         let quiet = idle && last_job.elapsed() >= QUIET;
-        let rest = docs.iter().find_map(|(&id, doc)| {
-            let since = doc.unfinished()?;
-            let now = quiet || doc.open_now() && (idle || since.elapsed() >= PUT_OFF);
-            now.then_some(id)
-        });
+        let rest = docs
+            .iter()
+            .filter(|(_, doc)| {
+                doc.unfinished().is_some_and(|since| {
+                    quiet
+                        || doc.open_now() && (idle || since.elapsed() >= PUT_OFF)
+                        || !doc.was_left() && idle && behind.is_empty()
+                })
+            })
+            .max_by_key(|(_, doc)| doc.open_now())
+            .map(|(&id, _)| id);
         // One email, then the jobs again: one that came meanwhile goes first.
         if let Some(id) = rest {
             if let Some(doc) = docs.get_mut(&id) {
