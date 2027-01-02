@@ -46,9 +46,6 @@ use super::{
     Bounds, PAGE_HOST, anchor_for, dark_script, document_with, head, mark, peeked, visible_part,
 };
 
-/// What `snapshot` answers in.
-pub const SNAPSHOT_FORMAT: image::ImageFormat = image::ImageFormat::Png;
-
 /// Whether the view reaches the screen ahead of the app's frame around it while the
 /// conversation scrolls (`super::moves_ahead_while_scrolling`): it does, as its window is
 /// moved at once (`apply`) and the app's frame is presented later.

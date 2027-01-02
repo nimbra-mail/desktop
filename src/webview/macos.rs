@@ -2,6 +2,7 @@
 //! done through AppKit and WebKit directly. See `super` for what every platform's view
 //! must do.
 
+use super::Taken;
 use super::{document, follow_link, leaves_app, peeked};
 use wry::NewWindowResponse;
 use wry::dpi::{LogicalPosition, LogicalSize};
@@ -61,9 +62,6 @@ fn configuration() -> objc2::rc::Retained<objc2_web_kit::WKWebViewConfiguration>
         objc2::rc::Retained::from_raw(config.cast()).expect("WKWebViewConfiguration")
     }
 }
-
-/// What `snapshot` answers in.
-pub const SNAPSHOT_FORMAT: image::ImageFormat = image::ImageFormat::Tiff;
 
 /// Whether the view reaches the screen ahead of the app's frame around it while the
 /// conversation scrolls (`super::moves_ahead_while_scrolling`). It does not: Core Animation
@@ -346,14 +344,14 @@ impl HtmlView {
         }
     }
 
-    /// A picture of the whole email as it is drawn now (TIFF), for `answer`; `None` when
+    /// A picture of the whole email as it is drawn now, for `answer`; `None` when
     /// WebKit made none. The app draws it in the email's place while things move
     /// (`reading::email_frame`), as the app's drawing and the web view's reach the
     /// screen at different times. Made at `per_point` pixels to each point, as the app
     /// keeps it (`mail_views::picture_scale`): WebKit draws it at that size, where a tall
     /// email's picture taken at the screen's pixels took four times the memory on its way
     /// to being shrunk.
-    pub fn snapshot(&self, per_point: f32, answer: impl Fn(Option<Vec<u8>>) + 'static) {
+    pub fn snapshot(&self, per_point: f32, answer: impl Fn(Option<Taken>) + 'static) {
         use objc2::runtime::AnyObject;
         use objc2::{class, msg_send};
         use wry::WebViewExtMacOS as _;
@@ -396,7 +394,7 @@ impl HtmlView {
 
     /// A picture of the page's top `height` points, at the screen's pixels (`snapshot`
     /// takes all of it).
-    pub fn snapshot_top(&self, height: f32, answer: impl Fn(Option<Vec<u8>>) + 'static) {
+    pub fn snapshot_top(&self, height: f32, answer: impl Fn(Option<Taken>) + 'static) {
         use objc2::runtime::AnyObject;
         use objc2::{class, msg_send};
         use wry::WebViewExtMacOS as _;
@@ -1644,20 +1642,20 @@ impl Drop for HtmlView {
 }
 
 /// Has WebKit take a picture of `webview` as `config` (a WKSnapshotConfiguration, owned
-/// and released here once WebKit has it) says, and gives it to `answer` as TIFF.
+/// and released here once WebKit has it) says, and gives it to `answer`.
 ///
 /// # Safety
 /// Main thread, with a live WKWebView and an owned configuration.
 unsafe fn take_snapshot(
     webview: *mut objc2::runtime::AnyObject,
     config: *mut objc2::runtime::AnyObject,
-    answer: impl Fn(Option<Vec<u8>>) + 'static,
+    answer: impl Fn(Option<Taken>) + 'static,
 ) {
     use objc2::msg_send;
     let handler = block2::RcBlock::new(
         move |image: *mut objc2::runtime::AnyObject, _: *mut objc2::runtime::AnyObject| {
             // SAFETY: WebKit calls this on the main thread with an NSImage or nil.
-            answer(unsafe { tiff_of(image.cast()) });
+            answer(unsafe { Taken::of(image) });
         },
     );
     // SAFETY: as the caller promises; the block is copied to the heap and kept until it is
@@ -1666,28 +1664,5 @@ unsafe fn take_snapshot(
         let _: () =
             msg_send![webview, takeSnapshotWithConfiguration: config, completionHandler: &*handler];
         let _: () = msg_send![config, release];
-    }
-}
-
-/// An NSImage's pixels as TIFF (uncompressed, so quick to make and to read back).
-///
-/// # Safety
-/// Main thread, with an NSImage or nil.
-unsafe fn tiff_of(image: *mut objc2::runtime::AnyObject) -> Option<Vec<u8>> {
-    use objc2::msg_send;
-    use objc2::runtime::AnyObject;
-    if image.is_null() {
-        return None;
-    }
-    // SAFETY: main thread and an NSImage (nil is returned above), as the caller promises.
-    unsafe {
-        let data: *mut AnyObject = msg_send![image, TIFFRepresentation];
-        if data.is_null() {
-            return None;
-        }
-        let length: usize = msg_send![data, length];
-        let bytes: *const std::ffi::c_void = msg_send![data, bytes];
-        (!bytes.is_null() && length > 0)
-            .then(|| std::slice::from_raw_parts(bytes.cast::<u8>(), length).to_vec())
     }
 }

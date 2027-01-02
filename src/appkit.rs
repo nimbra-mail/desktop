@@ -53,6 +53,10 @@ unsafe impl Encode for NSSize {
 unsafe impl Encode for NSRect {
     const ENCODING: Encoding = Encoding::Struct("CGRect", &[NSPoint::ENCODING, NSSize::ENCODING]);
 }
+// SAFETY: a pointer to it is to the struct above.
+unsafe impl RefEncode for NSRect {
+    const ENCODING_REF: Encoding = Encoding::Pointer(&Self::ENCODING);
+}
 
 /// CoreGraphics' opaque CGImage, only ever behind a pointer (`CGImageRef`).
 pub enum CGImage {}
