@@ -1647,11 +1647,41 @@ pub(super) fn measure(doc: &BaseDocument) -> f32 {
         };
         if id != root.id
             && node.is_element()
+            && !node.is_non_atomic_inline()
             && let Some(rect) = doc.get_client_bounding_rect(id)
         {
             lowest = lowest.max(rect.y + rect.height);
         }
         stack.extend(node.children.iter().copied());
+    }
+    // An element within a line (`<b>`, `<a>`, `<br>`) has no box of its own, and Blitz finds
+    // it by going through all the lines around it: a text of thousands of `<br>` took seconds.
+    // The lines are gone through once instead, those of a text that runs out of its block.
+    for (id, _) in inline_roots(doc) {
+        let (Some(node), Some(rect)) = (doc.get_node(id), doc.get_client_bounding_rect(id)) else {
+            continue;
+        };
+        let Some(text) = node
+            .element_data()
+            .and_then(|element| element.inline_layout_data.as_ref())
+        else {
+            continue;
+        };
+        let layout = node.final_layout();
+        let top = rect.y + f64::from(layout.padding.top + layout.border.top + text.block_offset);
+        for line in text.layout.lines() {
+            let end = line.metrics().block_max_coord / text.layout.scale();
+            let bottom = top + f64::from(end);
+            let of_an_element = || {
+                line.items().any(|item| match item {
+                    parley::PositionedLayoutItem::GlyphRun(run) => run.style().brush.id != id,
+                    parley::PositionedLayoutItem::InlineBox(_) => false,
+                })
+            };
+            if bottom > lowest && of_an_element() {
+                lowest = bottom;
+            }
+        }
     }
     (body_bottom + html.padding.bottom + html.border.bottom)
         .max(lowest as f32 + html.padding.bottom)
@@ -3090,6 +3120,27 @@ mod tests {
         (0..lines)
             .map(|n| format!("<div style=\"height:20px\">Line {n}</div>"))
             .collect()
+    }
+
+    #[test]
+    fn words_that_run_out_of_their_block_count_in_the_height() {
+        let height = |body: &str| {
+            let mut doc = EmailDoc::new(907);
+            doc.place(400., None);
+            doc.show(body, false);
+            doc.settle();
+            doc.css_height
+        };
+        let words = "Some words of an email. ".repeat(100);
+        let inside = height(&format!("<div><b>{words}</b></div>"));
+        let out = height(&format!("<div style=\"height:10px\"><b>{words}</b></div>"));
+        assert!(
+            inside > 300. && (inside - out).abs() < 30.,
+            "{inside} {out}"
+        );
+        // As long as its lines say, in a text of many short ones.
+        let lines = height(&"<i>Words</i><br>\n".repeat(2_000));
+        assert!(lines > 2_000. * 12., "{lines}");
     }
 
     #[test]
