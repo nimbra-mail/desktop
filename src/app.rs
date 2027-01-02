@@ -2504,9 +2504,13 @@ pub struct Nimbra {
     /// The threads read under Unread since it was picked, still listed there
     /// (`ListLook::keep_read`).
     read_here: HashMap<String, HashSet<String>>,
-    /// The mailbox Unread stays on in once nothing is unread: it was picked there with
-    /// nothing unread, or has listed some. In another it goes back to All (`settle_unread`).
-    unread_in: Option<(String, View)>,
+    /// Unread stays on once nothing is unread, here and in the mailboxes shown after: it was
+    /// picked with nothing unread, or has listed some. Until then, where a count told of
+    /// unread mail that was not found, it goes back to All (`settle_unread`).
+    unread_settled: bool,
+    /// Unread is on, but not where the list is now: a search, or a mailbox whose mail is never
+    /// unread, lists all of it. On again in the next mailbox (`carry_unread`).
+    unread_aside: bool,
     /// What `reader_idle` and `list_cursor` were before an empty Unread left nothing open.
     unread_idled: Option<(bool, bool)>,
     /// The thread open before switching to Unread, and the one Unread opened in its place
@@ -3493,7 +3497,8 @@ impl Nimbra {
             unread_only: false,
             unread_held: None,
             read_here: HashMap::new(),
-            unread_in: None,
+            unread_settled: false,
+            unread_aside: false,
             unread_idled: None,
             unread_return: None,
             removed_by: HashMap::new(),

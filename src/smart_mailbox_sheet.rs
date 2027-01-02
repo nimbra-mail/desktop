@@ -456,7 +456,9 @@ impl Nimbra {
     /// Lists a smart mailbox: its search, in every account it can take mail of.
     pub(super) fn open_smart(&mut self, id: &str, cx: &mut Context<Self>) {
         if let Some(mailbox) = smart_mailboxes::all().into_iter().find(|m| m.id == id) {
-            self.list_smart(mailbox, false, cx);
+            // Under Unread, as the mailbox it is opened from (the sample lists all of it).
+            let unread = (self.unread_only || self.unread_aside) && !self.is_demo();
+            self.list_smart(mailbox, unread, cx);
         }
     }
 
@@ -467,6 +469,7 @@ impl Nimbra {
             return false;
         };
         self.list_smart(mailbox, unread, cx);
+        self.unread_aside = false;
         true
     }
 
@@ -494,7 +497,7 @@ impl Nimbra {
         // All its unread are asked for: with none, Unread stays and says so.
         self.unread_held = None;
         self.unread_idled = None;
-        self.unread_in = unread.then(|| (self.account_id.clone(), self.mailbox));
+        self.unread_settled = unread;
     }
 
     /// The smart mailboxes were read or changed: the one open is listed again as it now is.

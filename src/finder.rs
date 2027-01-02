@@ -2842,7 +2842,7 @@ impl Nimbra {
         self.back.clear();
         self.forward.clear();
         self.palette = false;
-        self.unread_only = false;
+        self.carry_unread();
         self.pending_focus = Some(self.focus.clone());
         if self.is_demo() {
             self.selected = self.visible().first().copied().unwrap_or(0);
