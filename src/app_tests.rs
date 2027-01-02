@@ -6905,6 +6905,35 @@ fn filing_imap<'a>(
     (one, filing, id, nimbra, cx)
 }
 
+/// The send-later lists are read again with every check of the mail: what is the same draws
+/// nothing, or a window at rest is drawn for no reason.
+#[test]
+fn the_send_later_list_read_again_draws_only_when_it_changed() {
+    let fake = Fake::new("me@example.com");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in_to(&mut app, &fake.email, fake.clone());
+    let told = std::rc::Rc::new(std::cell::Cell::new(0));
+    let count = told.clone();
+    let _watch = cx.update(|_, cx| cx.observe(&nimbra, move |_, _| count.set(count.get() + 1)));
+    let mut told_by_reading = |cx: &mut gpui::VisualTestContext| {
+        told.set(0);
+        nimbra.update(cx, |nimbra, cx| nimbra.reread_scheduled(cx));
+        cx.run_until_parked();
+        told.get()
+    };
+    assert_eq!(told_by_reading(cx), 0, "none, as before");
+    let store = nimbra.read_with(cx, |nimbra, _| nimbra.store.clone().expect("its store"));
+    let item = Scheduled {
+        draft_id: "draft".into(),
+        at_ms: chrono::Utc::now().timestamp_millis() + 3_600_000,
+        subject: "Lunch".into(),
+        account: None,
+    };
+    scheduled::add(&store, item).expect("scheduled");
+    assert!(told_by_reading(cx) > 0, "a new one");
+    assert_eq!(told_by_reading(cx), 0, "the same one");
+}
+
 #[test]
 fn an_imap_account_files_its_kept_copies_after_a_check_and_when_sent_opens() {
     use std::sync::atomic::Ordering;
