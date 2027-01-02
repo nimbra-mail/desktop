@@ -957,11 +957,32 @@ impl Nimbra {
         .detach();
     }
 
+    /// Takes a thread out of the lists of Snoozed and Reminders kept for a return: it is
+    /// snoozed no more. The one on screen is not touched.
+    pub(super) fn drop_kept_snoozed(&mut self, account: &str, id: &str) {
+        let shown = &self.account_id;
+        for view in [View::Snoozed, View::Reminders] {
+            for kept in [view, View::every(view)] {
+                if kept != self.mailbox
+                    && let Some(list) = self.cache.get_mut(&kept)
+                {
+                    list.retain(|m| {
+                        m.id.as_deref() != Some(id)
+                            || m.account.as_deref().unwrap_or(shown) != account
+                    });
+                }
+            }
+        }
+    }
+
     /// Forgets the snoozes of these threads (account, thread id), whichever account's list
     /// keeps them: each thread's own, and any other that has one of them (snoozed from All
     /// inboxes before its store had opened). Only that account's: two accounts' threads can
     /// have the same id.
     pub(super) fn forget_snoozes_of(&mut self, threads: &[(String, String)]) {
+        for (account, id) in threads {
+            self.drop_kept_snoozed(account, id);
+        }
         let shown = self.account_id.clone();
         let keepers: Vec<String> = std::iter::once(shown.clone())
             .chain(self.other_stores.keys().filter(|k| **k != shown).cloned())
@@ -1020,6 +1041,20 @@ impl Nimbra {
                 mail
             })
             .collect()
+    }
+
+    /// Puts what was snoozed here among `mails`, the rows of `view`, newest first: Snoozed
+    /// lists Gmail's own snoozed threads and these; Reminders, only these.
+    pub(super) fn add_snoozed_rows(&mut self, view: View, mails: &mut Vec<Mail>) {
+        if !matches!(view.base(), View::Snoozed | View::Reminders) {
+            return;
+        }
+        for mail in self.snoozed_rows(view.base() == View::Reminders) {
+            if !mails.iter().any(|m| m.id.is_some() && m.id == mail.id) {
+                mails.push(mail);
+            }
+        }
+        mails.sort_by_key(|m| std::cmp::Reverse(m.timestamp_ms));
     }
 
     /// The other signed-in accounts' snoozes, from their lists as last read, each marked

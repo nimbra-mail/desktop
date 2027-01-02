@@ -1423,6 +1423,49 @@ fn h_snoozes_the_thread_until_the_time_picked() {
     );
 }
 
+/// What was snoozed here is listed in Snoozed before its server has answered: also where
+/// Snoozed was never opened, or was listed empty before. Undone, it leaves it as fast.
+#[test]
+fn a_thread_just_snoozed_is_in_snoozed_before_the_server_answers() {
+    for opened_before in [false, true] {
+        let fake = inbox();
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+        let go = |cx: &mut gpui::VisualTestContext, view| {
+            nimbra.update(cx, |n, cx| n.select_mailbox(view, cx));
+            cx.run_until_parked();
+        };
+        if opened_before {
+            go(cx, View::Snoozed);
+            assert!(rows(&nimbra, cx).is_empty());
+            go(cx, View::Inbox);
+        }
+        open_the_top(cx);
+        cx.simulate_keystrokes("h");
+        let menu = nimbra
+            .read_with(cx, |n, _| n.snooze_window)
+            .expect("the snooze menu opens");
+        fake.offline
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        cx.cx.simulate_keystrokes(menu.into(), "enter");
+        cx.run_until_parked();
+        go(cx, View::Snoozed);
+        assert_eq!(rows(&nimbra, cx), ["t1"], "opened before: {opened_before}");
+        nimbra.read_with(cx, |n, _| {
+            let back = threads::snooze_time(n.snoozed[0].until_ms);
+            assert_eq!(n.mails[0].time, back, "says when it comes back");
+        });
+        go(cx, View::Reminders);
+        assert!(rows(&nimbra, cx).is_empty(), "no reminder");
+        go(cx, View::Inbox);
+        nimbra.update(cx, |n, cx| n.undo(cx));
+        cx.run_until_parked();
+        assert!(nimbra.read_with(cx, |n, _| n.snoozed.is_empty()));
+        go(cx, View::Snoozed);
+        assert!(rows(&nimbra, cx).is_empty(), "undone");
+    }
+}
+
 #[test]
 fn a_reply_ends_a_snooze_while_another_mailbox_is_open() {
     let fake = inbox();
