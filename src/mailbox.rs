@@ -7982,7 +7982,9 @@ fn batches(gathered: Vec<Gathered>) -> Vec<Vec<Gathered>> {
             .entry((g.account.clone(), change))
             .or_insert(usize::MAX);
         let thread = (g.account.clone(), g.id.clone());
-        let joins = batches.get(*of).is_some_and(|batch| batch.len() < BATCH)
+        let joins = batches
+            .get(*of)
+            .is_some_and(|batch| batch.len() < BATCH && batch[0].change == g.change)
             && last.get(&thread).is_none_or(|last| *last < *of);
         if !joins {
             *of = batches.len();
