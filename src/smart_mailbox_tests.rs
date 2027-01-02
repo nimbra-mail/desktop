@@ -713,17 +713,17 @@ fn shift_smart_counts_uses_the_changed_accounts_copy_and_space() {
         ],
         ..danas()
     };
-    let body_match = SmartMailbox {
-        id: "body".into(),
+    let not_bob = SmartMailbox {
+        id: "not_bob".into(),
         any: false,
         conditions: vec![Condition {
-            field: Field::Message,
-            how: How::Contains,
-            value: "needle".into(),
+            field: Field::From,
+            how: How::ContainsNot,
+            value: "bob".into(),
         }],
         ..danas()
     };
-    let _smart = Smart::new(vec![danas(), work_only, body_match]);
+    let _smart = Smart::new(vec![danas(), work_only, not_bob]);
     nimbra.update(cx, |nimbra, cx| nimbra.smart_changed(cx));
     settle(cx);
 
@@ -739,19 +739,20 @@ fn shift_smart_counts_uses_the_changed_accounts_copy_and_space() {
         assert_eq!(nimbra.smart_counts.get("work").copied(), Some(1));
         nimbra.reflect(&ids[1], &work_mail, mail::Change::MarkRead);
         assert_eq!(nimbra.smart_counts.get("work").copied(), Some(0));
-        // Body text is still present when shift_smart_counts runs (before without_text).
-        nimbra.smart_counts.insert("body".into(), 1);
+        // `loaded` is still true when shift_smart_counts runs (before without_text clears it).
+        nimbra.smart_counts.insert("not_bob".into(), 1);
         let mut loaded = Mail::from(nimbra_core::listing::Row::from_summary(Fake::thread(
             "t1",
             &["INBOX", "UNREAD"],
             now - 1_000,
         )));
-        loaded.body = nimbra_core::rich::from_text(vec!["needle".into()]).into();
+        loaded.sender = "Alice".into();
+        loaded.sender_address = "alice@example.com".into();
         loaded.loaded = true;
         nimbra.reflect(&ids[0], &loaded, mail::Change::MarkRead);
-        assert_eq!(nimbra.smart_counts.get("body").copied(), Some(0));
+        assert_eq!(nimbra.smart_counts.get("not_bob").copied(), Some(0));
         // A merged row whose primary copy is already read does not shift its count on Trash.
-        nimbra.smart_counts.insert("body".into(), 1);
+        nimbra.smart_counts.insert("not_bob".into(), 1);
         loaded.primary_flags = Some(crate::data::PrimaryFlags {
             unread: false,
             starred: false,
@@ -761,7 +762,7 @@ fn shift_smart_counts_uses_the_changed_accounts_copy_and_space() {
             beyond: false,
         });
         nimbra.reflect(&ids[0], &loaded, mail::Change::Trash);
-        assert_eq!(nimbra.smart_counts.get("body").copied(), Some(1));
+        assert_eq!(nimbra.smart_counts.get("not_bob").copied(), Some(1));
         // An account in another Space does not shift the active Space's smart counts.
         let other = nimbra.settings.add_space("Home", "Other", None, None);
         nimbra.settings.set_account_space(&ids[1], &other);
