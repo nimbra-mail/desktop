@@ -2120,39 +2120,44 @@ impl Nimbra {
                 );
                 let mails = cx.background_spawn(rows).await;
                 let full = mails.len() >= *most;
-                this.update(cx, |this, cx| {
-                    if this.account_gen != generation || this.mailbox != view || this.query != query
-                    {
-                        return;
-                    }
-                    eprintln!(
-                        "nimbra: Search from the kept mail alone ({} threads)",
-                        mails.len()
-                    );
-                    // A full page goes on from the kept mail as the list is scrolled; its total
-                    // is the servers' count until the last page is in (`search_total`).
-                    let start: SearchCursors = ids.iter().map(|id| (id.clone(), None)).collect();
-                    let cursors = cursors_after(
-                        &start,
-                        &mails,
-                        |m| this.account_of(m).to_string(),
-                        &HashSet::new(),
-                    );
-                    match kept_search_token(&cursors).filter(|_| full) {
-                        Some(token) => {
-                            this.next_pages.insert(view, token);
+                let still = this
+                    .update(cx, |this, cx| {
+                        if this.account_gen != generation
+                            || this.mailbox != view
+                            || this.query != query
+                        {
+                            return false;
                         }
-                        None => {
-                            this.next_pages.remove(&view);
-                            this.search_total = Some((query.clone(), (mails.len(), true)));
+                        eprintln!(
+                            "nimbra: Search from the kept mail alone ({} threads)",
+                            mails.len()
+                        );
+                        // A full page goes on from the kept mail as the list is scrolled; its total
+                        // is the servers' count until the last page is in (`search_total`).
+                        let start: SearchCursors =
+                            ids.iter().map(|id| (id.clone(), None)).collect();
+                        let cursors = cursors_after(
+                            &start,
+                            &mails,
+                            |m| this.account_of(m).to_string(),
+                            &HashSet::new(),
+                        );
+                        match kept_search_token(&cursors).filter(|_| full) {
+                            Some(token) => {
+                                this.next_pages.insert(view, token);
+                            }
+                            None => {
+                                this.next_pages.remove(&view);
+                                this.search_total = Some((query.clone(), (mails.len(), true)));
+                            }
                         }
-                    }
-                    this.install(mails, cx);
-                    this.status = Status::Ready;
-                    cx.notify();
-                })
-                .ok();
-                if !full {
+                        this.install(mails, cx);
+                        this.status = Status::Ready;
+                        cx.notify();
+                        true
+                    })
+                    .unwrap_or(false);
+                if !full || !still {
                     break;
                 }
             }
@@ -2241,7 +2246,7 @@ impl Nimbra {
         self.search_here = Some((check, None));
         let depths = self.kept_depths();
         cx.spawn(async move |this, cx| {
-            for most in depths {
+            for (at, &most) in depths.iter().enumerate() {
                 let rows = kept_search_rows(
                     asked.clone(),
                     own.clone(),
@@ -2250,31 +2255,47 @@ impl Nimbra {
                     view.is_every(),
                     shown.clone(),
                     messages,
-                    *most,
+                    most,
                 );
                 let mails = cx.background_spawn(rows).await;
-                let full = mails.len() >= *most;
-                this.update(cx, |this, cx| {
-                    // Why no server answered, if none did meanwhile.
-                    let unanswered = match &this.search_here {
-                        Some((of, _)) if *of == check => {
-                            // No longer looking (`searching_here`), whatever was found.
-                            cx.notify();
-                            this.search_here.take().and_then(|(_, why)| why)
+                let full = mails.len() >= most;
+                let more_here = full && at + 1 < depths.len();
+                let still = this
+                    .update(cx, |this, cx| {
+                        // The search changed, or another check started since: not for it.
+                        if this.account_gen != generation
+                            || this.mailbox != view
+                            || this.query != query
+                            || !this.checks.is_latest(check)
+                        {
+                            if matches!(&this.search_here, Some((of, _)) if *of == check) {
+                                this.search_here = None;
+                                cx.notify();
+                            }
+                            return false;
                         }
-                        _ => None,
-                    };
-                    // The search changed, or another check started since: not for it.
-                    if this.account_gen == generation
-                        && this.mailbox == view
-                        && this.query == query
-                        && this.checks.is_latest(check)
-                    {
-                        this.list_found_here(check, mails, unanswered, cx);
-                    }
-                })
-                .ok();
-                if !full {
+                        // Why no server answered, if none did meanwhile.
+                        let unanswered = match &this.search_here {
+                            Some((of, why)) if *of == check && more_here => why.clone(),
+                            Some((of, _)) if *of == check => {
+                                // No longer looking (`searching_here`), whatever was found.
+                                cx.notify();
+                                this.search_here.take().and_then(|(_, why)| why)
+                            }
+                            _ => None,
+                        };
+                        this.list_found_here(check, mails, unanswered, full, cx);
+                        if more_here
+                            && !this.mails.is_empty()
+                            && matches!(&this.search_here, Some((of, _)) if *of == check)
+                        {
+                            this.search_here = None;
+                            cx.notify();
+                        }
+                        true
+                    })
+                    .unwrap_or(false);
+                if !full || !still {
                     break;
                 }
             }
@@ -2299,6 +2320,7 @@ impl Nimbra {
         check: u64,
         mails: Vec<Mail>,
         unanswered: Option<SharedString>,
+        full: bool,
         cx: &mut Context<Self>,
     ) {
         let view = self.mailbox;
@@ -2356,14 +2378,25 @@ impl Nimbra {
                 // error.
                 if unanswered.is_some() || matches!(self.status, Status::Failed(_)) {
                     self.status = Status::Ready;
-                    self.search_on_from_kept();
+                    if full {
+                        self.search_on_from_kept();
+                    } else {
+                        self.next_pages.remove(&view);
+                    }
                 } else if (self.next_pages.get(&view))
                     .is_some_and(|token| as_kept_search(token).is_some())
                 {
                     // It went on from the kept mail already, after the rows before these.
                     self.next_pages.remove(&view);
-                    self.search_on_from_kept();
+                    if full {
+                        self.search_on_from_kept();
+                    }
                 }
+                cx.notify();
+            } else if !full
+                && (self.next_pages.get(&view)).is_some_and(|token| as_kept_search(token).is_some())
+            {
+                self.next_pages.remove(&view);
                 cx.notify();
             }
             return;
