@@ -1979,12 +1979,16 @@ impl Nimbra {
                     .as_ref()
                     .is_some_and(|now| Arc::ptr_eq(now, &store));
                 if this.account_gen == generation && same {
+                    // Read again with every check of the mail: the same list draws nothing.
+                    let changed = this.scheduled != list;
                     this.scheduled = list;
                     if watch {
                         this.watch_schedule(cx);
                     }
                     this.scheduled_changed(cx);
-                    cx.notify();
+                    if changed {
+                        cx.notify();
+                    }
                 }
             })
             .ok();
