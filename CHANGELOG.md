@@ -22,6 +22,7 @@
 
 ### Fixed
 
+- **Smart mailboxes list all kept conversations right away.** Opening a smart mailbox now shows up to 500 conversations from your computer right after the first page without waiting for the mail server or scrolling, so Select all picks them all at once. Thanks, [sb4m](https://github.com/sb4m).
 - **Smart mailboxes reflect what you just did right away.** Unread counts in the sidebar move as soon as you read, star, archive, trash or undo a conversation, and reopening or scrolling a smart mailbox or search leaves out what you just deleted and keeps the read and starred state you left, even while the mail database is busy. Thanks, [sb4m](https://github.com/sb4m).
 - **Move to from search results, Starred, Done and All Mail moves mail out of where it is.** Moving conversations from those lists now takes them out of the inbox (or out of their folder or Archive on folder-based accounts) with Undo, instead of only adding the folder, and says when a conversation was only labelled. Thanks, [kurrat](https://github.com/kurrat).
 - **Replies to combined emails in All inboxes start from the address that received them.** When All inboxes combines copies of a message sent to an alias or Cc address of another account, Reply and Reply all now pick that account, address, signature and thread, and switching from Forward uses it too unless you picked From yourself. Thanks, [Tsopic](https://github.com/Tsopic).
