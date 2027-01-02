@@ -13,6 +13,47 @@ pub use mac::install;
 #[cfg(not(target_os = "macos"))]
 pub fn install(_window: &gpui::Window) {}
 
+/// Blurs a picture in place, as a Gaussian of `radius` pixels: rows of `stride` bytes, of
+/// `width` pixels of four (red, green, blue in sRGB, and one left as it is).
+#[cfg(any(target_os = "macos", test))]
+fn soften(bytes: &mut [u8], width: usize, stride: usize, radius: f32) {
+    let height = bytes.len() / stride;
+    // In linear light, where an average of colours is what the eye sees from afar.
+    const FULL: f32 = u16::MAX as f32;
+    let linear: [u16; 256] =
+        std::array::from_fn(|byte| (to_linear(byte as f32 / 255.) * FULL).round() as u16);
+    let picture = image::ImageBuffer::from_fn(width as u32, height as u32, |x, y| {
+        let at = y as usize * stride + x as usize * 4;
+        image::Rgb([0, 1, 2].map(|color| linear[bytes[at + color] as usize]))
+    });
+    let soft = image::imageops::blur(&picture, radius);
+    for (x, y, light) in soft.enumerate_pixels() {
+        let at = y as usize * stride + x as usize * 4;
+        let pixel = light
+            .0
+            .map(|light| (from_linear(f32::from(light) / FULL) * 255.).round() as u8);
+        bytes[at..at + 3].copy_from_slice(&pixel);
+    }
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn to_linear(srgb: f32) -> f32 {
+    if srgb <= 0.04045 {
+        srgb / 12.92
+    } else {
+        ((srgb + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn from_linear(light: f32) -> f32 {
+    if light <= 0.003_130_8 {
+        light * 12.92
+    } else {
+        1.055 * light.powf(1. / 2.4) - 0.055
+    }
+}
+
 #[cfg(target_os = "macos")]
 mod mac {
     use std::cell::RefCell;
@@ -49,6 +90,27 @@ mod mac {
     #[link(name = "CoreGraphics", kind = "framework")]
     unsafe extern "C" {
         fn CGImageRelease(image: *mut c_void);
+        fn CGImageGetWidth(image: *mut crate::appkit::CGImage) -> usize;
+        fn CGImageGetHeight(image: *mut crate::appkit::CGImage) -> usize;
+        static kCGColorSpaceSRGB: *const c_void;
+        fn CGColorSpaceCreateWithName(name: *const c_void) -> *const c_void;
+        fn CGBitmapContextCreate(
+            data: *mut c_void,
+            width: usize,
+            height: usize,
+            bits_per_component: usize,
+            bytes_per_row: usize,
+            space: *const c_void,
+            info: u32,
+        ) -> *const c_void;
+        fn CGBitmapContextGetData(context: *const c_void) -> *mut u8;
+        fn CGBitmapContextGetBytesPerRow(context: *const c_void) -> usize;
+        fn CGBitmapContextCreateImage(context: *const c_void) -> *mut c_void;
+        fn CGContextDrawImage(
+            context: *const c_void,
+            rect: Rect,
+            image: *mut crate::appkit::CGImage,
+        );
         fn CGWindowListCopyWindowInfo(option: u32, window: u32) -> *const c_void;
         fn CGRectMakeWithDictionaryRepresentation(dict: *const c_void, rect: *mut Rect) -> bool;
         static kCGWindowBounds: *const c_void;
@@ -67,12 +129,6 @@ mod mac {
     /// A window still for this many of those has stopped moving.
     const STILL_FOR: u32 = 30;
 
-    // Core Image (CIImage, CIFilter, CIContext) and Core Animation (CALayer): linked so
-    // that their classes are there to look up.
-    #[link(name = "CoreImage", kind = "framework")]
-    unsafe extern "C" {
-        static kCIContextCacheIntermediates: *mut AnyObject;
-    }
     #[link(name = "ImageIO", kind = "framework")]
     unsafe extern "C" {
         static kCGImagePropertyPixelWidth: *mut AnyObject;
@@ -93,6 +149,7 @@ mod mac {
             how: *mut AnyObject,
         ) -> *mut crate::appkit::CGImage;
     }
+    // Core Animation (CALayer): linked so that its classes are there to look up.
     #[link(name = "QuartzCore", kind = "framework")]
     unsafe extern "C" {}
 
@@ -412,9 +469,9 @@ mod mac {
     }
 
     /// The picture in `path`, smaller and blurred, handed to the main thread to show.
-    /// Off the main thread: Core Image is safe to use on any thread.
+    /// Off the main thread.
     fn blurred(path: &str) {
-        // SAFETY: Core Image and Foundation objects made, used and released on this
+        // SAFETY: Core Graphics and Foundation objects made, used and released on this
         // thread, inside its own autorelease pool; the image handed over is retained for
         // the main thread, which releases it.
         unsafe {
@@ -436,46 +493,47 @@ mod mac {
     /// # Safety
     /// Inside an autorelease pool.
     unsafe fn make(path: &str) -> Option<*mut c_void> {
-        // SAFETY: inside an autorelease pool, as the caller promises; each object Core
-        // Image hands back is checked for nil.
-        unsafe {
+        // SAFETY: inside an autorelease pool, as the caller promises.
+        let (small, scale_factor) = unsafe {
             let url: *mut AnyObject = msg_send![class!(NSURL), fileURLWithPath: ns_string(path)];
-            let number = |value: f64| -> *mut AnyObject {
-                msg_send![class!(NSNumber), numberWithDouble: value]
-            };
             // Small from the start: the blur hides the detail.
-            let (small, scale_factor) = small(url)?;
-            let small: *mut AnyObject = msg_send![class!(CIImage), imageWithCGImage: small.0];
-            if small.is_null() {
+            small(url)?
+        };
+        blur(&small, BLUR * scale_factor)
+    }
+
+    /// `picture`, blurred by `radius` of its pixels, as a CGImage the caller owns. Not with
+    /// Core Image: for a picture this small, it starts the GPU, compiles its filters for it,
+    /// and keeps 4 MB of them for the app's life.
+    fn blur(picture: &Small, radius: f64) -> Option<*mut c_void> {
+        /// kCGImageAlphaNoneSkipLast: red, green, blue, and a byte for nothing.
+        const RGBX: u32 = 5;
+        // SAFETY: an image and a context that live through the block, each checked for null
+        // when made; the context holds `height` rows of `stride` bytes, four for each pixel.
+        unsafe {
+            let (width, height) = (CGImageGetWidth(picture.0), CGImageGetHeight(picture.0));
+            let space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+            if space.is_null() {
                 return None;
             }
-            let extent: Rect = msg_send![small, extent];
-            // Clamped, so the edges are not blurred into transparency, then cut back.
-            let clamped: *mut AnyObject = msg_send![small, imageByClampingToExtent];
-            let blur = filter("CIGaussianBlur");
-            if blur.is_null() {
+            let context = CGBitmapContextCreate(null_mut(), width, height, 8, 0, space, RGBX);
+            CFRelease(space);
+            if context.is_null() {
                 return None;
             }
-            let _: () = msg_send![blur, setValue: clamped, forKey: ns_string("inputImage")];
-            let _: () = msg_send![blur,
-                setValue: number(BLUR * scale_factor),
-                  forKey: ns_string("inputRadius")];
-            let soft: *mut AnyObject = msg_send![blur, outputImage];
-            if soft.is_null() {
-                return None;
-            }
-            // Disable intermediate caching so Core Image does not pin GPU buffers for the app's life.
-            let no_cache: *mut AnyObject = msg_send![class!(NSNumber), numberWithBool: false];
-            let options: *mut AnyObject = msg_send![
-                class!(NSDictionary),
-                dictionaryWithObject: no_cache,
-                forKey: kCIContextCacheIntermediates
-            ];
-            let context: *mut AnyObject = msg_send![class!(CIContext), contextWithOptions: options];
-            let cg: *mut crate::appkit::CGImage =
-                msg_send![context, createCGImage: soft, fromRect: extent];
-            let _: () = msg_send![context, clearCaches];
-            (!cg.is_null()).then_some(cg.cast())
+            let whole = Rect::new(0., 0., width as f64, height as f64);
+            CGContextDrawImage(context, whole, picture.0);
+            let stride = CGBitmapContextGetBytesPerRow(context);
+            let bytes = CGBitmapContextGetData(context);
+            let image = if bytes.is_null() {
+                null_mut()
+            } else {
+                let bytes = std::slice::from_raw_parts_mut(bytes, stride * height);
+                super::soften(bytes, width, stride, radius as f32);
+                CGBitmapContextCreateImage(context)
+            };
+            CFRelease(context);
+            (!image.is_null()).then_some(image)
         }
     }
 
@@ -556,15 +614,6 @@ mod mac {
         unsafe { CGImageRelease(image) };
     }
 
-    /// The Core Image filter named `name`, or nil.
-    ///
-    /// # Safety
-    /// Inside an autorelease pool.
-    unsafe fn filter(name: &str) -> *mut AnyObject {
-        // SAFETY: inside an autorelease pool, as the caller promises.
-        unsafe { msg_send![class!(CIFilter), filterWithName: ns_string(name)] }
-    }
-
     /// # Safety
     /// Inside an autorelease pool (the string is autoreleased).
     unsafe fn ns_string(text: &str) -> *mut AnyObject {
@@ -590,12 +639,6 @@ mod mac {
     #[cfg(test)]
     mod tests {
         use super::*;
-
-        #[link(name = "CoreGraphics", kind = "framework")]
-        unsafe extern "C" {
-            fn CGImageGetWidth(image: *mut crate::appkit::CGImage) -> usize;
-            fn CGImageGetHeight(image: *mut crate::appkit::CGImage) -> usize;
-        }
 
         /// A file of this test's own, gone with it.
         struct Desktop(std::path::PathBuf);
@@ -651,6 +694,49 @@ mod mac {
                 assert!(make(desktop.0.to_str().expect("a path")).is_none());
                 let _: () = msg_send![pool, drain];
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A row of `width` grey pixels, and a few bytes of padding after it, `rows` times.
+    fn picture(width: usize, rows: usize, grey: impl Fn(usize) -> u8) -> (Vec<u8>, usize) {
+        let mut row: Vec<u8> = (0..width)
+            .flat_map(|x| [grey(x), grey(x), grey(x), 7])
+            .collect();
+        row.extend([9; 12]);
+        (row.repeat(rows), width * 4 + 12)
+    }
+
+    #[test]
+    fn a_plain_picture_stays_as_it_is() {
+        let (plain, stride) = picture(40, 9, |_| 130);
+        let mut soft = plain.clone();
+        soften(&mut soft, 40, stride, 5.3);
+        assert_eq!(soft, plain);
+    }
+
+    #[test]
+    fn an_edge_spreads_as_a_gaussian() {
+        // Black, then white from the middle on.
+        let (width, radius) = (200, 8.);
+        let (mut soft, stride) = picture(width, 3, |x| if x < 100 { 0 } else { 255 });
+        soften(&mut soft, width, stride, radius);
+        // At one and two radii past the edge, 84 % and 98 % of the light.
+        for (away, light) in [
+            (-16., 0.023),
+            (-8., 0.159),
+            (0., 0.5),
+            (8., 0.841),
+            (16., 0.977),
+        ] {
+            let x = (99.5 + away) as usize;
+            let between = [x, x + 1].map(|x| to_linear(f32::from(soft[x * 4]) / 255.));
+            let found = (between[0] + between[1]) / 2.;
+            assert!((found - light).abs() < 0.02, "{away}: {found} for {light}");
         }
     }
 }
