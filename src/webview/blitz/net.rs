@@ -34,8 +34,13 @@ const FETCHES: usize = 4;
 /// The most remote pictures one email loads: past it, the rest stay out (as alt text).
 const PICTURES: usize = 200;
 
+/// The addresses of an email's pictures that did not come, as the email named them.
+pub(super) type Missing = Arc<Mutex<HashSet<String>>>;
+
 /// Answers an email's requests (see the module).
 pub(super) struct MailNet {
+    /// The email's page (`run_on`).
+    id: u64,
     /// Whether the user asked for its remote pictures.
     images: bool,
     /// Remote pictures fetched so far (`PICTURES`). A web font refused is not one.
@@ -44,6 +49,7 @@ pub(super) struct MailNet {
     gone: Arc<AtomicBool>,
     /// Its remote fetches not answered yet.
     loading: Arc<AtomicUsize>,
+    missing: Missing,
     /// Until the email is parsed (`release`): its remote fetches, as `fetch` takes them.
     held: Mutex<Option<Vec<Held>>>,
 }
@@ -52,12 +58,20 @@ pub(super) struct MailNet {
 type Held = (String, String, Box<dyn NetHandler>);
 
 impl MailNet {
-    pub(super) fn new(images: bool, gone: Arc<AtomicBool>, loading: Arc<AtomicUsize>) -> Self {
+    pub(super) fn new(
+        id: u64,
+        images: bool,
+        gone: Arc<AtomicBool>,
+        loading: Arc<AtomicUsize>,
+        missing: Missing,
+    ) -> Self {
         Self {
+            id,
             images,
             asked: AtomicUsize::new(0),
             gone,
             loading,
+            missing,
             held: Mutex::new(Some(Vec::new())),
         }
     }
@@ -79,8 +93,18 @@ impl MailNet {
     /// Fetches a remote picture, unless the email has had its `PICTURES` already.
     fn fetch_picture(&self, url: String, named: String, handler: Box<dyn NetHandler>) {
         if self.asked.fetch_add(1, Ordering::Relaxed) < PICTURES {
-            fetch(url, named, handler, self.gone.clone(), self.loading.clone());
+            self.loading.fetch_add(1, Ordering::Relaxed);
+            fetch(Fetch {
+                url,
+                named,
+                handler,
+                id: self.id,
+                gone: self.gone.clone(),
+                loading: self.loading.clone(),
+                missing: self.missing.clone(),
+            });
         } else {
+            note(&self.missing, &named);
             handler.error(named, "more pictures than one email loads".into());
         }
     }
@@ -212,20 +236,24 @@ struct Fetch {
     /// The address the email named, which Blitz knows the picture by.
     named: String,
     handler: Box<dyn NetHandler>,
+    /// Its email's page, told when the picture does not come.
+    id: u64,
     gone: Arc<AtomicBool>,
     /// Its email's count of fetches not answered yet, one less once this one is.
     loading: Arc<AtomicUsize>,
+    missing: Missing,
 }
 
-/// Hands `url` to the fetching threads (started the first time), which answer `handler`.
-fn fetch(
-    url: String,
-    named: String,
-    handler: Box<dyn NetHandler>,
-    gone: Arc<AtomicBool>,
-    loading: Arc<AtomicUsize>,
-) {
-    loading.fetch_add(1, Ordering::Relaxed);
+/// Notes that the picture the email names `named` did not come.
+fn note(missing: &Missing, named: &str) {
+    missing
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .insert(named.to_string());
+}
+
+/// Hands `job` to the fetching threads (started the first time), which answer its handler.
+fn fetch(job: Fetch) {
     static QUEUE: std::sync::OnceLock<mpsc::Sender<Fetch>> = std::sync::OnceLock::new();
     let queue = QUEUE.get_or_init(|| {
         let (send, receive) = mpsc::channel::<Fetch>();
@@ -241,28 +269,29 @@ fn fetch(
                             .unwrap_or_else(std::sync::PoisonError::into_inner)
                             .recv();
                         let Ok(job) = next else { return };
-                        let loading = job.loading.clone();
+                        let (id, loading) = (job.id, job.loading.clone());
+                        let mut came = true;
                         if job.gone.load(Ordering::Relaxed) {
                             job.handler.error(job.named, "the email is gone".into());
                         } else {
                             match nimbra_core::rich::fetch_image(&job.url) {
                                 Ok((_, bytes)) => job.handler.bytes(job.named, bytes.into()),
-                                Err(error) => job.handler.error(job.named, error.to_string()),
+                                Err(error) => {
+                                    came = false;
+                                    note(&job.missing, &job.named);
+                                    job.handler.error(job.named, error.to_string());
+                                }
                             }
                         }
                         loading.fetch_sub(1, Ordering::Relaxed);
+                        if !came {
+                            super::run_on(id, |doc| doc.wake());
+                        }
                     }
                 });
         }
         send
     });
-    let job = Fetch {
-        url,
-        named,
-        handler,
-        gone,
-        loading,
-    };
     let sent = queue.send(job);
     if let Err(mpsc::SendError(job)) = sent {
         job.handler.error(job.named, "no fetching thread".into());
@@ -351,7 +380,13 @@ mod tests {
             <svg><style>@f&#111;nt-face{font-family:c;\
             src:url(https://f.example/c.ttf)}</style></svg>\
             <img src=\"https://p.example/i.png\"><p>@font-face</p>";
-        let net = Arc::new(MailNet::new(true, Arc::default(), Arc::default()));
+        let net = Arc::new(MailNet::new(
+            0,
+            true,
+            Arc::default(),
+            Arc::default(),
+            Arc::default(),
+        ));
         let doc = blitz_html::HtmlDocument::from_html(
             HTML,
             blitz_dom::DocumentConfig {
@@ -385,7 +420,7 @@ mod tests {
 
     #[test]
     fn a_held_font_is_refused_and_answered() {
-        let net = MailNet::new(true, Arc::default(), Arc::default());
+        let net = MailNet::new(0, true, Arc::default(), Arc::default(), Arc::default());
         let answers = Answers::default();
         net.fetch(
             0,
@@ -400,7 +435,13 @@ mod tests {
     #[test]
     fn web_fonts_refused_leave_the_pictures_their_count() {
         // Gone: the picture's fetch is answered without going out.
-        let net = MailNet::new(true, Arc::new(AtomicBool::new(true)), Arc::default());
+        let net = MailNet::new(
+            0,
+            true,
+            Arc::new(AtomicBool::new(true)),
+            Arc::default(),
+            Arc::default(),
+        );
         let answers = Answers::default();
         let mut fonts = HashSet::new();
         for n in 0..PICTURES + 10 {
@@ -445,7 +486,7 @@ mod tests {
 
     #[test]
     fn style_sheets_are_refused_and_answered_and_pictures_kept() {
-        let net = MailNet::new(false, Arc::default(), Arc::default());
+        let net = MailNet::new(0, false, Arc::default(), Arc::default(), Arc::default());
         let answers = Answers::default();
         let mut sheet = Request::get("data:text/css,p{}".parse().unwrap());
         sheet

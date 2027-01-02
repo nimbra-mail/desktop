@@ -16,6 +16,7 @@
 
 mod dark;
 mod doc;
+mod lines;
 mod mend;
 mod net;
 mod view;
@@ -202,6 +203,9 @@ fn fonts() -> blitz_dom::FontContext {
                     system_fonts: true,
                 }),
             };
+            // The signs beside a list's items, which few fonts have all of.
+            let signs = Blob::new(std::sync::Arc::new(blitz_dom::BULLET_FONT) as _);
+            fonts.collection.register_fonts(signs, None);
             for (bytes, weight) in super::GEIST.into_iter().zip([400., 600.]) {
                 fonts.collection.register_fonts(
                     Blob::new(std::sync::Arc::new(bytes)),

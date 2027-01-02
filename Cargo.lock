@@ -785,8 +785,6 @@ dependencies = [
 [[package]]
 name = "blitz-dom"
 version = "0.3.0-beta.8"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a719aaa395e5aeaee64bab0203490092c027ae0e9e5f174dfde85743340383d0"
 dependencies = [
  "app_units",
  "atomic_refcell",

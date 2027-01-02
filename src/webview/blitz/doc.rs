@@ -39,8 +39,8 @@ use kurbo::{Affine, Rect};
 use peniko::{Color, Fill};
 
 use super::dark::{self, Darkened, Rgb};
-use super::mend::Mended;
-use super::net::{MailNavigation, MailNet, MailShell};
+use super::mend::{Mended, Pictures};
+use super::net::{MailNavigation, MailNet, MailShell, Missing};
 use super::{Event, PENDING, tell};
 use crate::webview::tiles::Drawn;
 
@@ -171,6 +171,11 @@ pub(super) struct EmailDoc {
     shown_at: Option<Instant>,
     /// What was done to its page for Blitz to lay it out as a browser does.
     mended: Mended,
+    /// Whether its pictures from the web are loaded.
+    images: bool,
+    /// Those that did not come, and how many of them the page was mended with.
+    missing: Missing,
+    mended_without: usize,
     /// Darkened: its page's colour and its pictures to check.
     darkened: Option<Darkened>,
     /// Not darkened, but dark by its own wish (`asks_dark`): drawn on the dark surface,
@@ -219,6 +224,9 @@ impl EmailDoc {
             laid_out: false,
             shown_at: None,
             mended: Mended::default(),
+            images: false,
+            missing: Missing::default(),
+            mended_without: 0,
             darkened: None,
             own_dark: false,
             tiles: HashMap::new(),
@@ -270,6 +278,9 @@ impl EmailDoc {
         self.loading = Arc::default();
         self.doc = None;
         self.mended = Mended::default();
+        self.images = images;
+        self.missing = Missing::default();
+        self.mended_without = 0;
         self.darkened = None;
         self.own_dark = false;
         self.laid_out = false;
@@ -282,9 +293,11 @@ impl EmailDoc {
         }
         let parsing = Instant::now();
         let net = Arc::new(MailNet::new(
+            self.id,
             images,
             self.gone.clone(),
             self.loading.clone(),
+            self.missing.clone(),
         ));
         let mut doc = HtmlDocument::from_html(
             html,
@@ -336,16 +349,30 @@ impl EmailDoc {
             return;
         };
         let resized = viewport.is_some();
-        if let Some(viewport) = viewport {
-            self.mended.undo(doc);
-            doc.set_viewport(viewport);
-        }
         // Read before the layout takes in what came: every answer is in it then.
         let settled = self.loading.load(Ordering::Relaxed) == 0;
+        let missing = self
+            .missing
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
+        // Mended again for the pictures that did not come, once they all have an answer.
+        let lacking = !first && settled && missing.len() > self.mended_without;
+        if resized || lacking {
+            self.mended.undo(doc);
+        }
+        if let Some(viewport) = viewport {
+            doc.set_viewport(viewport);
+        }
         doc.resolve_frame(Timestamp::from_duration(self.started.elapsed()));
-        if first || resized {
+        if first || resized || lacking {
+            self.mended_without = missing.len();
+            let pictures = Pictures {
+                loaded: self.images,
+                missing,
+            };
             let started = self.started;
-            self.mended.mend(doc, |doc| {
+            self.mended.mend(doc, &pictures, |doc| {
                 doc.resolve_frame(Timestamp::from_duration(started.elapsed()));
             });
         }
@@ -1057,9 +1084,11 @@ pub(super) fn warm() {
         DocumentConfig {
             viewport: Some(Viewport::new(600, 1, 1., ColorScheme::Light)),
             net_provider: Some(Arc::new(MailNet::new(
+                0,
                 false,
                 Arc::default(),
                 Arc::default(),
+                Missing::default(),
             ))),
             font_ctx: Some(super::fonts()),
             ..Default::default()
@@ -1850,6 +1879,39 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn a_picture_that_does_not_come_leaves_its_text() {
+        let mut doc = EmailDoc::new(1);
+        doc.place(400., None);
+        // Refused before anything is asked of the network: no public host.
+        doc.show(
+            "<body style=\"margin:0\"><p id=\"a\" style=\"margin:0\"><img alt=\"Our logo\" \
+             src=\"http://127.0.0.1/gone.png\"></p></body>",
+            true,
+        );
+        let until = Instant::now() + Duration::from_secs(10);
+        while doc.loading.load(Ordering::Relaxed) > 0 && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let text = |doc: &EmailDoc| {
+            let page = doc.page();
+            let a = page.get_element_by_id("a").unwrap();
+            page.get_node(a).unwrap().text_content()
+        };
+        // As it is when the first layout is done before the answer.
+        let missing = std::mem::take(&mut *doc.missing.lock().unwrap());
+        assert_eq!(missing.len(), 1);
+        doc.settle();
+        assert_eq!(text(&doc), "");
+        *doc.missing.lock().unwrap() = missing;
+        doc.wake();
+        doc.settle();
+        assert_eq!(text(&doc), "Our logo");
+        doc.place(300., None);
+        doc.settle();
+        assert_eq!(text(&doc), "Our logo");
     }
 
     /// Times each step over the corpus (release: `cargo test --release --bin nimbra

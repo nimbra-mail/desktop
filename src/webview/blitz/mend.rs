@@ -6,29 +6,48 @@
 //!   anonymous cell (and row) around such blocks, and an anonymous table around cells left
 //!   in a block (CSS 2.2, 17.2.1); Blitz leaves them out, text and all. Here they are given
 //!   those boxes (DioxusLabs/blitz#781, #783).
-//! - **Pictures of no height** (`height: 0 !important` with a `min-width`, to hold Gmail's
-//!   page open): Blitz works the height out again from the width.
+//! - **Titles of tables** (`<caption>`), which Blitz leaves out: given a row of their own.
 //! - **Block pictures in a link in `<center>`**, which centres them in a browser.
 //! - **Merged borders** (`border-collapse: collapse`): Blitz draws every line of the table as
 //!   its first cell's. Where the cells differ, as under the rows of an invoice, each draws
 //!   its own.
-//! - **Columns wider than their table** (`width` and padding that come to more than it has):
-//!   a browser narrows them, Blitz lets them out of it.
+//! - **Buttons and labels in a line** (a link with padding, a border, rounded corners or a
+//!   gradient): Blitz draws their colour behind the text alone.
+//! - **Pictures that are not shown**, blocked, gone or without an address: their `alt` text stands
+//!   where they would be.
+//! - **The picture behind the whole email** (`<body background>`), which Blitz stops at the
+//!   body's own edges.
+//! - **Tabs** in text that keeps its spaces, which Blitz draws as boxes.
+//!
+//! What its lines of text need is found in `lines`.
+//!
+//! What cannot be done from here is in the patched Blitz (`patches/gpui.patch`): how
+//! wide a table's columns are, and what some of HTML's old attributes mean.
 //!
 //! What only needs a style is given an attribute that `RULES` styles: as the app's own
 //! rules, they win over an email's `!important`.
 
+use std::collections::HashSet;
+
+use super::lines::{self, Lines};
 use blitz_dom::{
-    Attribute, BaseDocument, CopyStyleGetters as _, DocumentMutator, Node, NodeData, NodeId,
-    QualName, UserAgentStylesheet, local_name, ns,
+    Attribute, BaseDocument, CopyStyleGetters as _, DocumentMutator, NodeData, NodeId, QualName,
+    UserAgentStylesheet, local_name, ns,
 };
 use style::computed_values::border_collapse::T as BorderCollapse;
+use style::computed_values::white_space_collapse::T as WhiteSpaceCollapse;
+use style::properties::{ComputedValues, LonghandId, PropertyDeclarationId};
 use style::selector_parser::RestyleDamage;
-use style::values::computed::{Display, MaxSize, Size};
+use style::values::computed::{Display, Image, MaxSize, NonNegativeLengthPercentage, Size};
 use style::values::specified::box_::{DisplayInside, DisplayOutside};
 
 /// The styles of what was marked (`Mark`).
 const RULES: &str = "[nimbra-hidden]{display:none!important}\
+     [nimbra-clear]{display:block!important;clear:both!important}\
+     table:not([bordercolor]),table[border]:not([bordercolor],[border=\"0\"])>*>tr>:is(td,th)\
+     {border-color:gray}\
+     [nimbra-block]{display:block!important}\
+     [nimbra-split]{display:contents!important}\
      [nimbra-centred]{margin-left:auto!important;margin-right:auto!important}\
      [nimbra-separate]{border-collapse:separate!important;border-spacing:0!important}\
      [nimbra-shared~=left]{border-left-width:0!important}\
@@ -43,6 +62,10 @@ const TIMES: usize = 3;
 pub(super) struct Mended {
     /// The boxes put around what its tables could not hold.
     boxes: Vec<Boxed>,
+    /// The `alt` texts put before their pictures.
+    texts: Vec<NodeId>,
+    /// The texts given hyphens, as they were.
+    hyphened: Vec<(NodeId, String)>,
     marked: Vec<Mark>,
 }
 
@@ -70,15 +93,15 @@ impl Mark {
         }
     }
 
-    /// The cell `id` at `width` points, whatever its email asks for.
-    fn width(doc: &BaseDocument, id: NodeId, width: f32) -> Self {
+    /// The element `id` with `rules` after the ones of its own `style`.
+    fn style(doc: &BaseDocument, id: NodeId, rules: &str) -> Self {
         let before = doc
             .get_node(id)
             .and_then(|node| node.attr(local_name!("style")))
             .map(str::to_string);
         let own = before.as_deref().unwrap_or_default();
         Self {
-            value: format!("{own};width:{width}px!important;box-sizing:border-box!important"),
+            value: format!("{own};{rules}"),
             name: "style",
             id,
             before,
@@ -107,6 +130,8 @@ enum Lacks {
     Table,
     /// Cells in a block.
     TableAndRow,
+    /// A table's title, over this many columns.
+    Title(usize),
 }
 
 /// Gives the page `RULES`, and the pictures of its `background` attributes (a stripe or a
@@ -140,7 +165,11 @@ impl Mended {
     /// Puts the page back as it was sent, before it is laid out at another width: which
     /// cells are blocks depends on it.
     pub(super) fn undo(&mut self, doc: &mut BaseDocument) {
-        if self.boxes.is_empty() && self.marked.is_empty() {
+        let is_as_sent = self.boxes.is_empty()
+            && self.texts.is_empty()
+            && self.hyphened.is_empty()
+            && self.marked.is_empty();
+        if is_as_sent {
             return;
         }
         for Boxed { inner, .. } in &self.boxes {
@@ -148,16 +177,23 @@ impl Mended {
         }
         self.marked.iter().for_each(|mark| build_anew(doc, mark));
         let mut mutator = doc.mutate();
-        for Boxed { outer, inner } in self.boxes.drain(..).rev() {
-            let held: Vec<NodeId> = mutator.child_ids(inner).to_vec();
-            mutator.insert_nodes_before(outer, &held);
-            mutator.remove_and_drop_node(outer);
-        }
+        // Before the boxes go: some of them are marked too.
         for mark in self.marked.drain(..).rev() {
             match &mark.before {
                 Some(before) => mutator.set_attribute(mark.id, mark.attribute(), before),
                 None => mutator.clear_attribute(mark.id, mark.attribute()),
             }
+        }
+        for Boxed { outer, inner } in self.boxes.drain(..).rev() {
+            let held: Vec<NodeId> = mutator.child_ids(inner).to_vec();
+            mutator.insert_nodes_before(outer, &held);
+            mutator.remove_and_drop_node(outer);
+        }
+        for (id, text) in self.hyphened.drain(..).rev() {
+            mutator.set_node_text(id, &text);
+        }
+        for text in self.texts.drain(..) {
+            mutator.remove_and_drop_node(text);
         }
     }
 
@@ -165,10 +201,11 @@ impl Mended {
     pub(super) fn mend(
         &mut self,
         doc: &mut BaseDocument,
+        pictures: &Pictures,
         mut lay_out: impl FnMut(&mut BaseDocument),
     ) {
         for _ in 0..TIMES {
-            if !self.mend_once(doc) {
+            if !self.mend_once(doc, pictures) {
                 return;
             }
             lay_out(doc);
@@ -176,12 +213,38 @@ impl Mended {
     }
 
     /// Mends what there is to now. False when there was nothing.
-    fn mend_once(&mut self, doc: &mut BaseDocument) -> bool {
-        let Found { runs, mut marks } = find(doc);
-        let root = doc.root_element();
-        fit(doc, root.id, root.final_layout().size.width, &mut marks);
-        if runs.is_empty() && marks.is_empty() {
+    fn mend_once(&mut self, doc: &mut BaseDocument, pictures: &Pictures) -> bool {
+        let Found {
+            runs,
+            mut marks,
+            mut texts,
+            tabs,
+        } = find(doc, pictures);
+        let lines = Lines::find(doc);
+        if runs.is_empty()
+            && marks.is_empty()
+            && texts.is_empty()
+            && tabs.is_empty()
+            && lines.is_empty()
+        {
             return false;
+        }
+        marks.extend(lines.split.iter().map(|&id| Mark::new(id, lines::SPLIT)));
+        let styled = lines.styled.iter();
+        marks.extend(styled.map(|(id, rules)| Mark::style(doc, *id, rules)));
+        // A marker is in the first line of its item: one of no width.
+        texts.extend(lines.after_marker.into_iter().map(|block| Instead {
+            image: block,
+            text: "\u{200b}".to_string(),
+            rules: String::new(),
+        }));
+        for (run, _) in &lines.held {
+            run.iter().for_each(|&id| lay_out_anew(doc, id));
+        }
+        for (id, _) in &lines.hyphened {
+            if let Some(NodeData::Text(text)) = doc.get_node(*id).map(|node| &node.data) {
+                self.hyphened.push((*id, text.content.to_string()));
+            }
         }
         let runs: Vec<_> = runs
             .into_iter()
@@ -195,6 +258,25 @@ impl Mended {
         for (stand_ins, run, lacks) in runs {
             self.boxes
                 .push(put_in_boxes(&mut mutator, stand_ins, &run, lacks));
+        }
+        for (run, rules) in lines.held {
+            let held = mutator.create_element(anonymous(), vec![style_of(rules)]);
+            mutator.insert_nodes_before(run[0], &[held]);
+            mutator.append_children(held, &run);
+            self.boxes.push(Boxed {
+                outer: held,
+                inner: held,
+            });
+        }
+        for (id, text) in tabs.into_iter().chain(lines.hyphened) {
+            mutator.set_node_text(id, &text);
+        }
+        for Instead { image, text, rules } in texts {
+            let held = mutator.create_element(anonymous(), vec![style_of(rules)]);
+            let text = mutator.create_text_node(&text);
+            mutator.append_children(held, &[text]);
+            mutator.insert_nodes_before(image, &[held]);
+            self.texts.push(held);
         }
         for mark in &marks {
             mutator.set_attribute(mark.id, mark.attribute(), &mark.value);
@@ -220,9 +302,13 @@ fn lay_out_anew(doc: &mut BaseDocument, id: NodeId) {
 /// Has the table `mark` is on built again with its new style: Blitz keeps how its borders
 /// and columns were when it was first laid out.
 fn build_anew(doc: &mut BaseDocument, mark: &Mark) {
-    if mark.name == "nimbra-separate"
-        && let Some(node) = doc.get_node_mut(mark.id)
-    {
+    let id = match mark.name {
+        "nimbra-separate" => Some(mark.id),
+        // What it holds is its parent's now.
+        lines::SPLIT => doc.get_node(mark.id).and_then(|node| node.parent),
+        _ => None,
+    };
+    if let Some(node) = id.and_then(|id| doc.get_node_mut(id)) {
         node.insert_damage(RestyleDamage::from_bits_retain(!0));
         *node.layout_children.borrow_mut() = None;
     }
@@ -235,7 +321,12 @@ fn put_in_boxes(
     run: &[NodeId],
     lacks: Lacks,
 ) -> Boxed {
+    let stand_ins = match lacks {
+        Lacks::Title(_) => Vec::new(),
+        _ => stand_ins,
+    };
     let (boxes, held_as, last): (&[&str], _, _) = match lacks {
+        Lacks::Title(_) => (&["table-row", "table-cell"], "block", "block"),
         Lacks::Cell => (&["table-cell"], "block", "block"),
         Lacks::RowAndCell => (&["table-row", "table-cell"], "block", "block"),
         // Blitz leaves out `contents` in a table.
@@ -262,10 +353,23 @@ fn put_in_boxes(
     let made: Vec<NodeId> = chain
         .into_iter()
         .map(|(name, mut attributes, display)| {
+            // A title is no wider than its table.
+            let narrow = match lacks {
+                Lacks::Title(_) if display == "table-cell" => "max-width:1px!important;",
+                _ => "",
+            };
             attributes.push(Attribute {
                 name: QualName::new(None, ns!(), local_name!("style")),
-                value: format!("all:unset!important;display:{display}!important"),
+                value: format!("all:unset!important;{narrow}display:{display}!important"),
             });
+            if let Lacks::Title(columns) = lacks
+                && display == "table-cell"
+            {
+                attributes.push(Attribute {
+                    name: QualName::new(None, ns!(), local_name!("colspan")),
+                    value: columns.to_string(),
+                });
+            }
             mutator.create_element(name, attributes)
         })
         .collect();
@@ -278,9 +382,16 @@ fn put_in_boxes(
     Boxed { outer, inner }
 }
 
+fn style_of(rules: String) -> Attribute {
+    Attribute {
+        name: QualName::new(None, ns!(), local_name!("style")),
+        value: rules,
+    }
+}
+
 /// The name of the boxes made here: none an email's rules name.
 fn anonymous() -> QualName {
-    QualName::new(None, ns!(html), "nimbra-box".into())
+    QualName::new(None, ns!(html), lines::BOX.into())
 }
 
 /// The elements `id` is in up to its table, outermost first, as they are to be made again
@@ -320,10 +431,50 @@ struct Found {
     /// Neighbours, and what they lack.
     runs: Vec<(Vec<NodeId>, Lacks)>,
     marks: Vec<Mark>,
+    texts: Vec<Instead>,
+    /// Texts without their tabs.
+    tabs: Vec<(NodeId, String)>,
 }
 
-fn find(doc: &BaseDocument) -> Found {
+/// The text shown instead of a picture.
+struct Instead {
+    image: NodeId,
+    text: String,
+    /// Its box's.
+    rules: String,
+}
+
+/// What comes of the pictures an email takes from the web: whether they are loaded at all,
+/// and the addresses of those that did not come.
+pub(super) struct Pictures {
+    pub(super) loaded: bool,
+    pub(super) missing: HashSet<String>,
+}
+
+impl Pictures {
+    /// Whether the picture at `address` is there, or may still come.
+    fn come(&self, address: &str) -> bool {
+        // Not taken apart: it holds the picture.
+        if address
+            .get(..5)
+            .is_some_and(|start| start.eq_ignore_ascii_case("data:"))
+        {
+            return true;
+        }
+        let Ok(url) = url::Url::parse(address) else {
+            return false;
+        };
+        match url.scheme() {
+            "https" | "http" => self.loaded && !self.missing.contains(url.as_str()),
+            _ => false,
+        }
+    }
+}
+
+fn find(doc: &BaseDocument, pictures: &Pictures) -> Found {
     let mut found = Found::default();
+    fill_page(doc, &mut found.marks);
+    find_tabs(doc, doc.root_element().id, &mut 0, &mut found.tabs);
     let mut stack = vec![doc.root_element().id];
     while let Some(id) = stack.pop() {
         let Some(node) = doc.get_node(id) else {
@@ -336,15 +487,35 @@ fn find(doc: &BaseDocument) -> Found {
             continue;
         }
         if node.data.is_element_with_tag_name(&local_name!("img")) {
-            if has_no_height(doc, id) {
+            if let Some(text) = instead(doc, id, display, pictures) {
+                found.texts.push(text);
                 found.marks.push(Mark::new(id, "nimbra-hidden"));
-            } else if display.outside() == DisplayOutside::Block && centred_by_link(doc, id) {
+                continue;
+            }
+            if let Some(rules) = gives_way(doc, id) {
+                found.marks.push(Mark::style(doc, id, &rules));
+            }
+            if display.outside() == DisplayOutside::Block && centred_by_link(doc, id) {
                 found.marks.push(Mark::new(id, "nimbra-centred"));
             }
             continue;
         }
         if display.inside() == DisplayInside::Table {
             share_borders(doc, id, &rows(doc, id), &mut found.marks);
+        }
+        if node.data.is_element_with_tag_name(&local_name!("br")) {
+            if clears(doc, id) {
+                found.marks.push(Mark::new(id, "nimbra-clear"));
+            }
+            continue;
+        }
+        if display == Display::Inline
+            && let Some(rules) = button(doc, id)
+        {
+            found.marks.push(Mark::style(doc, id, &rules));
+        }
+        if display.outside() == DisplayOutside::TableCaption {
+            found.marks.push(Mark::new(id, "nimbra-block"));
         }
         runs(doc, id, display, &mut found.runs);
         stack.extend(node.children.iter().copied());
@@ -384,8 +555,8 @@ fn rows(doc: &BaseDocument, id: NodeId) -> Vec<Vec<NodeId>> {
     rows
 }
 
-/// A cell's lines: top, right, bottom and left, in points.
-fn lines(doc: &BaseDocument, cell: NodeId) -> [f32; 4] {
+/// The lines of a cell, or of another box: top, right, bottom and left, in points.
+pub(super) fn lines(doc: &BaseDocument, cell: NodeId) -> [f32; 4] {
     let Some(style) = doc.get_node(cell).and_then(|node| node.primary_styles()) else {
         return [0.; 4];
     };
@@ -449,175 +620,12 @@ fn share_borders(doc: &BaseDocument, id: NodeId, rows: &[Vec<NodeId>], marks: &m
     }
 }
 
-/// Has the columns of the tables in `id` fill the `room` they have (in points), no more. An
-/// email asks for columns as wide as it would like: a browser narrows them down to what is in
-/// them where there is no room, and widens them where there is some left. Blitz does neither.
-fn fit(doc: &BaseDocument, id: NodeId, room: f32, marks: &mut Vec<Mark>) {
-    let (Some(node), Some(display)) = (doc.get_node(id), display_of(doc, id)) else {
-        return;
-    };
-    if display.is_none() {
-        return;
-    }
-    let layout = node.final_layout();
-    let sides = around(node);
-    if display.inside() != DisplayInside::Table {
-        // Laid out around what is too wide in it, it will be narrower.
-        let inner = match display.outside() {
-            DisplayOutside::Inline if display == Display::Inline => room,
-            _ => layout.size.width.min(room) - sides,
-        };
-        for &child in &node.children {
-            fit(doc, child, inner, marks);
-        }
-        return;
-    }
-    let wanted = match width_of(doc, id) {
-        Some(Width::Points(_)) => layout.size.width,
-        Some(Width::Share(share)) => layout.size.width.min(share * room),
-        None => layout.size.width.min(room),
-    };
-    let rows = rows(doc, id);
-    let Some(first) = rows.first() else {
-        return;
-    };
-    let width = |id: NodeId| {
-        doc.get_node(id)
-            .map_or(0., |node| node.final_layout().size.width)
-    };
-    let wide: Vec<f32> = first.iter().map(|&cell| width(cell)).collect();
-    let all: f32 = wide.iter().sum();
-    // From the table's edge to its first cell's (as much is past the last one's), and to
-    // the end of the last one.
-    let (edge, end) = match (first.first(), first.last()) {
-        (Some(&first), Some(&last)) => (left(doc, first, id), left(doc, last, id) + width(last)),
-        _ => return,
-    };
-    let inner = wanted - (edge + end - all);
-    let mut now = wide.clone();
-    if all > inner + 1. {
-        let least: Vec<f32> = first
-            .iter()
-            .zip(&wide)
-            .map(|(&cell, wide)| least(doc, cell).min(*wide))
-            .collect();
-        let needed: f32 = least.iter().sum();
-        // What is left over what each needs, shared out as they would have had it.
-        let share = ((inner - needed) / (all - needed).max(1.)).clamp(0., 1.);
-        for (now, least) in now.iter_mut().zip(least) {
-            *now = least + (*now - least) * share;
-        }
-    } else if edge + end + 1. < layout.size.width.min(wanted)
-        && rows.iter().all(|row| row.len() <= first.len())
-    {
-        // All of a set width, and the table wider than them: it is theirs.
-        let inner = layout.size.width.min(wanted) - (edge + end - all);
-        now.iter_mut().for_each(|now| *now *= inner / all.max(1.));
-    }
-    for ((now, wide), &cell) in now.iter().zip(&wide).zip(first) {
-        if (now - wide).abs() > 0.5 {
-            marks.push(Mark::width(doc, cell, *now));
-        }
-    }
-    let scale = now.iter().sum::<f32>() / all.max(1.);
-    for row in &rows {
-        for (at, &cell) in row.iter().enumerate() {
-            let room = if row.len() == first.len() {
-                now[at]
-            } else {
-                width(cell) * scale
-            };
-            fit(doc, cell, room, marks);
-        }
-    }
-}
-
-/// How far the left of `cell` is from that of the table `id` it is in.
-fn left(doc: &BaseDocument, cell: NodeId, id: NodeId) -> f32 {
-    let x = |id| doc.get_client_bounding_rect(id).map_or(0., |rect| rect.x);
-    (x(cell) - x(id)) as f32
-}
-
-/// The padding and the lines at the sides of the box of `node`.
-fn around(node: &Node) -> f32 {
-    let (padding, border) = (node.final_layout().padding, node.final_layout().border);
-    padding.left + padding.right + border.left + border.right
-}
-
-/// A width an email asks for.
-enum Width {
-    Points(f32),
-    Share(f32),
-}
-
-fn width_of(doc: &BaseDocument, id: NodeId) -> Option<Width> {
+/// The width in points the email asks for `id`.
+fn width_of(doc: &BaseDocument, id: NodeId) -> Option<f32> {
     let style = doc.get_node(id)?.primary_styles()?;
-    let Size::LengthPercentage(width) = &style.get_position().width else {
-        return None;
-    };
-    match (width.0.to_length(), width.0.to_percentage()) {
-        (Some(length), _) => Some(Width::Points(length.px())),
-        (None, Some(share)) => Some(Width::Share(share.0)),
+    match &style.get_position().width {
+        Size::LengthPercentage(width) => Some(width.0.to_length()?.px()),
         _ => None,
-    }
-}
-
-/// About how narrow `id` can be with all that is in it showing: its longest word, its
-/// pictures and the boxes of a set width.
-fn least(doc: &BaseDocument, id: NodeId) -> f32 {
-    /// A letter's width, to its size.
-    const LETTER: f32 = 0.6;
-    let Some(node) = doc.get_node(id) else {
-        return 0.;
-    };
-    if let NodeData::Text(text) = &node.data {
-        let size = node
-            .parent
-            .and_then(|id| doc.get_node(id))
-            .and_then(|above| {
-                Some(
-                    above
-                        .primary_styles()?
-                        .get_font()
-                        .font_size
-                        .used_size()
-                        .px(),
-                )
-            })
-            .unwrap_or_default();
-        let letters = text.content.split_whitespace().map(|w| w.chars().count());
-        return letters.max().unwrap_or(0) as f32 * size * LETTER;
-    }
-    let Some(display) = display_of(doc, id).filter(|display| !display.is_none()) else {
-        return 0.;
-    };
-    let layout = node.final_layout();
-    let sides = around(node);
-    let width = width_of(doc, id);
-    if node.data.is_element_with_tag_name(&local_name!("img")) {
-        let gives_way = matches!(width, Some(Width::Share(_)))
-            || node.primary_styles().is_some_and(|style| {
-                matches!(&style.get_position().max_width, MaxSize::LengthPercentage(most)
-                    if most.0.to_percentage().is_some())
-            });
-        return if gives_way { 0. } else { layout.size.width };
-    }
-    let within = |id: NodeId| {
-        doc.get_node(id).map_or(0., |node| {
-            let all = node.children.iter().map(|&child| least(doc, child));
-            all.fold(0., f32::max)
-        })
-    };
-    match (display.inside(), width) {
-        (DisplayInside::Table, Some(Width::Points(_))) => layout.size.width,
-        (DisplayInside::Table, _) => {
-            let rows = rows(doc, id);
-            let row = |row: &Vec<NodeId>| row.iter().map(|&cell| least(doc, cell)).sum::<f32>();
-            rows.iter().map(row).fold(0., f32::max) + sides
-        }
-        (DisplayInside::TableCell, _) => within(id) + sides,
-        (_, Some(Width::Points(_))) if display != Display::Inline => layout.size.width,
-        _ => within(id) + sides,
     }
 }
 
@@ -633,7 +641,12 @@ fn runs(doc: &BaseDocument, id: NodeId, display: Display, runs: &mut Vec<(Vec<No
         let Some(shown) = display_of(doc, child).filter(|shown| !shown.is_none()) else {
             continue;
         };
-        let lacks = lacks(doc, child, shown, display);
+        let lacks = match shown.outside() {
+            DisplayOutside::TableCaption if display.inside() == DisplayInside::Table => {
+                Some(Lacks::Title(columns(doc, id)))
+            }
+            _ => lacks(doc, child, shown, display),
+        };
         if lacks != lacked
             && let Some(lacks) = lacked
         {
@@ -682,14 +695,279 @@ fn lacks(doc: &BaseDocument, child: NodeId, shown: Display, parent: Display) -> 
     }
 }
 
-/// Whether the picture `id` is told to have no height, and is to be shown all the same.
-fn has_no_height(doc: &BaseDocument, id: NodeId) -> bool {
-    doc.get_node(id)
-        .and_then(|node| node.primary_styles())
-        .is_some_and(|style| {
-            matches!(&style.get_position().height, Size::LengthPercentage(height)
-                if height.0.to_length().is_some_and(|length| length.px() == 0.))
-        })
+/// How many columns the table `id` has.
+fn columns(doc: &BaseDocument, id: NodeId) -> usize {
+    let over = |&cell: &NodeId| {
+        doc.get_node(cell)
+            .and_then(|cell| cell.attr(local_name!("colspan")))
+            .and_then(|over| over.parse().ok())
+            .unwrap_or(1)
+    };
+    let rows = rows(doc, id);
+    let most = rows.iter().map(|row| row.iter().map(over).sum()).max();
+    most.unwrap_or(1).clamp(1, 1000)
+}
+
+/// Has the page take the picture behind its body, which covers all of it.
+fn fill_page(doc: &BaseDocument, marks: &mut Vec<Mark>) {
+    let root = doc.root_element();
+    let body = root.children.iter().filter_map(|&id| doc.get_node(id));
+    let Some(body) = body
+        .into_iter()
+        .find(|node| node.data.is_element_with_tag_name(&local_name!("body")))
+    else {
+        return;
+    };
+    let (Some(behind), Some(style)) = (root.primary_styles(), body.primary_styles()) else {
+        return;
+    };
+    let has_picture = |style: &ComputedValues| {
+        let pictures = &style.get_background().background_image.0;
+        pictures.iter().any(|image| !matches!(image, Image::None))
+    };
+    let colour = &behind.get_background().background_color;
+    let is_clear = colour
+        .as_absolute()
+        .is_some_and(|colour| colour.is_transparent());
+    if !has_picture(&style) || has_picture(&behind) || !is_clear {
+        return;
+    }
+    let of_body: String = [
+        LonghandId::BackgroundColor,
+        LonghandId::BackgroundImage,
+        LonghandId::BackgroundRepeat,
+        LonghandId::BackgroundPositionX,
+        LonghandId::BackgroundPositionY,
+        LonghandId::BackgroundSize,
+    ]
+    .into_iter()
+    .map(|property| {
+        let value = style.computed_value_to_string(PropertyDeclarationId::Longhand(property));
+        format!("{}:{value}!important;", property.name())
+    })
+    .collect();
+    marks.push(Mark::style(doc, root.id, &of_body));
+    marks.push(Mark::style(doc, body.id, "background:none!important"));
+}
+
+/// Finds the texts in `id` that keep their spaces and have tabs, each to be spaces up to the
+/// next eighth letter. `at` is how far in its line the text so far goes.
+fn find_tabs(doc: &BaseDocument, id: NodeId, at: &mut usize, tabs: &mut Vec<(NodeId, String)>) {
+    const STOP: usize = 8;
+    let Some(node) = doc.get_node(id) else {
+        return;
+    };
+    if let NodeData::Text(text) = &node.data {
+        let text = &text.content;
+        let keeps_spaces = || {
+            let above = node.parent.and_then(|id| doc.get_node(id))?;
+            let collapse = above.primary_styles()?.clone_white_space_collapse();
+            Some(collapse != WhiteSpaceCollapse::Collapse)
+        };
+        let has_tabs = text.contains('\t') && keeps_spaces() == Some(true);
+        let mut spaced = String::new();
+        for letter in text.chars() {
+            let wide = match letter {
+                '\t' => STOP - *at % STOP,
+                _ => 1,
+            };
+            *at = if letter == '\n' { 0 } else { *at + wide };
+            match letter {
+                '\t' if has_tabs => spaced.extend(std::iter::repeat_n(' ', wide)),
+                _ if has_tabs => spaced.push(letter),
+                _ => {}
+            }
+        }
+        if has_tabs {
+            tabs.push((id, spaced));
+        }
+        return;
+    }
+    let Some(display) = display_of(doc, id).filter(|display| !display.is_none()) else {
+        return;
+    };
+    let starts_line =
+        display != Display::Inline || node.data.is_element_with_tag_name(&local_name!("br"));
+    if starts_line {
+        *at = 0;
+    }
+    for &child in &node.children {
+        find_tabs(doc, child, at, tabs);
+    }
+    if starts_line {
+        *at = 0;
+    }
+}
+
+/// The text to show instead of the picture `id`, when it is not to come.
+fn instead(
+    doc: &BaseDocument,
+    id: NodeId,
+    display: Display,
+    pictures: &Pictures,
+) -> Option<Instead> {
+    let node = doc.get_node(id)?;
+    let text = node.attr(local_name!("alt"))?.trim();
+    let address = node.attr(local_name!("src")).unwrap_or_default().trim();
+    if text.is_empty() || pictures.come(address) {
+        return None;
+    }
+    let style = node.primary_styles()?;
+    let is_set = |size: &Size| matches!(size, Size::LengthPercentage(_));
+    let position = style.get_position();
+    let (is_wide, is_tall) = (is_set(&position.width), is_set(&position.height));
+    // `width` and `height` give the shape where the style leaves the height to the picture.
+    let side = |name| node.attr(name)?.trim().parse::<f32>().ok();
+    let shape = side(local_name!("width"))
+        .zip(side(local_name!("height")))
+        .filter(|(width, height)| !is_tall && is_wide && *width > 0. && *height > 0.);
+    let mut rules = "all:unset!important;".to_string();
+    rules += match display.outside() {
+        DisplayOutside::Block => "display:block!important;",
+        _ if is_wide || is_tall => "display:inline-block!important;",
+        _ => "display:inline!important;",
+    };
+    if let Some((width, height)) = shape {
+        rules += &format!("aspect-ratio:{width}/{height}!important;");
+    }
+    if is_wide && (is_tall || shape.is_some()) {
+        rules += "overflow:clip!important;outline:1px solid rgba(128,128,128,.35)!important;\
+                  outline-offset:-1px!important;";
+    }
+    // Its place, its colours and the letters an email gives it.
+    use LonghandId::*;
+    for property in [
+        Width,
+        Height,
+        MaxWidth,
+        MaxHeight,
+        BoxSizing,
+        MarginTop,
+        MarginRight,
+        MarginBottom,
+        MarginLeft,
+        PaddingTop,
+        PaddingRight,
+        PaddingBottom,
+        PaddingLeft,
+        BackgroundColor,
+        Color,
+        FontFamily,
+        FontSize,
+        FontStyle,
+        FontWeight,
+        LineHeight,
+        TextAlign,
+        Float,
+    ] {
+        rules += &lines::rule(&style, property);
+    }
+    if display.outside() == DisplayOutside::Block {
+        if !is_wide {
+            rules += "width:fit-content!important;";
+        }
+        if centred_by_link(doc, id) {
+            rules += "margin-left:auto!important;margin-right:auto!important;";
+        }
+    }
+    Some(Instead {
+        image: id,
+        text: text.to_string(),
+        rules,
+    })
+}
+
+/// The rules that let the block picture `id`, of a set width and no wider than its column
+/// (`max-width: 100%`), be narrowed by it: the column is not held open by it then.
+fn gives_way(doc: &BaseDocument, id: NodeId) -> Option<String> {
+    let node = doc.get_node(id)?;
+    let style = node.primary_styles()?;
+    if style.clone_display().outside() != DisplayOutside::Block {
+        return None;
+    }
+    let MaxSize::LengthPercentage(most) = &style.get_position().max_width else {
+        return None;
+    };
+    let share = most.0.to_percentage()?.0 * 100.;
+    let width = width_of(doc, id)?;
+    Some(format!(
+        "width:min({width}px,{share}%)!important;max-width:{width}px!important"
+    ))
+}
+
+/// Whether the line break `id` is to go under a picture or a box at the side of its text
+/// (`<br clear="all">`).
+fn clears(doc: &BaseDocument, id: NodeId) -> bool {
+    let Some(node) = doc.get_node(id) else {
+        return false;
+    };
+    if node.attr(local_name!("clear")).is_none() {
+        return false;
+    }
+    let Some(above) = node.parent.and_then(|id| doc.get_node(id)) else {
+        return false;
+    };
+    let before = above.children.iter().take_while(|&&child| child != id);
+    before
+        .filter_map(|&child| doc.get_node(child)?.primary_styles())
+        .any(|style| style.clone_float().is_floating())
+}
+
+/// The rules that have Blitz draw the box of `id`, a few words in a line with padding, a
+/// border or a picture behind them: a box of its own in the line, which takes no more of its
+/// height than the words do.
+fn button(doc: &BaseDocument, id: NodeId) -> Option<String> {
+    let node = doc.get_node(id)?;
+    let style = node.primary_styles()?;
+    let [top, right, bottom, left] = lines(doc, id);
+    let padding = style.get_padding();
+    let side = |side: &NonNegativeLengthPercentage| side.0.to_length().map_or(0., |l| l.px());
+    let (above, below) = (
+        top + side(&padding.padding_top),
+        bottom + side(&padding.padding_bottom),
+    );
+    let beside = left + right + side(&padding.padding_left) + side(&padding.padding_right);
+    let pictures = &style.get_background().background_image.0;
+    let has_box = above + below + beside > 0.;
+    let is_drawn = has_box
+        || style.clone_opacity() < 1.
+        || pictures.iter().any(|image| !matches!(image, Image::None));
+    if !is_drawn || !is_words(doc, id) {
+        return None;
+    }
+    // Over several lines it is a part of each, which one box cannot be.
+    let rects = doc.inline_fragment_rects(id)?;
+    let mut lines = rects.map(|rect| rect.y as i64).collect::<Vec<_>>();
+    lines.dedup();
+    if lines.len() != 1 {
+        return None;
+    }
+    Some(format!(
+        "display:inline-block!important;line-height:normal!important;text-indent:0!important;\
+         margin-top:{}px!important;margin-bottom:{}px!important",
+        -above, -below
+    ))
+}
+
+/// Whether there is only text in `id`, and some.
+fn is_words(doc: &BaseDocument, id: NodeId) -> bool {
+    let (mut stack, mut some) = (vec![id], false);
+    while let Some(node) = stack.pop().and_then(|id| doc.get_node(id)) {
+        if let NodeData::Text(text) = &node.data {
+            some |= !text.content.trim().is_empty();
+            continue;
+        }
+        if display_of(doc, node.id) != Some(Display::Inline)
+            || ["img", "br"].iter().any(|name| {
+                node.element_data()
+                    .is_some_and(|element| &*element.name.local == *name)
+            })
+        {
+            return false;
+        }
+        stack.extend(node.children.iter().copied());
+    }
+    some
 }
 
 /// Whether the block picture `id` sits in an inline box (a link) that `<center>` centres.
@@ -887,5 +1165,71 @@ mod tests {
         let (a, b) = (place(doc.page(), "a"), place(doc.page(), "b"));
         assert!(a.1 < 30., "{a:?}");
         assert_eq!((b.0, b.2), (150., 100.));
+    }
+
+    #[test]
+    fn a_button_in_a_line_has_its_box_and_leaves_the_line_its_height() {
+        let doc = laid_out(
+            "<body style=\"margin:0;font:14px/20px Arial\"><p id=\"p\" style=\"margin:0\">Press \
+             <a id=\"a\" style=\"padding:8px 20px;border:2px solid #024\">Open</a> now</p></body>",
+            400.,
+        );
+        let (p, a) = (place(doc.page(), "p"), place(doc.page(), "a"));
+        assert_eq!(p.3, 20.);
+        assert!(a.2 > 44. && a.3 > 30. && a.1 < p.1, "{p:?} {a:?}");
+    }
+
+    #[test]
+    fn a_picture_that_is_not_shown_has_its_text_in_its_place() {
+        let doc = laid_out(
+            "<body style=\"margin:0;font:14px/20px Arial\"><img alt=\"A banner\" width=\"200\" \
+             height=\"60\" style=\"display:block\" src=\"https://example.com/b.png\">\
+             <p id=\"p\" style=\"margin:0\">After</p></body>",
+            400.,
+        );
+        assert_eq!(place(doc.page(), "p").1, 60.);
+        let text = doc.page().root_element().text_content();
+        assert!(text.contains("A banner"), "{text}");
+    }
+
+    #[test]
+    fn tabs_go_to_the_next_eighth_letter_where_spaces_are_kept() {
+        let doc = laid_out(
+            "<body><pre id=\"a\">Name\tQty\nWatermelon\t1</pre><p id=\"b\">One\ttwo</p></body>",
+            400.,
+        );
+        let text = |id| {
+            let node = doc.page().get_element_by_id(id).unwrap();
+            doc.page().get_node(node).unwrap().text_content()
+        };
+        assert_eq!(text("a"), "Name    Qty\nWatermelon      1");
+        assert_eq!(text("b"), "One\ttwo");
+    }
+
+    #[test]
+    fn a_table_s_title_is_over_its_columns_and_no_wider() {
+        let doc = laid_out(
+            "<body style=\"margin:0;font:14px/20px Arial\"><table id=\"t\" cellspacing=\"0\" \
+             cellpadding=\"0\"><caption id=\"c\">Your order in short</caption>\
+             <tr><td id=\"a\">Item</td><td>12</td></tr></table></body>",
+            400.,
+        );
+        let [t, c, a] = ["t", "c", "a"].map(|id| place(doc.page(), id));
+        assert!(c.3 >= 40. && a.1 >= c.1 + c.3, "{c:?} {a:?}");
+        assert!(t.2 < 60., "{t:?}");
+    }
+
+    #[test]
+    fn a_cell_over_columns_and_a_tall_one_leave_the_others_their_place() {
+        let doc = laid_out(
+            "<body style=\"margin:0;font:14px/20px Arial\"><table width=\"100%\" cellspacing=\"0\" \
+             cellpadding=\"0\"><tr><td colspan=\"3\">Hello</td></tr><tr><td width=\"20\"></td>\
+             <td id=\"a\" height=\"10\">One<br>Two</td><td width=\"20\"></td></tr>\
+             <tr><td></td><td id=\"b\">Three</td></tr></table></body>",
+            400.,
+        );
+        let (a, b) = (place(doc.page(), "a"), place(doc.page(), "b"));
+        assert_eq!((a.0, a.2, a.3), (20., 360., 40.));
+        assert_eq!(b.1, a.1 + a.3);
     }
 }

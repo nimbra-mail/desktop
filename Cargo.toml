@@ -205,7 +205,8 @@ blitz-html = "=0.3.0-beta.8"
 blitz-paint = { version = "=0.3.0-beta.8", default-features = false }
 blitz-traits = "=0.3.0-beta.8"
 anyrender = "=0.16.0"
-anyrender_vello_cpu = "=0.20.0"
+# With the blur of a shadow.
+anyrender_vello_cpu = { version = "=0.20.0", features = ["filters"] }
 # What Blitz's painting and requests take, at the versions it uses: Stylo, Parley and
 # anyrender pinned with it, as a Blitz beta is made against exactly them.
 bytes = "1"
@@ -262,12 +263,14 @@ strip = true
 lto = "fat"
 codegen-units = 1
 
-# GPUI 0.3.0, accesskit_unix 0.22.1, accesskit_atspi_common 0.19.1 and cosmic-text 0.19.0 with
-# Nimbra's patch (patches/gpui.patch says what it changes and why): the crates it changes come
-# from third_party/gpui, which is not in the repo: `scripts/gpui-patch.sh sync` makes it from
-# the published crates and the patch (run-dev.sh, bundle-macos.sh and CI do this for you). Drop
-# each once a GPUI, AccessKit or cosmic-text release has its part.
+# GPUI 0.3.0, accesskit_unix 0.22.1, accesskit_atspi_common 0.19.1, cosmic-text 0.19.0 and
+# blitz-dom 0.3.0-beta.8 with Nimbra's patch (patches/gpui.patch says what it changes and
+# why): the crates it changes come from third_party/gpui, which is not in the repo:
+# `scripts/gpui-patch.sh sync` makes it from the published crates and the patch (run-dev.sh,
+# bundle-macos.sh and CI do this for you). Drop each once a GPUI, AccessKit, cosmic-text or
+# Blitz release has its part.
 [patch.crates-io]
+blitz-dom = { path = "third_party/gpui/blitz-dom" }
 gpui = { path = "third_party/gpui/gpui" }
 gpui_platform_apple = { path = "third_party/gpui/gpui_platform_apple" }
 gpui_platform_linux = { path = "third_party/gpui/gpui_platform_linux" }
