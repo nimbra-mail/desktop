@@ -222,6 +222,7 @@ mod tests {
     use super::*;
     use nimbra_core::testing::Fake;
     use std::cell::RefCell;
+    use std::rc::Rc;
     use std::sync::atomic::Ordering;
 
     thread_local! {
@@ -318,6 +319,32 @@ mod tests {
         arrives(&servers[1], "new3");
         wait(cx, SOON);
         assert_eq!(feed(&nimbra, cx, &ids[1]).as_deref(), Some("new3"));
+    }
+
+    #[test]
+    fn mail_for_an_account_not_shown_is_listed_before_it_is_counted() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, servers, ids, nimbra, cx) = launched(&mut app, 2, &[1]);
+        nimbra.update(cx, |n, cx| n.select_mailbox(View::ALL_INBOXES, cx));
+        cx.run_until_parked();
+        // Each time the window is told of something: whether the mail is listed, and whether
+        // its account is still to be counted.
+        let shown = Rc::new(RefCell::new(Vec::new()));
+        let _seen = cx.update(|_, cx| {
+            let (shown, account) = (shown.clone(), ids[1].clone());
+            cx.observe(&nimbra, move |nimbra, cx| {
+                let n = nimbra.read(cx);
+                let listed = n.mails.iter().any(|m| m.id.as_deref() == Some("new1"));
+                let now = (listed, n.feeds_owed.contains_key(&account));
+                shown.borrow_mut().push(now);
+            })
+        });
+        arrives(&servers[1], "new1");
+        wait(cx, SOON);
+        let shown = shown.borrow();
+        let first = shown.iter().find(|(listed, _)| *listed);
+        assert_eq!(first, Some(&(true, true)), "its count was waited for");
+        assert_eq!(shown.last(), Some(&(true, false)));
     }
 
     #[test]
