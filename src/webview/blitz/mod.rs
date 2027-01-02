@@ -1,4 +1,4 @@
-//! Blitz on Linux: emails laid out and painted in Rust (Stylo, Taffy, Parley, vello_cpu),
+//! Blitz on macOS and Linux: emails laid out and painted in Rust (Stylo, Taffy, Parley, vello_cpu),
 //! on a thread of the app's own, and drawn by the app in its own frame as WPE's are
 //! (`super::wpe`). The other engine emails can be shown with, as the user picks
 //! (`super::linux::engine`).

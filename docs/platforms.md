@@ -41,7 +41,7 @@ by the app (`src/webview/wpe/`), on both. See "Building and testing on Linux" an
 | Words that name the computer | `locales/<id>/platform/` (`src/i18n.rs`) | this Mac, the Keychain, ⌘ | this PC, Credential Manager, Ctrl | this computer, the login keyring, Ctrl |
 | Key labels | `src/shortcuts.rs` (`shown`, `glyph`) | ⇧⌘B | Ctrl+Shift+B | as Windows |
 | `cmd` in key bindings | GPUI (`patches/gpui.patch`) | ⌘ | Ctrl | Ctrl |
-| Emails in their own formatting | `src/webview/` | WKWebView | WebView2 | WPE WebKit rendered offscreen and drawn by the app (`wpe/`), or Blitz (`blitz/`), a Rust engine that lays out and paints the email itself, when chosen in Settings › Reading › Email renderer and wherever WPE WebKit can't run |
+| Emails in their own formatting | `src/webview/` | WKWebView, or Blitz (`blitz/`) when chosen in Settings › Reading › Email renderer | WebView2 | WPE WebKit rendered offscreen and drawn by the app (`wpe/`), or Blitz (`blitz/`), a Rust engine that lays out and paints the email itself, when chosen in Settings › Reading › Email renderer and wherever WPE WebKit can't run |
 | Selected text for a middle click | `src/primary.rs` | none | none | the primary selection, offered once the mouse button is let go, never from a password field |
 | Message editor | `src/editor.rs` | WKWebView | WebView2 | WPE WebKit, drawn by the app as the emails are (`webview::wpe::editor`); the plain editor without it |
 | System events (links, wake, appearance) | `src/integration.rs`, `src/freedesktop.rs`, `src/network_windows.rs` | AppKit | the network; not yet the rest | logind, NetworkManager, the Settings portal; the appearance from GPUI |

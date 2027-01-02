@@ -114,7 +114,8 @@ fn pick(asked: Option<Engine>, webkit: bool) -> Engine {
     }
 }
 
-/// The email's view, of either engine.
+/// The email's view, of either engine. A few at a time: their sizes don't matter.
+#[allow(clippy::large_enum_variant)]
 pub enum HtmlView {
     Web(WebView),
     Blitz(BlitzView),

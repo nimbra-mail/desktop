@@ -18,6 +18,8 @@ pub struct EmailMenu {
 /// What picking an item of an `EmailMenu` does.
 type Picked = Box<dyn Fn(&EmailMenuItem, &mut gpui::App)>;
 
+/// Pictures, guesses, Cut and Paste are in WPE WebKit's menus alone (Linux).
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 #[derive(Clone, Debug, PartialEq)]
 pub enum EmailMenuItem {
     /// The link under the pointer, to the system's browser (or Nimbra's composer).
