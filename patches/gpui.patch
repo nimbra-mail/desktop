@@ -106,13 +106,12 @@ ProvideXdgActivationToken). activate_window can only ask for a token itself, wit
 input of its own when the app is in the background, and most compositors then only mark the
 window as wanting attention. PlatformWindow::activate_with_token is activate elsewhere.
 
-gpui_platform_apple and gpui_platform_macos (memory): the renderer keeps three drawables
-while the window draws and two once it is at rest (30 refreshes with nothing drawn, or its
-display link paused), when it also trims its pool of instance buffers (at most two pooled,
-back to the default size). The first frame after rest takes the third back at once, so the
-first frames of a scroll never wait in nextDrawable for one of two; a third is only made
-when two are still on their way to the screen, so a window that draws now and then holds no
-more than before.
+gpui_platform_apple and gpui_platform_macos (memory): a window draws in three drawables by
+turns, each the size of the window. Once it is at rest (30 refreshes with nothing drawn, or its
+display link paused), the system may take back the memory of all but the one on screen
+(setPurgeableState); they are taken back before the next frame, which is drawn whole. Asking
+the layer for two then frees nothing it has made (macOS 27). At rest the renderer also trims
+its pool of instance buffers (at most two pooled, back to the default size).
 
 gpui_platform_linux (dependencies): ashpd 0.14, on zbus 6, so the portals and the app's own
 D-Bus share one zbus. Its flags are bitflags now (InhibitFlags::SUSPEND, no BitFlags), and
@@ -3254,11 +3253,21 @@ index e184c3f5536c2351f83327e6f119cd9432afe781..aef03660a44635b2b24d1604055a7bda
      if let Some(v) = node.size_of_set() {
          aria.insert("size_of_set".into(), json!(v));
 diff --git a/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs b/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs
-index 72f4643735e328de3c14b7de7143b794fe757399..739c5b8512eeae19654c9d9c1475c9956803e12d 100644
+index 72f4643735e328de3c14b7de7143b794fe757399..85516f2392dc8a20652f34a0268597849e6816be 100644
 --- a/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs
 +++ b/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs
-@@ -30,7 +30,9 @@ use objc2_metal::{
-     MTLTextureUsage, MTLViewport,
+@@ -24,13 +24,15 @@ use objc2_metal::{
+     MTLBlendFactor, MTLBlendOperation, MTLBuffer, MTLClearColor, MTLCommandBuffer,
+     MTLCommandEncoder, MTLCommandQueue, MTLCompareFunction, MTLCreateSystemDefaultDevice,
+     MTLDepthStencilDescriptor, MTLDepthStencilState, MTLDevice, MTLDrawable, MTLGPUFamily,
+-    MTLLibrary, MTLLoadAction, MTLPixelFormat, MTLPrimitiveType, MTLRenderCommandEncoder,
+-    MTLRenderPassDescriptor, MTLRenderPipelineDescriptor, MTLRenderPipelineState,
+-    MTLResourceOptions, MTLStorageMode, MTLStoreAction, MTLTexture, MTLTextureDescriptor,
+-    MTLTextureUsage, MTLViewport,
++    MTLLibrary, MTLLoadAction, MTLPixelFormat, MTLPrimitiveType, MTLPurgeableState,
++    MTLRenderCommandEncoder, MTLRenderPassDescriptor, MTLRenderPipelineDescriptor,
++    MTLRenderPipelineState, MTLResource, MTLResourceOptions, MTLStorageMode, MTLStoreAction,
++    MTLTexture, MTLTextureDescriptor, MTLTextureUsage, MTLViewport,
  };
  #[cfg(any(test, feature = "bench-support", feature = "test-support"))]
 -use objc2_metal::{MTLBlitCommandEncoder, MTLOrigin, MTLRegion, MTLSize};
@@ -3284,7 +3293,7 @@ index 72f4643735e328de3c14b7de7143b794fe757399..739c5b8512eeae19654c9d9c1475c995
              buffers: Vec::new(),
          }
      }
-@@ -111,18 +117,40 @@ impl InstanceBufferPool {
+@@ -111,10 +117,73 @@ impl InstanceBufferPool {
      }
  
      fn release(&mut self, buffer: InstanceBuffer) {
@@ -3302,19 +3311,64 @@ index 72f4643735e328de3c14b7de7143b794fe757399..739c5b8512eeae19654c9d9c1475c995
 +            self.buffers.truncate(1);
 +        }
 +    }
- }
- 
-+/// Nimbra: the drawables a window keeps while it draws, and once it is at rest: after
-+/// `REST_FRAMES` refreshes with nothing drawn, or when its display link pauses for want of
-+/// frames. A third one is only made when two are still on their way to the screen, so
-+/// allowing it costs nothing to a window that draws now and then.
-+const BUSY_DRAWABLES: usize = 3;
-+const RESTING_DRAWABLES: usize = 2;
++}
++
++/// Nimbra: the window-sized drawables a window draws in by turns. A third one is only made
++/// when two are still on their way to the screen.
++const DRAWABLES: usize = 3;
++/// Nimbra: the refreshes with nothing drawn after which a window is at rest. It also is as
++/// soon as its display link pauses for want of frames.
 +const REST_FRAMES: u32 = 30;
 +
++/// Nimbra: what the last drawables presented hold, the one on screen last. At rest the
++/// others only take up memory: the system may have it back. Asking the layer for fewer
++/// drawables then does not free the ones it has made (macOS 27).
++#[derive(Default)]
++struct Presented {
++    textures: Vec<Retained<ProtocolObject<dyn MTLTexture>>>,
++    given_back: bool,
++}
++
++impl Presented {
++    fn add(&mut self, texture: Retained<ProtocolObject<dyn MTLTexture>>) {
++        // Its turn again, and none left of the size the window had before.
++        self.textures.retain(|other| {
++            !ptr::eq(&**other, &*texture)
++                && other.width() == texture.width()
++                && other.height() == texture.height()
++        });
++        if self.textures.len() == DRAWABLES {
++            self.textures.remove(0);
++        }
++        self.textures.push(texture);
++    }
++
++    fn give_back(&mut self) {
++        if let Some((_on_screen, others)) = self.textures.split_last() {
++            set_purgeable(others, MTLPurgeableState::Volatile);
++        }
++        self.given_back = true;
++    }
++
++    /// Before the next frame: each is drawn whole, whatever became of what it held.
++    fn take_back(&mut self) {
++        if mem::take(&mut self.given_back) {
++            set_purgeable(&self.textures, MTLPurgeableState::NonVolatile);
++        }
++    }
++}
++
++fn set_purgeable(
++    textures: &[Retained<ProtocolObject<dyn MTLTexture>>],
++    state: MTLPurgeableState,
++) {
++    for texture in textures {
++        texture.setPurgeableState(state);
++    }
+ }
+ 
  pub struct MetalRenderer {
-     device: Retained<ProtocolObject<dyn MTLDevice>>,
-     layer: Option<Retained<CAMetalLayer>>,
+@@ -123,6 +192,11 @@ pub struct MetalRenderer {
      is_apple_gpu: bool,
      is_unified_memory: bool,
      presents_with_transaction: bool,
@@ -3326,7 +3380,7 @@ index 72f4643735e328de3c14b7de7143b794fe757399..739c5b8512eeae19654c9d9c1475c995
      /// For headless rendering, tracks whether output should be opaque
      opaque: bool,
      /// Whether the last scene drawn to the layer let native views show through it.
-@@ -147,6 +175,17 @@ pub struct MetalRenderer {
+@@ -147,6 +221,17 @@ pub struct MetalRenderer {
      /// rendering headlessly without reading pixels back.
      #[cfg(any(test, feature = "bench-support", feature = "test-support"))]
      headless_render_target: Option<Retained<ProtocolObject<dyn MTLTexture>>>,
@@ -3335,8 +3389,8 @@ index 72f4643735e328de3c14b7de7143b794fe757399..739c5b8512eeae19654c9d9c1475c995
 +        Retained<ProtocolObject<dyn MTLTexture>>,
 +        Retained<ProtocolObject<dyn MTLBuffer>>,
 +    )>,
-+    /// Nimbra: the drawables the layer keeps now (`BUSY_DRAWABLES` or `RESTING_DRAWABLES`).
-+    drawables: usize,
++    /// Nimbra: what the layer's drawables hold, given back at rest.
++    presented: Presented,
 +    /// Nimbra: whether a frame was drawn since the window last completed one, and the
 +    /// frames completed in a row without drawing.
 +    drew: bool,
@@ -3344,19 +3398,18 @@ index 72f4643735e328de3c14b7de7143b794fe757399..739c5b8512eeae19654c9d9c1475c995
  }
  
  impl MetalRenderer {
-@@ -196,7 +235,10 @@ impl MetalRenderer {
+@@ -196,7 +281,9 @@ impl MetalRenderer {
          // Support direct-to-display rendering if the window is not transparent
          // https://developer.apple.com/documentation/metal/managing-your-game-window-for-metal-in-macos
          layer.setOpaque(!transparent);
 -        layer.setMaximumDrawableCount(3);
-+        // Nimbra: three window-sized drawables while the window draws (a launch, a scroll, an
-+        // animation), two once it is at rest (`completed_frame`, `at_rest`): a third only
-+        // holds memory then, and without it a busy window waits for one.
-+        layer.setMaximumDrawableCount(BUSY_DRAWABLES);
++        // Nimbra: a busy window (a launch, a scroll, an animation) waits for one without a
++        // third. At rest, only the one on screen takes memory (`Presented`).
++        layer.setMaximumDrawableCount(DRAWABLES);
          // Allow texture reading for visual tests and UI automation screenshots
          // (captures without ScreenCaptureKit). Only debug builds pay the
          // presentation cost, even when `test-support` is compiled in.
-@@ -390,6 +432,8 @@ impl MetalRenderer {
+@@ -390,6 +477,8 @@ impl MetalRenderer {
              device,
              layer,
              presents_with_transaction: false,
@@ -3365,13 +3418,13 @@ index 72f4643735e328de3c14b7de7143b794fe757399..739c5b8512eeae19654c9d9c1475c995
              is_apple_gpu,
              is_unified_memory,
              opaque,
-@@ -412,9 +456,41 @@ impl MetalRenderer {
+@@ -412,9 +501,38 @@ impl MetalRenderer {
              core_video_texture_cache,
              #[cfg(any(test, feature = "bench-support", feature = "test-support"))]
              headless_render_target: None,
 +            #[cfg(any(test, feature = "bench-support", feature = "test-support"))]
 +            readback_target: None,
-+            drawables: BUSY_DRAWABLES,
++            presented: Presented::default(),
 +            drew: false,
 +            frames_at_rest: 0,
          })
@@ -3391,15 +3444,12 @@ index 72f4643735e328de3c14b7de7143b794fe757399..739c5b8512eeae19654c9d9c1475c995
 +    }
 +
 +    /// Nimbra: the window is at rest (its display link paused, or `REST_FRAMES` without a
-+    /// frame drawn): it keeps `RESTING_DRAWABLES`, and the instance buffers are trimmed.
++    /// frame drawn): what its drawables hold but the one on screen is given back, and the
++    /// instance buffers are trimmed.
 +    pub fn at_rest(&mut self) {
 +        self.drew = false;
-+        if self.drawables == RESTING_DRAWABLES {
-+            return;
-+        }
-+        if let Some(layer) = &self.layer {
-+            self.drawables = RESTING_DRAWABLES;
-+            layer.setMaximumDrawableCount(RESTING_DRAWABLES);
++        if !self.presented.given_back {
++            self.presented.give_back();
 +            self.instance_buffer_pool.lock().trim_idle();
 +        }
 +    }
@@ -3407,7 +3457,7 @@ index 72f4643735e328de3c14b7de7143b794fe757399..739c5b8512eeae19654c9d9c1475c995
      pub fn layer(&self) -> Option<&CAMetalLayer> {
          self.layer.as_deref()
      }
-@@ -436,8 +512,29 @@ impl MetalRenderer {
+@@ -436,8 +554,29 @@ impl MetalRenderer {
  
      pub fn set_presents_with_transaction(&mut self, presents_with_transaction: bool) {
          self.presents_with_transaction = presents_with_transaction;
@@ -3439,22 +3489,25 @@ index 72f4643735e328de3c14b7de7143b794fe757399..739c5b8512eeae19654c9d9c1475c995
          }
      }
  
-@@ -475,6 +572,14 @@ impl MetalRenderer {
+@@ -475,6 +614,8 @@ impl MetalRenderer {
              self.shows_native_views = shows_native_views;
              layer.setOpaque(self.opaque && !shows_native_views);
          }
-+        // Nimbra: the first frame after rest takes the third drawable back at once. Waiting
-+        // for a second frame to tell a run of them from a lone one, the first frames of a
-+        // scroll or an animation waited in `nextDrawable` for one of two.
-+        if self.drawables != BUSY_DRAWABLES {
-+            self.drawables = BUSY_DRAWABLES;
-+            layer.setMaximumDrawableCount(BUSY_DRAWABLES);
-+        }
++        self.presented.take_back();
 +        self.drew = true;
          let Some(drawable) = layer.nextDrawable() else {
              log::error!(
                  "failed to retrieve next drawable, drawable size: {:?}",
-@@ -498,7 +603,7 @@ impl MetalRenderer {
+@@ -490,7 +631,7 @@ impl MetalRenderer {
+             (texture.height() as i32).into(),
+         );
+ 
+-        let command_buffer = match self.render_frame(scene, &drawable.texture(), viewport_size) {
++        let command_buffer = match self.render_frame(scene, &texture, viewport_size) {
+             Ok(command_buffer) => command_buffer,
+             Err(error) => {
+                 log::error!("failed to render: {error:#}");
+@@ -498,7 +639,7 @@ impl MetalRenderer {
              }
          };
  
@@ -3463,7 +3516,15 @@ index 72f4643735e328de3c14b7de7143b794fe757399..739c5b8512eeae19654c9d9c1475c995
              command_buffer.commit();
              command_buffer.waitUntilScheduled();
              drawable.present();
-@@ -611,44 +716,80 @@ impl MetalRenderer {
+@@ -506,6 +647,7 @@ impl MetalRenderer {
+             command_buffer.presentDrawable(ProtocolObject::from_ref(&*drawable));
+             command_buffer.commit();
+         }
++        self.presented.add(texture);
+     }
+ 
+     fn render_frame(
+@@ -611,44 +753,80 @@ impl MetalRenderer {
              anyhow::bail!("Invalid size for render_offscreen: {:?}", size);
          }
  
@@ -3575,7 +3636,7 @@ index 72f4643735e328de3c14b7de7143b794fe757399..739c5b8512eeae19654c9d9c1475c995
      }
  
      /// Renders a scene to a reused offscreen texture without reading pixels
-@@ -1325,7 +1466,7 @@ fn new_command_encoder_for_texture(
+@@ -1325,7 +1503,7 @@ fn new_command_encoder_for_texture(
      Ok(command_encoder)
  }
  
@@ -3584,6 +3645,48 @@ index 72f4643735e328de3c14b7de7143b794fe757399..739c5b8512eeae19654c9d9c1475c995
  fn read_texture_to_image(texture: &ProtocolObject<dyn MTLTexture>) -> Result<RgbaImage> {
      let width = texture.width() as u32;
      let height = texture.height() as u32;
+@@ -1791,6 +1969,41 @@ mod tests {
+         Ok(())
+     }
+ 
++    #[test]
++    fn at_rest_only_the_texture_on_screen_keeps_its_memory() {
++        let device = MTLCreateSystemDefaultDevice().unwrap();
++        let texture = |side: usize| {
++            let descriptor = MTLTextureDescriptor::new();
++            descriptor.setPixelFormat(MTLPixelFormat::BGRA8Unorm);
++            // SAFETY: a size Metal allows.
++            unsafe {
++                descriptor.setWidth(side);
++                descriptor.setHeight(side);
++            }
++            device.newTextureWithDescriptor(&descriptor).unwrap()
++        };
++        let state = |texture: &Retained<ProtocolObject<dyn MTLTexture>>| {
++            texture.setPurgeableState(MTLPurgeableState::KeepCurrent)
++        };
++        let [a, b, c] = [texture(64), texture(64), texture(64)];
++        let mut presented = Presented::default();
++        for texture in [&a, &b, &c, &a] {
++            presented.add(texture.clone());
++        }
++        presented.give_back();
++        assert_eq!(state(&a), MTLPurgeableState::NonVolatile, "on screen");
++        assert_ne!(state(&b), MTLPurgeableState::NonVolatile);
++        assert_ne!(state(&c), MTLPurgeableState::NonVolatile);
++        presented.take_back();
++        for texture in [&a, &b, &c] {
++            assert_eq!(state(texture), MTLPurgeableState::NonVolatile);
++        }
++
++        // Resized: none of the size before is held.
++        presented.add(texture(32));
++        assert_eq!(presented.textures.len(), 1);
++    }
++
+     #[test]
+     fn render_core_video_surface() {
+         let surface_properties_key = unsafe { kCVPixelBufferIOSurfacePropertiesKey };
 diff --git a/third_party/gpui/gpui_platform_apple/src/text_system.rs b/third_party/gpui/gpui_platform_apple/src/text_system.rs
 index 6df45cc683d89481f734672d183a0e5af274531a..330036d60834198884ba2083d0a92d8742a46884 100644
 --- a/third_party/gpui/gpui_platform_apple/src/text_system.rs
@@ -5018,8 +5121,6 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..8ebef06edd076a76593eba4a8fe023f9
              }
 +            Event::RandrScreenChangeNotify(_) => self.update_layout(None),
              Event::ConfigureNotify(event) => {
--                let bounds = Bounds {
--                    origin: Point {
 +                let window = self.get_window(event.window)?;
 +                // Under a window manager that frames its windows, a real ConfigureNotify gives
 +                // the window's place inside its frame (0,32 below the title bar), and only one
@@ -5030,17 +5131,18 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..8ebef06edd076a76593eba4a8fe023f9
 +                let synthetic = event.response_type & 0x80 != 0;
 +                let origin = if synthetic {
 +                    Some(Point {
-                         x: event.x.into(),
-                         y: event.y.into(),
--                    },
++                        x: event.x.into(),
++                        y: event.y.into(),
 +                    })
 +                } else {
 +                    window.root_origin()
 +                };
-+                let bounds = Bounds {
+                 let bounds = Bounds {
+-                    origin: Point {
 +                    origin: origin.unwrap_or(Point {
-+                        x: event.x.into(),
-+                        y: event.y.into(),
+                         x: event.x.into(),
+                         y: event.y.into(),
+-                    },
 +                    }),
                      size: Size {
                          width: event.width.into(),
@@ -6718,7 +6820,7 @@ index e8d35bb8da2a9377cc4ac48bcb86525da1fecd7d..f0cda8f802b7c244b8d9811ad8a9c619
                      let item = NSMenuItem::new(self.1);
                      let submenu = NSMenu::new(self.1);
 diff --git a/third_party/gpui/gpui_platform_macos/src/window.rs b/third_party/gpui/gpui_platform_macos/src/window.rs
-index 17d89dfcf9384fa5c9766ab9f4b1bc1dadb5fe0c..d7101c61a8bfa59701b242bea600c0f95fe2fdfe 100644
+index 17d89dfcf9384fa5c9766ab9f4b1bc1dadb5fe0c..e70d9a87f23627d54e83e61cec1469048ddc9b38 100644
 --- a/third_party/gpui/gpui_platform_macos/src/window.rs
 +++ b/third_party/gpui/gpui_platform_macos/src/window.rs
 @@ -59,7 +59,7 @@ use parking_lot::Mutex;
@@ -6978,7 +7080,7 @@ index 17d89dfcf9384fa5c9766ab9f4b1bc1dadb5fe0c..d7101c61a8bfa59701b242bea600c0f9
 +        {
 +            let mut lock = window_state.lock();
 +            lock.request_frame_callback = Some(callback);
-+            // Nimbra: the renderer keeps fewer drawables once the window is at rest.
++            // Nimbra: the renderer gives memory back once the window is at rest.
 +            lock.renderer.completed_frame();
 +        }
          native_views::check_pointer_after_frame(&window_state);
@@ -6994,7 +7096,7 @@ index 17d89dfcf9384fa5c9766ab9f4b1bc1dadb5fe0c..d7101c61a8bfa59701b242bea600c0f9
 +        let mut lock = window_state.lock();
 +        lock.request_frame_callback = Some(callback);
 +        // Nimbra: an idle tick pauses the link, so the window is at rest; else it completed
-+        // a frame. The renderer keeps fewer drawables at rest.
++        // a frame. The renderer gives memory back at rest.
 +        if frames.end_frame() {
 +            lock.renderer.at_rest();
 +        } else {
@@ -8792,9 +8894,7 @@ index cbd64756664f1a283c73011b310d0a8082be33e1..662689a416e94e49f4d4fdc56188777a
              "en-US".to_string(),
              cosmic_text::fontdb::Database::new(),
          );
-+        Self::with_font_system(system_font_fallback, move || font_system)
-+    }
- 
+-
 -        Self(RwLock::new(CosmicTextSystemState {
 -            font_system,
 -            scratch: ShapeBuffer::default(),
@@ -8806,6 +8906,9 @@ index cbd64756664f1a283c73011b310d0a8082be33e1..662689a416e94e49f4d4fdc56188777a
 -            system_font_fallback: system_font_fallback.to_string(),
 -            missing_glyph_sink: None,
 -        }))
++        Self::with_font_system(system_font_fallback, move || font_system)
++    }
++
 +    fn with_font_system(
 +        system_font_fallback: &str,
 +        font_system: impl FnOnce() -> FontSystem + Send + 'static,
@@ -8927,10 +9030,8 @@ index a8642f82ed98a3ec819f4797b99090c1c3f5552e..5eb6a0d2b30f9d33f5fafdf10f02f83a
 -    pub fn new(
 -        instance: wgpu::Instance,
 -        surface: &wgpu::Surface<'_>,
-+    pub fn new<W>(
-+        window: &W,
-         config: &WgpuSurfaceConfig,
-         compositor_gpu: Option<CompositorGpuHint>,
+-        config: &WgpuSurfaceConfig,
+-        compositor_gpu: Option<CompositorGpuHint>,
 -    ) -> anyhow::Result<Self> {
 -        Self::new_with_options(instance, surface, config, compositor_gpu, false)
 -    }
@@ -8939,8 +9040,10 @@ index a8642f82ed98a3ec819f4797b99090c1c3f5552e..5eb6a0d2b30f9d33f5fafdf10f02f83a
 -    pub fn new_rejecting_software(
 -        instance: wgpu::Instance,
 -        surface: &wgpu::Surface<'_>,
--        config: &WgpuSurfaceConfig,
--        compositor_gpu: Option<CompositorGpuHint>,
++    pub fn new<W>(
++        window: &W,
+         config: &WgpuSurfaceConfig,
+         compositor_gpu: Option<CompositorGpuHint>,
 -    ) -> anyhow::Result<Self> {
 -        Self::new_with_options(instance, surface, config, compositor_gpu, true)
 +        reject_software: bool,
