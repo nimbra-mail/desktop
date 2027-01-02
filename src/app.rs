@@ -46,6 +46,7 @@ mod skeleton;
 #[path = "selection.rs"]
 mod selection;
 use selection::ReaderSelection;
+pub(crate) use selection::word_at;
 
 #[path = "add_account.rs"]
 mod add_account;
@@ -2440,8 +2441,8 @@ pub struct Nimbra {
     /// The picture whose menu is open in the reader (`open_image_menu`).
     image_menu: Option<image_menu::MailImage>,
     /// What a right-click in an email offers (`open_email_menu`), while its menu is open.
-    #[cfg(target_os = "linux")]
-    email_menu: Option<crate::webview::wpe::EmailMenu>,
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    email_menu: Option<crate::webview::menu::EmailMenu>,
     /// Where the composer's From button is, in its window: left and bottom, for its menu.
     from_anchor: std::rc::Rc<std::cell::Cell<(f32, f32)>>,
     /// Where the Label, Move to and ⋯ buttons are in each window (left, bottom, right), as
@@ -2821,6 +2822,8 @@ impl Nimbra {
             settings.forget_unused_pictures();
         }
         crate::ui::apply_interface_size(settings.interface_zoom);
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        crate::webview::engines::choose(settings.html_renderer);
         crate::usage::opened(settings.usage_counts);
         crate::data::note_picked_tones(&settings);
         // Screenshots show the sample account with signatures of its own.
@@ -3472,7 +3475,7 @@ impl Nimbra {
             brief_shown: screen == "summary",
             copy_from: None,
             image_menu: None,
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
             email_menu: None,
             from_anchor: Default::default(),
             menu_anchors: Default::default(),
@@ -3934,16 +3937,19 @@ impl Nimbra {
         .detach();
         // A right-click in an email the app draws opens Nimbra's own menu, in the email's
         // window (the main one or a message window).
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
         {
             let nimbra = cx.weak_entity();
-            crate::webview::wpe::set_menu_handler(move |menu, cx| {
+            crate::webview::menu::set_menu_handler(move |menu, cx| {
                 let nimbra = nimbra.clone();
                 let _ = cx.update_window(menu.window, move |_, window, cx| {
                     nimbra.update(cx, |n, cx| n.open_email_menu(menu, window, cx))
                 });
             });
-            // An open menu's keys never reach the message being written.
+        }
+        // An open menu's keys never reach the message being written.
+        #[cfg(target_os = "linux")]
+        {
             let nimbra = cx.weak_entity();
             crate::webview::wpe::set_menu_keys(move |window, cx| {
                 nimbra

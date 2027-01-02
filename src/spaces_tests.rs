@@ -2099,7 +2099,7 @@ fn the_email_stays_behind_the_new_space_sheet_where_it_can() {
     nimbra.update(cx, |n, cx| n.open_space_sheet(None, cx));
     frames(cx, 3);
     nimbra.read_with(cx, |n, _| {
-        assert_eq!(n.original_shown(), !crate::webview::OVER_THE_APP);
+        assert_eq!(n.original_shown(), !crate::webview::over_the_app());
     });
     nimbra.update(cx, |n, cx| n.close_space_sheet(cx));
     frames(cx, 3);

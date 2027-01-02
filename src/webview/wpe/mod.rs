@@ -10,7 +10,6 @@
 //!   reader and plain editor.
 
 mod editor;
-mod frames;
 mod gpu;
 pub mod keys;
 mod loader;
@@ -29,7 +28,9 @@ use gpui::AppContext as _;
 
 pub use editor::WpeEditor;
 pub use loader::Fns;
-pub use view::{EmailMenu, EmailMenuItem, WpeView};
+pub use view::WpeView;
+
+use super::menu::open_menu;
 
 /// Whether the app's web views are WPE's: in a build with WPE WebKit whose glue is there
 /// (`loader::file`), where its sandbox can run (`sandbox::check`). Decided once, at the
@@ -203,18 +204,10 @@ fn installed() -> bool {
     EVENTS.get().is_some()
 }
 
-/// The menu a right-click in an email opens, by the window it is in (`set_menu_handler`).
-type MenuHandler = Box<dyn Fn(EmailMenu, &mut gpui::App)>;
 type MenuKeys = Box<dyn Fn(&gpui::Window, &gpui::App) -> bool>;
 
 thread_local! {
-    static MENU: RefCell<Option<MenuHandler>> = RefCell::default();
     static MENU_KEYS: RefCell<Option<MenuKeys>> = RefCell::default();
-}
-
-/// Who opens an email's right-click menu: the app, with its own menus.
-pub fn set_menu_handler(handler: impl Fn(EmailMenu, &mut gpui::App) + 'static) {
-    MENU.with(|menu| menu.replace(Some(Box::new(handler))));
 }
 
 /// Who says whether an open menu has the keys pressed in a window: the app.
@@ -279,12 +272,7 @@ fn handle(batch: Vec<Event>, cx: &mut gpui::App) {
             }
             Event::Menu(id, link, image, flags) => {
                 if let Some(view) = shared(id) {
-                    let menu = view.menu(link, image, flags);
-                    MENU.with(|handler| {
-                        if let Some(handler) = handler.borrow().as_ref() {
-                            handler(menu, cx);
-                        }
-                    });
+                    open_menu(view.menu(link, image, flags), cx);
                 }
             }
             Event::CopiedHtml(html) => copied_html = Some(html),
@@ -374,9 +362,7 @@ pub(super) fn page_scale(scale: f32) -> f32 {
     scale.max(1.).ceil()
 }
 
-/// How tall each piece of a frame is, in device pixels: only the pieces a frame changed are
-/// copied and handed to the GPU again.
-const TILE: i32 = 256;
+use super::tiles::{self as frames, TILE};
 
 /// # Safety
 /// `ctx` is a live `Sink`, as every callback's.
@@ -462,6 +448,7 @@ extern "C" fn on_frame(
         tag: tag as f32,
         full,
         tiles,
+        dropped: Vec::new(),
     };
     if frames::PENDING.post(sink.id, drawn) {
         tell(Event::Frame(sink.id));

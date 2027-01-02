@@ -314,9 +314,9 @@ pub(super) enum Menu {
     Copy,
     /// Right-click on a picture in the reader (`image_menu`): Save as, Copy and Open.
     Image,
-    /// Right-click in an email the app draws (Linux's WPE views): Copy, its link's items,
+    /// Right-click in an email the app draws (Linux's, and Blitz's): Copy, its link's items,
     /// Select all (`email_menu`).
-    #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+    #[cfg_attr(target_os = "windows", allow(dead_code))]
     Email,
     /// Writing help: the composer's menu, the tones, or the languages (`ai_compose.rs`).
     Ai(super::ai_compose::AiPage),
@@ -5563,7 +5563,7 @@ impl Nimbra {
                     self.copy_picked(place, window, cx);
                 }
             }
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
             (Menu::Email, index) => {
                 if let Some(menu) = self.email_menu.take()
                     && let Some(item) = menu.items.get(index)
@@ -5578,8 +5578,8 @@ impl Nimbra {
                     self.image_picked(image, *act, cx);
                 }
             }
-            // Only Linux draws emails itself and opens this menu.
-            #[cfg(not(target_os = "linux"))]
+            // Windows draws no email itself: nothing opens this menu.
+            #[cfg(not(any(target_os = "linux", target_os = "macos")))]
             (Menu::Email, _) => {}
             (Menu::Ai(_), index) => self.ai_menu_choice(index, cx),
             (Menu::Answer, index) => {
@@ -5648,10 +5648,10 @@ impl Nimbra {
     }
 
     /// Opens the right-click menu of an email the app draws, where it was clicked.
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     pub(super) fn open_email_menu(
         &mut self,
-        menu: crate::webview::wpe::EmailMenu,
+        menu: crate::webview::menu::EmailMenu,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -5664,9 +5664,9 @@ impl Nimbra {
 
     /// The items of an email's menu (`open_email_menu`), as the menu shows them.
     fn email_menu_items(&self, t: &Theme) -> Vec<(&'static str, SharedString, Hsla)> {
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
         if let Some(menu) = &self.email_menu {
-            use crate::webview::wpe::EmailMenuItem;
+            use crate::webview::menu::EmailMenuItem;
             return menu
                 .items
                 .iter()

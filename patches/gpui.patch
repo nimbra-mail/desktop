@@ -1,9 +1,10 @@
-Nimbra's patch to GPUI, to accesskit_unix (the AT-SPI adapter GPUI's Linux windows use) and to
-cosmic-text (which lays out GPUI's text on Linux).
+Nimbra's patch to GPUI, to accesskit_unix (the AT-SPI adapter GPUI's Linux windows use), to
+cosmic-text (which lays out GPUI's text on Linux) and to blitz-dom (which lays out the emails
+Blitz draws).
 
 Base: GPUI 0.3.0 from crates.io: gpui, gpui_platform_apple, gpui_platform_linux,
 gpui_platform_macos, gpui_platform_windows, gpui_renderer_d3d11 and gpui_renderer_wgpu; and
-accesskit_unix 0.22.1 and cosmic-text 0.19.0
+accesskit_unix 0.22.1, cosmic-text 0.19.0 and blitz-dom 0.3.0-beta.8
 (versions and checksums in scripts/gpui-patch.sh).
 scripts/gpui-patch.sh sync unpacks each into third_party/gpui/<crate> (gitignored) and applies
 this patch; Cargo uses those folders through [patch.crates-io] in Cargo.toml.
@@ -222,6 +223,26 @@ weight, each time, to see whether a variable one covers the weight asked for. Fo
 keeps the weights each font covers (cleared by db_mut, as its matches are), so a file is read
 once. The order is the same. Send it upstream (github.com/pop-os/cosmic-text) and drop it once
 a release has it.
+
+blitz-dom 0.3.0-beta.8, for what emails need and it does not do yet (marked "Nimbra:" in the
+code; what can be mended in the email's page itself is in src/webview/blitz/mend.rs and lines.rs):
+- layout/columns.rs (new), table.rs: the widths of a table's columns with the automatic layout,
+  as CSS Tables 3 has them: what each cell needs and asks for, cells over several columns last,
+  what is left shared by how wide the columns are. Blitz took the widths from the first row and
+  shared the rest in equal parts.
+- layout/table.rs: a cell's height is the least of its row's, not a limit its text runs out of;
+  a column's share of the table has the cell's padding in it; colspan stays in what HTML allows.
+- layout/replaced.rs: a picture's set width or height does not follow its ratio from the other
+  one, and min(280px, 100%) counts as 280px when a column asks how wide it would be.
+- layout/list.rs, construct.rs: a list's value, reversed, type and a start of 0 or less, and more
+  kinds of numbers.
+- stylo/presentational_hints.rs, dom.rs: align on pictures and tables, type on lists, border and
+  bordercolor on tables.
+- layout/inline/layout.rs: a box of blocks in a line stands on its last line.
+- layout/inline/build.rs: a marker inside a list item that has blocks.
+- layout/construct.rs: an element made "display: contents" lets go of the boxes it had.
+- stylo/dom.rs: :lang().
+Send these upstream (github.com/DioxusLabs/blitz) and drop each once a release has it.
 
 gpui (text_system/line_layout.rs, elements/text.rs): a line that goes past its width by less than
 a hundredth of a point fits. A text's measured width goes to whole device pixels and back, which
@@ -1253,6 +1274,1217 @@ index d7c558c57c600346d78cc5d09171ef84d8268a8c..6248c7d2217e7af48c7a0bbe41de2996
  
  pub use adapter::Adapter;
 +pub use embed::{embedded_child_answered, on_embedded_child_answered, set_embedded_child};
+diff --git a/third_party/gpui/blitz-dom/src/layout/columns.rs b/third_party/gpui/blitz-dom/src/layout/columns.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..4b59124b36b81ab23b5932ab720ec66edbe2ff38
+--- /dev/null
++++ b/third_party/gpui/blitz-dom/src/layout/columns.rs
+@@ -0,0 +1,489 @@
++//! Nimbra: how wide a table's columns are with automatic layout, as CSS has it (CSS Tables 3,
++//! sections 3.8.3 and 3.9.3) and web browsers do it. Blitz hands this to a grid, whose
++//! columns know of no cell past the first row and share what is left in equal parts.
++
++use style::Atom;
++use taffy::{
++    AvailableSpace, LayoutInput, LayoutPartialTree as _, Line, MaybeMath as _, MaybeResolve as _,
++    RequestedAxis, ResolveOrZero as _, RunMode, Size, SizingMode, style_helpers,
++};
++
++use super::resolve_calc_value;
++use super::table::TableTreeWrapper;
++
++/// The width a cell or a `<col>` asks for.
++#[derive(Debug, Clone, Copy, Default, PartialEq)]
++pub(super) enum Wanted {
++    #[default]
++    Nothing,
++    /// Points, its padding and lines in them.
++    Points(f32),
++    /// A share of the table's.
++    Share(f32),
++}
++
++impl Wanted {
++    pub(super) fn of(style: &taffy::Style<Atom>) -> Self {
++        let width = style.size.width.into_raw();
++        match width.tag() {
++            taffy::CompactLength::LENGTH_TAG if width.value() > 0. => {
++                Self::Points(width.value() + outside(style))
++            }
++            taffy::CompactLength::PERCENT_TAG if width.value() > 0. => Self::Share(width.value()),
++            _ => Self::Nothing,
++        }
++    }
++}
++
++/// What `style` adds around the width it gives.
++fn outside(style: &taffy::Style<Atom>) -> f32 {
++    if style.box_sizing == taffy::BoxSizing::BorderBox {
++        return 0.;
++    }
++    let padding = style.padding.resolve_or_zero(None, resolve_calc_value);
++    let border = style.border.resolve_or_zero(None, resolve_calc_value);
++    padding.left + padding.right + border.left + border.right
++}
++
++/// What a cell asks of the columns it is over.
++#[derive(Debug, Clone)]
++pub(super) struct CellWidth {
++    pub(super) column: usize,
++    pub(super) span: usize,
++    pub(super) wanted: Wanted,
++    /// Its `min-width` and `max-width`, in points.
++    pub(super) least: f32,
++    pub(super) most: f32,
++}
++
++impl CellWidth {
++    pub(super) fn new(style: &taffy::Style<Atom>, column: u16, span: u16) -> Self {
++        let points = |size: taffy::CompactLength| {
++            (size.tag() == taffy::CompactLength::LENGTH_TAG).then(|| size.value() + outside(style))
++        };
++        Self {
++            column: column.into(),
++            span: span.max(1).into(),
++            wanted: Wanted::of(style),
++            least: points(style.min_size.width.into_raw()).unwrap_or(0.),
++            most: points(style.max_size.width.into_raw()).unwrap_or(f32::INFINITY),
++        }
++    }
++}
++
++/// A column, from the cells in it.
++#[derive(Debug, Clone, Copy, Default, PartialEq)]
++struct Column {
++    /// As narrow as its longest word, and as wide as its longest line.
++    min: f32,
++    max: f32,
++    wanted: Wanted,
++}
++
++impl Column {
++    /// Its width where there is room for all.
++    fn full(&self) -> f32 {
++        match self.wanted {
++            Wanted::Points(points) => points.max(self.min),
++            _ => self.max.max(self.min),
++        }
++    }
++
++    fn is_free(&self) -> bool {
++        self.wanted == Wanted::Nothing
++    }
++}
++
++/// What a table's cells ask of its columns: see `TableContext::columns_wanted`.
++#[derive(Debug, Clone, Default)]
++pub(super) struct ColumnsWanted {
++    /// What its `<col>`s ask for, one for each column.
++    pub(super) columns: Vec<Wanted>,
++    /// One for each of the table's cells, in the same order.
++    pub(super) cells: Vec<CellWidth>,
++}
++
++impl ColumnsWanted {
++    /// The columns, from how narrow and how wide each cell can be (`measured`).
++    fn columns(&self, measured: &[(f32, f32)], gap: f32) -> Vec<Column> {
++        let mut columns: Vec<Column> = self
++            .columns
++            .iter()
++            .map(|&wanted| Column {
++                wanted,
++                ..Column::default()
++            })
++            .collect();
++        let mut cells: Vec<(&CellWidth, f32, f32)> = self
++            .cells
++            .iter()
++            .zip(measured)
++            .filter(|(cell, _)| cell.column + cell.span <= columns.len())
++            .map(|(cell, &(min, max))| {
++                let min = min.max(cell.least);
++                (cell, min, max.min(cell.most).max(min))
++            })
++            .collect();
++        cells.sort_by_key(|(cell, ..)| cell.span);
++        for (cell, min, max) in cells {
++            if cell.span > 1 {
++                spread(
++                    &mut columns[cell.column..cell.column + cell.span],
++                    cell.wanted,
++                    min,
++                    max,
++                    gap,
++                );
++                continue;
++            }
++            let column = &mut columns[cell.column];
++            column.min = column.min.max(min);
++            column.max = column.max.max(max);
++            column.wanted = match (column.wanted, cell.wanted) {
++                (Wanted::Share(a), Wanted::Share(b)) => Wanted::Share(a.max(b)),
++                (Wanted::Points(a), Wanted::Points(b)) => Wanted::Points(a.max(b)),
++                (share @ Wanted::Share(_), _) | (_, share @ Wanted::Share(_)) => share,
++                (Wanted::Nothing, other) | (other, Wanted::Nothing) => other,
++            };
++        }
++        // No more than the whole table.
++        let mut left = 1.;
++        for column in &mut columns {
++            if let Wanted::Share(share) = &mut column.wanted {
++                *share = share.min(left);
++                left -= *share;
++            }
++        }
++        columns
++    }
++}
++
++/// Has the columns a cell is over hold it.
++fn spread(columns: &mut [Column], wanted: Wanted, min: f32, max: f32, gap: f32) {
++    let between = gap * (columns.len() - 1) as f32;
++    let (min, max) = (min - between, max - between);
++    let free = columns.iter().any(Column::is_free);
++    if let Wanted::Share(share) = wanted
++        && free
++    {
++        let asked = |column: &Column| match column.wanted {
++            Wanted::Share(share) => share,
++            _ => 0.,
++        };
++        let left = share - columns.iter().map(asked).sum::<f32>();
++        if left > 0. {
++            let all: f32 = columns
++                .iter()
++                .filter(|c| c.is_free())
++                .map(Column::full)
++                .sum();
++            let count = columns.iter().filter(|c| c.is_free()).count() as f32;
++            for column in columns.iter_mut().filter(|column| column.is_free()) {
++                let part = if all > 0. {
++                    column.full() / all
++                } else {
++                    1. / count
++                };
++                column.wanted = Wanted::Share(left * part);
++            }
++        }
++    }
++    let wide = match wanted {
++        Wanted::Points(points) => points.max(min),
++        _ => max,
++    };
++    // By the columns no width was asked for, where there are some.
++    let takes = |column: &Column| !free || column.is_free();
++    let short = min - columns.iter().map(|column| column.min).sum::<f32>();
++    if short > 0. {
++        let parts = parts(columns, takes);
++        // First up to what they would be with room, then past it.
++        let room: f32 = columns
++            .iter()
++            .filter(|column| takes(column))
++            .map(|column| column.full() - column.min)
++            .sum();
++        let within = short.min(room);
++        for (column, part) in columns.iter_mut().zip(&parts) {
++            if !(!free || column.is_free()) {
++                continue;
++            }
++            if room > 0. {
++                column.min += (column.full() - column.min) * within / room;
++            }
++            column.min += (short - within) * part;
++            column.max = column.max.max(column.min);
++        }
++    }
++    let short = wide - columns.iter().map(Column::full).sum::<f32>();
++    if short > 0. && free {
++        let parts = parts(columns, Column::is_free);
++        for (column, part) in columns.iter_mut().zip(parts) {
++            column.max = column.full() + short * part;
++        }
++    }
++}
++
++/// How much of what is left each column takes: as wide as it is among those that take any.
++fn parts(columns: &[Column], takes: impl Fn(&Column) -> bool) -> Vec<f32> {
++    let all: f32 = columns.iter().filter(|c| takes(c)).map(Column::full).sum();
++    let count = columns.iter().filter(|column| takes(column)).count() as f32;
++    columns
++        .iter()
++        .map(|column| match takes(column) {
++            false => 0.,
++            true if all > 0. => column.full() / all,
++            true => 1. / count,
++        })
++        .collect()
++}
++
++/// As wide as the columns are with room for all in them, shares of the table too.
++fn most(columns: &[Column]) -> f32 {
++    let mut all: f32 = columns.iter().map(Column::full).sum();
++    let (mut shares, mut others) = (0., 0.);
++    for column in columns {
++        match column.wanted {
++            Wanted::Share(share) => {
++                shares += share;
++                if share > 0. {
++                    all = all.max(column.full() / share);
++                }
++            }
++            _ => others += column.full(),
++        }
++    }
++    if shares < 0.995 {
++        all = all.max(others / (1. - shares));
++    }
++    all
++}
++
++/// The columns' widths in a table that gives them `width`.
++fn share_out(columns: &[Column], width: f32) -> Vec<f32> {
++    let share = |column: &Column| match column.wanted {
++        Wanted::Share(share) => Some((share * width).max(column.min)),
++        _ => None,
++    };
++    let steps: [Vec<f32>; 4] = [
++        columns.iter().map(|column| column.min).collect(),
++        columns
++            .iter()
++            .map(|column| share(column).unwrap_or(column.min))
++            .collect(),
++        columns
++            .iter()
++            .map(|column| match column.wanted {
++                Wanted::Nothing => column.min,
++                _ => share(column).unwrap_or_else(|| column.full()),
++            })
++            .collect(),
++        columns
++            .iter()
++            .map(|column| share(column).unwrap_or_else(|| column.full()))
++            .collect(),
++    ];
++    let sum = |widths: &[f32]| widths.iter().sum::<f32>();
++    for pair in steps.windows(2) {
++        let (less, more) = (sum(&pair[0]), sum(&pair[1]));
++        if width <= more {
++            let part = ((width - less) / (more - less).max(f32::EPSILON)).clamp(0., 1.);
++            return pair[0]
++                .iter()
++                .zip(&pair[1])
++                .map(|(less, more)| less + (more - less) * part)
++                .collect();
++        }
++    }
++    // There is room left: for the columns no width was asked for, else for those of a width
++    // in points, else for the shares.
++    let [.., mut widths] = steps;
++    let left = width - sum(&widths);
++    let is_points = |column: &Column| matches!(column.wanted, Wanted::Points(_));
++    let parts = if columns.iter().any(|c| c.is_free() && c.full() > 0.) {
++        parts(columns, Column::is_free)
++    } else if columns.iter().any(is_points) {
++        parts(columns, is_points)
++    } else {
++        let shares: Vec<f32> = columns
++            .iter()
++            .map(|column| match column.wanted {
++                Wanted::Share(share) => share,
++                _ => 0.,
++            })
++            .collect();
++        let all = sum(&shares);
++        if all > 0. {
++            shares.iter().map(|share| share / all).collect()
++        } else {
++            vec![1. / columns.len() as f32; columns.len()]
++        }
++    };
++    for (width, part) in widths.iter_mut().zip(parts) {
++        *width += left * part;
++    }
++    widths
++}
++
++impl TableTreeWrapper<'_, '_> {
++    /// Sets how wide the table's columns are, and the table itself, for `inputs`. With the
++    /// fixed layout they are as Blitz has them.
++    pub(super) fn set_columns(&mut self, inputs: &mut LayoutInput) {
++        let ctx = self.ctx.clone();
++        let Some(wanted) = &ctx.columns_wanted else {
++            return;
++        };
++        if wanted.columns.is_empty() {
++            return;
++        }
++        let parent = inputs.parent_size.width;
++        let gap = ctx.style.gap.width.resolve_or_zero(parent, resolve_calc_value);
++        let padding = ctx.style.padding.resolve_or_zero(parent, resolve_calc_value);
++        let border = ctx.style.border.resolve_or_zero(parent, resolve_calc_value);
++        let around = padding.left + padding.right + border.left + border.right;
++        let edges = around + gap * (wanted.columns.len() - 1) as f32;
++        let measured: Vec<(f32, f32)> = (0..ctx.cells.len())
++            .map(|cell| {
++                let mut measure = |width| {
++                    self.compute_child_layout(
++                        cell.into(),
++                        LayoutInput {
++                            run_mode: RunMode::ComputeSize,
++                            sizing_mode: SizingMode::ContentSize,
++                            axis: RequestedAxis::Horizontal,
++                            known_dimensions: Size::NONE,
++                            known_dimensions_are_definite: Size {
++                                width: true,
++                                height: true,
++                            },
++                            parent_size: Size::NONE,
++                            available_space: Size {
++                                width,
++                                height: AvailableSpace::MaxContent,
++                            },
++                            vertical_margins_are_collapsible: Line::FALSE,
++                        },
++                    )
++                    .size
++                    .width
++                };
++                let min = measure(AvailableSpace::MinContent);
++                (min, measure(AvailableSpace::MaxContent).max(min))
++            })
++            .collect();
++        let columns = wanted.columns(&measured, gap);
++        let least: f32 = columns.iter().map(|column| column.min).sum();
++        let most = most(&columns);
++
++        let more = match ctx.style.box_sizing {
++            taffy::BoxSizing::BorderBox => 0.,
++            taffy::BoxSizing::ContentBox => around,
++        };
++        let own = |size: Option<f32>| {
++            size.filter(|_| inputs.sizing_mode == SizingMode::InherentSize)
++                .map(|size| size + more)
++        };
++        let style = &ctx.style;
++        let size = own(style.size.width.maybe_resolve(parent, resolve_calc_value));
++        let min = own(style
++            .min_size
++            .width
++            .maybe_resolve(parent, resolve_calc_value));
++        let max = own(style
++            .max_size
++            .width
++            .maybe_resolve(parent, resolve_calc_value));
++        let room = match inputs.available_space.width {
++            AvailableSpace::Definite(room) => most.min(room - edges),
++            AvailableSpace::MinContent => least,
++            AvailableSpace::MaxContent => most,
++        };
++        let set = size.unwrap_or(room + edges).maybe_clamp(min, max);
++        let width = inputs.known_dimensions.width.unwrap_or(set) - edges;
++        let widths = share_out(&columns, width.max(least));
++        inputs.known_dimensions.width = Some(widths.iter().sum::<f32>() + edges);
++
++        let mut style = ctx.style.clone();
++        style.grid_template_columns = widths
++            .into_iter()
++            .map(|width| style_helpers::length::<f32, taffy::TrackSizingFunction>(width).into())
++            .collect();
++        self.style = Some(style);
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn cell(column: usize, span: usize, wanted: Wanted) -> CellWidth {
++        CellWidth {
++            column,
++            span,
++            wanted,
++            least: 0.,
++            most: f32::INFINITY,
++        }
++    }
++
++    fn widths(cells: &[(CellWidth, (f32, f32))], count: usize, width: f32) -> Vec<f32> {
++        let wanted = ColumnsWanted {
++            columns: vec![Wanted::Nothing; count],
++            cells: cells.iter().map(|(cell, _)| cell.clone()).collect(),
++        };
++        let measured: Vec<_> = cells.iter().map(|(_, measured)| *measured).collect();
++        share_out(&wanted.columns(&measured, 0.), width)
++            .into_iter()
++            .map(f32::round)
++            .collect()
++    }
++
++    #[test]
++    fn a_heading_over_all_the_columns_leaves_them_their_widths() {
++        let cells = [
++            (cell(0, 3, Wanted::Nothing), (40., 40.)),
++            (cell(0, 1, Wanted::Points(20.)), (4., 4.)),
++            (cell(1, 1, Wanted::Nothing), (42., 42.)),
++            (cell(2, 1, Wanted::Points(20.)), (4., 4.)),
++        ];
++        assert_eq!(widths(&cells, 3, 600.), [20., 560., 20.]);
++    }
++
++    #[test]
++    fn what_is_left_goes_by_how_wide_columns_are() {
++        let cells = [
++            (cell(0, 1, Wanted::Nothing), (10., 50.)),
++            (cell(1, 1, Wanted::Nothing), (10., 150.)),
++            (cell(2, 1, Wanted::Nothing), (0., 0.)),
++        ];
++        assert_eq!(widths(&cells, 3, 400.), [100., 300., 0.]);
++        // Short of room, by how much each can give up.
++        assert_eq!(widths(&cells, 3, 110.), [30., 80., 0.]);
++    }
++
++    #[test]
++    fn shares_and_points_come_before_the_rest_and_words_before_them() {
++        let cells = [
++            (cell(0, 1, Wanted::Share(0.25)), (10., 50.)),
++            (cell(1, 1, Wanted::Points(100.)), (10., 300.)),
++            (cell(2, 1, Wanted::Nothing), (30., 80.)),
++        ];
++        assert_eq!(widths(&cells, 3, 400.), [100., 100., 200.]);
++        assert_eq!(widths(&cells, 3, 50.), [10., 10., 30.]);
++        let halves = [
++            (cell(0, 1, Wanted::Share(0.3)), (10., 50.)),
++            (cell(1, 1, Wanted::Share(0.3)), (10., 50.)),
++        ];
++        assert_eq!(widths(&halves, 2, 500.), [250., 250.]);
++    }
++
++    #[test]
++    fn a_long_cell_over_columns_widens_the_one_no_width_was_asked_for() {
++        let cells = [
++            (cell(0, 2, Wanted::Nothing), (200., 300.)),
++            (cell(0, 1, Wanted::Points(50.)), (10., 10.)),
++            (cell(1, 1, Wanted::Nothing), (20., 40.)),
++        ];
++        assert_eq!(widths(&cells, 2, 300.), [50., 250.]);
++    }
++}
+diff --git a/third_party/gpui/blitz-dom/src/layout/construct.rs b/third_party/gpui/blitz-dom/src/layout/construct.rs
+index 9f9225a6448f3e993df56e27270dd1ef3a6940fd..1dae9b7c363ee05e200d045098fcf5f122f7d0b3 100644
+--- a/third_party/gpui/blitz-dom/src/layout/construct.rs
++++ b/third_party/gpui/blitz-dom/src/layout/construct.rs
+@@ -254,6 +254,16 @@ fn push_hoisted_child(
+ /// Push the container's children (and ::before/::after pseudos) as layout
+ /// children, hoisting transparently through display:contents nodes and
+ /// filtering out comments and whitespace.
++/// Nimbra: lets go of the boxes an element had before it was `display: contents`: what is in
++/// it is laid out by what it is in now.
++fn forget_boxes(doc: &mut BaseDocument, node_id: NodeId) {
++    for block in std::mem::take(&mut doc.nodes[node_id].anonymous_blocks) {
++        doc.deallocate_anonymous_block(block);
++    }
++    *doc.nodes[node_id].layout_children.borrow_mut() = None;
++    doc.nodes[node_id].flags.remove(NodeFlags::IS_INLINE_ROOT);
++}
++
+ fn push_hoisted_children_and_pseudos(
+     doc: &mut BaseDocument,
+     container_node_id: NodeId,
+@@ -498,17 +508,23 @@ fn collect_layout_children_with_wrap(
+         }
+ 
+         //Only ol tags have start and reversed attributes
+-        let (mut index, reversed) = if tag_name == "ol" {
+-            (
+-                el.attr_parsed(local_name!("start"))
+-                    .map(|start: usize| start - 1)
+-                    .unwrap_or(0),
+-                el.attr_parsed(local_name!("reversed")).unwrap_or(false),
+-            )
+-        } else {
+-            (0, false)
+-        };
+-        collect_list_item_children(doc, &mut index, reversed, container_node_id);
++        // Nimbra: a list may start anywhere, at 0 too, and count down.
++        let reversed = tag_name == "ol" && el.has_attr(local_name!("reversed"));
++        let start: Option<i32> = (tag_name == "ol")
++            .then(|| el.attr_parsed(local_name!("start")))
++            .flatten();
++        let mut index = start.unwrap_or_else(|| {
++            if !reversed {
++                return 1;
++            }
++            let items = doc.nodes[container_node_id].children.iter().filter(|id| {
++                let item = doc.nodes[**id].element_data();
++                item.is_some_and(|item| item.name.local == local_name!("li"))
++            });
++            items.count() as i32
++        });
++        let step = if reversed { -1 } else { 1 };
++        collect_list_item_children(doc, &mut index, step, container_node_id);
+     }
+ 
+     // Skip further construction if the node has no children or psuedo-children
+@@ -529,6 +545,7 @@ fn collect_layout_children_with_wrap(
+     match container_display.inside() {
+         DisplayInside::None => {}
+         DisplayInside::Contents => {
++            forget_boxes(doc, container_node_id);
+             doc.nodes[container_node_id]
+                 .remove_damage(CONSTRUCT_BOX | CONSTRUCT_DESCENDENT | CONSTRUCT_FC);
+             // display:contents is transparent for box generation: hoist the
+@@ -869,6 +886,7 @@ fn collect_complex_layout_children(
+         {
+             // return;
+         } else if display_inside == DisplayInside::Contents {
++            forget_boxes(doc, child_id);
+             // A `display: contents` node in block flow that holds only inline
+             // content goes into the anonymous block whole, so that its text
+             // keeps the style it inherits from the node.
+diff --git a/third_party/gpui/blitz-dom/src/layout/inline/build.rs b/third_party/gpui/blitz-dom/src/layout/inline/build.rs
+index 2685fa9c8fe8f9e0a315e71cb2b93f2b2bf81667..ced076526372b804c2ceba10e2112f7c667afbfb 100644
+--- a/third_party/gpui/blitz-dom/src/layout/inline/build.rs
++++ b/third_party/gpui/blitz-dom/src/layout/inline/build.rs
+@@ -74,7 +74,7 @@ pub(crate) fn build_inline_layout_into(
+         marker,
+         position: ListItemLayoutPosition::Inside,
+         ..
+-    }) = root_node
++    }) = list_item_of(nodes, root_node)
+         .element_data()
+         .and_then(|el| el.list_item_data.as_deref())
+     {
+@@ -243,3 +243,17 @@ pub(crate) fn build_inline_layout_into(
+         }
+     }
+ }
++
++/// Nimbra: the element whose marker is in the first line of `root`: itself, or the list item
++/// it is the first lines of, where the item has blocks beside them.
++fn list_item_of<'a>(nodes: &'a crate::NodeTree, root: &'a crate::Node) -> &'a crate::Node {
++    let first = |node: &crate::Node| {
++        node.children.iter().copied().find(|&child| {
++            !matches!(&nodes[child].data, NodeData::Text(text) if text.content.trim().is_empty())
++        })
++    };
++    match (&root.data, root.parent.map(|parent| &nodes[parent])) {
++        (NodeData::AnonymousBlock(_), Some(item)) if first(root) == first(item) => item,
++        _ => root,
++    }
++}
+diff --git a/third_party/gpui/blitz-dom/src/layout/inline/layout.rs b/third_party/gpui/blitz-dom/src/layout/inline/layout.rs
+index e0838561e8c99b98ed7a6d446860e0d6fdcac4ee..735ff3b3c77762828340a5678c2f71f815f4177f 100644
+--- a/third_party/gpui/blitz-dom/src/layout/inline/layout.rs
++++ b/third_party/gpui/blitz-dom/src/layout/inline/layout.rs
+@@ -170,6 +170,40 @@ fn retry_line_slot(
+ }
+ 
+ impl LayoutPassState<'_> {
++    /// Nimbra: where the last line in the blocks of `id` stands, from the top of its box
++    /// (CSS 2.2, 10.8.1). `id` is laid out.
++    fn last_line(&self, id: NodeId) -> Option<f32> {
++        let node = &self.nodes[id];
++        if node.flags.is_inline_root() {
++            let layout = node.unrounded_layout();
++            let lines = &node.element_data()?.inline_layout_data.as_ref()?.layout;
++            let baseline = lines.lines().last()?.metrics().baseline;
++            let above = layout.padding.top + layout.border.top;
++            return Some(baseline / lines.scale() + above);
++        }
++        let flows = |node: &crate::Node| {
++            node.primary_styles().is_none_or(|style| {
++                matches!(
++                    style.clone_display().inside(),
++                    DisplayInside::Flow | DisplayInside::FlowRoot
++                )
++            })
++        };
++        if !flows(node) {
++            return None;
++        }
++        let children = node.layout_children.borrow();
++        children.as_ref()?.iter().rev().find_map(|&child| {
++            let child = &self.nodes[child];
++            let in_flow = child.primary_styles().is_none_or(|style| {
++                !style.clone_float().is_floating()
++                    && !style.clone_position().is_absolutely_positioned()
++            });
++            let line = self.last_line(child.id).filter(|_| in_flow)?;
++            Some(child.unrounded_layout().location.y + line)
++        })
++    }
++
+     /// Place a float laid out by inline layout at or below `min_y` (content-box relative)
+     #[cfg(feature = "floats")]
+     fn place_inline_float(
+@@ -595,14 +629,35 @@ impl LayoutPassState<'_> {
+                 let contain_layout = box_style.slow_clone_contain().contains(Contain::LAYOUT);
+                 let exports_baseline = !(contain_layout
+                     || (baseline_source == BaselineSource::Auto && is_block_axis_scroll_container));
++                let on_baseline =
++                    stylo_to_parley::vertical_align(&style.style)
++                        == parley::VerticalAlign::BASELINE;
+                 let box_inputs = inline_box_inputs(style.size().width, margin, child_inputs);
+                 drop(style);
+ 
++                // Nimbra: a box of blocks stands on the last line in the last of them, which
++                // Taffy does not tell. Only once they have their places.
++                let id = NodeId::from_u64(ibox.id);
++                let stands = exports_baseline
++                    && uses_last_baseline
++                    && !self.nodes[id].flags.is_inline_root()
++                    && on_baseline;
++                let box_inputs = LayoutInput {
++                    run_mode: if stands {
++                        RunMode::PerformLayout
++                    } else {
++                        box_inputs.run_mode
++                    },
++                    ..box_inputs
++                };
+                 let output = self.compute_child_layout(taffy::NodeId::from(ibox.id), box_inputs);
++                let last_line = stands.then(|| self.last_line(id)).flatten();
+                 ibox.width = (margin.left + margin.right + output.size.width) * scale;
+                 ibox.baseline = if exports_baseline {
+                     let baseline = if uses_last_baseline {
+-                        output.baselines.last.or(output.baselines.first)
++                        last_line
++                            .or(output.baselines.last)
++                            .or(output.baselines.first)
+                     } else {
+                         output.baselines.first.or(output.baselines.last)
+                     };
+diff --git a/third_party/gpui/blitz-dom/src/layout/list.rs b/third_party/gpui/blitz-dom/src/layout/list.rs
+index 9ce4a88c53ca5f2f1d871516c55db92f5f6efacc..fa709d2b3401923148578409d65f288f0416630f 100644
+--- a/third_party/gpui/blitz-dom/src/layout/list.rs
++++ b/third_party/gpui/blitz-dom/src/layout/list.rs
+@@ -18,20 +18,25 @@ pub(super) const BULLET_FONT_FAMILY: &str = "Bullet, monospace, sans-serif";
+ 
+ pub(super) fn collect_list_item_children(
+     doc: &mut BaseDocument,
+-    index: &mut usize,
+-    reversed: bool,
++    index: &mut i32,
++    step: i32,
+     node_id: NodeId,
+ ) {
+-    let mut children = doc.nodes[node_id].children.clone();
+-    if reversed {
+-        children.reverse();
+-    }
+-    for child in children.into_iter() {
++    for child in doc.nodes[node_id].children.clone() {
++        // Nimbra: an item's own number, which the ones after it go on from.
++        if let Some(element) = doc.nodes[child].element_data()
++            && element.name.local == local_name!("li")
++            && let Some(value) = element
++                .attr(local_name!("value"))
++                .and_then(|value| value.trim().parse().ok())
++        {
++            *index = value;
++        }
+         if let Some(layout) = node_list_item_child(doc, child, *index) {
+             let node = &mut doc.nodes[child];
+             node.element_data_mut().unwrap().list_item_data = Some(Box::new(layout));
+-            *index += 1;
+-            collect_list_item_children(doc, index, reversed, child);
++            *index = index.saturating_add(step);
++            collect_list_item_children(doc, index, step, child);
+         } else {
+             // Unset marker in case it was previously set
+             let node = &mut doc.nodes[child];
+@@ -46,7 +51,7 @@ pub(super) fn collect_list_item_children(
+ fn node_list_item_child(
+     doc: &mut BaseDocument,
+     child_id: NodeId,
+-    index: usize,
++    number: i32,
+ ) -> Option<ListItemLayout> {
+     let node = &doc.nodes[child_id];
+ 
+@@ -75,7 +80,18 @@ fn node_list_item_child(
+     let styles = node.primary_styles().unwrap();
+     let list_style_type = styles.get_list_style_type();
+     let list_style_position = styles.clone_list_style_position();
+-    let marker = marker_for_style(list_style_type, index)?;
++    // Nimbra: an item may be numbered 0 or less, which letters and Roman numerals have none for.
++    let marker = match (&list_style_type.0, usize::try_from(number)) {
++        (_, Ok(number @ 1..)) => marker_for_style(list_style_type, number - 1)?,
++        (CounterStyle::Name(name), _)
++            if ["decimal", "alpha", "roman", "latin"]
++                .iter()
++                .any(|numbers| name.0.ends_with(numbers)) =>
++        {
++            Marker::String(format!("{number}. "))
++        }
++        _ => marker_for_style(list_style_type, 0)?,
++    };
+ 
+     let position = match list_style_position {
+         ListStylePosition::Inside => ListItemLayoutPosition::Inside,
+@@ -131,17 +147,22 @@ fn marker_for_style(list_style_type: &ListStyleType, index: usize) -> Option<Mar
+     Some(match &list_style_type.0 {
+         CounterStyle::None => return None,
+         CounterStyle::Name(name) => match &*name.0 {
+-            "lower-alpha" => {
++            "lower-alpha" | "lower-latin" => {
+                 let mut marker = String::new();
+                 build_alpha_marker(index, &mut marker);
+                 Marker::String(format!("{marker}. "))
+             }
+-            "upper-alpha" => {
++            "upper-alpha" | "upper-latin" => {
+                 let mut marker = String::new();
+                 build_alpha_marker(index, &mut marker);
+                 Marker::String(format!("{}. ", marker.to_ascii_uppercase()))
+             }
+             "decimal" => Marker::String(format!("{}. ", index + 1)),
++            "decimal-leading-zero" => Marker::String(format!("{:02}. ", index + 1)),
++            "lower-roman" => Marker::String(format!("{}. ", roman(index + 1))),
++            "upper-roman" => {
++                Marker::String(format!("{}. ", roman(index + 1).to_ascii_uppercase()))
++            }
+             "cjk-decimal" => Marker::String(cjk_decimal_marker(index + 1)),
+             "disc" => Marker::Char('•'),
+             "circle" => Marker::Char('◦'),
+@@ -172,6 +193,36 @@ fn marker_for_style(list_style_type: &ListStyleType, index: usize) -> Option<Mar
+     })
+ }
+ 
++/// Nimbra: `number` in small Roman numerals, or in digits past what they go up to.
++fn roman(mut number: usize) -> String {
++    const LETTERS: [(usize, &str); 13] = [
++        (1000, "m"),
++        (900, "cm"),
++        (500, "d"),
++        (400, "cd"),
++        (100, "c"),
++        (90, "xc"),
++        (50, "l"),
++        (40, "xl"),
++        (10, "x"),
++        (9, "ix"),
++        (5, "v"),
++        (4, "iv"),
++        (1, "i"),
++    ];
++    if number > 3999 {
++        return number.to_string();
++    }
++    let mut roman = String::new();
++    for (value, letters) in LETTERS {
++        while number >= value {
++            roman.push_str(letters);
++            number -= value;
++        }
++    }
++    roman
++}
++
+ fn cjk_decimal_marker(ordinal: usize) -> String {
+     const DIGITS: [char; 10] = ['〇', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+ 
+diff --git a/third_party/gpui/blitz-dom/src/layout/mod.rs b/third_party/gpui/blitz-dom/src/layout/mod.rs
+index 6259a73ed4f2f63a7eac3d67e255a83108545c5d..e603e2e536c8021302cd51bfa4e39d8034687f03 100644
+--- a/third_party/gpui/blitz-dom/src/layout/mod.rs
++++ b/third_party/gpui/blitz-dom/src/layout/mod.rs
+@@ -28,6 +28,7 @@ use taffy::{
+     compute_grid_layout, compute_leaf_layout, compute_oof_layout, prelude::*,
+ };
+ 
++pub(crate) mod columns;
+ pub(crate) mod construct;
+ pub(crate) mod damage;
+ pub(crate) mod inline;
+@@ -587,12 +588,15 @@ impl LayoutPassState<'_> {
+                     let mut table_wrapper = TableTreeWrapper {
+                         doc: self,
+                         ctx: context,
++                        style: None,
+                     };
++                    table_wrapper.set_columns(&mut inputs);
+                     let mut output = compute_grid_layout(&mut table_wrapper, node_id, inputs);
+ 
+                     // Absolutely positioned children take no part in the table grid. Their
+                     // static position is the top-left of the table's content box.
+-                    let context = table_wrapper.ctx;
++                    let context = Arc::clone(&table_wrapper.ctx);
++                    drop(table_wrapper);
+                     if inputs.run_mode == RunMode::PerformLayout && !context.oof_children.is_empty()
+                     {
+                         let style = &context.style;
+diff --git a/third_party/gpui/blitz-dom/src/layout/replaced.rs b/third_party/gpui/blitz-dom/src/layout/replaced.rs
+index 27881fe0e79db5c7154f2322007fe224f94ea60a..26f4732010f156a4c45a13890e706a1f89ae3727 100644
+--- a/third_party/gpui/blitz-dom/src/layout/replaced.rs
++++ b/third_party/gpui/blitz-dom/src/layout/replaced.rs
+@@ -254,6 +254,22 @@ pub fn compute_replaced_layout(
+     let style_size = size_style
+         .maybe_resolve(basis_for_max_and_preferred, &resolve_calc_value)
+         .maybe_sub(box_sizing_adjustment);
++    // Nimbra: with all the room it wants, `min(280px, 100%)` is 280px.
++    const ALL_ROOM: f32 = 1e8;
++    let style_size = Size {
++        width: style_size.width.or_else(|| {
++            let has_all = available_space.width == AvailableSpace::MaxContent;
++            has_all
++                .then(|| {
++                    let width = size_style.width;
++                    width.maybe_resolve(ALL_ROOM, &resolve_calc_value)
++                })
++                .flatten()
++                .filter(|width| *width < ALL_ROOM / 1000.)
++                .map(|width| width - box_sizing_adjustment.width)
++        }),
++        ..style_size
++    };
+     let style_size = Size {
+         width: if size_style.width.is_stretch() {
+             stretch_size.width
+@@ -307,7 +323,9 @@ pub fn compute_replaced_layout(
+             .maybe_max(min_size);
+ 
+         let content_box_known_dimensions = known_dimensions.maybe_sub(pb_sum);
++        // Nimbra: a size of its own does not follow the ratio from the other, known one.
+         let transferred = content_box_known_dimensions
++            .or(style_size)
+             .maybe_clamp(min_size, style_max_size)
+             .maybe_apply_aspect_ratio(aspect_ratio)
+             .unwrap_or(inherent_size);
+@@ -357,6 +375,32 @@ pub fn compute_replaced_layout(
+     };
+     let inv_aspect_ratio = 1.0 / aspect_ratio;
+ 
++    // Nimbra: only a size that is not set follows the ratio (CSS 2.2, 10.4): a spacer of a set
++    // height stays as tall when its `min-width` widens it. A `max-width` still brings both
++    // down, as emails use it to fit their pictures.
++    let is_set = style_size.width.is_some() || style_size.height.is_some();
++    let is_over = [&width_violation, &height_violation]
++        .iter()
++        .any(|violation| matches!(violation, Violation::Max));
++    if is_set && !is_over {
++        let widened = size.maybe_max(min_size);
++        let size = Size {
++            width: match style_size.width {
++                None if widened.height > size.height => {
++                    (widened.height * aspect_ratio).max(widened.width)
++                }
++                _ => widened.width,
++            },
++            height: match style_size.height {
++                None if widened.width > size.width => {
++                    (widened.width * inv_aspect_ratio).max(widened.height)
++                }
++                _ => widened.height,
++            },
++        };
++        return LayoutOutput::from_sizes(size + pb_sum, overflow_rect_for(size));
++    }
++
+     // Clamp following rules in table at
+     // https://www.w3.org/TR/CSS22/visudet.html#min-max-widths
+     let size = match (width_violation, height_violation) {
+diff --git a/third_party/gpui/blitz-dom/src/layout/table.rs b/third_party/gpui/blitz-dom/src/layout/table.rs
+index 74e2203f7ced6b4513bc33d17a0d6045bd791c91..3528161f04742fe3d5e1f0e169df1ec9ee0baf21 100644
+--- a/third_party/gpui/blitz-dom/src/layout/table.rs
++++ b/third_party/gpui/blitz-dom/src/layout/table.rs
+@@ -29,12 +29,15 @@ use taffy::{
+ use crate::BaseDocument;
+ use crate::layout::LayoutPassState;
+ 
++use super::columns::{CellWidth, ColumnsWanted, Wanted};
+ use super::damage::{CONSTRUCT_BOX, CONSTRUCT_DESCENDENT, CONSTRUCT_FC};
+ use super::resolve_calc_value;
+ 
+ pub struct TableTreeWrapper<'a, 'doc> {
+     pub(crate) doc: &'a mut LayoutPassState<'doc>,
+     pub(crate) ctx: Arc<TableContext>,
++    /// Nimbra: the table's style with its columns as wide as `set_columns` has them.
++    pub(crate) style: Option<taffy::Style<Atom>>,
+ }
+ 
+ // Deliberately not `Clone`: `style` may hold raw pointers into `calc_values`.
+@@ -54,6 +57,8 @@ pub struct TableContext {
+     /// Taffy stores calc values as raw pointers, so these must outlive the `style`.
+     #[allow(dead_code)]
+     calc_values: Vec<LengthPercentage>,
++    /// Nimbra: what its columns' widths are made from, with the automatic layout.
++    pub(super) columns_wanted: Option<ColumnsWanted>,
+ }
+ 
+ // #[derive(Debug, Clone, Eq, PartialEq)]
+@@ -249,6 +254,20 @@ pub(crate) fn build_table_context(
+     for child_id in children.iter().copied() {
+         collect_columns(doc, child_id, wm, &mut columns, &mut column_sizes);
+     }
++    let mut columns_wanted = (!is_fixed).then(|| ColumnsWanted {
++        columns: column_sizes
++            .iter()
++            .map(|column| {
++                let width = column.max.into_raw();
++                match width.tag() {
++                    taffy::CompactLength::LENGTH_TAG => Wanted::Points(width.value()),
++                    taffy::CompactLength::PERCENT_TAG => Wanted::Share(width.value()),
++                    _ => Wanted::Nothing,
++                }
++            })
++            .collect(),
++        cells: Vec::new(),
++    });
+     // Percentage column widths only take effect in the fixed table layout algorithm
+     if !is_fixed {
+         for column in column_sizes.iter_mut() {
+@@ -291,6 +310,7 @@ pub(crate) fn build_table_context(
+                 &mut column_sizes,
+                 &mut first_cell_border,
+                 &mut percent_columns,
++                &mut columns_wanted,
+             );
+         }
+     }
+@@ -311,6 +331,9 @@ pub(crate) fn build_table_context(
+     }
+     let num_columns = cursor.num_columns.max(column_sizes.len() as u16);
+     column_sizes.resize(num_columns as usize, remaining_column);
++    if let Some(wanted) = &mut columns_wanted {
++        wanted.columns.resize(num_columns as usize, Wanted::Nothing);
++    }
+     if is_fixed {
+         // In the fixed table layout algorithm, percentage column widths resolve against
+         // the table's content width minus the horizontal border-spacing between columns,
+@@ -433,6 +456,7 @@ pub(crate) fn build_table_context(
+             border_collapse,
+             border_style: first_cell_border,
+             calc_values,
++            columns_wanted,
+         },
+         layout_children,
+     )
+@@ -529,6 +553,7 @@ fn collect_table_cells(
+     columns: &mut Vec<TrackSizingFunction>,
+     first_cell_border: &mut Option<ServoArc<Border>>,
+     percent_columns: &mut Vec<(u16, f32, f32)>,
++    columns_wanted: &mut Option<ColumnsWanted>,
+ ) {
+     let node = &mut doc.nodes[node_id];
+ 
+@@ -579,6 +604,7 @@ fn collect_table_cells(
+                     columns,
+                     first_cell_border,
+                     percent_columns,
++                    columns_wanted,
+                 );
+             }
+             doc.nodes[node_id].children = children;
+@@ -620,6 +646,7 @@ fn collect_table_cells(
+                     columns,
+                     first_cell_border,
+                     percent_columns,
++                    columns_wanted,
+                 );
+             }
+             doc.nodes[node_id].children = children;
+@@ -629,7 +656,9 @@ fn collect_table_cells(
+             let stylo_style = &node.primary_styles().unwrap();
+             let colspan: u16 = node
+                 .attr(local_name!("colspan"))
+-                .and_then(|val| val.parse().ok())
++                .and_then(|val| val.parse::<u16>().ok())
++                // Nimbra: as many columns as HTML lets a cell be over, and one at least.
++                .map(|span| span.clamp(1, 1000))
+                 .unwrap_or(1);
+             let rowspan: u16 = node
+                 .attr(local_name!("rowspan"))
+@@ -674,16 +703,9 @@ fn collect_table_cells(
+                     }
+                     taffy::CompactLength::PERCENT_TAG => {
+                         if is_fixed {
+-                            let extra = match style.box_sizing {
+-                                taffy::BoxSizing::ContentBox => {
+-                                    let padding =
+-                                        style.padding.resolve_or_zero(None, resolve_calc_value);
+-                                    let border =
+-                                        style.border.resolve_or_zero(None, resolve_calc_value);
+-                                    padding.left + padding.right + border.left + border.right
+-                                }
+-                                taffy::BoxSizing::BorderBox => 0.0,
+-                            };
++                            // Nimbra: a share of the table, the cell's padding in it, as in
++                            // browsers.
++                            let extra = 0.0;
+                             // Resolved in `build_table_context` once the column count is known
+                             percent_columns.push((col, style.size.width.value(), extra));
+                             style_helpers::percent(style.size.width.value())
+@@ -729,6 +751,23 @@ fn collect_table_cells(
+                 }
+             }
+ 
++            // Nimbra: a cell's height is the least of its row's, which grows with what is in it.
++            if style.size.height.tag() == taffy::CompactLength::LENGTH_TAG {
++                let least = style.min_size.height.into_raw();
++                if least.tag() != taffy::CompactLength::LENGTH_TAG
++                    || least.value() < style.size.height.value()
++                {
++                    style.min_size.height = style_helpers::length(style.size.height.value());
++                }
++                style.size.height = style_helpers::auto();
++            }
++            // Nimbra: the widths it asks for are its columns', and it fills them.
++            if let Some(wanted) = columns_wanted {
++                wanted.cells.push(CellWidth::new(&style, col, colspan));
++                style.min_size.width = style_helpers::length(0.0);
++                style.max_size.width = style_helpers::auto();
++            }
++
+             style.size.width = style_helpers::auto();
+             cells.push(TableCell {
+                 node_id,
+@@ -814,7 +853,7 @@ impl taffy::LayoutPartialTree for TableTreeWrapper<'_, '_> {
+     type CustomIdent = Atom;
+ 
+     fn get_core_container_style(&self, _node_id: taffy::NodeId) -> &taffy::Style<Atom> {
+-        &self.ctx.style
++        self.style.as_ref().unwrap_or(&self.ctx.style)
+     }
+ 
+     fn resolve_calc_value(&self, calc: CalcHandle, parent_size: f32) -> f32 {
+@@ -829,8 +868,10 @@ impl taffy::LayoutPartialTree for TableTreeWrapper<'_, '_> {
+     fn compute_child_layout(
+         &mut self,
+         node_id: taffy::NodeId,
+-        inputs: taffy::tree::LayoutInput,
++        mut inputs: taffy::tree::LayoutInput,
+     ) -> taffy::LayoutOutput {
++        // Nimbra: a cell's own width and height are its column's and its row's to follow.
++        inputs.sizing_mode = taffy::SizingMode::ContentSize;
+         let cell = &self.ctx.cells[usize::from(node_id)];
+         let node_id = crate::taffy_node_id(cell.node_id);
+         self.doc.compute_child_layout(node_id, inputs)
+diff --git a/third_party/gpui/blitz-dom/src/stylo/dom.rs b/third_party/gpui/blitz-dom/src/stylo/dom.rs
+index 80bc140c332b30c140c95381dd384f4ebcf27c85..11a656f77c603141158437d7222a86b3b5a05313 100644
+--- a/third_party/gpui/blitz-dom/src/stylo/dom.rs
++++ b/third_party/gpui/blitz-dom/src/stylo/dom.rs
+@@ -295,13 +295,18 @@ impl selectors::Element for BlitzNode<'_> {
+             NonTSPseudoClass::Fullscreen => false,
+             NonTSPseudoClass::Hover => self.element_state().contains(ElementState::HOVER),
+             NonTSPseudoClass::Indeterminate => false,
+-            NonTSPseudoClass::Lang(_) => false,
++            NonTSPseudoClass::Lang(ref lang) => self.match_element_lang(None, lang),
+             NonTSPseudoClass::CustomState(_) => false,
+             NonTSPseudoClass::Link => self.element_state().contains(ElementState::UNVISITED),
+             NonTSPseudoClass::PlaceholderShown => false,
+             NonTSPseudoClass::ReadWrite => false,
+             NonTSPseudoClass::ReadOnly => false,
+-            NonTSPseudoClass::MozTableBorderNonzero => false,
++            // Nimbra: a table with a `border` attribute that is not 0 (an empty or odd one is 1).
++            NonTSPseudoClass::MozTableBorderNonzero => self
++                .element_data()
++                .filter(|element| element.name.local == local_name!("table"))
++                .and_then(|element| element.attr(local_name!("border")))
++                .is_some_and(|border| border.trim().trim_end_matches("px").parse() != Ok(0.0_f32)),
+             NonTSPseudoClass::Target => false,
+             NonTSPseudoClass::Visited => false,
+             NonTSPseudoClass::Autofill => false,
+@@ -672,10 +677,33 @@ impl<'a> TElement for BlitzNode<'a> {
+ 
+     fn match_element_lang(
+         &self,
+-        _override_lang: Option<Option<style::selector_parser::AttrValue>>,
+-        _value: &style::selector_parser::Lang,
++        override_lang: Option<Option<style::selector_parser::AttrValue>>,
++        value: &style::selector_parser::Lang,
+     ) -> bool {
+-        false
++        // Nimbra: its own language, or that of the nearest element it is in.
++        let own = |node: &Node| {
++            let element = node.element_data()?;
++            let lang = element
++                .attrs()
++                .iter()
++                .find(|attr| matches!(&*attr.name.local, "lang" | "xml:lang"))?;
++            Some(lang.value.to_string())
++        };
++        let lang = match override_lang {
++            Some(lang) => lang.map(|lang| lang.to_string()),
++            None => {
++                let mut node: Option<&Node> = Some(self);
++                std::iter::from_fn(|| {
++                    let this = node?;
++                    node = this.parent.map(|id| this.with(id));
++                    Some(this)
++                })
++                .find_map(own)
++            }
++        };
++        lang.is_some_and(|lang| {
++            !lang.is_empty() && style::servo::selector_parser::extended_filtering(&lang, value)
++        })
+     }
+ 
+     fn is_html_document_body_element(&self) -> bool {
+diff --git a/third_party/gpui/blitz-dom/src/stylo/presentational_hints.rs b/third_party/gpui/blitz-dom/src/stylo/presentational_hints.rs
+index 0278c977dd31eb946b5039942348ac139a9713b0..886fab9a9271d4f962e3b7cdb0d4cb75b6ea0963 100644
+--- a/third_party/gpui/blitz-dom/src/stylo/presentational_hints.rs
++++ b/third_party/gpui/blitz-dom/src/stylo/presentational_hints.rs
+@@ -379,6 +379,59 @@ fn compute_presentational_hints(node: &Node, elem: &ElementData) -> Presentation
+             }
+         }
+ 
++        // Nimbra: a picture beside the text, and a table in the middle.
++        if *name == local_name!("align") {
++            use style::computed_values::float::T as Float;
++            if *tag == local_name!("img") {
++                if value.eq_ignore_ascii_case("left") {
++                    hints.push(PropertyDeclaration::Float(Float::Left));
++                } else if value.eq_ignore_ascii_case("right") {
++                    hints.push(PropertyDeclaration::Float(Float::Right));
++                }
++            }
++            if *tag == local_name!("table") && value.eq_ignore_ascii_case("center") {
++                hints.extend(apply_to_all!(Margin::Auto => MarginLeft, MarginRight));
++            }
++        }
++
++        // Nimbra: how a list counts.
++        if *name == local_name!("type")
++            && matches_tag!(tag, "ol" | "ul" | "li")
++            && let Some(style) = match value.trim() {
++                "1" => Some("decimal"),
++                "a" => Some("lower-alpha"),
++                "A" => Some("upper-alpha"),
++                "i" => Some("lower-roman"),
++                "I" => Some("upper-roman"),
++                value => ["disc", "circle", "square"]
++                    .into_iter()
++                    .find(|style| value.eq_ignore_ascii_case(style)),
++            }
++            && let Some(style) = parse_declaration("list-style-type", style)
++        {
++            hints.push(style);
++        }
++
++        // Nimbra: how thick a table's own border is. That it has one is in default.css.
++        if *name == local_name!("border")
++            && *tag == local_name!("table")
++            && let Some(width) = parse_pixels(value)
++        {
++            hints.extend(apply_to_all!(BorderSideWidth::from_px(width as f32) =>
++                BorderTopWidth, BorderRightWidth, BorderBottomWidth, BorderLeftWidth,
++            ));
++        }
++
++        // Nimbra: the colour of a table's lines. Its cells take it in default.css.
++        if &**name == "bordercolor"
++            && *tag == local_name!("table")
++            && let Some(color) = parse_color_attr(value)
++        {
++            hints.extend(apply_to_all!(color =>
++                BorderTopColor, BorderRightColor, BorderBottomColor, BorderLeftColor,
++            ));
++        }
++
+         // `valign` on HTML table row groups, rows and cells maps to
+         // `vertical-align`, matched ASCII case-insensitively. `vertical-align`
+         // is a shorthand in Stylo, so push the three longhands each keyword
 diff --git a/third_party/gpui/cosmic-text/src/font/system.rs b/third_party/gpui/cosmic-text/src/font/system.rs
 index 65422895c6cc0e14baae74391b49514e3c6f0b80..2583f01c21b06175d8fc1fcb29d1dfaf23814056 100644
 --- a/third_party/gpui/cosmic-text/src/font/system.rs
@@ -5018,8 +6250,6 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..8ebef06edd076a76593eba4a8fe023f9
              }
 +            Event::RandrScreenChangeNotify(_) => self.update_layout(None),
              Event::ConfigureNotify(event) => {
--                let bounds = Bounds {
--                    origin: Point {
 +                let window = self.get_window(event.window)?;
 +                // Under a window manager that frames its windows, a real ConfigureNotify gives
 +                // the window's place inside its frame (0,32 below the title bar), and only one
@@ -5030,17 +6260,18 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..8ebef06edd076a76593eba4a8fe023f9
 +                let synthetic = event.response_type & 0x80 != 0;
 +                let origin = if synthetic {
 +                    Some(Point {
-                         x: event.x.into(),
-                         y: event.y.into(),
--                    },
++                        x: event.x.into(),
++                        y: event.y.into(),
 +                    })
 +                } else {
 +                    window.root_origin()
 +                };
-+                let bounds = Bounds {
+                 let bounds = Bounds {
+-                    origin: Point {
 +                    origin: origin.unwrap_or(Point {
-+                        x: event.x.into(),
-+                        y: event.y.into(),
+                         x: event.x.into(),
+                         y: event.y.into(),
+-                    },
 +                    }),
                      size: Size {
                          width: event.width.into(),
@@ -8792,9 +10023,7 @@ index cbd64756664f1a283c73011b310d0a8082be33e1..662689a416e94e49f4d4fdc56188777a
              "en-US".to_string(),
              cosmic_text::fontdb::Database::new(),
          );
-+        Self::with_font_system(system_font_fallback, move || font_system)
-+    }
- 
+-
 -        Self(RwLock::new(CosmicTextSystemState {
 -            font_system,
 -            scratch: ShapeBuffer::default(),
@@ -8806,6 +10035,9 @@ index cbd64756664f1a283c73011b310d0a8082be33e1..662689a416e94e49f4d4fdc56188777a
 -            system_font_fallback: system_font_fallback.to_string(),
 -            missing_glyph_sink: None,
 -        }))
++        Self::with_font_system(system_font_fallback, move || font_system)
++    }
++
 +    fn with_font_system(
 +        system_font_fallback: &str,
 +        font_system: impl FnOnce() -> FontSystem + Send + 'static,
@@ -8927,10 +10159,8 @@ index a8642f82ed98a3ec819f4797b99090c1c3f5552e..5eb6a0d2b30f9d33f5fafdf10f02f83a
 -    pub fn new(
 -        instance: wgpu::Instance,
 -        surface: &wgpu::Surface<'_>,
-+    pub fn new<W>(
-+        window: &W,
-         config: &WgpuSurfaceConfig,
-         compositor_gpu: Option<CompositorGpuHint>,
+-        config: &WgpuSurfaceConfig,
+-        compositor_gpu: Option<CompositorGpuHint>,
 -    ) -> anyhow::Result<Self> {
 -        Self::new_with_options(instance, surface, config, compositor_gpu, false)
 -    }
@@ -8939,8 +10169,10 @@ index a8642f82ed98a3ec819f4797b99090c1c3f5552e..5eb6a0d2b30f9d33f5fafdf10f02f83a
 -    pub fn new_rejecting_software(
 -        instance: wgpu::Instance,
 -        surface: &wgpu::Surface<'_>,
--        config: &WgpuSurfaceConfig,
--        compositor_gpu: Option<CompositorGpuHint>,
++    pub fn new<W>(
++        window: &W,
+         config: &WgpuSurfaceConfig,
+         compositor_gpu: Option<CompositorGpuHint>,
 -    ) -> anyhow::Result<Self> {
 -        Self::new_with_options(instance, surface, config, compositor_gpu, true)
 +        reject_software: bool,

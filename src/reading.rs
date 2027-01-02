@@ -1412,7 +1412,7 @@ impl Nimbra {
 
     /// Whether the open thread's emails show in their own formatting right now. They are
     /// hidden whenever something is drawn over the reading pane where a native web view
-    /// always sits on top of everything GPUI paints (`webview::OVER_THE_APP`); on Linux
+    /// always sits on top of everything GPUI paints (`webview::over_the_app`); on Linux
     /// they stay, with it drawn over them.
     pub(super) fn original_shown(&self) -> bool {
         // (A toolbar menu does not hide them: menus open in a window of their own.)
@@ -1433,7 +1433,9 @@ impl Nimbra {
             || self.list_fills()
             // Its reader shows nothing: the thread still open is the Space left's.
             || self.in_empty_space();
-        !(under && crate::webview::OVER_THE_APP) && !away && self.visible().contains(&self.selected)
+        !(under && crate::webview::over_the_app())
+            && !away
+            && self.visible().contains(&self.selected)
     }
 
     /// Whether the open thread is read in its original formatting (its messages with HTML
@@ -1452,7 +1454,7 @@ impl Nimbra {
         format!("{account}:{thread}")
     }
 
-    /// Whether light emails are given a dark page right now (Settings › Reading).
+    /// Whether light emails are given a dark page right now (Settings › Appearance).
     pub(super) fn darkens_mail(&self) -> bool {
         self.dark && self.settings.dark_emails
     }
@@ -1523,10 +1525,11 @@ impl Nimbra {
             }
         }
         // The conversations beside it in the list: their latest email loaded and laid out,
-        // hidden, so that moving to one (J, K, a click) shows it at once.
+        // hidden, so that moving to one (J, K, a click) shows it at once. The next first,
+        // as the list is read down.
         let visible = self.shown_rows();
         if let Some(at) = visible.iter().position(|row| *row == self.selected) {
-            let near = [at.checked_sub(1), at.checked_add(1)];
+            let near = [at.checked_add(1), at.checked_sub(1)];
             for row in near.into_iter().flatten().filter_map(|at| visible.get(at)) {
                 let Some(other) = self.mails.get(*row) else {
                     continue;
@@ -1596,7 +1599,7 @@ impl Nimbra {
         };
         let account = self.account_of(mail).to_string();
         // A question asked in the window (`question`) shows over them.
-        let asked = window.has_active_prompt() && crate::webview::OVER_THE_APP;
+        let asked = window.has_active_prompt() && crate::webview::over_the_app();
         let shown = self.original_shown() && !asked;
         if asked {
             self.mail_views.release_keyboard();
@@ -4431,6 +4434,8 @@ impl Nimbra {
         };
         let zoom = slot.zoom().max(0.1);
         let account = SharedString::from(self.account_of(mail).to_string());
+        // An email the app draws (Blitz's) gets the app's own ring round a link.
+        let own_ring = slot.drawn_by_app().then(|| self.theme().violet);
         let violet = self.theme().violet.to_rgb();
         let color = (
             (violet.r * 255.).round() as u8,
@@ -4474,6 +4479,7 @@ impl Nimbra {
                     label,
                     at,
                     ring,
+                    own_ring,
                     open,
                     cx,
                 )
@@ -7209,16 +7215,13 @@ impl Nimbra {
                 // and whether the page is read there (no words of it copied then).
                 // On a Mac the web view's page itself is in the window's tree, inside its
                 // element (`appkit::name_for_a11y`): VoiceOver reads the email there, links,
-                // headings and tables as the page has them.
-                #[cfg(all(target_os = "macos", not(test)))]
-                let hosted =
-                    |slot: &std::rc::Rc<crate::mail_views::Slot>| Some((slot.view.a11y_id(), true));
-                // On Linux the element takes the page's id once WPE binds it, and Orca reads
-                // it there once the page has answered on the accessibility bus
-                // (`webview::wpe::a11y`); the copy stays until then.
-                #[cfg(target_os = "linux")]
+                // headings and tables as the page has them. On Linux the element takes the
+                // page's id once WPE binds it, and Orca reads it there once the page has
+                // answered on the accessibility bus (`webview::wpe::a11y`); the copy stays
+                // until then. Blitz has no page to read: the copy stays.
+                #[cfg(any(target_os = "linux", target_os = "macos"))]
                 let hosted = |slot: &std::rc::Rc<crate::mail_views::Slot>| slot.view.a11y_host();
-                #[cfg(not(any(all(target_os = "macos", not(test)), target_os = "linux")))]
+                #[cfg(not(any(target_os = "linux", target_os = "macos")))]
                 let hosted =
                     |_: &std::rc::Rc<crate::mail_views::Slot>| None::<(gpui::SharedString, bool)>;
                 let email = |frame: Div,
@@ -9016,9 +9019,9 @@ pub(super) fn email_frame(
                         .h(px(full))
                 }))
                 .child({
-                    // A view the app draws (Linux's WPE): drawn at the end of the frame, its
+                    // A view the app draws (Linux's, and Blitz's): drawn at the end of the frame, its
                     // input through the place it is given here.
-                    #[cfg(target_os = "linux")]
+                    #[cfg(any(target_os = "linux", target_os = "macos"))]
                     let (view, drawn) = (slot.view.clone(), slot.view.clone());
                     let place = move |bounds: gpui::Bounds<gpui::Pixels>,
                                       window: &mut Window,
@@ -9085,14 +9088,16 @@ pub(super) fn email_frame(
                         move |_bounds, _window, _cx| {
                             #[cfg(not(target_os = "windows"))]
                             place(_bounds, _window, _cx);
-                            #[cfg(target_os = "linux")]
+                            #[cfg(any(target_os = "linux", target_os = "macos"))]
                             return view.prepaint(_bounds, _window, _cx);
                         },
                         move |_bounds, _hitbox, _window, _cx| {
                             #[cfg(target_os = "windows")]
                             place(_bounds, _window, _cx);
-                            #[cfg(target_os = "linux")]
-                            drawn.paint(_hitbox, _window, _cx);
+                            #[cfg(any(target_os = "linux", target_os = "macos"))]
+                            if let Some(hitbox) = _hitbox {
+                                drawn.paint(hitbox, _window, _cx);
+                            }
                         },
                     )
                     .absolute()

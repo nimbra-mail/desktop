@@ -775,6 +775,14 @@ impl Slot {
         }
     }
 
+    /// Whether the app draws its email itself (Blitz's), and so can draw over it.
+    pub fn drawn_by_app(&self) -> bool {
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        return self.view.drawn_by_app();
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        false
+    }
+
     /// The link its page rings (`mark_link`).
     pub fn marked_link(&self) -> Option<usize> {
         self.marked.get()
@@ -839,6 +847,10 @@ pub struct MailViews {
     /// Where the app's notices sit over the emails (design points), cut out of every open
     /// one (`set_notches`).
     notches: Vec<(f32, f32, f32, f32)>,
+    /// The engine the views were made by (macOS, Linux): another one chosen lets them all go, in
+    /// every window, so they are made again by it (`sync`).
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    engine: Option<crate::webview::engines::Engine>,
     /// The view a press has just begun in, until it is followed (`follow_press`).
     pressed: Option<u64>,
     /// Counts the presses followed: a newer one ends the frames of the one before.
@@ -988,6 +1000,8 @@ impl MailViews {
                 lit: Vec::new(),
                 peek: Peek::default(),
                 notches: Vec::new(),
+                #[cfg(any(target_os = "linux", target_os = "macos"))]
+                engine: None,
                 pressed: None,
                 press: Rc::default(),
                 selected: Rc::default(),
@@ -1029,6 +1043,13 @@ impl MailViews {
     ) -> bool {
         for image in self.dropped.borrow_mut().drain(..) {
             let _ = window.drop_image(image);
+        }
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        {
+            let engine = crate::webview::engines::engine();
+            if self.engine.replace(engine).is_some_and(|was| was != engine) {
+                self.clear();
+            }
         }
         if !wanted.is_empty() {
             self.resting = None;
@@ -1085,6 +1106,9 @@ impl MailViews {
         }
         self.zoom = zoom;
         self.shown = shown;
+        // How much of an email shows at most, in window points as views are placed: what of
+        // a hidden one is painted ahead.
+        let screen = f32::from(window.viewport_size().height);
         // While an open email is still loading, the hidden ones (loaded ahead, for a fold
         // to open at once) wait: they share its web process and would hold it up.
         let open_loading = wanted
@@ -1235,6 +1259,7 @@ impl MailViews {
                 slot.measure();
             }
             if open {
+                slot.view.paint_ahead(None);
                 let (hole, left) = Cover::in_window(cover, crate::ui::zoom());
                 slot.view.set_hole(hole);
                 slot.view.set_left(left);
@@ -1251,6 +1276,12 @@ impl MailViews {
                 continue;
             }
             slot.view.set_visible(false);
+            // The latest email of a conversation beside it is painted ahead too, to open at
+            // once; a folded one only laid out.
+            // At the window's scale, as when it shows (the open one's is given as it is
+            // drawn), so it opens without being laid out again.
+            slot.view.set_scale(window.scale_factor());
+            slot.view.paint_ahead(latest.then_some(screen));
             // Laid out where it will show, so its height is known before it opens. (Once
             // placed, it keeps the frame its column gave it.)
             let column = self.column.get();
@@ -1465,9 +1496,15 @@ impl MailViews {
                 {
                     self.restarts.remove(&key);
                 }
+                // One that can never show its email (Blitz's, too big or failing) is not tried
+                // again: it would end the same way.
+                let for_good = self
+                    .slots
+                    .get(&key)
+                    .is_some_and(|slot| slot.view.ended_for_good());
                 let restarts = self.restarts.entry(key.clone()).or_default();
                 *restarts += 1;
-                if *restarts > RESTARTS {
+                if for_good || *restarts > RESTARTS {
                     if let Some(slot) = self.slots.get(&key) {
                         slot.gave_up.set(true);
                         slot.view.set_visible(false);
@@ -1802,10 +1839,10 @@ impl MailViews {
     }
 
     /// Something of the app's opens over the emails: they go at once, before the next draw,
-    /// where they would sit over it (`webview::OVER_THE_APP`). Elsewhere they stay, and only
+    /// where they would sit over it (`webview::over_the_app`). Elsewhere they stay, and only
     /// give the keyboard back.
     pub fn hide(&mut self) {
-        if !crate::webview::OVER_THE_APP {
+        if !crate::webview::over_the_app() {
             self.release_keyboard();
             return;
         }
