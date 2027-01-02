@@ -11,10 +11,10 @@ use gpui::VisualTestContext;
 use nimbra_core::testing::Fake;
 use std::sync::atomic::Ordering;
 
-struct Pile;
+pub(super) struct Pile;
 
 impl Pile {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         reply_later::reset();
         Pile
     }

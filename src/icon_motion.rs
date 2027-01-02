@@ -1,7 +1,8 @@
 //! The short move an action's icon makes as the action is done, from its key as from its
-//! button: the star pops, Done's tick lands, the bin shakes, the clock turns, and the plane
-//! leaves the Undo pill with the message. Once, under half a second, and not at all with
-//! Reduce motion; nothing waits for it, and nothing moves under the pointer alone.
+//! button: the star pops, Done's tick lands, the bin shakes, the clock turns, the arrow of
+//! Reply later leans back, and the plane leaves the Undo pill with the message. Once, under
+//! half a second, and not at all with Reduce motion; nothing waits for it, and nothing moves
+//! under the pointer alone.
 
 use std::time::{Duration, Instant};
 
@@ -19,6 +20,8 @@ pub(super) enum Act {
     Done,
     Trash,
     Snooze,
+    /// Put on the Reply later pile.
+    Later,
     /// A message on its way, which Undo can't stop any more.
     Sent,
 }
@@ -67,6 +70,7 @@ impl Act {
     fn lasts(self) -> Duration {
         Duration::from_millis(match self {
             Act::Star | Act::Trash => 320,
+            Act::Later => 300,
             Act::Done => 280,
             Act::Snooze | Act::Sent => 450,
         })
@@ -75,8 +79,8 @@ impl Act {
     /// How far along its poses it is, `time` being the share of its time gone by.
     fn way(self, time: f32) -> f32 {
         match self {
-            // Slowing down, its swings would all be in the first few frames, too quick to see.
-            Act::Trash => time,
+            // Slowing down, their swings would all be in the first few frames, too quick to see.
+            Act::Trash | Act::Later => time,
             _ => ease_out_quint()(time),
         }
     }
@@ -130,6 +134,22 @@ impl Act {
                 }
             }
             Act::Snooze => const { &[(0., REST), (1., turned(360.))] },
+            Act::Later => {
+                const {
+                    &[
+                        (0., REST),
+                        (
+                            0.4,
+                            Pose {
+                                x: -4.,
+                                turn: -10.,
+                                ..REST
+                            },
+                        ),
+                        (1., REST),
+                    ]
+                }
+            }
             // It does not come back: the message is gone.
             Act::Sent => const { &[(0., REST), (1., AWAY)] },
         }
@@ -232,7 +252,14 @@ impl Nimbra {
 mod tests {
     use super::*;
 
-    const ACTS: [Act; 5] = [Act::Star, Act::Done, Act::Trash, Act::Snooze, Act::Sent];
+    const ACTS: [Act; 6] = [
+        Act::Star,
+        Act::Done,
+        Act::Trash,
+        Act::Snooze,
+        Act::Later,
+        Act::Sent,
+    ];
 
     #[test]
     fn an_icon_ends_in_its_place_and_the_plane_goes() {
@@ -267,14 +294,16 @@ mod tests {
     }
 
     #[test]
-    fn the_bin_shakes_long_enough_to_be_seen() {
-        let frames = (Act::Trash.lasts().as_secs_f32() * 60.) as usize;
-        let turned = |frame: &usize| {
-            let time = *frame as f32 / frames as f32;
-            Act::Trash.pose(Act::Trash.way(time)).turn.abs() > 4.
-        };
-        // Of the 19 it is drawn for.
-        assert!((0..=frames).filter(turned).count() >= 10);
+    fn the_bin_and_the_arrow_swing_long_enough_to_be_seen() {
+        for act in [Act::Trash, Act::Later] {
+            let frames = (act.lasts().as_secs_f32() * 60.) as usize;
+            let turned = |frame: &usize| {
+                let time = *frame as f32 / frames as f32;
+                act.pose(act.way(time)).turn.abs() > 4.
+            };
+            // Of the 18 or 19 it is drawn for.
+            assert!((0..=frames).filter(turned).count() >= 10, "{act:?}");
+        }
     }
 
     #[test]
@@ -287,10 +316,12 @@ mod tests {
         }
         let mut app = gpui::TestAppContext::single();
         let (_one, nimbra, cx) = signed_in(&mut app, fake);
+        let _pile = crate::app::reply_later_tests::Pile::new();
         open_the_top(cx);
         assert!(nimbra.read_with(cx, |n, _| n.icon_moves.last.is_none()));
         for (key, act) in [
             ("s", Act::Star),
+            ("shift-r", Act::Later),
             ("e", Act::Done),
             ("backspace", Act::Trash),
             ("h", Act::Snooze),
