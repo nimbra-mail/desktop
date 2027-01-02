@@ -7005,6 +7005,7 @@ impl Nimbra {
             self._activation = Some(cx.observe_window_activation(window, |this, window, cx| {
                 if window.is_window_active() {
                     this.front = None;
+                    this.mail_views.come_back();
                     #[cfg(target_os = "macos")]
                     crate::notify::refresh_settings();
                     this.apple_contacts_activated(cx);

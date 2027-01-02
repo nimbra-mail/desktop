@@ -1482,12 +1482,11 @@ impl Nimbra {
             .get(self.selected)
             .filter(|_| self.original_on() && !self.reader_waits())
         else {
-            // A mail is open that has no HTML, or whose content is not here yet.
-            if self.original
-                && matches!(self.status, Status::Demo | Status::Ready)
-                && !self.reader_waits()
-                && self.selected < self.mails.len()
-            {
+            let reads = self.original && matches!(self.status, Status::Demo | Status::Ready);
+            if reads && self.reader_waits() {
+                self.mail_views.wait(window, cx);
+            } else if reads && self.selected < self.mails.len() {
+                // A mail is open that has no HTML, or whose content is not here yet.
                 self.mail_views.rest(window, cx);
             } else {
                 self.mail_views.clear();

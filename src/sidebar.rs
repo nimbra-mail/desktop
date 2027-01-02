@@ -983,7 +983,7 @@ impl Nimbra {
 
     /// While the sidebar is hidden, follows the pointer to bring it in and send it away.
     pub(super) fn watch_edge(&mut self, window: &Window, cx: &mut Context<Self>) {
-        if self.sidebar_open || self.watching_edge {
+        if self.sidebar_open || self.watching_edge || !window.is_window_active() {
             return;
         }
         self.watching_edge = true;

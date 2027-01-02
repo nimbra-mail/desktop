@@ -182,6 +182,8 @@ pub enum Event {
     Pressed(u64),
     /// No email has been shown for `REST`.
     Rested,
+    /// The reader has been empty for `READY_AFTER`.
+    Ready,
 }
 
 /// The link under the pointer in an email, for the window to show where it goes, and
@@ -805,6 +807,27 @@ const KEEP_LEFT: usize = 1;
 /// its web process holds tens of megabytes.
 const REST: std::time::Duration = std::time::Duration::from_secs(120);
 
+/// How long the reader has been empty before the emails' web process is started for the
+/// first one opened (`Ready`): launching and listing the mail come first.
+const READY_AFTER: std::time::Duration = std::time::Duration::from_millis(1000);
+
+/// The emails' web process, started before the first email is opened, which would otherwise
+/// wait for it: several times as long as for the email itself. A blank view keeps it, as the
+/// emails' own do once there are any; while none is opened, no longer than they would
+/// (`REST`), and not again until the app is come back to.
+#[derive(Default)]
+enum Ready {
+    #[default]
+    No,
+    /// The reader is empty: due soon (`READY_AFTER`).
+    Soon(#[allow(dead_code)] gpui::Task<()>),
+    /// At the next frame: a view is made with its window.
+    Due,
+    Kept(#[allow(dead_code)] Box<HtmlView>),
+    /// An email has its own view now, or none was opened for long.
+    Over,
+}
+
 /// The web views of the conversation a window shows.
 pub struct MailViews {
     /// The words a search found, marked in the emails (`lit_html`).
@@ -814,6 +837,8 @@ pub struct MailViews {
     left: std::collections::VecDeque<String>,
     /// Counts down to letting the view kept go, while no email is shown (`rest`).
     resting: Option<gpui::Task<()>>,
+    /// The web process for the first email (`Ready`).
+    ready: Ready,
     next: u64,
     tell: UnboundedSender<Event>,
     zoom: f32,
@@ -974,6 +999,7 @@ impl MailViews {
                 slots: HashMap::new(),
                 left: std::collections::VecDeque::new(),
                 resting: None,
+                ready: Ready::No,
                 next: 0,
                 tell,
                 zoom: 1.,
@@ -1274,14 +1300,52 @@ impl MailViews {
             darkened: None,
         };
         self.sync(Vec::new(), look, "", self.zoom, false, None, window);
-        if self.resting.is_none() && !self.slots.is_empty() {
-            let (timer, tell) = (cx.background_executor(), self.tell.clone());
-            let rest = timer.timer(REST);
-            self.resting = Some(timer.spawn(async move {
-                rest.await;
-                let _ = tell.unbounded_send(Event::Rested);
-            }));
+        let kept = !self.slots.is_empty() || matches!(self.ready, Ready::Kept(_));
+        if self.resting.is_none() && kept {
+            self.resting = Some(self.tell_after(REST, Event::Rested, cx));
         }
+    }
+
+    /// Nothing is open: the view left last rests (`rest`), and the emails' web process is
+    /// started when there is none, for the first email to open as fast as the next ones.
+    pub fn wait(&mut self, window: &mut gpui::Window, cx: &gpui::App) {
+        // Elsewhere the first view is not known to be worth one made ahead.
+        if cfg!(target_os = "macos") && self.slots.is_empty() {
+            match self.ready {
+                Ready::No => {
+                    self.ready = Ready::Soon(self.tell_after(READY_AFTER, Event::Ready, cx));
+                }
+                Ready::Due => {
+                    self.ready = match HtmlView::with_loaded(window, || {}) {
+                        Some(view) => Ready::Kept(Box::new(view)),
+                        None => Ready::Over,
+                    };
+                }
+                Ready::Soon(_) | Ready::Kept(_) | Ready::Over => {}
+            }
+        }
+        self.rest(window, cx);
+    }
+
+    /// The app is come back to: an email may be opened soon, so its web process can be
+    /// started again (`wait`).
+    pub fn come_back(&mut self) {
+        if matches!(self.ready, Ready::Over) {
+            self.ready = Ready::No;
+        }
+    }
+
+    fn tell_after(
+        &self,
+        wait: std::time::Duration,
+        event: Event,
+        cx: &gpui::App,
+    ) -> gpui::Task<()> {
+        let (timer, tell) = (cx.background_executor().clone(), self.tell.clone());
+        cx.background_executor().spawn(async move {
+            timer.timer(wait).await;
+            let _ = tell.unbounded_send(event);
+        })
     }
 
     /// Lets the view kept for a return go when its account has (signed out, removed or
@@ -1429,6 +1493,13 @@ impl MailViews {
                 }
                 true
             }
+            Event::Ready => {
+                let soon = matches!(self.ready, Ready::Soon(_));
+                if soon {
+                    self.ready = Ready::Due;
+                }
+                soon
+            }
             Event::Rested => {
                 // Not when an email was shown meanwhile.
                 if self.resting.is_some() {
@@ -1437,6 +1508,8 @@ impl MailViews {
                 false
             }
             Event::Loaded(id) => {
+                // The process is this email's now.
+                self.ready = Ready::Over;
                 // The hidden ones that waited for it are made at the next frame (`sync`).
                 let mut draw = std::mem::take(&mut self.deferred);
                 if let Some(slot) = self.slots.values().find(|s| s.id == id) {
@@ -1822,6 +1895,9 @@ impl MailViews {
         self.slots.clear();
         self.left.clear();
         self.resting = None;
+        if matches!(self.ready, Ready::Kept(_)) {
+            self.ready = Ready::Over;
+        }
         self.restarts.clear();
     }
 
@@ -2439,6 +2515,36 @@ mod tests {
         cx.add_empty_window()
             .update(|window, cx| views.rest(window, cx));
         assert!(views.peek.link.is_none());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[gpui::test]
+    fn the_first_email_has_its_web_process_ready(cx: &mut gpui::TestAppContext) {
+        let (mut views, mut events) = MailViews::new();
+        let cx = cx.add_empty_window();
+        cx.update(|window, cx| views.wait(window, cx));
+        cx.executor().advance_clock(READY_AFTER / 2);
+        cx.run_until_parked();
+        assert!(events.try_recv().is_err(), "launching comes first");
+        // Drawn again meanwhile: still from when the reader was first empty.
+        cx.update(|window, cx| views.wait(window, cx));
+        cx.executor().advance_clock(READY_AFTER / 2);
+        cx.run_until_parked();
+        assert!(views.handle(events.try_recv().expect("due")), "a frame");
+        assert!(matches!(views.ready, Ready::Due));
+        cx.update(|window, cx| views.wait(window, cx));
+        // Made then; tests have no web view to keep.
+        assert!(matches!(views.ready, Ready::Over));
+        cx.update(|window, cx| views.wait(window, cx));
+        assert!(matches!(views.ready, Ready::Over), "once");
+        views.come_back();
+        cx.update(|window, cx| views.wait(window, cx));
+        assert!(matches!(views.ready, Ready::Soon(_)));
+        // An email has loaded: the process is its own.
+        views.handle(Event::Loaded(3));
+        cx.executor().advance_clock(READY_AFTER);
+        cx.run_until_parked();
+        assert!(events.try_recv().is_err());
     }
 
     #[test]
