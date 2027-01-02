@@ -1920,7 +1920,10 @@ impl Nimbra {
                                         .id(("row-later", i))
                                         .flex_none()
                                         .tooltip(tip(t.dark, t!("reply-later-title"), ""))
-                                        .child(icon("reply", 13., t.text2)),
+                                        .child(with_motion(
+                                            icon("reply", 13., t.text2),
+                                            self.icon_moves.on(Act::Later, &self.thread_key(m)),
+                                        )),
                                 )
                             })
                             // Half a point up: measured, its box and letters sat a third of a

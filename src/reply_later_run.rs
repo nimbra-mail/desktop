@@ -11,7 +11,7 @@ use super::composer::{ComposeKind, Composer};
 use super::finder::Scope;
 use super::kept::kept_mail;
 use super::list::{LIST_LEFT, LIST_RIGHT};
-use super::{Nimbra, Status};
+use super::{Act, Nimbra, Status};
 use crate::a11y::Accessible as _;
 use crate::data::Mail;
 use crate::reply_later;
@@ -185,6 +185,9 @@ impl Nimbra {
         }
         if changed == 0 {
             return;
+        }
+        if on {
+            self.move_icons(Act::Later, rows, cx);
         }
         self.notice = Some(if on {
             t!("reply-later-added", n = changed)
