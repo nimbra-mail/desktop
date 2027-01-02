@@ -56,14 +56,15 @@ mod settling {
 /// - Blocks of 512 KiB and up (an email's HTML, a decoded picture) get a mapping of their
 ///   own, which goes back to the system when freed. glibc otherwise raises this threshold
 ///   to 32 MiB after the first large free, and puts such blocks in the heap from then on.
-/// - Two heaps (arenas) for every thread, not up to eight per core, each keeping the holes
-///   of its own thread's blocks. One heap would make threads that allocate together wait on
-///   each other's lock.
+/// - Four heaps (arenas) for all threads, not up to eight per core, each keeping the holes
+///   of its own threads' blocks. With fewer, threads that allocate together wait on each
+///   other's lock: Blitz lays out an email on several, and a large one took a sixth longer
+///   with two, for no less memory after 600 emails.
 ///
-/// WebKit's processes get the same two limits from the environment they inherit: one draws
-/// every email read, and kept most of what each email drawn on the GPU had freed. A limit
-/// the user set stays. Those set here are named in `NIMBRA_APPIMAGE_ENV`, so the programs
-/// Nimbra opens don't get them (`gpui::restore_host_environment`).
+/// WebKit's processes get the same limits from the environment they inherit, but with two
+/// heaps: one draws every email read, and kept most of what each email drawn on the GPU had
+/// freed. A limit the user set stays. Those set here are named in `NIMBRA_APPIMAGE_ENV`, so
+/// the programs Nimbra opens don't get them (`gpui::restore_host_environment`).
 ///
 /// Call it first in `main`, before other threads allocate.
 pub fn shape_heap() {
@@ -74,7 +75,7 @@ pub fn shape_heap() {
         if libc::mallopt(libc::M_MMAP_THRESHOLD, 512 * 1024) == 0 {
             eprintln!("nimbra: the heap's mmap threshold could not be set");
         }
-        if libc::mallopt(libc::M_ARENA_MAX, 2) == 0 {
+        if libc::mallopt(libc::M_ARENA_MAX, 4) == 0 {
             eprintln!("nimbra: the heap's arena count could not be set");
         }
         for (name, limit) in [
