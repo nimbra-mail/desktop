@@ -726,7 +726,8 @@ impl Nimbra {
     }
 
     /// The order `account`'s labels were dragged into keeps the places of renamed labels
-    /// under the ids they are listed by now (an IMAP folder's is its name).
+    /// under the ids they are listed by now (an IMAP folder's is its name), and those
+    /// hidden from the sidebar stay hidden.
     fn move_label_order(&mut self, account: &str, moved: &[(String, String)]) {
         if moved.is_empty() {
             return;
@@ -736,13 +737,16 @@ impl Nimbra {
             .map(|(from, to)| (from.as_str(), to.as_str()))
             .collect();
         let orders = &mut self.settings.sidebar_order;
-        for id in orders
-            .get_mut(&format!("labels:{account}"))
-            .into_iter()
-            .flatten()
-        {
-            if let Some(&to) = moved.get(id.as_str()) {
-                *id = to.to_string();
+        // And those hidden (`keyboard::Sidebar::hidden_key`) stay hidden.
+        let keys = [
+            format!("labels:{account}"),
+            crate::keyboard::hidden_labels_key(account),
+        ];
+        for key in &keys {
+            for id in orders.get_mut(key).into_iter().flatten() {
+                if let Some(&to) = moved.get(id.as_str()) {
+                    *id = to.to_string();
+                }
             }
         }
     }

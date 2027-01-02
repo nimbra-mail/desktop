@@ -545,6 +545,8 @@ pub(super) struct SettingsWindow {
     /// as last left while the app runs (`settings_diagnostics::kept_look`).
     diagnostics_log: bool,
     diagnostics_accounts: bool,
+    /// Account pages whose folders fold (to hide or show each in the sidebar) is open.
+    sidebar_labels_open: std::collections::HashSet<String>,
     /// Diagnostics shows the sample's report (the screenshot states).
     diagnostics_sample: bool,
     /// Diagnostics › Clear log asks first, in a dialog.
@@ -1113,6 +1115,7 @@ impl SettingsWindow {
             // NIMBRA_SCREEN=settings-diagnostics-accounts opens it with the accounts shown.
             diagnostics_accounts: settings_diagnostics::kept_look().2
                 || screen == "settings-diagnostics-accounts",
+            sidebar_labels_open: Default::default(),
             diagnostics_sample: screen.starts_with("settings-diagnostics"),
             confirm_clear_log: false,
             diagnostics_wrap: settings_diagnostics::kept_look().0,
@@ -8020,10 +8023,138 @@ impl SettingsWindow {
             out.push(self.shared_mailboxes(t, &account, cx));
         }
         out.extend(self.mailboxes_group(t, &account, cx));
+        out.extend(self.sidebar_labels_group(t, &account, cx));
         out.push(self.smime_group(t, &account, cx));
         out.push(self.openpgp_group(t, &account, cx));
         out.extend(self.account_storage(t, &account.id, cx));
         out
+    }
+
+    /// An account's page › Folders (Labels on Gmail), folded at first: each of its folders,
+    /// labels and tags with a switch that hides it from the sidebar or shows it again (as
+    /// its right-click does). Those inside a hidden folder go with it: off, and not to be
+    /// turned on alone. Not a shared mailbox's folders, nor the one Done files into (the
+    /// sidebar leaves it out).
+    fn sidebar_labels_group(
+        &self,
+        t: &Theme,
+        account: &crate::settings::AccountRef,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let n = self.owner.read(cx);
+        if n.is_demo() {
+            return None;
+        }
+        let archive = account.mailboxes.archive.as_deref();
+        let labels: Vec<(String, String)> = (n.labels_of(&account.id).iter())
+            .filter(|label| label.shared.is_none() && Some(label.id.as_str()) != archive)
+            .map(|label| (label.id.clone(), label.name.clone()))
+            .collect();
+        if labels.is_empty() {
+            return None;
+        }
+        let names: Vec<&str> = labels.iter().map(|(_, name)| name.as_str()).collect();
+        // The folders listed above a folder, the nearest first.
+        let above = |name: &str| -> Vec<usize> {
+            let mut path = name;
+            let mut up = Vec::new();
+            while let Some((head, _)) = path.rsplit_once('/') {
+                if let Some(at) = names.iter().position(|n| *n == head) {
+                    up.push(at);
+                }
+                path = head;
+            }
+            up
+        };
+        let hidden: Vec<bool> = (labels.iter())
+            .map(|(id, _)| n.label_hidden(&account.id, id))
+            .collect();
+        let count = hidden.iter().filter(|h| **h).count();
+        let open = self.sidebar_labels_open.contains(&account.id);
+        let index = (n.settings.accounts.iter())
+            .position(|a| a.id == account.id)
+            .unwrap_or(0);
+        // Folders, or Labels where they are labels (Gmail).
+        let title: SharedString = if n.has_folders(&account.id) {
+            t!("sidebar-section-folders")
+        } else {
+            t!("sidebar-section-labels")
+        };
+        let said = if count > 0 {
+            t!("sidebar-hidden", n = count).to_string()
+        } else {
+            crate::i18n::number(labels.len() as u64)
+        };
+        let key = account.id.clone();
+        let header = self.fold_header(
+            t,
+            sidebar_labels_ids(index),
+            title,
+            Some(said),
+            open,
+            move |this: &mut SettingsWindow| {
+                if !this.sidebar_labels_open.remove(&key) {
+                    this.sidebar_labels_open.insert(key.clone());
+                }
+            },
+            cx,
+        );
+        let rows = open.then(|| {
+            (labels.iter().enumerate())
+                .map(|(at, (id, name))| {
+                    let up = above(name);
+                    // Its own part under a folder listed above it, a step in for each.
+                    let own = match up.first() {
+                        Some(parent) => (name.strip_prefix(names[*parent]))
+                            .and_then(|rest| rest.strip_prefix('/'))
+                            .unwrap_or(name),
+                        None => name,
+                    };
+                    let own = crate::keyboard::label_said(own).into_owned();
+                    let words = div()
+                        .pl(dp(16. * up.len() as f32))
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(own.clone())
+                        .into_any_element();
+                    let switch = sidebar_label_switch_id(index, at);
+                    if up.iter().any(|parent| hidden[*parent]) {
+                        return row_with(
+                            t,
+                            words,
+                            "",
+                            still_switch(t, false)
+                                .id(switch)
+                                .role(Role::Switch)
+                                .aria_toggled(gpui::Toggled::False)
+                                .spoken(own, "")
+                                .aria_disabled(true)
+                                .opacity(0.4),
+                        );
+                    }
+                    let (account, id) = (account.id.clone(), id.clone());
+                    row_with(
+                        t,
+                        words,
+                        "",
+                        self.toggle_control(t, switch, !hidden[at], cx, move |n| {
+                            let key = crate::keyboard::hidden_labels_key(&account);
+                            let hidden = n.label_hidden(&account, &id);
+                            n.mark_label_hidden(key, &id, !hidden);
+                        })
+                        .spoken(own, ""),
+                    )
+                })
+                .collect::<Vec<_>>()
+        });
+        Some(
+            div()
+                .flex()
+                .flex_col()
+                .gap(dp(8.))
+                .child(header)
+                .children(rows.map(|rows| group(t, None, rows)))
+                .into_any_element(),
+        )
     }
 
     /// An account's page › Mailboxes: the folder each of Archive, Trash, Spam, Sent and
@@ -13575,6 +13706,34 @@ impl AccountPick {
             AccountPick::Filter => "filter-account",
         }
     }
+}
+
+/// An id made once for each name, as the controls keep their state by a `&'static str`.
+fn made_id(id: String) -> &'static str {
+    static IDS: std::sync::Mutex<Vec<&'static str>> = std::sync::Mutex::new(Vec::new());
+    let mut ids = IDS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if let Some(made) = ids.iter().find(|made| **made == id) {
+        return made;
+    }
+    let made: &'static str = Box::leak(id.into_boxed_str());
+    ids.push(made);
+    made
+}
+
+/// The switch of the `at`th folder on the page of the `account`th account
+/// (`sidebar_labels_group`).
+fn sidebar_label_switch_id(account: usize, at: usize) -> &'static str {
+    made_id(format!("sidebar-label-{account}-{at}"))
+}
+
+/// The ids of the `account`th account's folders fold (`sidebar_labels_group`).
+fn sidebar_labels_ids(account: usize) -> (&'static str, &'static str) {
+    (
+        made_id(format!("sidebar-labels-fold-{account}")),
+        made_id(format!("sidebar-labels-header-{account}")),
+    )
 }
 
 /// Gmail's settings, on the accounts tab, where "Send mail as" addresses are added.

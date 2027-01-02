@@ -1012,14 +1012,14 @@ impl SettingsWindow {
     /// pushing out what the caller adds after it (buttons). A click, or Return or Space on
     /// it, runs `toggle`. `ids` names the title's control and the whole row.
     #[allow(clippy::too_many_arguments)]
-    fn fold_header(
+    pub(super) fn fold_header(
         &self,
         t: &Theme,
         ids: (&'static str, &'static str),
         title: SharedString,
         count: Option<String>,
         open: bool,
-        toggle: fn(&mut SettingsWindow),
+        toggle: impl Fn(&mut SettingsWindow) + Clone + 'static,
         cx: &mut Context<Self>,
     ) -> Div {
         let (fold_id, row_id) = ids;
@@ -1064,9 +1064,12 @@ impl SettingsWindow {
                             .truncate()
                     })),
             )
-            .on_click(cx.listener(move |this, _, _, cx| {
-                toggle(this);
-                cx.notify();
+            .on_click(cx.listener({
+                let toggle = toggle.clone();
+                move |this, _, _, cx| {
+                    toggle(this);
+                    cx.notify();
+                }
             }))
             // A screen reader's Expand or Collapse does what the click does (as the
             // sidebar's folds: `sidebar::fold_actions`).

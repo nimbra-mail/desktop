@@ -2001,6 +2001,9 @@ pub struct Nimbra {
     date_folds: date_folds::DateFolds,
     /// The label rows the sidebar last drew, and those that came in since (`see_labels`).
     labels_seen: std::cell::RefCell<sidebar::LabelsSeen>,
+    /// Labels just hidden from the sidebar, by (`keyboard::hidden_labels_key`, id): their
+    /// rows shrink away as they fade, with those inside them (`keyboard::Sidebar::leaving`).
+    labels_leaving: HashMap<(String, String), (std::time::Instant, usize)>,
     /// The tints the colour rules give the list's rows, remembered between frames.
     row_tints: std::cell::RefCell<row_tints::RowTints>,
     /// The same for labels folding the labels under them away and back, by fold key
@@ -3160,6 +3163,7 @@ impl Nimbra {
             folding: HashMap::new(),
             date_folds: Default::default(),
             labels_seen: Default::default(),
+            labels_leaving: HashMap::new(),
             row_tints: Default::default(),
             label_folding: HashMap::new(),
             filter_gen: 0,

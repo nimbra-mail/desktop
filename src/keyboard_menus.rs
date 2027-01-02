@@ -582,6 +582,7 @@ impl Nimbra {
                     actions.push(SideAction::NewInside);
                 }
                 actions.extend(moves);
+                actions.extend(self.hide_action(row));
                 actions.push(SideAction::ResetOrder);
                 actions.push(self.mute_action(menu));
                 actions.push(SideAction::Delete);
@@ -593,6 +594,7 @@ impl Nimbra {
                     actions.push(SideAction::NewInside);
                 }
                 actions.extend(moves);
+                actions.extend(self.hide_action(row));
                 actions.push(SideAction::ResetOrder);
                 actions.push(self.mute_action(menu));
                 actions.push(SideAction::Delete);
@@ -615,6 +617,21 @@ impl Nimbra {
             _ => {}
         }
         actions
+    }
+
+    /// Hide from sidebar, or Show in sidebar when the label is hidden (shown for now).
+    /// Neither for the folder Done files into: the sidebar leaves it out already.
+    fn hide_action(&self, row: Listed) -> Option<SideAction> {
+        let bar = self.sidebar_now();
+        let filed = match row.view().map(View::base) {
+            Some(View::Label(index)) => bar.archive_labels.contains(&index),
+            _ => false,
+        };
+        match (filed, bar.is_hidden(row)) {
+            (true, _) => None,
+            (false, true) => Some(SideAction::Show),
+            (false, false) => Some(SideAction::Hide),
+        }
     }
 
     /// Mute, or Unmute when the label's new mail is muted already.
@@ -706,7 +723,7 @@ impl Nimbra {
             SideAction::Delete if folders => ("trash", t!("actions-menu-delete-folder"), t.rose),
             SideAction::Delete if tag => ("trash", t!("actions-menu-delete-tag"), t.rose),
             SideAction::Delete => ("trash", t!("actions-menu-delete-label"), t.rose),
-            SideAction::Hide => ("eye", t!("actions-menu-hide-from-sidebar"), t.text2),
+            SideAction::Hide => ("eye-off", t!("actions-menu-hide-from-sidebar"), t.text2),
             SideAction::Show => ("eye", t!("actions-menu-show-in-sidebar"), t.text2),
             SideAction::ResetOrder if matches!(menu, Menu::Label(_) | Menu::EveryLabel(_)) => {
                 let section = if folders { "folders" } else { "labels" };
@@ -758,6 +775,9 @@ impl Nimbra {
                         let by = if action == SideAction::MoveUp { -1 } else { 1 };
                         self.move_sidebar_row(View::Label(now), by, cx);
                     }
+                    SideAction::Hide | SideAction::Show => {
+                        self.set_hidden(View::Label(now), action == SideAction::Hide, cx);
+                    }
                     SideAction::ResetOrder => self.reset_sidebar_section("labels", cx),
                     SideAction::Mute | SideAction::Unmute => {
                         let ids = [(self.account_id.clone(), label.id.clone())];
@@ -788,6 +808,10 @@ impl Nimbra {
                     SideAction::MoveUp | SideAction::MoveDown => {
                         let by = if action == SideAction::MoveUp { -1 } else { 1 };
                         self.move_sidebar_row(View::every(View::Label(now)), by, cx);
+                    }
+                    SideAction::Hide | SideAction::Show => {
+                        let view = View::every(View::Label(now));
+                        self.set_hidden(view, action == SideAction::Hide, cx);
                     }
                     SideAction::ResetOrder => {
                         let view = View::every(View::Label(now));
