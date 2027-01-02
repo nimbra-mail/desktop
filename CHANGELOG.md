@@ -22,6 +22,7 @@
 
 ### Fixed
 
+- **Activity notices stay above the Subscriptions footer.** When a bulk action notice or undo pill is showing while you pick senders in Subscriptions, it now sits above the bottom bar instead of covering the status text and buttons. Thanks, [ocdi](https://github.com/ocdi).
 - **Menus open where you click on GNOME.** In a floating window on Wayland, menus opened slightly below and to the right of the pointer or their button, and a right-click menu near the bottom could be cut off past the window's edge. Thanks, [Snehit70](https://github.com/Snehit70).
 - **The hidden sidebar slides out at the window's left edge on GNOME.** In a floating window on Wayland, moving the pointer to the left edge didn't reveal it unless you went past the window, so it couldn't open when the window sat against the left side of the screen. Thanks, [Snehit70](https://github.com/Snehit70).
 - **A renamed label or tag shows in the sidebar at once.** Renaming a label, folder or tag updates the sidebar right away (rolling back if the server refuses) and keeps renamed tags on their conversations without re-animating. Thanks, [kwinchester531](https://github.com/kwinchester531).
