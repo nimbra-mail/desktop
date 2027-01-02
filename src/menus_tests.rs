@@ -2486,6 +2486,7 @@ fn a_label_ticked_and_unticked_leaves_its_count_its_mailbox_and_the_server_as_th
                 &n.account_id,
                 &mut listed,
                 false,
+                false,
                 |_| false,
                 |_| n.account_id.clone(),
                 |_| true,

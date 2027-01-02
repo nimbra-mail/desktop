@@ -614,6 +614,7 @@ impl Nimbra {
             &shown,
             &mut fresh,
             false,
+            false,
             |m| cleared.contains(&mail_key(m)),
             |m| m.account.clone().unwrap_or_else(|| shown.clone()),
             |a| spaces::in_shown_space(&self.settings, a),

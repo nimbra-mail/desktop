@@ -1776,12 +1776,15 @@ impl Nimbra {
             if let Some(position) = self.history.iter().rposition(|i| *i == row) {
                 self.forget_cleared(position, cx);
             }
-        } else if let Some(row) = self
-            .mails
-            .iter()
-            .position(|m| m.matches_copy(&self.account_id, account, id))
-        {
-            self.mails[row].take_back(&self.account_id, account, id, change);
+        } else {
+            self.pending.forget_mark(account, id);
+            if let Some(row) = self
+                .mails
+                .iter()
+                .position(|m| m.matches_copy(&self.account_id, account, id))
+            {
+                self.mails[row].take_back(&self.account_id, account, id, change);
+            }
         }
     }
 
