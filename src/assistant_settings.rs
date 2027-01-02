@@ -66,6 +66,8 @@ const OFFERED: [(&str, &[&str]); 2] = [
 /// How tall the list was dragged over the reading pane, among the list's settings: the user's
 /// own, set by hand and nowhere in Settings.
 const LIST_HEIGHT: &str = "list_height";
+/// Those and the widths of its table's columns, and what the table took the place of.
+const BY_HAND: [&str; 4] = [LIST_HEIGHT, "sender_width", "labels_width", "before_table"];
 
 /// What Settings calls each setting, and the start of what it calls its values where they are
 /// a choice. One missing here is told by its name in the file.
@@ -152,6 +154,9 @@ const TITLES: &[(&str, &str, &str)] = &[
     ("app.list.unread_stand_out", "settings-unread-stand-out", ""),
     ("app.list.checkboxes", "settings-checkboxes", ""),
     ("app.list.column_titles", "settings-column-titles", ""),
+    ("app.list.hide_preview", "settings-column-preview", ""),
+    ("app.list.labels_column", "settings-column-labels", ""),
+    ("app.list.account_column", "settings-column-account", ""),
     ("app.list.mark", "settings-mark", "settings-mark-"),
     ("app.list.names", "settings-mailbox-names", ""),
     ("app.list.worded_buttons", "settings-worded-buttons", ""),
@@ -224,7 +229,11 @@ fn mailbox(name: &Value) -> Option<&'static str> {
 }
 
 /// Those whose switch in Settings says the opposite.
-const OPPOSITE: [&str; 2] = ["app.list.hide_row_notes", "app.list.no_file_pictures"];
+const OPPOSITE: [&str; 3] = [
+    "app.list.hide_preview",
+    "app.list.hide_row_notes",
+    "app.list.no_file_pictures",
+];
 
 /// What Settings offers, so mail servers are asked no more often.
 const CHECK_EVERY: [Option<u64>; 4] = [Some(10), Some(30), Some(60), Some(300)];
@@ -256,7 +265,7 @@ fn offered(all: &Value) -> Value {
         hidden.retain(|name| mailbox(name).is_some());
     }
     if let Some(Value::Object(list)) = offered[APP].get_mut("list") {
-        list.remove(LIST_HEIGHT);
+        list.retain(|name, _| !BY_HAND.contains(&name.as_str()));
     }
     // A key given to a label or an account in the palette goes by its name.
     if let Some(Value::Object(keys)) = offered[APP].get_mut(SHORTCUTS) {
@@ -282,12 +291,13 @@ fn out_of_reach(change: &Value) -> Option<String> {
                 "{part}.{name} is not a setting assistants may change (read_settings_json has them)"
             ));
         }
-        if settings
-            .get("list")
-            .is_some_and(|list| list.get(LIST_HEIGHT).is_some())
+        let list = settings.get("list");
+        if let Some(name) = BY_HAND
+            .iter()
+            .find(|name| list.is_some_and(|list| list.get(name).is_some()))
         {
             return Some(format!(
-                "{part}.list.{LIST_HEIGHT} is not a setting assistants may change"
+                "{part}.list.{name} is not a setting assistants may change"
             ));
         }
     }
@@ -790,7 +800,8 @@ pub(super) mod tests {
             assert!(told.settings[APP].get(own).is_none(), "{own}");
         }
         // Nor the height the list was dragged to.
-        assert!(told.settings[APP]["list"].get(LIST_HEIGHT).is_none());
+        let list = &told.settings[APP]["list"];
+        assert!(BY_HAND.iter().all(|name| list.get(name).is_none()));
         let height = json!({"app": {"list": {LIST_HEIGHT: 300}}});
         let refused = nimbra.read_with(cx, |n, _| n.settings_for_assistant(Some(&height)).err());
         assert!(refused.unwrap().contains(LIST_HEIGHT));

@@ -1363,6 +1363,7 @@ impl Nimbra {
         // How many characters fit on a row at the list's current width (the text is cut
         // with an ellipsis by character count, so this follows the resize handle).
         let text = self.row_text();
+        let columns = self.columns(&text);
         let width = self.list_w();
         let line = ((width - 120.) / text.char_w()).max(8.) as usize;
         // A sample mail's own tag. A thread's labels are fitted with the rest below.
@@ -1419,7 +1420,7 @@ impl Nimbra {
         };
         let taken = 13
             + if m.thread.is_some() { 3 } else { 0 }
-            + if m.starred { 3 } else { 0 }
+            + if m.starred && !columns.table { 3 } else { 0 }
             + if later { 3 } else { 0 }
             + tag.as_ref().map_or(0, |(label, _)| chip(label))
             + place
@@ -1434,7 +1435,7 @@ impl Nimbra {
         // sender's (or senders') names leave, up to 24 characters of them.
         let (sender, more) = self.row_names(m);
         let kept = if text.one_line {
-            sender_column(width) + 30. * text.char_w()
+            columns.before_subject() + 30. * text.char_w()
         } else {
             let names = sender.chars().count() + more.as_ref().map_or(0, |m| m.len() + 1);
             names.clamp(8, 24) as f32 * text.char_w()
@@ -1448,8 +1449,16 @@ impl Nimbra {
         } else {
             0.
         };
-        let room =
-            ((width - 120. - kept - clip_w - under_actions) / 7.4 - taken as f32).max(0.) as usize;
+        let room = match columns.labels {
+            // In a column of their own, what its mailbox or tag leaves of it.
+            Some(wide) => {
+                let first = tag.as_ref().map_or(0, |(label, _)| chip(label))
+                    + place.as_ref().map_or(0, |(_, name)| chip(name));
+                wide / 7.4 - first as f32
+            }
+            None => (width - 120. - kept - clip_w - under_actions) / 7.4 - taken as f32,
+        }
+        .max(0.) as usize;
         let cut: Vec<SharedString> = others.iter().map(|(name, _)| short(name, 18)).collect();
         let lengths: Vec<usize> = cut.iter().map(chip).collect();
         let whole = chips_that_fit(&lengths, room);
@@ -1500,8 +1509,17 @@ impl Nimbra {
         // The time, the count, the star and the tag keep their own size whatever the mail
         // text's: their room is counted at the default size (7.4pt a character), then in
         // characters of the row's text.
-        let extras =
-            13 + tag_chars + if m.thread.is_some() { 3 } else { 0 } + if m.starred { 3 } else { 0 };
+        // In a table the star is in the sender's column, and the labels may have their own.
+        let star_chars = if m.starred { 3 } else { 0 };
+        let tag_chars = if columns.labels.is_some() {
+            0
+        } else {
+            tag_chars
+        };
+        let extras = 13
+            + tag_chars
+            + if m.thread.is_some() { 3 } else { 0 }
+            + if columns.table { 0 } else { star_chars };
         let extras = extras + if later { 3 } else { 0 };
         // On one line it is in the sender's column, whose names give way to it.
         let draft_chars = draft.as_ref().map_or(0, |word| word.chars().count() + 6);
@@ -1520,10 +1538,11 @@ impl Nimbra {
             };
         // On one line the sender has a column of its own, so subjects line up; the
         // subject and the start of the email have what the column and the extras leave.
-        let sender_w = sender_column(width);
+        let sender_w = columns.sender;
         let (sender_max, line) = if text.one_line {
             let column = (sender_w / text.char_w()) as usize;
-            (column, line.saturating_sub(column + extras).max(8))
+            let before = (columns.before_subject() / text.char_w()) as usize;
+            (column, line.saturating_sub(before + extras).max(8))
         } else {
             (line.saturating_sub(extras).max(6), line)
         };
@@ -1559,7 +1578,7 @@ impl Nimbra {
             let dash = if text.one_line { 2 } else { 0 };
             line.saturating_sub(subject.chars().count() + 2 + dash + files.unwrap_or(0))
         };
-        let snippet = if snippet_max >= 8 {
+        let snippet = if snippet_max >= 8 && columns.preview {
             short(&found_preview(m, found), snippet_max)
         } else {
             SharedString::default()
@@ -1609,6 +1628,15 @@ impl Nimbra {
             .child(lit(t, snippet, found));
         // On one line, between the sender's column and the time; else the lines under it.
         let line_of = |height: f32| div().flex().items_center().h(dp(height)).gap(dp(6.));
+        let star = m.starred.then(|| {
+            let star = icon(crate::flags::icon("star-fill"), 13., t.amber);
+            with_motion(star, self.icon_moves.on(Act::Star, &self.thread_key(m)))
+        });
+        let (row_star, sender_star) = if columns.table {
+            (None, star)
+        } else {
+            (star, None)
+        };
         let (beside, under) = if text.one_line {
             let words = line_of(text.first).flex_1().min_w(dp(0.));
             // A dash between the subject and the start of the email, which share a line.
@@ -1692,6 +1720,43 @@ impl Nimbra {
         } else {
             ground
         };
+        // The mailbox, the tag and the labels, before the subject or in their column.
+        let chips: Vec<AnyElement> = place
+            .map(|(icon_name, name)| {
+                place_chip(t, icon_name, &name)
+                    .relative()
+                    .top(dp(-0.5))
+                    .into_any_element()
+            })
+            .into_iter()
+            .chain(tag.into_iter().chain(shown_more).map(|(label, tint)| {
+                pill(t, &label, tint)
+                    .relative()
+                    .top(dp(-0.5))
+                    .into_any_element()
+            }))
+            // The labels it has no room for, named when it is pointed at.
+            .chain(past.map(|(past, names)| {
+                // The labels' own pill, without a dot: one height with them, the message
+                // count's and the paperclip's.
+                div()
+                    .id(("row-more-labels", i))
+                    .relative()
+                    .top(dp(-0.5))
+                    .flex()
+                    .flex_none()
+                    .items_center()
+                    .px(dp(8.))
+                    .py(dp(2.))
+                    .rounded_full()
+                    .bg(t.hover)
+                    .border_1()
+                    .border_color(t.border)
+                    .tooltip(tip(t.dark, names, ""))
+                    .child(meta(past, t.text2))
+                    .into_any_element()
+            }))
+            .collect();
         div()
             .id(("row", row_id(m, self.account_of(m))))
             // An option of the list for a screen reader: the row in words, where it is in
@@ -1900,7 +1965,11 @@ impl Nimbra {
                                             .w(dp(sender_w))
                                             .child(name)
                                             .children(count)
-                                            .children(draft),
+                                            .children(draft)
+                                            .children(sender_star),
+                                    )
+                                    .children(
+                                        columns.account.map(|wide| self.account_cell(t, m, wide)),
                                     )
                                 } else {
                                     d.child(name).children(count).children(draft)
@@ -1908,11 +1977,7 @@ impl Nimbra {
                             })
                             // Filled, like the reader's star. Centred as is: its middle sits
                             // level with the name's letters.
-                            .when(m.starred, |d| {
-                                let star = icon(crate::flags::icon("star-fill"), 13., t.amber);
-                                let motion = self.icon_moves.on(Act::Star, &self.thread_key(m));
-                                d.child(with_motion(star, motion))
-                            })
+                            .children(row_star)
                             // On the Reply later pile.
                             .when(later, |d| {
                                 d.child(
@@ -1926,35 +1991,28 @@ impl Nimbra {
                             // Half a point up: measured, its box and letters sat a third of a
                             // point below the name's middle, and its lowercase looked lower.
                             // Every account's results: whose each is.
-                            .when(search && self.mailbox.is_every(), |d| {
-                                d.children(self.account_mark(t, m, ("row-account", i)))
+                            .when(
+                                search && self.mailbox.is_every() && columns.account.is_none(),
+                                |d| d.children(self.account_mark(t, m, ("row-account", i))),
+                            )
+                            .map(|d| match columns.labels {
+                                // A column of their own, kept where there are none.
+                                Some(wide) => d.child(
+                                    div()
+                                        .flex()
+                                        .flex_none()
+                                        .items_center()
+                                        .gap(dp(6.))
+                                        .debug_selector(|| "row-labels".into())
+                                        .w(dp(wide))
+                                        // A point of room: the pills are drawn half a point
+                                        // up, and their top edge would be cut.
+                                        .py(dp(1.))
+                                        .overflow_hidden()
+                                        .children(chips),
+                                ),
+                                None => d.children(chips),
                             })
-                            .children(place.map(|(icon_name, name)| {
-                                place_chip(t, icon_name, &name).relative().top(dp(-0.5))
-                            }))
-                            .children(tag.into_iter().chain(shown_more).map(|(label, tint)| {
-                                pill(t, &label, tint).relative().top(dp(-0.5))
-                            }))
-                            // The labels it has no room for, named when it is pointed at.
-                            .children(past.map(|(past, names)| {
-                                // The labels' own pill, without a dot: one height with
-                                // them, the message count's and the paperclip's.
-                                div()
-                                    .id(("row-more-labels", i))
-                                    .relative()
-                                    .top(dp(-0.5))
-                                    .flex()
-                                    .flex_none()
-                                    .items_center()
-                                    .px(dp(8.))
-                                    .py(dp(2.))
-                                    .rounded_full()
-                                    .bg(t.hover)
-                                    .border_1()
-                                    .border_color(t.border)
-                                    .tooltip(tip(t.dark, names, ""))
-                                    .child(meta(past, t.text2))
-                            }))
                             // The room left, before the paperclip and the time. It takes back its
                             // own gap, so with none left they are as far apart as the pills.
                             .child(beside.unwrap_or_else(|| div().flex_1().ml(dp(-8.))))
@@ -2165,7 +2223,11 @@ impl Nimbra {
                     .when(noted, |d| {
                         // No longer than the preview's line (its icon takes three letters),
                         // and on one line under the subject, past the sender's column.
-                        let indent = if text.one_line { sender_w + 8. } else { 0. };
+                        let indent = if text.one_line {
+                            columns.before_subject()
+                        } else {
+                            0.
+                        };
                         d.child(
                             div()
                                 .flex()
@@ -2549,7 +2611,7 @@ impl Nimbra {
                 self.group_heading(t, count, cx)
             }))
             .children(
-                self.column_titles(t)
+                self.column_titles(t, cx)
                     .filter(|_| !files && !self.unread_empty()),
             )
             .map(|d| {
@@ -3268,40 +3330,6 @@ impl Nimbra {
                 crate::shortcuts::label("compose"),
             )
             .on_click(cx.listener(|this, _, _, cx| this.open_compose(ComposeKind::New, cx)))
-    }
-
-    /// Over rows of one line, what each column is (Settings › Appearance), in line with
-    /// them: who, the subject, and when.
-    fn column_titles(&self, t: &Theme) -> Option<Stateful<Div>> {
-        let text = self.row_text();
-        if !self.look.column_titles || !text.one_line {
-            return None;
-        }
-        let who = match self.mailbox.base() {
-            View::Sent | View::Drafts | View::Scheduled => t!("compose-to"),
-            _ => t!("smart-field-from"),
-        };
-        let title = |words: SharedString| div().flex_none().child(words);
-        Some(
-            div()
-                .id("column-titles")
-                .debug_selector(|| "column-titles".into())
-                .flex()
-                .flex_none()
-                .items_center()
-                .gap(dp(8.))
-                .h(dp(28.))
-                .pl(dp(LIST_LEFT + 2. * ROW_PAD + text.avatar))
-                .pr(dp(LIST_RIGHT + ROW_PAD))
-                .border_b_1()
-                .border_color(t.border)
-                .text_size(dp(12.))
-                .font_weight(FontWeight::MEDIUM)
-                .text_color(t.text3)
-                .child(title(who).w(dp(sender_column(self.list_w()))))
-                .child(title(t!("smart-field-subject")).flex_1())
-                .child(title(t!("list-column-received"))),
-        )
     }
 
     /// A search's own line above its results: what was searched for (the search field in

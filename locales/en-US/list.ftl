@@ -29,6 +29,10 @@ list-read-or-unread = Read or unread
 list-star = Star
 # Over the dates, in the list's column titles (From, Subject, Received).
 list-column-received = Received
+# Right-click on the list's column titles.
+list-columns-a11y = Columns
+list-columns-reset = Reset column widths
+list-columns-off = Turn the table off
 list-move-to = Move to
 list-snooze = Snooze
 list-spam = Spam

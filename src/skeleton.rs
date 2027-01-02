@@ -228,7 +228,7 @@ impl Nimbra {
         // As the list draws its rows (`list.rs`): their density, and on one line the
         // sender's column.
         let text = self.row_text();
-        let sender_w = super::list::sender_column(width);
+        let columns = self.columns(&text);
         // Only those that fit: the wave draws each one again every frame.
         let height = self.frame.map_or(920., |f| from_screen(f.size.height));
         let fitting = ((height - crate::ui::top_bar()) / (text.height() + 2.))
@@ -253,7 +253,8 @@ impl Nimbra {
                 let words = line(text.first).flex_1().min_w(dp(0.));
                 (
                     top_line
-                        .child(div().flex().flex_none().w(dp(sender_w)).child(sender))
+                        .child(div().flex().flex_none().w(dp(columns.sender)).child(sender))
+                        .children(columns.between().map(|wide| div().flex_none().w(dp(wide))))
                         .child(words.child(subject).child(snippet)),
                     vec![],
                 )

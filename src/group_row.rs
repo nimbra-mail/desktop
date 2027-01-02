@@ -85,11 +85,12 @@ impl Nimbra {
         };
         let text = self.row_text();
         let width = self.list_w();
-        let sender_w = sender_column(width);
+        let columns = self.columns(&text);
+        let sender_w = columns.sender;
         // Cut by character count, as `row` does.
         let line = ((width - 120.) / text.char_w()).max(8.) as usize;
         let line = if text.one_line {
-            line.saturating_sub((sender_w / text.char_w()) as usize + 13)
+            line.saturating_sub((columns.before_subject() / text.char_w()) as usize + 13)
                 .max(8)
         } else {
             line
@@ -100,7 +101,7 @@ impl Nimbra {
         } else {
             line.saturating_sub(subject.chars().count() + 2)
         };
-        let second = if left >= 8 {
+        let second = if left >= 8 && columns.preview {
             short(&said.second, left)
         } else {
             SharedString::default()
@@ -274,6 +275,8 @@ impl Nimbra {
                             .gap(dp(8.))
                             .h(dp(text.first))
                             .child(name)
+                            // The table's other columns, each conversation's own.
+                            .children(columns.between().map(|wide| div().flex_none().w(dp(wide))))
                             .child(beside.unwrap_or_else(|| div().flex_1()))
                             .child(
                                 div()

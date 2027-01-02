@@ -246,6 +246,7 @@ impl Menu {
             Menu::Mailbox(_) | Menu::Subscriptions | Menu::Hidden(_) | Menu::Smart(_) => {
                 t!("actions-menu-mailbox-a11y")
             }
+            Menu::Columns => t!("list-columns-a11y"),
             Menu::Signature => t!("settings-signatures"),
             Menu::Templates => t!("compose-templates"),
             Menu::ReplyWith => t!("shortcuts-action-reply-with"),
@@ -302,6 +303,8 @@ pub(super) enum Menu {
     /// The right-click menu of a section's "4 hidden" row: show one of them again, all of
     /// them, or Settings › Appearance › Sidebar.
     Hidden(&'static str),
+    /// The columns of the list's table (right-click on their titles, `list_table.rs`).
+    Columns,
     /// The From account's signatures, from the handle above the composer's signature.
     Signature,
     /// The composer's templates, Save as template and Manage templates (`templates.rs`).
@@ -3594,6 +3597,20 @@ impl Nimbra {
                 items.push(("settings", t!("actions-menu-sidebar-settings"), t.text2));
                 items
             }
+            // A tick by the columns shown.
+            Menu::Columns => self
+                .column_choices()
+                .into_iter()
+                .map(|choice| {
+                    let icon = match (choice, self.column_shown(choice)) {
+                        (_, Some(true)) => "done",
+                        (_, Some(false)) => "plus",
+                        (super::list_table::ColumnChoice::ResetWidths, None) => "reload",
+                        (_, None) => "x",
+                    };
+                    (icon, choice.label(), t.text2)
+                })
+                .collect(),
             // Hide or show, move, Reset order, then Empty (Trash and Spam).
             Menu::Mailbox(_) | Menu::Subscriptions => self
                 .side_actions(menu)
@@ -4070,6 +4087,7 @@ impl Nimbra {
             | Menu::Subscriptions
             | Menu::Account
             | Menu::Hidden(_)
+            | Menu::Columns
             | Menu::Answer
             | Menu::Category(_)
             | Menu::RowCategory
@@ -5384,6 +5402,11 @@ impl Nimbra {
                     self.run_quick_action(&id, cx);
                 }
             }
+            (Menu::Columns, index) => {
+                if let Some(choice) = self.column_choices().get(index) {
+                    self.choose_column(*choice, cx);
+                }
+            }
             (Menu::Hidden(section), index) => {
                 let hidden = self.sidebar_now().hidden_rows(section);
                 if let Some(row) = hidden.get(index) {
@@ -6642,6 +6665,7 @@ impl Nimbra {
             | Menu::Subscriptions
             | Menu::Account
             | Menu::Hidden(_)
+            | Menu::Columns
             | Menu::Queue
             | Menu::FileKinds
             | Menu::FileSenders

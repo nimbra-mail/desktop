@@ -118,6 +118,7 @@ impl Layout {
             checkboxes: self.checkboxes,
             names: self.names,
             mark: self.mark,
+            before_table: None,
             ..look
         }
     }

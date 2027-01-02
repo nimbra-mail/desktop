@@ -271,6 +271,8 @@ mod group_older;
 mod group_row;
 #[path = "grouped_list.rs"]
 mod grouped_list;
+#[path = "list_table.rs"]
+mod list_table;
 #[path = "open_group.rs"]
 mod open_group;
 
@@ -332,6 +334,9 @@ mod kept_rows_tests;
 #[cfg(test)]
 #[path = "layout_presets_tests.rs"]
 mod layout_presets_tests;
+#[cfg(test)]
+#[path = "list_table_tests.rs"]
+mod list_table_tests;
 #[cfg(test)]
 #[path = "local_drafts_tests.rs"]
 mod local_drafts_tests;
@@ -2691,6 +2696,8 @@ pub struct Nimbra {
     pub(super) sidebar_prefs: crate::sidebar_prefs::SidebarPrefs,
     swiping: swiping::Swiping,
     list_grab: Option<(f32, f32)>,
+    /// The border of a column of the list's table, while it is dragged.
+    column_grab: Option<list_table::ColumnGrab>,
     /// Dragging the sidebar's right edge: where the pointer started, and the width then.
     sidebar_grab: Option<(f32, f32)>,
     /// When the list was last shown or hidden, to animate it and restart the animation.
@@ -3589,6 +3596,7 @@ impl Nimbra {
             sidebar_prefs: crate::sidebar_prefs::load(),
             swiping: Default::default(),
             list_grab: None,
+            column_grab: None,
             sidebar_grab: None,
             list_toggled: None,
             list_gen: 0,
@@ -8001,6 +8009,9 @@ impl Nimbra {
                 if this.mail_views.pointer_moved(event.position) {
                     cx.notify();
                 }
+                if this.drag_column(event, cx) {
+                    return;
+                }
                 let Some((start, width)) = this.list_grab else {
                     return;
                 };
@@ -8025,6 +8036,7 @@ impl Nimbra {
                     if this.list_grab.take().is_some() {
                         this.keep_list_size(cx);
                     }
+                    this.drop_column(cx);
                 }),
             )
             .on_action(cx.listener(|this, _: &ToggleList, _, cx| this.toggle_list(cx)))
