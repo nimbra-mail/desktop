@@ -6924,7 +6924,9 @@ impl SettingsWindow {
             "renderer",
             "settings-renderer",
             "settings-renderer-detail",
-            keywords = ["blitz", "webkit", "engine", "html", "draw"]
+            keywords = ["blitz", "webkit", "engine", "html", "draw"],
+            // With Blitz alone there is no control for search to go to.
+            available = |_| webkit_runs()
         );
         let label = meta.label();
         // Where WebKit can't run there is nothing to choose: Blitz draws, whatever was saved.
