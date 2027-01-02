@@ -24,6 +24,7 @@ mod doc;
 mod find;
 mod gifs;
 mod net;
+mod quirks;
 mod start;
 mod view;
 
@@ -399,6 +400,43 @@ fn failed(docs: &mut HashMap<u64, EmailDoc>, id: u64) {
     tell(Event::Failed(id));
 }
 
+/// The fonts emails ask for most that Linux has under other names: made to take up the same
+/// room, and what a browser shows in their place (fontconfig's). Without them an email that
+/// asks for Arial and nothing else was shown in the serif font.
+const STAND_INS: [(&str, &[&str]); 6] = [
+    ("Arial", &["Liberation Sans", "Arimo"]),
+    ("Helvetica", &["Liberation Sans", "Arimo"]),
+    ("Times New Roman", &["Liberation Serif", "Tinos"]),
+    ("Times", &["Liberation Serif", "Tinos"]),
+    ("Courier New", &["Liberation Mono", "Cousine"]),
+    ("Courier", &["Liberation Mono", "Cousine"]),
+];
+
+/// Adds those of `STAND_INS` the system lacks.
+fn stand_ins(fonts: &mut blitz_dom::FontContext) {
+    use parley::fontique::FontInfoOverride;
+    for (name, others) in STAND_INS {
+        if fonts.collection.family_id(name).is_some() {
+            continue;
+        }
+        let Some(other) = others
+            .iter()
+            .find_map(|other| fonts.collection.family_by_name(other))
+        else {
+            continue;
+        };
+        for font in other.fonts() {
+            if let Some(data) = font.load(Some(&mut fonts.source_cache)) {
+                let named = FontInfoOverride {
+                    family_name: Some(name),
+                    ..Default::default()
+                };
+                fonts.collection.register_fonts(data, Some(named));
+            }
+        }
+    }
+}
+
 /// The fonts every email starts from: the system's, found once (a scan takes a while), and
 /// Geist, which the web views are given in every page (`webview::geist`), registered once
 /// with the weights those pages give it.
@@ -426,6 +464,7 @@ fn fonts() -> blitz_dom::FontContext {
                     }),
                 );
             }
+            stand_ins(&mut fonts);
             fonts
         })
         .clone()
@@ -608,6 +647,19 @@ pub(super) fn redraw(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn emails_get_the_fonts_they_ask_for_under_the_systems_names() {
+        let mut fonts = fonts();
+        for (name, others) in STAND_INS {
+            let mut there = |name| fonts.collection.family_by_name(name);
+            let Some(other) = others.iter().find_map(|other| there(other)) else {
+                continue;
+            };
+            let named = there(name).expect(name);
+            assert!(named.fonts().len() >= other.fonts().len(), "{name}");
+        }
+    }
 
     #[test]
     fn views_go_to_the_thread_with_the_least_to_do() {

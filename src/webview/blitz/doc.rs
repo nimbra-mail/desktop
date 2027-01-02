@@ -471,7 +471,10 @@ impl EmailDoc {
                 let_go(Some(doc));
                 None
             }
-            doc => doc,
+            doc => doc.map(|mut doc| {
+                super::quirks::apply(&mut doc);
+                doc
+            }),
         };
         if debug() {
             eprintln!(
@@ -3120,6 +3123,69 @@ mod tests {
         (0..lines)
             .map(|n| format!("<div style=\"height:20px\">Line {n}</div>"))
             .collect()
+    }
+
+    #[test]
+    fn tables_are_laid_out_as_emails_mean_them() {
+        let laid_out = |body: &str| {
+            let mut doc = EmailDoc::new(908);
+            doc.place(800., None);
+            doc.show(body, false);
+            doc.settle();
+            doc
+        };
+        let across = |doc: &EmailDoc, id: &str| {
+            let doc = doc.doc.as_ref().unwrap();
+            let id = doc.get_element_by_id(id).unwrap();
+            let rect = doc.get_client_bounding_rect(id).unwrap();
+            (rect.x.round(), rect.width.round())
+        };
+        let page = |body: &str| {
+            format!("<style>body {{ margin: 0 }} td {{ padding: 0 }}</style><body>{body}</body>")
+        };
+        // One column with a width, in a table that has more.
+        let doc = laid_out(&page(
+            "<table width='100%' cellspacing=0><tr><td width=80 id=a>A</td></tr>\
+             <tr><td id=b>Words under it</td></tr></table>",
+        ));
+        assert_eq!(across(&doc, "b"), (0., 800.));
+        // Darkened too, which writes the cells' styles again.
+        let mut dark = EmailDoc::new(908);
+        dark.set_look(Look {
+            dark: true,
+            darken: true,
+            surface: [20., 20., 24.],
+        });
+        dark.place(800., None);
+        let cell = "<td width=80 style='background: #fff; color: #222'>A</td>";
+        let under = "<td id=b style='background: #fff; color: #222'>B</td>";
+        let table =
+            format!("<table width='100%' cellspacing=0><tr>{cell}</tr><tr>{under}</tr></table>");
+        dark.show(&page(&table), false);
+        dark.settle();
+        assert!(dark.darkened.is_some());
+        assert_eq!(across(&dark, "b"), (0., 800.));
+        // Two share it as their widths are to each other.
+        let doc = laid_out(&page(
+            "<table width='100%' cellspacing=0><tr><td width=100 id=a>A</td>\
+             <td style='width: 300px' id=b>B</td></tr></table>",
+        ));
+        assert_eq!(across(&doc, "a"), (0., 200.));
+        assert_eq!(across(&doc, "b"), (200., 600.));
+        // One beside a column without a width keeps its own, as does one in a small table.
+        let doc = laid_out(&page(
+            "<table width='100%' cellspacing=0><tr><td width=80 id=a>A</td><td>B</td></tr></table>\
+             <table cellspacing=0><tr><td width=90 id=c>A</td></tr></table>",
+        ));
+        assert_eq!(across(&doc, "a"), (0., 80.));
+        assert_eq!(across(&doc, "c"), (0., 90.));
+        // In the middle; and a row shown as an inline block is there.
+        let doc = laid_out(&page(
+            "<table align=center id=t cellspacing=0><tr style='display:inline-block'>\
+             <td width=200 id=a>A</td></tr></table>",
+        ));
+        assert_eq!(across(&doc, "t"), (300., 200.));
+        assert_eq!(across(&doc, "a"), (300., 200.));
     }
 
     #[test]
