@@ -38,6 +38,7 @@ On a keyboard without `⌘`, most `⌘` keys also work with `⌃` (`⌃Z`, `⌃F
 | `H` | Snooze menu (see [Snooze and Send later](#snooze-and-send-later)) |
 | `V` | Move to a folder or label (see [Command palette and Move to](#command-palette-and-move-to)) |
 | `L` | Labels, put on or taken off: the tag button's menu (Gmail, JMAP and Proton Mail Bridge, where mail has labels beside its folders, and IMAP accounts that keep tags) |
+| `1` … `9` | Put the label with that number on, or take it off: the first nine labels, in the order you dragged them into in the sidebar (on a French keyboard, without `⇧`; its `!` key reports spam) |
 | `N` | Add a private note to the conversation, or edit it (in its own window too) |
 | `⇧R` | Put the conversation in [Reply later](guide.md#reply-later), or take it out (in its own window too) |
 | `S` | Star or unstar |

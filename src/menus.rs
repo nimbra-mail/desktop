@@ -2161,9 +2161,15 @@ impl MenuPopup {
             .is_some_and(|p| !p.search.read(cx).text().trim().is_empty())
     }
 
-    /// Whether 1 to 9 pick a row, as its number says: a menu of templates, nothing typed.
+    /// Whether 1 to 9 pick a row, as its number says: a menu of templates or labels, nothing
+    /// typed.
     fn numbered(&self, cx: &App) -> bool {
-        self.templates() && !self.searching(cx)
+        self.numbers() && !self.searching(cx)
+    }
+
+    /// The words at the right of its rows are the numbers that pick them.
+    fn numbers(&self) -> bool {
+        self.templates() || self.menu == Menu::Labels
     }
 
     fn templates(&self) -> bool {
@@ -2386,11 +2392,12 @@ impl MenuPopup {
         if keystroke.key == "c" && held.secondary(cx) && !held.shift && self.copy_person_pick(cx) {
             return true;
         }
-        // 1 to 9 pick a template, until a search is typed.
+        // 1 to 9 pick a template or a label, until a search is typed.
         if self.numbered(cx)
             && self.is_open(window, cx)
-            && let Some(index) = super::templates::picked_by(keystroke, cx)
-            && index < self.trail.len()
+            && let Some(number) = super::templates::picked_by(keystroke, cx)
+            && let number = (number + 1).to_string()
+            && let Some(index) = self.trail.iter().position(|n| *n == number)
         {
             self.choose(index, window, cx);
             return true;
@@ -2878,7 +2885,7 @@ impl MenuPopup {
         let label = name.map_or_else(|| label.clone(), SharedString::from);
         let enabled = self.enabled;
         let hover = t.hover;
-        let numbers_off = self.templates() && self.searching(cx);
+        let numbers_off = self.numbers() && self.searching(cx);
         let key = (self.keys.get(index))
             .filter(|k| !k.is_empty() && !numbers_off)
             .cloned();
@@ -3310,13 +3317,8 @@ impl Nimbra {
         // A group's rows are not picked, and the sheet a new one is made in acts on those.
         let new_label = offers_new_label(&account_labels)
             && !self.menu_for.as_ref().is_some_and(|meant| meant.group);
-        // On Proton Mail Bridge, and on an IMAP account that keeps tags, Label lists only
-        // its labels or tags: one of its folders would move the mail, as Move to does.
-        let tags_beside = targets_account
-            .as_deref()
-            .is_some_and(|account| self.keeps_tags(account));
-        if menu == Menu::Labels && (crate::keyboard::on_bridge(&account_labels) || tags_beside) {
-            account_labels.retain(crate::keyboard::is_tag);
+        if menu == Menu::Labels {
+            account_labels = self.labels_to_put();
         }
         // A shared mailbox's Inbox and Spam are Move to's own Inbox and Spam there.
         if menu == Menu::MoveTo {
@@ -3384,12 +3386,14 @@ impl Nimbra {
             Menu::Labels if targets_account.is_none() => {
                 vec![("tag", t!("actions-menu-one-account"), t.text3)]
             }
-            Menu::Labels => account_labels
-                .iter()
-                .enumerate()
-                .map(|(index, label)| label_item("tag", index, &label.name))
-                .chain(new_label.then(|| ("tag", t!("actions-menu-create-new"), t.text2)))
-                .collect(),
+            Menu::Labels => {
+                let numbered = self.numbered(&account_labels, &tree);
+                trail = labels::label_numbers(&tree, &numbered, account_labels.len());
+                (account_labels.iter().enumerate())
+                    .map(|(index, label)| label_item("tag", index, &label.name))
+                    .chain(new_label.then(|| ("tag", t!("actions-menu-create-new"), t.text2)))
+                    .collect()
+            }
             Menu::MoveTo => {
                 let targets = self.move_choices(&account_labels);
                 let mut items = targets
