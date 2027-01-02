@@ -17,6 +17,7 @@ pub fn install(_window: &gpui::Window) {}
 mod mac {
     use std::cell::RefCell;
     use std::ffi::{CStr, CString, c_void};
+    use std::ptr::null_mut;
 
     use crate::appkit::{NSPoint, NSRect as Rect};
     use objc2::runtime::AnyObject;
@@ -71,6 +72,26 @@ mod mac {
     #[link(name = "CoreImage", kind = "framework")]
     unsafe extern "C" {
         static kCIContextCacheIntermediates: *mut AnyObject;
+    }
+    #[link(name = "ImageIO", kind = "framework")]
+    unsafe extern "C" {
+        static kCGImagePropertyPixelWidth: *mut AnyObject;
+        static kCGImagePropertyPixelHeight: *mut AnyObject;
+        static kCGImageSourceCreateThumbnailFromImageAlways: *mut AnyObject;
+        static kCGImageSourceCreateThumbnailWithTransform: *mut AnyObject;
+        static kCGImageSourceThumbnailMaxPixelSize: *mut AnyObject;
+        fn CGImageSourceCreateWithURL(url: *mut AnyObject, how: *mut AnyObject) -> *const c_void;
+        fn CGImageSourceGetPrimaryImageIndex(source: *const c_void) -> usize;
+        fn CGImageSourceCopyPropertiesAtIndex(
+            source: *const c_void,
+            index: usize,
+            how: *mut AnyObject,
+        ) -> *mut AnyObject;
+        fn CGImageSourceCreateThumbnailAtIndex(
+            source: *const c_void,
+            index: usize,
+            how: *mut AnyObject,
+        ) -> *mut crate::appkit::CGImage;
     }
     #[link(name = "QuartzCore", kind = "framework")]
     unsafe extern "C" {}
@@ -419,31 +440,12 @@ mod mac {
         // Image hands back is checked for nil.
         unsafe {
             let url: *mut AnyObject = msg_send![class!(NSURL), fileURLWithPath: ns_string(path)];
-            let image: *mut AnyObject = msg_send![class!(CIImage), imageWithContentsOfURL: url];
-            if image.is_null() {
-                return None;
-            }
             let number = |value: f64| -> *mut AnyObject {
                 msg_send![class!(NSNumber), numberWithDouble: value]
             };
-            // Cap the blurred wallpaper's longest edge: a 40 pt blur hides all fine detail,
-            // and 512 px keeps the backing store ~500 KB instead of ~5 MB on 5K/6K displays.
-            let orig_extent: Rect = msg_send![image, extent];
-            let max_side = orig_extent.size.width.max(orig_extent.size.height);
-            let scale_factor = if max_side > 0. {
-                (MAX_SIDE / max_side).min(SCALE)
-            } else {
-                SCALE
-            };
-            // Smaller first: the blur hides the detail, and costs a fraction.
-            let scale = filter("CILanczosScaleTransform");
-            if scale.is_null() {
-                return None;
-            }
-            let _: () = msg_send![scale, setValue: image, forKey: ns_string("inputImage")];
-            let _: () =
-                msg_send![scale, setValue: number(scale_factor), forKey: ns_string("inputScale")];
-            let small: *mut AnyObject = msg_send![scale, outputImage];
+            // Small from the start: the blur hides the detail.
+            let (small, scale_factor) = small(url)?;
+            let small: *mut AnyObject = msg_send![class!(CIImage), imageWithCGImage: small.0];
             if small.is_null() {
                 return None;
             }
@@ -474,6 +476,66 @@ mod mac {
                 msg_send![context, createCGImage: soft, fromRect: extent];
             let _: () = msg_send![context, clearCaches];
             (!cg.is_null()).then_some(cg.cast())
+        }
+    }
+
+    /// A CGImage this holds, let go with it.
+    struct Small(*mut crate::appkit::CGImage);
+
+    impl Drop for Small {
+        fn drop(&mut self) {
+            // SAFETY: the image `small` created, owned by this.
+            unsafe { CGImageRelease(self.0.cast()) };
+        }
+    }
+
+    /// The picture in the file at `url`, read no larger than it is blurred at, and the share
+    /// of its size that is. Read whole first, a 4K picture took 250 MB, and a 6K one more.
+    ///
+    /// # Safety
+    /// Inside an autorelease pool, with an NSURL.
+    unsafe fn small(url: *mut AnyObject) -> Option<(Small, f64)> {
+        // SAFETY: inside an autorelease pool, as the caller promises. An NSURL and an
+        // NSDictionary are the CFURL and CFDictionary ImageIO takes, and the other way
+        // round; what it creates is checked for null, and released here or by `Small`.
+        unsafe {
+            let source = CGImageSourceCreateWithURL(url, null_mut());
+            if source.is_null() {
+                return None;
+            }
+            let index = CGImageSourceGetPrimaryImageIndex(source);
+            let about = CGImageSourceCopyPropertiesAtIndex(source, index, null_mut());
+            let side = |name: *mut AnyObject| -> f64 {
+                let side: *mut AnyObject = msg_send![about, objectForKey: name];
+                if side.is_null() {
+                    return 0.;
+                }
+                msg_send![side, doubleValue]
+            };
+            let mut longest = 0.;
+            if !about.is_null() {
+                longest = side(kCGImagePropertyPixelWidth).max(side(kCGImagePropertyPixelHeight));
+                let _: () = msg_send![about, release];
+            }
+            if longest <= 0. {
+                CFRelease(source);
+                return None;
+            }
+            let share = (MAX_SIDE / longest).min(SCALE);
+            let yes: *mut AnyObject = msg_send![class!(NSNumber), numberWithBool: true];
+            let side: *mut AnyObject =
+                msg_send![class!(NSNumber), numberWithDouble: (longest * share).ceil()];
+            let how: *mut AnyObject = msg_send![class!(NSMutableDictionary), dictionary];
+            for (name, value) in [
+                (kCGImageSourceCreateThumbnailFromImageAlways, yes),
+                (kCGImageSourceCreateThumbnailWithTransform, yes),
+                (kCGImageSourceThumbnailMaxPixelSize, side),
+            ] {
+                let _: () = msg_send![how, setObject: value, forKey: name];
+            }
+            let small = CGImageSourceCreateThumbnailAtIndex(source, index, how);
+            CFRelease(source);
+            (!small.is_null()).then_some((Small(small), share))
         }
     }
 
@@ -522,6 +584,73 @@ mod mac {
         unsafe {
             let utf8: *const std::ffi::c_char = msg_send![string, UTF8String];
             (!utf8.is_null()).then(|| CStr::from_ptr(utf8).to_string_lossy().into_owned())
+        }
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[link(name = "CoreGraphics", kind = "framework")]
+        unsafe extern "C" {
+            fn CGImageGetWidth(image: *mut crate::appkit::CGImage) -> usize;
+            fn CGImageGetHeight(image: *mut crate::appkit::CGImage) -> usize;
+        }
+
+        /// A file of this test's own, gone with it.
+        struct Desktop(std::path::PathBuf);
+
+        impl Desktop {
+            fn new(name: &str) -> Self {
+                let name = format!("nimbra-desktop-{}-{name}.png", std::process::id());
+                Self(std::env::temp_dir().join(name))
+            }
+        }
+
+        impl Drop for Desktop {
+            fn drop(&mut self) {
+                std::fs::remove_file(&self.0).ok();
+            }
+        }
+
+        /// How large `small` reads a picture of `width` by `height`, and its share.
+        fn read(width: u32, height: u32) -> Option<(usize, usize, f64)> {
+            let desktop = Desktop::new(&format!("{width}-{height}"));
+            image::RgbImage::new(width, height)
+                .save(&desktop.0)
+                .expect("a picture");
+            // SAFETY: inside a pool of its own, with an NSURL; the picture is the test's.
+            unsafe {
+                let pool: *mut AnyObject = msg_send![class!(NSAutoreleasePool), new];
+                let path = ns_string(desktop.0.to_str().expect("a path"));
+                let read =
+                    small(msg_send![class!(NSURL), fileURLWithPath: path]).map(|(small, share)| {
+                        (CGImageGetWidth(small.0), CGImageGetHeight(small.0), share)
+                    });
+                let _: () = msg_send![pool, drain];
+                read
+            }
+        }
+
+        #[test]
+        fn a_desktop_picture_is_read_at_the_size_it_is_blurred_at() {
+            assert_eq!(read(4096, 2048), Some((512, 256, 0.125)));
+            // Upright, its height counts.
+            assert_eq!(read(1024, 4096), Some((128, 512, 0.125)));
+            // A small one at a quarter.
+            assert_eq!(read(800, 400), Some((200, 100, SCALE)));
+        }
+
+        #[test]
+        fn a_file_that_is_no_picture_has_none() {
+            let desktop = Desktop::new("none");
+            std::fs::write(&desktop.0, "no picture").expect("a file");
+            // SAFETY: inside a pool of its own.
+            unsafe {
+                let pool: *mut AnyObject = msg_send![class!(NSAutoreleasePool), new];
+                assert!(make(desktop.0.to_str().expect("a path")).is_none());
+                let _: () = msg_send![pool, drain];
+            }
         }
     }
 }
