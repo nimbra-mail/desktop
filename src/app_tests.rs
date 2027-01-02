@@ -8412,7 +8412,7 @@ fn a_search_reads_more_cached_matches_while_a_server_page_is_pending() {
         fake.add(from_sender(id, now - n as i64 * 60_000));
     }
     let mut app = gpui::TestAppContext::single();
-    let (_one, _accounts, nimbra, cx) = launched_with(&mut app, &[fake.clone()]);
+    let (_one, _accounts, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
     let db = nimbra.read_with(cx, |n, _| n.db_of(&n.account_id).expect("mail store"));
     mailstore::page(&*fake, &db, View::Inbox, None, None, ids.len()).expect("cache the inbox");
 
