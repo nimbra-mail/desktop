@@ -506,11 +506,13 @@ impl Nimbra {
         let mut mails = crate::data::flatten_mails(std::mem::take(&mut self.mails));
         self.add_whole_groups(&mut mails);
         let (view, shown) = (self.mailbox, self.account_id.clone());
+        let include_trash = self.search_includes_trash();
         self.pending.apply(
             view,
             &shown,
             &mut mails,
             false,
+            include_trash,
             |_| false,
             |m| m.account.clone().unwrap_or_else(|| shown.clone()),
             |a| super::mailbox::takes_pending(&self.settings, view, a),

@@ -444,7 +444,7 @@ fn facts(row: &Row) -> Row {
 
 /// Each account's labels by name (lowercased), for a named `in:` (`Query::matches`):
 /// `None` for the account shown.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(super) struct LabelIds(HashMap<Option<String>, Vec<(String, String)>>);
 
 impl LabelIds {

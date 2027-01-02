@@ -9,6 +9,7 @@ use super::*;
 use crate::smart_mailboxes::{self, Condition, Field, How, SmartMailbox};
 use gpui::VisualTestContext;
 use nimbra_core::testing::Fake;
+use std::sync::atomic::Ordering;
 
 pub(super) struct Smart;
 
@@ -56,6 +57,9 @@ pub(super) fn danas() -> SmartMailbox {
         sent: false,
     }
 }
+
+/// Writes enough to keep the kept mail busy for the whole of a test.
+const BEFORE: usize = 300_000;
 
 fn settle(cx: &mut VisualTestContext) {
     for _ in 0..5 {
@@ -306,6 +310,53 @@ fn what_is_read_in_one_stays_listed_and_is_counted_again() {
 }
 
 #[test]
+fn its_count_follows_what_is_done_at_once() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server()]);
+    let starred = SmartMailbox {
+        id: "starred".into(),
+        any: false,
+        conditions: vec![Condition::blank(Field::Flagged), from("dana")],
+        ..danas()
+    };
+    let binned = SmartMailbox {
+        id: "binned".into(),
+        trash: true,
+        ..danas()
+    };
+    let _smart = Smart::new(vec![danas(), starred, binned]);
+    nimbra.update(cx, |nimbra, cx| nimbra.smart_changed(cx));
+    settle(cx);
+    let counts = |nimbra: &Nimbra| {
+        ["dana", "starred", "binned"].map(|id| nimbra.smart_counts.get(id).copied())
+    };
+    let some = |counts: [usize; 3]| counts.map(Some);
+    assert_eq!(nimbra.read_with(cx, |n, _| counts(n)), some([1, 0, 1]));
+    type Act = fn(&mut Nimbra, &mut Context<Nimbra>);
+    let acts: [(&str, Act, [usize; 3]); 7] = [
+        ("read", |n, cx| n.set_unread(0, false, cx), [0, 0, 0]),
+        ("unread", |n, cx| n.set_unread(0, true, cx), [1, 0, 1]),
+        ("starred", |n, cx| n.set_row_starred(0, true, cx), [1, 1, 1]),
+        ("trashed", |n, cx| n.trash(cx), [0, 0, 1]),
+        ("trash undone", |n, cx| n.undo(cx), [1, 1, 1]),
+        ("archived", |n, cx| n.mark_done(cx), [1, 1, 1]),
+        ("archive undone", |n, cx| n.undo(cx), [1, 1, 1]),
+    ];
+    for (what, act, after) in acts {
+        let now = nimbra.update(cx, |nimbra, cx| {
+            nimbra.picked.clear();
+            nimbra.selected = 0;
+            act(nimbra, cx);
+            counts(nimbra)
+        });
+        assert_eq!(now, some(after), "{what}: at once");
+        settle(cx);
+        let counted = nimbra.read_with(cx, |n, _| counts(n));
+        assert_eq!(counted, some(after), "{what}: in the kept mail");
+    }
+}
+
+#[test]
 fn its_unread_are_all_listed_though_far_down() {
     let fake = Fake::new("me@example.com");
     let now = chrono::Utc::now().timestamp_millis();
@@ -527,4 +578,251 @@ fn a_mailbox_is_chosen_by_its_name_here_and_kept_by_one_name_everywhere() {
     cx.run_until_parked();
     let kept = nimbra.read_with(cx, |nimbra, cx| nimbra.smart_sheet_mailbox(cx));
     assert_eq!(kept.conditions[0].value, "Drafts");
+}
+
+/// What was done in one shows in it opened again, though the kept mail has not written it.
+#[test]
+fn one_opened_again_before_the_kept_mail_is_written_has_what_was_done() {
+    let mut app = gpui::TestAppContext::single();
+    let fake = server();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    super::app_tests::downloaded(&nimbra, cx);
+    // Only the kept mail answers.
+    fake.searches_fail.store(true, Ordering::SeqCst);
+    let _smart = Smart::new(vec![danas()]);
+    nimbra.update(cx, |nimbra, cx| nimbra.open_smart("dana", cx));
+    settle(cx);
+    assert_eq!(listed(&nimbra, cx), ["t1", "t3"]);
+    nimbra.update(cx, |nimbra, cx| {
+        // Long to write, and before what is done next.
+        let db = nimbra.db_of(&ids[0]).unwrap();
+        for n in 0..BEFORE {
+            db.relabel_soon(&format!("other{n}"), vec!["A".into()], Vec::new());
+        }
+        nimbra.set_unread(0, false, cx);
+        nimbra.selected = 1;
+        nimbra.trash(cx);
+    });
+    nimbra.update(cx, |nimbra, cx| nimbra.select_mailbox(View::Inbox, cx));
+    cx.run_until_parked();
+    nimbra.update(cx, |nimbra, cx| nimbra.open_smart("dana", cx));
+    settle(cx);
+    let row = |nimbra: &Nimbra| nimbra.mails[nimbra.visible()[0]].unread;
+    assert_eq!(listed(&nimbra, cx), ["t1"]);
+    assert!(!nimbra.read_with(cx, |nimbra, _| row(nimbra)), "still read");
+}
+
+/// The same of the rows further down, which come a page at a time.
+#[test]
+fn the_next_pages_leave_out_what_was_deleted_before_the_kept_mail_is_written() {
+    let fake = Fake::new("me@example.com");
+    let now = chrono::Utc::now().timestamp_millis();
+    for n in 0..100 {
+        let mut thread = Fake::thread(&format!("t{n:02}"), &["INBOX"], now - 1_000 * (n + 1));
+        thread.sender_address = "dana@example.com".into();
+        thread.senders = vec![thread.sender_address.clone()];
+        fake.add(thread);
+    }
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    super::app_tests::downloaded(&nimbra, cx);
+    fake.searches_fail.store(true, Ordering::SeqCst);
+    let _smart = Smart::new(vec![danas()]);
+    let further = |cx: &mut VisualTestContext| {
+        for _ in 0..3 {
+            nimbra.update(cx, |nimbra, cx| nimbra.load_more(cx));
+            cx.run_until_parked();
+        }
+    };
+    nimbra.update(cx, |nimbra, cx| nimbra.open_smart("dana", cx));
+    settle(cx);
+    further(cx);
+    assert_eq!(listed(&nimbra, cx).len(), 100);
+    nimbra.update(cx, |nimbra, cx| {
+        let db = nimbra.db_of(&ids[0]).unwrap();
+        for n in 0..BEFORE {
+            db.relabel_soon(&format!("other{n}"), vec!["A".into()], Vec::new());
+        }
+        // The first page and most of the next ones.
+        nimbra.picked = nimbra.visible().into_iter().take(80).collect();
+        nimbra.trash(cx);
+        nimbra.select_mailbox(View::Inbox, cx);
+    });
+    cx.run_until_parked();
+    nimbra.update(cx, |nimbra, cx| nimbra.open_smart("dana", cx));
+    cx.run_until_parked();
+    further(cx);
+    let left: Vec<String> = (80..100).map(|n| format!("t{n}")).collect();
+    assert_eq!(listed(&nimbra, cx), left);
+}
+
+/// Every mail it has is listed at once, not a page of it until the servers answer or the
+/// list is scrolled, and Select all takes them all.
+#[test]
+fn one_lists_all_its_mail_at_once() {
+    for servers in [1, 2] {
+        for answers in [false, true] {
+            let now = chrono::Utc::now().timestamp_millis();
+            let fakes: Vec<_> = (0..servers)
+                .map(|at| {
+                    let fake = Fake::new(&format!("me{at}@example.com"));
+                    for n in 0..70 {
+                        let id = format!("{at}t{n:02}");
+                        let mut row = Fake::thread(&id, &["INBOX"], now - 1_000 * (n + 1));
+                        row.sender_address = "dana@example.com".into();
+                        row.senders = vec![row.sender_address.clone()];
+                        fake.add(row);
+                    }
+                    fake
+                })
+                .collect();
+            let mut app = gpui::TestAppContext::single();
+            let (_one, _, nimbra, cx) = launched_with(&mut app, &fakes);
+            super::app_tests::downloaded(&nimbra, cx);
+            for fake in &fakes {
+                fake.searches_fail.store(!answers, Ordering::SeqCst);
+            }
+            let _smart = Smart::new(vec![danas()]);
+            nimbra.update(cx, |nimbra, cx| nimbra.open_smart("dana", cx));
+            settle(cx);
+            let mut expected: Vec<String> = (0..servers)
+                .flat_map(|at| (0..70).map(move |n| format!("{at}t{n:02}")))
+                .collect();
+            let mut all = listed(&nimbra, cx);
+            all.sort();
+            expected.sort();
+            assert_eq!(
+                all, expected,
+                "{servers} accounts, servers answer: {answers}"
+            );
+            nimbra.update(cx, |nimbra, cx| nimbra.select_all(cx));
+            nimbra.read_with(cx, |nimbra, _| {
+                assert_eq!(nimbra.picked.len(), 70 * servers);
+                let dates: Vec<i64> = nimbra.mails.iter().map(|m| m.timestamp_ms).collect();
+                assert!(dates.is_sorted_by(|a, b| a >= b), "newest first");
+                if !answers {
+                    assert!(
+                        nimbra.next_pages.get(&nimbra.mailbox).is_none(),
+                        "kept mail exhausted under MOST_AT_ONCE should not keep a next page"
+                    );
+                }
+            });
+        }
+    }
+}
+
+#[test]
+fn include_trash_keeps_freshly_trashed_mail_but_not_spam_before_the_kept_mail_is_written() {
+    let mut app = gpui::TestAppContext::single();
+    let fake = server();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    super::app_tests::downloaded(&nimbra, cx);
+    fake.searches_fail.store(true, Ordering::SeqCst);
+    let binned = SmartMailbox {
+        id: "binned".into(),
+        trash: true,
+        ..danas()
+    };
+    let _smart = Smart::new(vec![binned]);
+    nimbra.update(cx, |nimbra, cx| nimbra.open_smart("binned", cx));
+    settle(cx);
+    assert_eq!(listed(&nimbra, cx), ["t1", "t3"]);
+    nimbra.update(cx, |nimbra, cx| {
+        let db = nimbra.db_of(&ids[0]).unwrap();
+        for n in 0..BEFORE {
+            db.relabel_soon(&format!("other{n}"), vec!["A".into()], Vec::new());
+        }
+        nimbra.selected = 1;
+        nimbra.trash(cx);
+        nimbra.selected = 0;
+        nimbra.report_spam(cx);
+        nimbra.select_mailbox(View::Inbox, cx);
+    });
+    cx.run_until_parked();
+    nimbra.update(cx, |nimbra, cx| nimbra.open_smart("binned", cx));
+    settle(cx);
+    assert_eq!(listed(&nimbra, cx), ["t3"]);
+}
+
+#[test]
+fn shift_smart_counts_uses_the_changed_accounts_copy_and_space() {
+    let work = Fake::new("work@example.com");
+    let now = chrono::Utc::now().timestamp_millis();
+    let mut thread = Fake::thread("w1", &["INBOX", "UNREAD"], now - 1_000);
+    thread.sender_address = "dana@example.com".into();
+    thread.senders = vec!["dana@example.com".into()];
+    work.add(thread);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &[server(), work]);
+    super::app_tests::downloaded(&nimbra, cx);
+    let work_only = SmartMailbox {
+        id: "work".into(),
+        any: false,
+        conditions: vec![
+            from("dana"),
+            Condition {
+                field: Field::Account,
+                how: How::Is,
+                value: "work@example.com".into(),
+            },
+        ],
+        ..danas()
+    };
+    let not_bob = SmartMailbox {
+        id: "not_bob".into(),
+        any: false,
+        conditions: vec![Condition {
+            field: Field::From,
+            how: How::ContainsNot,
+            value: "bob".into(),
+        }],
+        ..danas()
+    };
+    let _smart = Smart::new(vec![danas(), work_only, not_bob]);
+    nimbra.update(cx, |nimbra, cx| nimbra.smart_changed(cx));
+    settle(cx);
+
+    let mut work_mail = Mail::from(nimbra_core::listing::Row::from_summary(Fake::thread(
+        "w1",
+        &["INBOX", "UNREAD"],
+        now - 1_000,
+    )));
+    work_mail.sender_address = "dana@example.com".into();
+    // Reflect for the second account while the first account is shown and `mail.account` is None.
+    nimbra.update(cx, |nimbra, _| {
+        assert_eq!(nimbra.account_id, ids[0]);
+        assert_eq!(nimbra.smart_counts.get("work").copied(), Some(1));
+        nimbra.reflect(&ids[1], &work_mail, mail::Change::MarkRead);
+        assert_eq!(nimbra.smart_counts.get("work").copied(), Some(0));
+        // `loaded` is still true when shift_smart_counts runs (before without_text clears it).
+        nimbra.smart_counts.insert("not_bob".into(), 1);
+        let mut loaded = Mail::from(nimbra_core::listing::Row::from_summary(Fake::thread(
+            "t1",
+            &["INBOX", "UNREAD"],
+            now - 1_000,
+        )));
+        loaded.sender = "Alice".into();
+        loaded.sender_address = "alice@example.com".into();
+        loaded.loaded = true;
+        nimbra.reflect(&ids[0], &loaded, mail::Change::MarkRead);
+        assert_eq!(nimbra.smart_counts.get("not_bob").copied(), Some(0));
+        // A merged row whose primary copy is already read does not shift its count on Trash.
+        nimbra.smart_counts.insert("not_bob".into(), 1);
+        loaded.primary_flags = Some(crate::data::PrimaryFlags {
+            unread: false,
+            starred: false,
+            timestamp_ms: loaded.timestamp_ms,
+            has_attachments: None,
+            has_invite: None,
+            beyond: false,
+        });
+        nimbra.reflect(&ids[0], &loaded, mail::Change::Trash);
+        assert_eq!(nimbra.smart_counts.get("not_bob").copied(), Some(1));
+        // An account in another Space does not shift the active Space's smart counts.
+        let other = nimbra.settings.add_space("Home", "Other", None, None);
+        nimbra.settings.set_account_space(&ids[1], &other);
+        nimbra.smart_counts.insert("dana".into(), 1);
+        nimbra.reflect(&ids[1], &work_mail, mail::Change::MarkRead);
+        assert_eq!(nimbra.smart_counts.get("dana").copied(), Some(1));
+    });
 }

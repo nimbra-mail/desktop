@@ -486,7 +486,7 @@ fn older_mail_settles_nothing_a_listing_would() {
         let (view, all) = (View::Inbox, |_: &str| true);
         nimbra
             .pending
-            .apply(view, &shown, &mut mails, false, |_| false, of, all);
+            .apply(view, &shown, &mut mails, false, false, |_| false, of, all);
         mails.is_empty()
     };
     let before = nimbra.update(cx, |nimbra, _| {

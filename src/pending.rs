@@ -24,6 +24,9 @@ struct Entry {
     /// The thread as it is now, when it went in; `None` when it went out. As `reflect`
     /// gives it: without its messages' text and HTML, which opening it reads again.
     mail: Option<Mail>,
+    /// When it went out (`mail` is `None`), its newest message then if known: a newer
+    /// message since means the thread is active again and should not be hidden by search.
+    newest: Option<i64>,
     at: Instant,
     /// Applied until it is taken out, not only for `KEPT`: its server can't be reached, so
     /// no listing will have it (`hold`).
@@ -32,9 +35,22 @@ struct Entry {
     order: u64,
 }
 
+/// Whether a thread was left read and starred, by what was done to it here.
+#[derive(Clone)]
+struct Mark {
+    unread: bool,
+    starred: bool,
+    /// Its newest message then: a newer one is not read because those before it were.
+    newest: i64,
+    at: Instant,
+}
+
 #[derive(Clone, Default)]
 pub struct Pending {
     entries: HashMap<Key, Entry>,
+    /// By account and thread. For searches (`search`): other lists in memory are changed as
+    /// the thread is.
+    marks: HashMap<(String, String), Mark>,
     /// The mailboxes `entries` has had changes for: where to look for a thread (`each_row`),
     /// rather than through every change.
     views: HashSet<View>,
@@ -42,7 +58,14 @@ pub struct Pending {
 }
 
 impl Pending {
-    fn put(&mut self, view: View, account: &str, thread: String, mail: Option<Mail>) {
+    fn put(
+        &mut self,
+        view: View,
+        account: &str,
+        thread: String,
+        mail: Option<Mail>,
+        newest: Option<i64>,
+    ) {
         self.made += 1;
         let view = view.base();
         self.views.insert(view);
@@ -50,6 +73,7 @@ impl Pending {
             (view, account.to_string(), thread),
             Entry {
                 mail,
+                newest,
                 at: Instant::now(),
                 held: false,
                 order: self.made,
@@ -62,7 +86,93 @@ impl Pending {
         let Some(thread) = mail.id.clone() else {
             return;
         };
-        self.put(view, account, thread, Some(mail.clone()));
+        self.put(view, account, thread, Some(mail.clone()), None);
+    }
+
+    /// `mail` (of `account`) was just read, starred or the opposite: as it is now.
+    pub fn mark(&mut self, account: &str, mail: &Mail) {
+        let Some(thread) = mail.id.clone() else {
+            return;
+        };
+        let mark = Mark {
+            unread: mail.unread,
+            starred: mail.starred,
+            newest: mail.timestamp_ms,
+            at: Instant::now(),
+        };
+        self.marks.insert((account.to_string(), thread), mark);
+    }
+
+    /// Forgets any pending read/star mark for `thread` of `account`.
+    pub fn forget_mark(&mut self, account: &str, thread: &str) {
+        self.marks
+            .remove(&(account.to_string(), thread.to_string()));
+    }
+
+    /// Applies the changes to what a search found. It reads the kept mail, which may not have
+    /// them written yet: what was deleted here is taken out, unless it was found as deleted
+    /// (looked for in Trash), `include_trash` holds for a thread moved to Trash, a newer
+    /// message arrived since, or `keep` holds, and the rest shows as it was left.
+    pub fn search(
+        &self,
+        mails: &mut Vec<Mail>,
+        include_trash: bool,
+        keep: impl Fn(&Mail) -> bool,
+        account_of: impl Fn(&Mail) -> String,
+    ) {
+        self.search_at(Instant::now(), mails, include_trash, keep, account_of);
+    }
+
+    fn search_at(
+        &self,
+        now: Instant,
+        mails: &mut Vec<Mail>,
+        include_trash: bool,
+        keep: impl Fn(&Mail) -> bool,
+        account_of: impl Fn(&Mail) -> String,
+    ) {
+        let fresh = |entry: &&Entry| entry.held || now.saturating_duration_since(entry.at) < KEPT;
+        mails.retain_mut(|mail| {
+            let Some(thread) = mail.id.clone() else {
+                return true;
+            };
+            let whose = (account_of(mail), thread);
+            let mark = self.marks.get(&whose);
+            if let Some(mark) = mark.filter(|mark| {
+                now.saturating_duration_since(mark.at) < KEPT && mail.timestamp_ms <= mark.newest
+            }) {
+                mail.unread = mark.unread;
+                mail.starred = mark.starred;
+            }
+            let (account, thread) = whose;
+            let binned = mail.labels.iter().any(|l| l == "TRASH" || l == "SPAM");
+            if binned || keep(mail) {
+                return true;
+            }
+            let key = (View::AllMail, account, thread);
+            let Some(entry) = self.entries.get(&key).filter(fresh) else {
+                return true;
+            };
+            if entry.mail.is_some()
+                || entry
+                    .newest
+                    .is_some_and(|newest| mail.timestamp_ms > newest)
+            {
+                return true;
+            }
+            if include_trash {
+                let (_, account, thread) = key;
+                let trashed = self
+                    .entries
+                    .get(&(View::Trash, account, thread))
+                    .filter(fresh)
+                    .is_some_and(|entry| entry.mail.is_some());
+                if trashed {
+                    return true;
+                }
+            }
+            false
+        });
     }
 
     /// What is pending for the thread (of `account`) in `view`, if anything, stays until it
@@ -76,7 +186,12 @@ impl Pending {
 
     /// The thread (of `account`) is no longer in `view`.
     pub fn remove(&mut self, view: View, account: &str, thread: &str) {
-        self.put(view, account, thread.to_string(), None);
+        self.put(view, account, thread.to_string(), None, None);
+    }
+
+    /// The thread (of `account`) left `view` when its newest message was at `newest`.
+    pub fn remove_at(&mut self, view: View, account: &str, thread: &str, newest: i64) {
+        self.put(view, account, thread.to_string(), None, Some(newest));
     }
 
     /// The thread `from` (of `account`) is `to` now (a draft Gmail moved to another thread
@@ -161,11 +276,17 @@ impl Pending {
         shown: &str,
         mails: &mut Vec<Mail>,
         listed: bool,
+        include_trash: bool,
         keep: impl Fn(&Mail) -> bool,
         account_of: impl Fn(&Mail) -> String,
         in_space: impl Fn(&str) -> bool,
     ) {
         self.entries.retain(|_, e| e.held || e.at.elapsed() < KEPT);
+        self.marks.retain(|_, mark| mark.at.elapsed() < KEPT);
+        if view.base() == View::Search {
+            self.search(mails, include_trash, keep, account_of);
+            return;
+        }
         if self.entries.is_empty() {
             return;
         }
@@ -242,6 +363,7 @@ impl Pending {
     /// Forgets the changes to `account`'s threads: it was signed out or turned off.
     pub fn forget_account(&mut self, account: &str) {
         self.entries.retain(|(_, of, _), _| of != account);
+        self.marks.retain(|(of, _), _| of != account);
     }
 
     /// Forgets the changes to label mailboxes, which are known by their place in one
@@ -260,6 +382,7 @@ impl Pending {
     #[cfg(test)]
     pub fn clear(&mut self) {
         self.entries.clear();
+        self.marks.clear();
     }
 }
 
@@ -441,6 +564,113 @@ mod tests {
     }
 
     #[test]
+    fn a_search_shows_what_was_done_here_before_the_kept_mail_has_it() {
+        let mut pending = Pending::default();
+        for id in ["deleted", "looked for"] {
+            pending.remove(View::AllMail, "a", id);
+        }
+        for id in ["read", "answered since"] {
+            pending.mark("a", &mail(id, 10));
+        }
+        let found = |id: &str, at: i64, label: &str| {
+            let mut mail = mail(id, at);
+            mail.unread = true;
+            mail.labels = vec![label.into()];
+            mail
+        };
+        let mut mails = vec![
+            found("deleted", 10, "INBOX"),
+            found("looked for", 10, "TRASH"),
+            found("read", 10, "INBOX"),
+            found("answered since", 20, "INBOX"),
+        ];
+        let whose = |_: &Mail| "a".to_string();
+        pending.apply(
+            View::Search,
+            "a",
+            &mut mails,
+            false,
+            false,
+            |_| false,
+            whose,
+            |_| true,
+        );
+        assert_eq!(ids(&mails), ["looked for", "read", "answered since"]);
+        let unread: Vec<bool> = mails.iter().map(|m| m.unread).collect();
+        assert_eq!(unread, [true, false, true]);
+    }
+
+    #[test]
+    fn a_search_keeps_threads_answered_since_deletion_and_trashed_ones_when_asked() {
+        let mut pending = Pending::default();
+        pending.remove_at(View::AllMail, "a", "replied", 10);
+        pending.remove_at(View::AllMail, "a", "trashed", 10);
+        pending.add(View::Trash, "a", &mail("trashed", 10));
+        pending.remove_at(View::AllMail, "a", "spammed", 10);
+        pending.add(View::Spam, "a", &mail("spammed", 10));
+
+        let whose = |_: &Mail| "a".to_string();
+        let inbox = |id: &str, at: i64| {
+            let mut m = mail(id, at);
+            m.labels = vec!["INBOX".into()];
+            m
+        };
+        // Normal search hides deleted, trashed and spammed threads, but keeps one that
+        // received a newer message since it was deleted.
+        let mut normal = vec![
+            inbox("replied", 20),
+            inbox("trashed", 10),
+            inbox("spammed", 10),
+        ];
+        pending.search(&mut normal, false, |_| false, whose);
+        assert_eq!(ids(&normal), ["replied"]);
+
+        // A search that includes Trash keeps freshly trashed threads while excluding Spam.
+        let mut with_trash = vec![
+            inbox("replied", 10),
+            inbox("trashed", 10),
+            inbox("spammed", 10),
+        ];
+        pending.search(&mut with_trash, true, |_| false, whose);
+        assert_eq!(ids(&with_trash), ["trashed"]);
+    }
+
+    #[test]
+    fn a_search_respects_expiry_and_forgotten_marks() {
+        let mut pending = Pending::default();
+        pending.remove_at(View::AllMail, "a", "expired", 10);
+        pending.remove_at(View::AllMail, "a", "held", 10);
+        pending.hold(View::AllMail, "a", "held");
+        pending.mark("a", &mail("read", 10));
+        pending.mark("a", &mail("undone", 10));
+        pending.forget_mark("a", "undone");
+
+        let whose = |_: &Mail| "a".to_string();
+        let unread_inbox = |id: &str| {
+            let mut m = mail(id, 10);
+            m.unread = true;
+            m.labels = vec!["INBOX".into()];
+            m
+        };
+        // Before expiry: forgotten mark leaves unread alone; active mark applies.
+        let mut now = vec![unread_inbox("read"), unread_inbox("undone")];
+        pending.search(&mut now, false, |_| false, whose);
+        assert!(!now[0].unread);
+        assert!(now[1].unread);
+
+        // Past KEPT: expired deletion and mark are ignored, while held deletion still hides.
+        let later = Instant::now() + KEPT + Duration::from_secs(1);
+        let mut after = vec![
+            unread_inbox("expired"),
+            unread_inbox("held"),
+            unread_inbox("read"),
+        ];
+        pending.search_at(later, &mut after, false, |_| false, whose);
+        assert_eq!(ids(&after), ["expired", "read"]);
+        assert!(after[1].unread);
+    }
+
+    #[test]
     fn every_accounts_mailbox_takes_only_the_changes_of_the_space_shown() {
         let mut pending = Pending::default();
         pending.add(View::Inbox, "a", &mail("t1", 10));
@@ -451,6 +681,7 @@ mod tests {
             View::ALL_INBOXES,
             "a",
             &mut every,
+            false,
             false,
             |_| false,
             whose,
@@ -463,6 +694,7 @@ mod tests {
             View::ALL_INBOXES,
             "other",
             &mut theirs,
+            false,
             false,
             |_| false,
             whose,
@@ -489,6 +721,7 @@ mod tests {
             "a",
             &mut list,
             false,
+            false,
             |_| false,
             whose,
             |_| true,
@@ -503,6 +736,7 @@ mod tests {
             "a",
             &mut listed,
             true,
+            false,
             |_| false,
             whose,
             |_| true,
@@ -512,6 +746,7 @@ mod tests {
             "a",
             &mut listed,
             true,
+            false,
             |_| false,
             whose,
             |_| true,
@@ -744,6 +979,7 @@ mod tests {
             "a",
             &mut shown,
             false,
+            false,
             |_| false,
             account,
             |_| true,
@@ -756,6 +992,7 @@ mod tests {
             "a",
             &mut inbox,
             false,
+            false,
             |_| false,
             account,
             |_| true,
@@ -766,6 +1003,7 @@ mod tests {
             View::Starred,
             "b",
             &mut other,
+            false,
             false,
             |_| false,
             |_| "b".to_string(),
@@ -779,6 +1017,7 @@ mod tests {
             "a",
             &mut listed,
             true,
+            false,
             |_| false,
             account,
             |_| true,
@@ -792,6 +1031,7 @@ mod tests {
             "a",
             &mut on_screen,
             true,
+            false,
             |_| true,
             account,
             |_| true,
@@ -809,6 +1049,7 @@ mod tests {
             "a",
             &mut every,
             true,
+            false,
             |_| false,
             whose,
             |_| true,
@@ -819,6 +1060,7 @@ mod tests {
             View::Drafts,
             "a",
             &mut own,
+            false,
             false,
             |_| false,
             account,
@@ -833,6 +1075,7 @@ mod tests {
             View::Drafts,
             "a",
             &mut back,
+            false,
             false,
             |_| false,
             account,
@@ -858,6 +1101,7 @@ mod tests {
             View::Trash,
             "a",
             &mut trash,
+            false,
             false,
             |_| false,
             |_| "a".into(),

@@ -31,6 +31,9 @@ const PART_LEAST: f32 = 90.;
 const ROW_CHROME: f32 = 2. * (SHEET_PAD + 1.) + 2. * FIELD_H + 4. * 6.;
 /// How long after a change the unread are counted again: once for a burst of them.
 const COUNT_AFTER: Duration = Duration::from_millis(400);
+/// How long a count waits for what was done here to be in the kept mail. The numbers stay as
+/// they were moved otherwise, and it is counted again later.
+const WRITTEN_WITHIN: Duration = Duration::from_secs(20);
 /// And how many times what the last count took is left to pass before the next.
 const COUNT_REST: u32 = 20;
 /// The most unread rows looked at in each of a mailbox's searches: past it, its number is
@@ -156,6 +159,10 @@ pub(super) struct Counting {
     stop: Option<StopOnDrop>,
     /// Something changed since it began.
     again: bool,
+    /// How many times a number was moved here (`shift_smart_counts`), and how many of them
+    /// the last count had.
+    moved: u64,
+    counted: u64,
     took: Duration,
 }
 
@@ -422,11 +429,24 @@ impl Nimbra {
     }
 
     fn smart_matches(&self, mailbox: &SmartMailbox, mail: &Mail, state: State) -> bool {
-        let account = self.account_of(mail);
+        // The sample has no server that found it first: only what is sure.
+        let unsure = !self.is_demo();
+        self.smart_judges(mailbox, self.account_of(mail), mail, state)
+            .unwrap_or(unsure)
+    }
+
+    /// Whether its conditions take `mail`; `None` where they cannot tell from its row.
+    fn smart_judges(
+        &self,
+        mailbox: &SmartMailbox,
+        account: &str,
+        mail: &Mail,
+        state: State,
+    ) -> Option<bool> {
         let labels = self.labels_of(account);
         let own = self.own_addresses(account);
         let email = self.account_email(account);
-        let taken = mailbox.takes(
+        mailbox.takes(
             &mail.row,
             &About {
                 account: &email,
@@ -439,12 +459,7 @@ impl Nimbra {
                         .map(|l| l.id.clone())
                 },
             },
-        );
-        if self.is_demo() {
-            taken == Some(true)
-        } else {
-            taken != Some(false)
-        }
+        )
     }
 
     /// The address of the account `id`, as a condition on the account names it.
@@ -560,6 +575,70 @@ impl Nimbra {
         self.count_smart(true, cx);
     }
 
+    /// Moves the smart mailboxes' numbers by what `change` does to `mail` (one account's own
+    /// copy), as the sidebar's others are (`shift_counts`): the kept mail has it only once
+    /// written, behind whatever else waits to be.
+    pub(super) fn shift_smart_counts(&mut self, account: &str, mail: &Mail, change: mail::Change) {
+        use mail::Change::*;
+        if self.smart_counts.is_empty() || !self.settings.space_accounts().any(|a| a.id == account)
+        {
+            return;
+        }
+        let relabelled = |labels: &[String], change| {
+            let (add, remove) = kept::relabeling(change);
+            let left = labels.iter().filter(|l| !remove.contains(&l.as_str()));
+            let labels = left.cloned().chain(add.iter().map(|l| l.to_string()));
+            labels.collect::<Vec<_>>()
+        };
+        // A row keeps the labels it was listed with: what is taken back was done to them.
+        let back = matches!(change, Untrash | NotSpam | Unarchive)
+            || matches!(
+                (change, self.mailbox.base()),
+                (Trash, View::Trash) | (Spam, View::Spam) | (Archive, View::Done)
+            );
+        let before = match change.inverse().filter(|_| back) {
+            Some(undone) => relabelled(&mail.labels, undone),
+            None => mail.labels.clone(),
+        };
+        let after = relabelled(&before, change);
+        let (read, unread) = (change == MarkRead, change == MarkUnread);
+        let (star, unstar) = (change == Star, change == Unstar);
+        let was = State {
+            unread: read || (mail.unread && !unread),
+            starred: unstar || (mail.starred && !star),
+            labels: &before,
+        };
+        let is = State {
+            unread: unread || (mail.unread && !read),
+            starred: star || (mail.starred && !unstar),
+            labels: &after,
+        };
+        let email = self.account_email(account);
+        for mailbox in smart_mailboxes::all() {
+            if !self.smart_counts.contains_key(&mailbox.id) || !mailbox.asks(&email) {
+                continue;
+            }
+            // Where its conditions cannot tell, it is in the one that lists it.
+            let open = self.smart_shown().is_some_and(|open| open.id == mailbox.id);
+            let counts = |state: State| {
+                let binned = |bin: &str| state.labels.iter().any(|l| l == bin);
+                state.unread
+                    && !binned("SPAM")
+                    && (mailbox.trash || !binned("TRASH"))
+                    && self
+                        .smart_judges(&mailbox, account, mail, state)
+                        .unwrap_or(open)
+            };
+            let by = isize::from(counts(is)) - isize::from(counts(was));
+            if by != 0
+                && let Some(count) = self.smart_counts.get_mut(&mailbox.id)
+            {
+                *count = count.saturating_add_signed(by);
+                self.smart_counting.moved += 1;
+            }
+        }
+    }
+
     /// Counts them off the main thread, one count at a time. `changed`: the mailboxes did, so
     /// what is being counted is of no use; otherwise a change of the mail waits for the count
     /// under way, and for a while in proportion to what the last one took: a long sync never
@@ -592,6 +671,8 @@ impl Nimbra {
                 }
                 // What changes from here on is for the next.
                 this.smart_counting.again = false;
+                let moved = this.smart_counting.moved;
+                let unwritten = moved != this.smart_counting.counted;
                 let ids = this.settings.space_accounts().map(|a| a.id.clone());
                 let accounts: Vec<_> = ids
                     .filter_map(|id| {
@@ -600,29 +681,45 @@ impl Nimbra {
                         Some((id, email, own, db))
                     })
                     .collect();
-                Some((accounts, this.label_ids()))
+                Some((accounts, this.label_ids(), moved, unwritten))
             });
-            let Ok(Some((accounts, labels))) = asked else {
+            let Ok(Some((accounts, labels, moved, unwritten))) = asked else {
                 return;
             };
             let flag = stopped.clone();
-            let (counts, took) = cx
+            let (counts, written, took) = cx
                 .background_spawn(async move {
+                    // What was done here waits for its turn to be written. A mailbox just
+                    // made or changed does not: its number is not known at all.
+                    let patience = std::time::Instant::now() + WRITTEN_WITHIN;
+                    let written = !unwritten
+                        || (!changed && accounts.iter().all(|(.., db)| db.flush(patience)));
+                    if !written && !changed {
+                        return (HashMap::new(), false, Duration::ZERO);
+                    }
                     let began = std::time::Instant::now();
                     let counts = nimbra_core::quota::unless(&flag, || {
                         count_unread(&mailboxes, &accounts, &labels)
                     });
-                    (counts, began.elapsed())
+                    (counts, written, began.elapsed())
                 })
                 .await;
             this.update(cx, |this, cx| {
                 if stopped.load(Ordering::SeqCst) {
                     return;
                 }
-                let again = this.smart_counting.again;
+                // Without all that was done here, or with more done since, it is not taken
+                // over the numbers moved by it.
+                let sure = written && this.smart_counting.moved == moved;
+                let again = this.smart_counting.again || !sure;
                 this.smart_counting.stop = None;
-                this.smart_counting.took = took;
-                if this.smart_counts != counts {
+                if written || changed {
+                    this.smart_counting.took = took;
+                }
+                if sure {
+                    this.smart_counting.counted = moved;
+                }
+                if (sure || changed) && this.smart_counts != counts {
                     this.smart_counts = counts;
                     this.notify_sidebar(cx);
                     cx.notify();
