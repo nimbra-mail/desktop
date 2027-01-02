@@ -220,7 +220,7 @@ impl Nimbra {
 
     /// Everything listed was cleared and more is on its way: that is loading, not empty.
     pub(super) fn next_page_coming(&self) -> bool {
-        !self.is_demo() && self.open_group.is_none() && self.all_cleared() && self.more().is_some()
+        !self.is_demo() && self.open_group.is_none() && self.all_cleared() && self.more_to_list()
     }
 
     /// Still loading what was empty when it was last saved.

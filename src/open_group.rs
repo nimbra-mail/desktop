@@ -59,7 +59,7 @@ impl Nimbra {
     pub(super) fn more_to_list(&self) -> bool {
         match self.open_group {
             Some(_) => self.more_older(),
-            None => self.more().is_some(),
+            None => self.more().is_some() || self.has_search_cache_page(),
         }
     }
 

@@ -8395,6 +8395,77 @@ fn typing_on_in_the_search_panel_stops_the_search_before() {
     assert!(stopped(&second));
 }
 
+#[test]
+fn a_search_reads_more_cached_matches_while_a_server_page_is_pending() {
+    use nimbra_core::mailstore;
+    let now = chrono::Utc::now().timestamp_millis();
+    let fake = Fake::new("me@example.com");
+    let sender = "newsletter@example.com";
+    let from_sender = |id, at| {
+        let mut row = Fake::thread(id, &["INBOX"], at);
+        row.sender_address = sender.into();
+        row.senders = vec![sender.into()];
+        row
+    };
+    let ids: Vec<_> = (0..120).map(|n| format!("t{n:03}")).collect();
+    for (n, id) in ids.iter().enumerate() {
+        fake.add(from_sender(id, now - n as i64 * 60_000));
+    }
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _accounts, nimbra, cx) = launched_with(&mut app, &[fake.clone()]);
+    let db = nimbra.read_with(cx, |n, _| n.db_of(&n.account_id).expect("mail store"));
+    mailstore::page(&*fake, &db, View::Inbox, None, None, ids.len()).expect("cache the inbox");
+
+    nimbra.update(cx, |n, cx| {
+        n.search_for(&format!("from:\"{sender}\""), None, cx)
+    });
+    cx.run_until_parked();
+    let listed = |cx: &mut gpui::VisualTestContext| {
+        nimbra.read_with(cx, |n, _| {
+            n.listed_rows()
+                .filter_map(|m| m.id.clone())
+                .collect::<Vec<_>>()
+        })
+    };
+    let first = listed(cx);
+    assert!(
+        first.len() > nimbra_core::listing::PAGE,
+        "a second page is read ahead"
+    );
+    assert_eq!(first, ids[..first.len()]);
+
+    let server_page = nimbra.update(cx, |n, cx| {
+        let page = n.more().cloned().expect("Gmail has a next page");
+        n.loading_more = true;
+        n.load_more(cx);
+        page
+    });
+    cx.run_until_parked();
+    assert_eq!(
+        listed(cx),
+        ids,
+        "the cached page arrives while Gmail is busy"
+    );
+    nimbra.update(cx, |n, _| {
+        assert_eq!(n.more(), Some(&server_page));
+        n.loading_more = false;
+    });
+
+    fake.add(from_sender("server-only", now - 84 * 60_000 - 1));
+    for _ in 0..4 {
+        nimbra.update(cx, |n, cx| n.load_more(cx));
+        cx.run_until_parked();
+    }
+    let mut expected = ids;
+    expected.insert(85, "server-only".into());
+    assert_eq!(
+        listed(cx),
+        expected,
+        "merged in date order without duplicates"
+    );
+    nimbra.read_with(cx, |n, _| assert!(!n.more_to_list()));
+}
+
 /// A search the kept mail answers whole (every message kept): newer matches in Trash take
 /// nothing from the page, and a long answer goes on from the kept mail as the list pages
 /// down, all of it, the servers never asked for the list.
