@@ -1938,16 +1938,7 @@ impl Nimbra {
         self.drop_made_up_listed(&mut fresh);
         // For the chips of other accounts' snoozed threads (All inboxes), and Snoozed.
         self.read_snoozed_elsewhere();
-        // Snoozed lists Gmail's own snoozed threads and the ones snoozed here; Reminders,
-        // only the ones here.
-        if matches!(self.mailbox.base(), View::Snoozed | View::Reminders) {
-            for mail in self.snoozed_rows(self.mailbox.base() == View::Reminders) {
-                if !fresh.iter().any(|m| m.id.is_some() && m.id == mail.id) {
-                    fresh.push(mail);
-                }
-            }
-            fresh.sort_by_key(|m| std::cmp::Reverse(m.timestamp_ms));
-        }
+        self.add_snoozed_rows(self.mailbox, &mut fresh);
         self.leave_out_gone(&mut fresh);
         if inbox_like(self.mailbox) {
             self.read_screeners(cx);

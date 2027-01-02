@@ -586,6 +586,13 @@ impl Nimbra {
         if known.is_none() && view.base() == View::Drafts && self.lists_local() {
             known = Some(Vec::new());
         }
+        // Nor Snoozed or Reminders: what was snoozed here shows without waiting for a server.
+        if known.is_none()
+            && matches!(view.base(), View::Snoozed | View::Reminders)
+            && !self.snoozed_rows(view.base() == View::Reminders).is_empty()
+        {
+            known = Some(Vec::new());
+        }
         // With what was changed here since it was kept (`pending`).
         if let Some(mails) = known.as_mut() {
             let shown = self.account_id.clone();
@@ -600,6 +607,7 @@ impl Nimbra {
                 |m| m.account.clone().unwrap_or_else(|| shown.clone()),
                 |a| takes_pending(&self.settings, view, a),
             );
+            self.add_snoozed_rows(view, mails);
             // Discarded drafts, until a listing no longer has them.
             self.leave_out_hidden_drafts(view, &shown, mails);
             self.leave_out_gone(mails);
@@ -2260,15 +2268,7 @@ impl Nimbra {
             m.id.as_deref() == Some(item.thread_id.as_str())
                 && m.account.as_deref().unwrap_or(&shown) == account
         };
-        for view in [View::Snoozed, View::Reminders] {
-            for kept in [view, View::every(view)] {
-                if kept != self.mailbox
-                    && let Some(list) = self.cache.get_mut(&kept)
-                {
-                    list.retain(|m| !gone(m));
-                }
-            }
-        }
+        self.drop_kept_snoozed(account, &item.thread_id);
         if matches!(self.mailbox.base(), View::Snoozed | View::Reminders) {
             for index in 0..self.mails.len() {
                 if gone(&self.mails[index]) {
