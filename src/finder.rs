@@ -2834,6 +2834,8 @@ impl Nimbra {
             self.all_next.remove(&search);
             self.more_failed.remove(&search);
         }
+        self.search_cache = None;
+        self.search_found_here = None;
         self.search_words = read_query(&query).map_or_else(Vec::new, |q| found_words(&q));
         self.query = self.asked_for(&typed);
         // Before the list goes, as on the way to a mailbox (`enter_mailbox`).
@@ -2894,7 +2896,10 @@ impl Nimbra {
             .search_total
             .as_ref()
             .filter(|(query, _)| *query == self.query && self.mailbox.base() == View::Search)?;
-        let whole = !self.fetching() && !self.next_pages.contains_key(&self.mailbox);
+        let whole = !self.fetching()
+            && !self.searching_here()
+            && !self.has_search_cache_page()
+            && !self.next_pages.contains_key(&self.mailbox);
         Some(if whole {
             (self.mails.len(), true)
         } else {

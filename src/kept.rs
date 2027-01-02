@@ -161,6 +161,12 @@ const KEPT_SEARCH_MARK: &str = "\u{1}kept-search:";
 
 type SearchCursors = Vec<(String, Option<String>)>;
 
+pub(super) struct SearchCache {
+    check: u64,
+    next: String,
+    loading: bool,
+}
+
 pub(super) fn kept_search_token(cursors: &SearchCursors) -> Option<String> {
     (!cursors.is_empty()).then(|| {
         format!(
@@ -1176,7 +1182,6 @@ impl Nimbra {
         error: anyhow::Error,
         cx: &mut Context<Self>,
     ) {
-        self.search_on_from_kept();
         // The fills waited for this first check: theirs may be other servers, and they wait
         // by themselves for one that does not answer.
         self.fill_ready = true;
@@ -1851,10 +1856,37 @@ impl Nimbra {
         true
     }
 
-    /// The next page of a search answered from the kept mail alone (`search_kept_only`):
-    /// each account's next matches after its cursor (`as_kept_search`), newest first, a page
-    /// of them. False when it cannot be asked.
-    pub(super) fn load_more_kept_search(&mut self, token: String, cx: &mut Context<Self>) -> bool {
+    pub(super) fn has_search_cache_page(&self) -> bool {
+        self.mailbox.base() == View::Search
+            && self
+                .search_cache
+                .as_ref()
+                .is_some_and(|page| self.checks.is_latest(page.check))
+    }
+
+    pub(super) fn can_page_search_cache(&self) -> bool {
+        self.open_group.is_none()
+            && self.has_search_cache_page()
+            && self.search_cache.as_ref().is_some_and(|page| !page.loading)
+    }
+
+    pub(super) fn page_search_cache(&mut self, cx: &mut Context<Self>) {
+        if self.can_page_search_cache()
+            && let Some(page) = &self.search_cache
+            && !self.load_more_kept_search(page.next.clone(), Some(page.check), cx)
+        {
+            self.search_cache = None;
+        }
+    }
+
+    /// Reads the next matches from disk. In a search also asking the servers, `check`
+    /// identifies the local cursor, which advances independently of the server's token.
+    pub(super) fn load_more_kept_search(
+        &mut self,
+        token: String,
+        check: Option<u64>,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let Some(cursors) = as_kept_search(&token) else {
             return false;
         };
@@ -1881,9 +1913,16 @@ impl Nimbra {
         let shown = self.account_id.clone();
         let generation = self.account_gen;
         let count = kept_page(self.mails.len()).max(listing::PAGE);
-        self.loading_more = true;
-        // Read from the store: no account's download waits for it.
-        self.pause_fills(Vec::new());
+        if let Some(page) = self
+            .search_cache
+            .as_mut()
+            .filter(|p| Some(p.check) == check)
+        {
+            page.loading = true;
+        } else {
+            self.loading_more = true;
+            self.pause_fills(Vec::new());
+        }
         cx.notify();
         cx.spawn(async move |this, cx| {
             let found = cx
@@ -1917,24 +1956,48 @@ impl Nimbra {
                 if this.account_gen != generation {
                     return;
                 }
-                this.loading_more = false;
-                if this.mailbox != view
-                    || this.query != query
-                    || this.next_pages.get(&view) != Some(&token)
-                {
+                if check.is_none() {
+                    this.loading_more = false;
+                }
+                let current = match check {
+                    Some(check) => {
+                        this.checks.is_latest(check)
+                            && this
+                                .search_cache
+                                .as_ref()
+                                .is_some_and(|p| p.check == check && p.next == token)
+                    }
+                    None => this.next_pages.get(&view) == Some(&token),
+                };
+                if this.mailbox != view || this.query != query || !current {
                     cx.notify();
                     return;
                 }
                 match found {
                     Ok((mails, ended)) => {
-                        this.pages_here = true;
                         let next = cursors_after(
                             &cursors,
                             &mails,
                             |m| this.account_of(m).to_string(),
                             &ended,
                         );
-                        match kept_search_token(&next).filter(|_| !mails.is_empty()) {
+                        let next = kept_search_token(&next).filter(|_| !mails.is_empty());
+                        let mails: Vec<_> = mails
+                            .into_iter()
+                            .filter(|m| found_by_search(&m.labels, anywhere))
+                            .collect();
+                        if let Some(check) = check {
+                            this.search_cache = next.map(|next| SearchCache {
+                                check,
+                                next,
+                                loading: false,
+                            });
+                            this.merge_cached_search_page(check, mails, cx);
+                            cx.notify();
+                            return;
+                        }
+                        this.pages_here = true;
+                        match next {
                             Some(next) => this.next_pages.insert(view, next),
                             None => this.next_pages.remove(&view),
                         };
@@ -1942,16 +2005,14 @@ impl Nimbra {
                             this.mails.iter().map(|m| this.thread_key(m)).collect();
                         let fresh: Vec<Mail> = mails
                             .into_iter()
-                            .filter(|m| {
-                                found_by_search(&m.labels, anywhere)
-                                    && !known.contains(&this.thread_key(m))
-                            })
+                            .filter(|m| !known.contains(&this.thread_key(m)))
                             .collect();
                         let from = this.mails.len();
                         this.done.extend(std::iter::repeat_n(false, fresh.len()));
                         this.mails.extend(fresh);
                         this.keep_page(from);
                     }
+                    Err(_) if check.is_some() => this.search_cache = None,
                     Err(error) => this.page_failed(view, error, cx),
                 }
                 cx.notify();
@@ -2214,6 +2275,7 @@ impl Nimbra {
     /// Nothing when no account searched keeps mail.
     pub(super) fn search_kept_first(&mut self, check: u64, cx: &mut Context<Self>) {
         self.search_here = None;
+        self.search_cache = None;
         // A list of messages is answered with the messages kept one by one, never mixed
         // with conversations (`kept_messages`).
         let messages = self.kept_messages(self.mailbox);
@@ -2230,6 +2292,7 @@ impl Nimbra {
         let labels = self.label_ids();
         let generation = self.account_gen;
         let shown = self.account_id.clone();
+        let start: SearchCursors = asked.iter().map(|(id, _)| (id.clone(), None)).collect();
         self.search_here = Some((check, None));
         cx.spawn(async move |this, cx| {
             let mails = cx
@@ -2274,10 +2337,23 @@ impl Nimbra {
                     }
                     return;
                 }
+                if !messages && mails.len() >= listing::PAGE {
+                    let next = cursors_after(
+                        &start,
+                        &mails,
+                        |m| this.account_of(m).to_string(),
+                        &HashSet::new(),
+                    );
+                    this.search_cache = kept_search_token(&next).map(|next| SearchCache {
+                        check,
+                        next,
+                        loading: false,
+                    });
+                }
                 this.search_found_here = Some((check, mails.clone()));
                 // Some servers have answered already: the hits go in at their dates, those of
                 // accounts still to answer until their servers do, those of the others
-                // beside their answers (as new as their last rows, while they have more).
+                // beside their answers.
                 if !current || (view.is_every() && this.status != Status::Loading) {
                     let pages = if view.is_every() {
                         this.all_next.get(&view)
@@ -2285,7 +2361,9 @@ impl Nimbra {
                         None
                     };
                     let more = |id: &str| {
-                        if view.is_every() {
+                        if !messages {
+                            false
+                        } else if view.is_every() {
                             this.search_heard_from(check, id)
                                 && pages.is_some_and(|pages| pages.contains_key(id))
                         } else {
@@ -2312,10 +2390,10 @@ impl Nimbra {
                         // error.
                         if unanswered.is_some() || matches!(this.status, Status::Failed(_)) {
                             this.status = Status::Ready;
-                            this.search_on_from_kept();
                         }
                         cx.notify();
                     }
+                    this.page_search_cache(cx);
                     return;
                 }
                 // Count only; never the words searched for.
@@ -2327,6 +2405,8 @@ impl Nimbra {
                 if this.status == Status::Loading {
                     this.status = Status::Ready;
                 }
+                // Keep a page ready while the server is still putting its answer together.
+                this.page_search_cache(cx);
                 cx.notify();
             })
             .ok();
@@ -2347,30 +2427,40 @@ impl Nimbra {
             .collect()
     }
 
-    /// No server answered the search shown: it goes on from the kept mail, after what is
-    /// listed of it, as far back as this computer keeps mail (`load_more_kept_search`).
-    fn search_on_from_kept(&mut self) {
-        let view = self.mailbox;
-        if view.base() != View::Search
-            || self.kept_messages(view)
-            || self.mails.is_empty()
-            || self.next_pages.contains_key(&view)
-            || !finder::read_query(&self.query).is_some_and(|q| mailstore::can_search(&q))
+    /// A further page from disk goes beside the results on screen. Keep these hits for
+    /// the first server page too, in case it is still on its way.
+    fn merge_cached_search_page(
+        &mut self,
+        check: u64,
+        mut mails: Vec<Mail>,
+        cx: &mut Context<Self>,
+    ) {
+        let waiting = self.fetching();
+        if waiting
+            && let Some((of, here)) = &mut self.search_found_here
+            && *of == check
         {
-            return;
+            here.extend(mails.iter().cloned());
         }
-        let start = (self.kept_searched().into_iter())
-            .map(|(id, _)| (id, None))
+        let known: HashSet<_> = self
+            .mails
+            .iter()
+            .flat_map(|m| m.all_copy_keys(&self.account_id))
             .collect();
-        let cursors = cursors_after(
-            &start,
-            &self.mails,
-            |m| self.account_of(m).to_string(),
-            &HashSet::new(),
-        );
-        if let Some(token) = kept_search_token(&cursors) {
-            self.more_failed.remove(&view);
-            self.next_pages.insert(view, token);
+        mails.retain(|m| !known.contains(&self.thread_key(m)));
+        if !mails.is_empty() {
+            let mut list = self.listed();
+            crate::listing::insert_by_date(
+                &mut list,
+                mails,
+                |m| self.thread_key(m),
+                |m| m.timestamp_ms,
+            );
+            let opened = self.search_opened.clone();
+            self.put_on_screen(list, false, cx);
+            if waiting {
+                self.search_opened = opened;
+            }
         }
     }
 

@@ -1953,6 +1953,8 @@ pub struct Nimbra {
     /// (`search_kept_first`): put in with the servers' answers (`with_found_here`), as it
     /// matches what they may not (any case and accent, words by their start).
     search_found_here: Option<(u64, Vec<Mail>)>,
+    /// The next page on disk for a search that also asks the servers.
+    search_cache: Option<kept::SearchCache>,
     /// The kept mail is still being looked through for a search, by its check
     /// (`search_kept_first`), and why no server answered it meanwhile (`load_failed`).
     search_here: Option<(u64, Option<SharedString>)>,
@@ -3016,6 +3018,7 @@ impl Nimbra {
             server_search: None,
             search_heard: None,
             search_found_here: None,
+            search_cache: None,
             search_here: None,
             search_words: Vec::new(),
             finder_index: None,
@@ -7262,7 +7265,8 @@ impl Nimbra {
         let seeking = self.seeking_unread();
         if self.more_to_list()
             && !self.unread_empty()
-            && !self.loading_page()
+            && (self.can_page_search_cache()
+                || !self.loading_page() && (self.open_group.is_some() || self.more().is_some()))
             && (seeking || !(self.in_sections() && self.folded_away(list::Section::Rest)))
             && (seeking || !self.ends_folded())
             && (seeking

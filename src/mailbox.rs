@@ -497,6 +497,7 @@ impl Nimbra {
         self.forget_checked();
         self.more_failed.clear();
         self.server_search = None;
+        self.search_cache = None;
         self.open_when_listed = None;
         self.undo_in_place = None;
         self.undo_nested = None;
@@ -3954,8 +3955,8 @@ impl Nimbra {
 
     /// A search's answer of `check` from the servers (`answer`), with what the kept mail
     /// found for it (`search_found_here`) of the accounts `heard` put in at its dates
-    /// (`listing::with_found_here`): an account whose answer has a next page (`more`) takes
-    /// only the hits as new as its last row.
+    /// (`listing::with_found_here`). Conversation searches can page through both
+    /// sources independently. For message lists the kept page ends at the server's edge.
     pub(super) fn with_found_here(
         &self,
         check: u64,
@@ -3978,7 +3979,7 @@ impl Nimbra {
             answer,
             here,
             |m| self.account_of(m).to_string(),
-            |account| more(account),
+            |account| self.messages_in(self.mailbox) && more(account),
             |m| self.thread_key(m),
             |m| m.timestamp_ms,
         );
@@ -5658,7 +5659,11 @@ impl Nimbra {
                     .map(|mail| this.thread_key(&mail))
                     .collect();
                 let first_error = kept::more_of_every(&mut list, &known, &mut pages, results);
-                if from_top && list.len() == before && !pages.is_empty() {
+                if from_top
+                    && list.len() == before
+                    && !pages.is_empty()
+                    && (view.base() != View::Search || pages == started)
+                {
                     this.more_failed.insert(view); // or it would ask without end
                 }
                 this.set_all_pages(view, pages);
@@ -5773,6 +5778,7 @@ impl Nimbra {
             self.load_older(cx);
             return;
         }
+        self.page_search_cache(cx);
         if self.loading_more || self.more().is_none() {
             return;
         }
@@ -5789,7 +5795,7 @@ impl Nimbra {
         if let Some(token) = self.more().cloned()
             && kept::as_kept_search(&token).is_some()
         {
-            if !self.load_more_kept_search(token, cx) {
+            if !self.load_more_kept_search(token, None, cx) {
                 self.more_failed.insert(self.mailbox);
             }
             return;
@@ -5829,6 +5835,7 @@ impl Nimbra {
         let generation = self.account_gen;
         let query = self.query.clone();
         let asked = page.clone();
+        let seen = self.changes_seen();
         let interactive = view.base() == View::Search
             || self.kind_of(&self.account_id) == Some(AccountKind::Jmap);
         let messages = self.messages_in(view);
@@ -5871,16 +5878,51 @@ impl Nimbra {
                             Some(page) => this.next_pages.insert(view, page),
                             None => this.next_pages.remove(&view),
                         };
-                        let known = this.loaded_among(threads.iter().map(|s| s.id.as_str()));
+                        let known = if view == View::Search {
+                            this.mails
+                                .iter()
+                                .zip(&this.done)
+                                .filter(|(_, done)| **done)
+                                .filter_map(|(m, _)| m.id.clone())
+                                .collect()
+                        } else {
+                            this.loaded_among(threads.iter().map(|s| s.id.as_str()))
+                        };
                         let fresh: Vec<Mail> = threads
                             .into_iter()
                             .filter(|s| !known.contains(&s.id))
                             .map(|summary| Mail::listed(summary, view))
                             .collect();
-                        if from_top && fresh.is_empty() && this.next_pages.contains_key(&view) {
+                        if from_top
+                            && view == View::Search
+                            && seen == this.changes_seen()
+                            && !this.writes.any()
+                        {
+                            this.shifted.remove(&view);
+                        }
+                        if from_top
+                            && fresh.is_empty()
+                            && this.next_pages.contains_key(&view)
+                            && (view != View::Search
+                                || this.shifted.contains(&view) && this.more() == Some(&asked))
+                        {
                             this.more_failed.insert(view); // or it would ask without end
                         }
-                        if from_top {
+                        if view == View::Search {
+                            if !fresh.is_empty() {
+                                let mut list = this.listed();
+                                let replaced: HashSet<_> =
+                                    fresh.iter().map(|m| this.thread_key(m)).collect();
+                                crate::listing::replace_late(
+                                    &mut list,
+                                    fresh,
+                                    |m| replaced.contains(&this.thread_key(m)),
+                                    |m| this.thread_key(m),
+                                    |m| m.timestamp_ms,
+                                );
+                                this.put_on_screen(list, false, cx);
+                            }
+                        } else if from_top {
                             // Mail that came meanwhile is in it too, and belongs on top.
                             let mut list = this.listed();
                             list.extend(fresh);
