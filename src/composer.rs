@@ -164,9 +164,8 @@ pub(super) struct Composer {
     /// The conversation a reply or forward answers, by account then thread id: marked done
     /// once it is sent when Settings › Composing says so.
     pub(super) answers: Option<(String, String)>,
-    /// A reply's own account and its thread there, once From changed: a reply written from
-    /// another account has no thread in it (only its reply headers), and has it again when
-    /// From changes back.
+    /// The account and thread a reply belongs to, for combined copies or once From
+    /// changes. Only that account can use its thread id.
     pub(super) reply_home: Option<(String, String)>,
     /// The rows in Drafts it left as its From changed, by thread and account: one is its own
     /// again when From changes back.
@@ -498,6 +497,60 @@ pub(super) struct Suggest {
     pub(super) field: Field,
     pub(super) people: Vec<mail::Person>,
     pub(super) selected: usize,
+}
+
+/// Only the composer offers my own addresses. Their names come from Settings,
+/// never from mail someone else sent me.
+fn suggest_own_addresses(
+    settings: &crate::settings::Settings,
+    token: &str,
+    present: &[String],
+    people: &mut Vec<mail::Person>,
+) {
+    use crate::contacts::{SHOWN, fold, matches};
+
+    let token = fold(token);
+    if token.is_empty() {
+        return;
+    }
+    // A whole mailbox name or nickname comes first. For a prefix, keep the
+    // usual order of contacts and leave one place for my own address.
+    let mut exact = 0;
+    let mut prefix = people.len().min(SHOWN - 1);
+    for account in settings.space_accounts() {
+        let primary = (&account.email, &account.name, account.nickname.as_str());
+        let aliases = account.aliases.iter().map(|a| (&a.address, &a.name, ""));
+        for (address, name, nickname) in std::iter::once(primary).chain(aliases) {
+            if !mail::is_address(address)
+                || present.iter().any(|a| a.eq_ignore_ascii_case(address))
+                || people
+                    .iter()
+                    .any(|p| p.address.eq_ignore_ascii_case(address))
+            {
+                continue;
+            }
+            let person = mail::Person {
+                address: address.clone(),
+                name: name.clone(),
+            };
+            let nickname = fold(nickname);
+            if !nickname.starts_with(&token) && !matches(&person, &token) {
+                continue;
+            }
+            let local = address.split_once('@').map_or("", |(local, _)| local);
+            if nickname == token || local.eq_ignore_ascii_case(&token) {
+                people.insert(exact, person);
+                exact += 1;
+            } else if prefix < SHOWN {
+                people.insert(prefix, person);
+            }
+            prefix += 1;
+            people.truncate(SHOWN);
+            if exact == SHOWN {
+                return;
+            }
+        }
+    }
 }
 
 /// Something to do once a composer's draft is saved.
@@ -1005,6 +1058,19 @@ impl Composer {
             Forgot::Subject => self.forgot_subject(cx),
             Forgot::Attachment(_) => self.files.is_empty() && self.kept.is_empty(),
         })
+    }
+
+    /// Other accounts can use the reply headers, but not this account's thread id.
+    fn set_reply_thread(&mut self, shown_account: &str) {
+        if let Some(reply) = &mut self.reply
+            && let Some((home, thread)) = &self.reply_home
+        {
+            if self.account.as_deref().unwrap_or(shown_account) == home {
+                reply.thread_id.clone_from(thread);
+            } else {
+                reply.thread_id.clear();
+            }
+        }
     }
 
     /// Which answer it is, for its switch: Reply, Reply all or Forward. None for one with
@@ -1696,27 +1762,10 @@ impl Nimbra {
             going: false,
             put_off: 0,
             said_waiting: false,
-            // A new message is from the account shown; an answer from its message's
-            // (preferring the copy's account directly addressed in To / delivered_to).
             account: if kind == ComposeKind::New {
                 self.new_message_account()
             } else {
-                source.as_ref().and_then(|s| {
-                    if matches!(kind, ComposeKind::Reply | ComposeKind::ReplyAll)
-                        && let Some(mail) = self.mails.get(self.selected)
-                        && !mail.duplicates.is_empty()
-                        && let Some(thread) = s.thread.as_deref()
-                        && mail.matches_copy(
-                            &self.account_id,
-                            s.account.as_deref().unwrap_or(&self.account_id),
-                            thread,
-                        )
-                    {
-                        self.preferred_reply_account(mail, &s.header)
-                    } else {
-                        s.account.clone()
-                    }
-                })
+                source.as_ref().and_then(|s| s.account.clone())
             },
             from: None,
             from_picked: false,
@@ -1758,9 +1807,17 @@ impl Nimbra {
                     .unwrap_or_else(|| self.account_id.clone());
                 (account, thread)
             });
+            // Keep the displayed conversation for the reader, but answer in the copy
+            // addressed to us. Remember it for a forward switched to a reply too.
+            composer.reply_home = self.preferred_reply_copy(&source);
+            if !kind.forwards()
+                && let Some((account, _)) = &composer.reply_home
+            {
+                composer.account = Some(account.clone());
+            }
             self.fill_answer(&mut composer, kind, &source, cx);
             if matches!(kind, ComposeKind::Reply | ComposeKind::ReplyAll) {
-                composer.from = self.reply_from(&source);
+                composer.from = self.reply_from(&composer, &source);
                 focus = composer.lines[0].read(cx).focus_handle(cx);
             }
             if kind != ComposeKind::ForwardAsAttachment {
@@ -2356,18 +2413,26 @@ impl Nimbra {
         self.account_ref(account)?.default_from()
     }
 
-    /// Who a reply to `source` is from: the address its message was sent to, when that is
-    /// one of the account's aliases; when it was sent to none of the account's addresses,
-    /// the one Gmail starts new mail from.
-    fn reply_from(&self, source: &Source) -> Option<mail::Person> {
-        let account = source
-            .account
-            .clone()
-            .unwrap_or_else(|| self.account_id.clone());
-        let own = self.own_addresses(&account);
+    fn reply_account<'a>(&'a self, composer: &'a Composer, source: &'a Source) -> &'a str {
+        composer
+            .reply_home
+            .as_ref()
+            .map(|(id, _)| id.as_str())
+            .filter(|&id| {
+                composer.account.as_deref().unwrap_or(&self.account_id) == id
+                    || self.client_for(Some(id)).is_some()
+            })
+            .or(source.account.as_deref())
+            .unwrap_or(&self.account_id)
+    }
+
+    /// The address the message was sent to, or the account's default if none matched.
+    fn reply_from(&self, composer: &Composer, source: &Source) -> Option<mail::Person> {
+        let account = self.reply_account(composer, source);
+        let own = self.own_addresses(account);
         match nimbra_core::composing::sent_to(&source.header, &own) {
-            Some(address) => self.alias_from(&account, &address),
-            None => self.new_message_from(&account),
+            Some(address) => self.alias_from(account, &address),
+            None => self.new_message_from(account),
         }
     }
 
@@ -3944,6 +4009,7 @@ impl Nimbra {
                     &shown,
                     list,
                     false,
+                    false,
                     |_| false,
                     |m| m.account.clone().unwrap_or_else(|| shown.clone()),
                     |a| spaces::in_shown_space(&self.settings, a),
@@ -3964,6 +4030,7 @@ impl Nimbra {
             self.mailbox,
             &shown,
             &mut fresh,
+            false,
             false,
             |_| false,
             |m| m.account.clone().unwrap_or_else(|| shown.clone()),
@@ -5200,12 +5267,13 @@ impl Nimbra {
         let reply = matches!(kind, ComposeKind::Reply | ComposeKind::ReplyAll);
         composer.answering = reply.then(|| source.key());
         composer.reply_note = None;
-        // Who "me" is: every address of the account the message is in (in All inboxes,
-        // not necessarily the one shown), its own and its aliases.
-        let account = source
-            .account
-            .clone()
-            .unwrap_or_else(|| self.account_id.clone());
+        // Reply all leaves out the addresses of the account we are replying from.
+        let account = if composer.from_picked {
+            composer.account.as_deref().unwrap_or(&self.account_id)
+        } else {
+            self.reply_account(composer, source)
+        }
+        .to_string();
         let own = self.own_addresses(&account);
         let answer = |answer, quoting: bool| {
             composing::answer(
@@ -5279,6 +5347,14 @@ impl Nimbra {
         }
         composer.folded = !composer.chips[0].is_empty();
         composer.reply = answered.reply;
+        if composer.from_picked
+            || composer
+                .reply_home
+                .as_ref()
+                .is_some_and(|(home, _)| *home == account)
+        {
+            composer.set_reply_thread(&self.account_id);
+        }
         let senders = self.scam_senders(&account);
         let input = nimbra_core::scam::Input::of_header(&source.header, &[]);
         composer.reply_note = nimbra_core::scam::replies_elsewhere(&input, &senders)
@@ -5369,7 +5445,7 @@ impl Nimbra {
         // A reply is from the address its message was sent to, as one opened as a reply is,
         // unless From was picked in this composer. A forward keeps its From.
         let from = (kind != ComposeKind::Forward && !composer.from_picked)
-            .then(|| self.reply_from(&source));
+            .then(|| self.reply_from(&composer, &source));
         let fields = [Field::To, Field::Cc, Field::Bcc];
         for field in fields {
             if let Some(input) = composer.input(field) {
@@ -5389,6 +5465,20 @@ impl Nimbra {
             .account
             .clone()
             .unwrap_or_else(|| self.account_id.clone());
+        // A forward from another account cannot read the source account's server-side files
+        // (`kept`): download them from the source account so this composer holds them itself.
+        let mut pull_kept = None;
+        if kind == ComposeKind::Forward && !composer.kept.is_empty() {
+            let source_account = source.account.as_deref().unwrap_or(&self.account_id);
+            if source_account != account.as_str() {
+                if let Some(client) = self.client_for(Some(source_account)) {
+                    pull_kept = Some((composer.serial, composer.kept.clone(), client));
+                } else {
+                    composer.kept.clear();
+                    composer.error = Some(self.not_connected(source_account));
+                }
+            }
+        }
         self.apply_always_bcc(&mut composer, &account, cx);
         composer.answered = Some(source);
         // The editor shows the new quote under what was written.
@@ -5398,13 +5488,35 @@ impl Nimbra {
         }
         self.compose = Some(composer);
         // With the signature of the address it is now from, as when From changes.
-        if let Some(from) = from
-            && let Some(composer) = &mut self.compose
-            && composer.from != from
-        {
-            composer.from = from;
-            let account = self.compose_from().unwrap_or_default();
-            self.change_signature_to_from(&account);
+        if let Some(from) = from {
+            let switch_home = self
+                .compose
+                .as_ref()
+                .and_then(|c| c.reply_home.as_ref())
+                .map(|(home, _)| home.as_str())
+                .filter(|&home| home != account.as_str() && self.client_for(Some(home)).is_some())
+                .map(str::to_string);
+            if let Some(home) = switch_home {
+                self.switch_compose_account(home, from, cx);
+            } else if let Some(composer) = &mut self.compose
+                && composer.from != from
+            {
+                composer.from = from;
+                self.change_signature_to_from(&account);
+            }
+        }
+        if let Some((serial, kept, client)) = pull_kept {
+            cx.spawn(async move |this, cx| {
+                let read = cx
+                    .background_executor()
+                    .spawn(async move { read_kept_attachments(client, kept) })
+                    .await;
+                this.update(cx, |this, cx| {
+                    this.forwarded_attachments_read(serial, read, cx)
+                })
+                .ok();
+            })
+            .detach();
         }
         self.composer_changed(cx);
         cx.notify();
@@ -5847,7 +5959,8 @@ impl Nimbra {
                                 .map(|chip| mail::address_of(chip).to_lowercase()),
                         )
                         .collect();
-                    let people = self.match_contacts(&token, &present);
+                    let mut people = self.match_contacts(&token, &present);
+                    suggest_own_addresses(&self.settings, &token, &present, &mut people);
                     (!people.is_empty()).then_some(Suggest {
                         field,
                         people,
@@ -6715,24 +6828,54 @@ impl Nimbra {
         cx.spawn(async move |this, cx| {
             let read = cx
                 .background_executor()
-                .spawn(async move {
-                    kept.into_iter()
-                        .map(|att| {
-                            let bytes = super::reading::download_attachment(&*client, &att)?;
-                            let file = mail::OutgoingFile {
-                                name: att.name.clone(),
-                                mime: att.mime.clone(),
-                                bytes,
-                            };
-                            Ok((att, file))
-                        })
-                        .collect::<anyhow::Result<Vec<_>>>()
-                })
+                .spawn(async move { read_kept_attachments(client, kept) })
                 .await;
             this.update(cx, |this, cx| this.attachments_read(serial, read, cx))
                 .ok();
         })
         .detach();
+    }
+
+    /// A forwarded message's files from another account were read (or not) so this
+    /// composer holds them itself.
+    fn forwarded_attachments_read(
+        &mut self,
+        serial: u64,
+        read: anyhow::Result<Vec<(mail::Attachment, mail::OutgoingFile)>>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(composer) = self.compose.as_mut().filter(|c| c.serial == serial) else {
+            return;
+        };
+        match read {
+            Ok(read) => {
+                let before = composer.files.len();
+                take_over(&mut composer.kept, &mut composer.files, read);
+                let took = composer.files.len() != before;
+                let moving = composer
+                    .kept
+                    .is_empty()
+                    .then(|| composer.moving_to.take())
+                    .flatten();
+                if let Some((id, alias)) = moving {
+                    self.switch_compose_account(id, alias, cx);
+                } else if took {
+                    self.composer_changed(cx);
+                }
+            }
+            Err(error) => {
+                if !composer.kept.is_empty() {
+                    composer.moving_to = None;
+                    if mail::is_gone(&error) {
+                        composer.drop_forwarded_files();
+                    } else {
+                        composer.kept.clear();
+                        composer.error = Some(crate::app::error_text(&error).into());
+                    }
+                }
+            }
+        }
+        cx.notify();
     }
 
     /// The files a composer had in Gmail were read (or not) so that its From can change.
@@ -6829,19 +6972,14 @@ impl Nimbra {
         }
         // A reply's thread is its own account's: from another, it goes without it (its
         // reply headers still thread it for whoever gets it), and back home it has it again.
-        if let Some(reply) = &mut composer.reply {
-            if composer.reply_home.is_none()
-                && let Some(home) = old.clone()
-                && !reply.thread_id.is_empty()
-            {
-                composer.reply_home = Some((home, reply.thread_id.clone()));
-            }
-            reply.thread_id = match &composer.reply_home {
-                Some((home, thread)) if *home == id => thread.clone(),
-                Some(_) => String::new(),
-                None => reply.thread_id.clone(),
-            };
+        if let Some(reply) = &composer.reply
+            && composer.reply_home.is_none()
+            && let Some(home) = old.clone()
+            && !reply.thread_id.is_empty()
+        {
+            composer.reply_home = Some((home, reply.thread_id.clone()));
         }
+        composer.set_reply_thread(&self.account_id);
         // A message from another account has that account's signature.
         self.change_signature_to_from(&id);
         let Some(composer) = &mut self.compose else {
@@ -9823,6 +9961,24 @@ impl Render for ComposeWindow {
     }
 }
 
+/// Reads `kept` from `client` so a composer on another account holds the files itself.
+fn read_kept_attachments(
+    client: Arc<mail::Client>,
+    kept: Vec<mail::Attachment>,
+) -> anyhow::Result<Vec<(mail::Attachment, mail::OutgoingFile)>> {
+    kept.into_iter()
+        .map(|att| {
+            let bytes = super::reading::download_attachment(&*client, &att)?;
+            let file = mail::OutgoingFile {
+                name: att.name.clone(),
+                mime: att.mime.clone(),
+                bytes,
+            };
+            Ok((att, file))
+        })
+        .collect()
+}
+
 /// Files read from Gmail become the message's own: each one still in `kept` (not taken off
 /// while it was read) moves to `files`.
 pub(super) fn take_over(
@@ -10070,6 +10226,63 @@ fn spaced(c: char) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::app_tests::account;
+
+    #[test]
+    fn my_address_leaves_regular_contacts_first_until_the_mailbox_name_matches() {
+        use crate::contacts::SHOWN;
+
+        let settings = crate::settings::Settings {
+            accounts: vec![account("a", "blog@example.com", None)],
+            ..Default::default()
+        };
+        let mut people: Vec<_> = (0..SHOWN)
+            .map(|i| mail::Person {
+                name: String::new(),
+                address: format!("blog{i}@example.com"),
+            })
+            .collect();
+        let mut prefix = people.clone();
+        suggest_own_addresses(&settings, "blo", &[], &mut prefix);
+        assert_eq!(&prefix[..SHOWN - 1], &people[..SHOWN - 1]);
+        assert_eq!(prefix[SHOWN - 1].address, "blog@example.com");
+        assert_eq!(prefix.len(), SHOWN);
+
+        suggest_own_addresses(&settings, "blog", &[], &mut people);
+        assert_eq!(people[0].address, "blog@example.com");
+        assert_eq!(&people[1..], &prefix[..SHOWN - 1]);
+    }
+
+    #[test]
+    fn only_enabled_addresses_in_this_space_are_suggested_once() {
+        let mut settings = crate::settings::Settings {
+            accounts: vec![
+                account("a", "me@example.com", None),
+                account("b", "BLOG@example.com", None),
+                account("c", "blocked@example.com", None),
+                account("d", "blue@example.com", None),
+            ],
+            ..Default::default()
+        };
+        settings.accounts[0]
+            .add_alias("blog@example.com", "Editor")
+            .unwrap();
+        settings.off_accounts.insert("c".into());
+        let work = settings.add_space("Home", "Work", None, None);
+        settings.set_account_space("d", &work);
+
+        let mut people = Vec::new();
+        suggest_own_addresses(&settings, "bl", &[], &mut people);
+        assert_eq!(people.len(), 1);
+        assert_eq!(people[0].name, "Editor");
+        assert_eq!(people[0].address, "blog@example.com");
+
+        settings.switch_space(&work);
+        let mut people = Vec::new();
+        suggest_own_addresses(&settings, "bl", &[], &mut people);
+        assert_eq!(people.len(), 1);
+        assert_eq!(people[0].address, "blue@example.com");
+    }
 
     #[test]
     fn a_dragged_recipient_moves_to_the_field_it_is_dropped_on() {

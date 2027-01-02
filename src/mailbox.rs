@@ -589,11 +589,13 @@ impl Nimbra {
         // With what was changed here since it was kept (`pending`).
         if let Some(mails) = known.as_mut() {
             let shown = self.account_id.clone();
+            let include_trash = self.search_includes_trash();
             self.pending.apply(
                 view,
                 &shown,
                 mails,
                 false,
+                include_trash,
                 |_| false,
                 |m| m.account.clone().unwrap_or_else(|| shown.clone()),
                 |a| takes_pending(&self.settings, view, a),
@@ -1655,6 +1657,7 @@ impl Nimbra {
                 &shown,
                 &mut mails,
                 false,
+                false,
                 |_| false,
                 |m| m.account.clone().unwrap_or_else(|| shown.clone()),
                 |a| takes_pending(&self.settings, view, a),
@@ -2199,6 +2202,7 @@ impl Nimbra {
                     &shown,
                     &mut flat,
                     false,
+                    false,
                     |_| false,
                     |m| m.account.clone().unwrap_or_else(|| shown.clone()),
                     |a| takes_pending(&self.settings, view, a),
@@ -2218,6 +2222,7 @@ impl Nimbra {
             self.mailbox,
             &shown,
             &mut fresh,
+            false,
             false,
             |_| false,
             |m| m.account.clone().unwrap_or_else(|| shown.clone()),
@@ -4892,19 +4897,21 @@ impl Nimbra {
             MarkUnread => now.unread = true,
             _ => {}
         }
+        self.shift_smart_counts(account, &now, change);
         // Back in the Screener, it is not in the inbox's lists.
         let waits = self.waits(account, &thread);
         // Kept in `pending` for a while: without its text when the store can give it back.
         if self.store_has(account, &now) {
             without_text(&mut now.row);
         }
-        self.shift_smart_counts(account, mail, change);
         let pending = &mut self.pending;
         for kept in pending.rows_of(account, &thread) {
             kept.starred = now.starred;
             kept.unread = now.unread;
         }
-        pending.mark(account, &now);
+        if matches!(change, MarkRead | MarkUnread | Star | Unstar) {
+            pending.mark(account, &now);
+        }
         let (into, out_of) = reflected(change);
         // A shared mailbox's thread is never in the account's own mailboxes: archived,
         // trashed or marked spam, it goes to that mailbox's folder, listed from the server.
@@ -4927,7 +4934,7 @@ impl Nimbra {
             }
         }
         for &view in out_of {
-            pending.remove(view, account, &thread);
+            pending.remove_at(view, account, &thread, now.timestamp_ms);
         }
         // Undone (or put back): no longer kept out of where the change it undoes took it
         // from, so those lists show it again as they list it.
@@ -4973,6 +4980,7 @@ impl Nimbra {
                 self.pending.forget(view, account, id);
             }
         }
+        self.pending.forget_mark(account, id);
     }
 
     /// `reflect`'s changes in the lists kept for a return.
@@ -5690,12 +5698,31 @@ impl Nimbra {
             .collect()
     }
 
+    /// Whether the search or smart mailbox shown includes Trash.
+    pub(super) fn search_includes_trash(&self) -> bool {
+        if self.smart_shown().is_some_and(|mailbox| mailbox.trash) {
+            return true;
+        }
+        use nimbra_core::query::{Place, What};
+        let Some(query) = super::finder::read_query(&self.query) else {
+            return false;
+        };
+        let asks = query
+            .terms()
+            .any(|t| !t.not && matches!(t.what, What::In(Place::Trash | Place::Anywhere)));
+        let excludes = query
+            .terms()
+            .any(|t| t.not && t.what == What::In(Place::Trash));
+        asks && !excludes
+    }
+
     /// A search's next page, with what was done here to its rows since (`Pending::search`).
     /// Any other mailbox's is left as it is.
     pub(super) fn search_page_now(&self, page: &mut Vec<Mail>) {
         if self.mailbox.base() == View::Search {
             let whose = |mail: &Mail| self.account_of(mail).to_string();
-            self.pending.search(page, |_| false, whose);
+            self.pending
+                .search(page, self.search_includes_trash(), |_| false, whose);
         }
     }
 
@@ -7993,21 +8020,31 @@ pub(super) struct Gathered {
 /// requests, few enough that each batch answers quickly and the list moves as they land.
 pub(super) const BATCH: usize = 100;
 
-/// The gathered changes in batches for `Step::run_all`, in order: each a run of one
-/// account's same change, a thread at most once, `BATCH` at most.
+/// The gathered changes in batches for `Step::run_all`: each one account's same change, a
+/// thread at most once, `BATCH` at most. A thread's own changes stay in the order they were
+/// made; between threads it does not matter, so those of accounts listed together (All
+/// inboxes), or a change and the one that goes with it, still go a batch at a time.
 fn batches(gathered: Vec<Gathered>) -> Vec<Vec<Gathered>> {
     let mut batches: Vec<Vec<Gathered>> = Vec::new();
+    // The batch each account's change is being added to, and the last one each thread is in.
+    let mut open = HashMap::new();
+    let mut last: HashMap<(String, String), usize> = HashMap::new();
     for g in gathered {
-        let joins = batches.last().is_some_and(|batch| {
-            batch.len() < BATCH
-                && batch[0].account == g.account
-                && batch[0].change == g.change
-                && !batch.iter().any(|b| b.id == g.id)
-        });
-        match batches.last_mut() {
-            Some(batch) if joins => batch.push(g),
-            _ => batches.push(vec![g]),
+        let change = std::mem::discriminant(&g.change);
+        let of = open
+            .entry((g.account.clone(), change))
+            .or_insert(usize::MAX);
+        let thread = (g.account.clone(), g.id.clone());
+        let joins = batches
+            .get(*of)
+            .is_some_and(|batch| batch.len() < BATCH && batch[0].change == g.change)
+            && last.get(&thread).is_none_or(|last| *last < *of);
+        if !joins {
+            *of = batches.len();
+            batches.push(Vec::new());
         }
+        last.insert(thread, *of);
+        batches[*of].push(g);
     }
     batches
 }
@@ -8031,7 +8068,7 @@ mod batch_tests {
     use nimbra_core::testing::Fake;
 
     #[test]
-    fn a_selection_goes_in_batches_of_one_account_and_change_each_thread_once_in_order() {
+    fn a_selection_goes_in_batches_of_one_account_and_change_each_thread_once() {
         let client: Arc<mail::Client> = Fake::new("me@example.com");
         let g = |account: &str, id: &str, change| Gathered {
             client: client.clone(),
@@ -8048,10 +8085,6 @@ mod batch_tests {
         gathered.push(g("b", "t0", Unarchive));
         gathered.push(g("b", "t1", Unarchive));
         gathered.push(g("b", "t1", Unarchive));
-        let order: Vec<(String, String)> = gathered
-            .iter()
-            .map(|g| (g.account.clone(), g.id.clone()))
-            .collect();
         let batches = batches(gathered);
         let shape: Vec<(&str, usize, mail::Change)> = batches
             .iter()
@@ -8067,12 +8100,47 @@ mod batch_tests {
                 ("b", 1, Unarchive)
             ]
         );
-        let after: Vec<(String, String)> = batches
+    }
+
+    #[test]
+    fn mail_of_several_accounts_listed_together_still_goes_in_batches() {
+        let client: Arc<mail::Client> = Fake::new("me@example.com");
+        use mail::Change::{Archive, MarkRead, MarkUnread};
+        let g = |account: &str, id: &str, change| Gathered {
+            client: client.clone(),
+            account: account.to_string(),
+            id: id.to_string(),
+            change,
+            removed: false,
+        };
+        let mut gathered = Vec::new();
+        for n in 0..4 {
+            let account = ["a", "b"][n % 2];
+            gathered.push(g(account, &format!("t{n}"), MarkRead));
+            gathered.push(g(account, &format!("t{n}"), Archive));
+        }
+        // After the others, and not among those it takes back.
+        gathered.push(g("a", "t0", MarkUnread));
+        gathered.push(g("a", "t0", MarkRead));
+        let batches = batches(gathered);
+        let shape: Vec<(&str, mail::Change, Vec<&str>)> = batches
             .iter()
-            .flatten()
-            .map(|g| (g.account.clone(), g.id.clone()))
+            .map(|b| {
+                let ids = b.iter().map(|g| g.id.as_str()).collect();
+                (b[0].account.as_str(), b[0].change, ids)
+            })
             .collect();
-        assert_eq!(after, order, "nothing reordered");
+        assert_eq!(
+            shape,
+            [
+                ("a", MarkRead, vec!["t0", "t2"]),
+                ("a", Archive, vec!["t0", "t2"]),
+                ("b", MarkRead, vec!["t1", "t3"]),
+                ("b", Archive, vec!["t1", "t3"]),
+                ("a", MarkUnread, vec!["t0"]),
+                ("a", MarkRead, vec!["t0"]),
+            ]
+        );
     }
 }
 

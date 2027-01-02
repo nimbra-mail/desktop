@@ -431,12 +431,18 @@ impl Nimbra {
     fn smart_matches(&self, mailbox: &SmartMailbox, mail: &Mail, state: State) -> bool {
         // The sample has no server that found it first: only what is sure.
         let unsure = !self.is_demo();
-        self.smart_judges(mailbox, mail, state).unwrap_or(unsure)
+        self.smart_judges(mailbox, self.account_of(mail), mail, state)
+            .unwrap_or(unsure)
     }
 
     /// Whether its conditions take `mail`; `None` where they cannot tell from its row.
-    fn smart_judges(&self, mailbox: &SmartMailbox, mail: &Mail, state: State) -> Option<bool> {
-        let account = self.account_of(mail);
+    fn smart_judges(
+        &self,
+        mailbox: &SmartMailbox,
+        account: &str,
+        mail: &Mail,
+        state: State,
+    ) -> Option<bool> {
         let labels = self.labels_of(account);
         let own = self.own_addresses(account);
         let email = self.account_email(account);
@@ -574,7 +580,8 @@ impl Nimbra {
     /// written, behind whatever else waits to be.
     pub(super) fn shift_smart_counts(&mut self, account: &str, mail: &Mail, change: mail::Change) {
         use mail::Change::*;
-        if self.smart_counts.is_empty() {
+        if self.smart_counts.is_empty() || !self.settings.space_accounts().any(|a| a.id == account)
+        {
             return;
         }
         let relabelled = |labels: &[String], change| {
@@ -584,7 +591,11 @@ impl Nimbra {
             labels.collect::<Vec<_>>()
         };
         // A row keeps the labels it was listed with: what is taken back was done to them.
-        let back = matches!(change, Untrash | NotSpam | Unarchive);
+        let back = matches!(change, Untrash | NotSpam | Unarchive)
+            || matches!(
+                (change, self.mailbox.base()),
+                (Trash, View::Trash) | (Spam, View::Spam) | (Archive, View::Done)
+            );
         let before = match change.inverse().filter(|_| back) {
             Some(undone) => relabelled(&mail.labels, undone),
             None => mail.labels.clone(),
@@ -614,7 +625,9 @@ impl Nimbra {
                 state.unread
                     && !binned("SPAM")
                     && (mailbox.trash || !binned("TRASH"))
-                    && self.smart_judges(&mailbox, mail, state).unwrap_or(open)
+                    && self
+                        .smart_judges(&mailbox, account, mail, state)
+                        .unwrap_or(open)
             };
             let by = isize::from(counts(is)) - isize::from(counts(was));
             if by != 0
@@ -681,6 +694,9 @@ impl Nimbra {
                     let patience = std::time::Instant::now() + WRITTEN_WITHIN;
                     let written = !unwritten
                         || (!changed && accounts.iter().all(|(.., db)| db.flush(patience)));
+                    if !written && !changed {
+                        return (HashMap::new(), false, Duration::ZERO);
+                    }
                     let began = std::time::Instant::now();
                     let counts = nimbra_core::quota::unless(&flag, || {
                         count_unread(&mailboxes, &accounts, &labels)
@@ -697,7 +713,9 @@ impl Nimbra {
                 let sure = written && this.smart_counting.moved == moved;
                 let again = this.smart_counting.again || !sure;
                 this.smart_counting.stop = None;
-                this.smart_counting.took = took;
+                if written || changed {
+                    this.smart_counting.took = took;
+                }
                 if sure {
                     this.smart_counting.counted = moved;
                 }

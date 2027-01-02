@@ -704,3 +704,119 @@ fn one_lists_all_its_mail_at_once() {
         }
     }
 }
+
+#[test]
+fn include_trash_keeps_freshly_trashed_mail_but_not_spam_before_the_kept_mail_is_written() {
+    let mut app = gpui::TestAppContext::single();
+    let fake = server();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
+    super::app_tests::downloaded(&nimbra, cx);
+    fake.searches_fail.store(true, Ordering::SeqCst);
+    let binned = SmartMailbox {
+        id: "binned".into(),
+        trash: true,
+        ..danas()
+    };
+    let _smart = Smart::new(vec![binned]);
+    nimbra.update(cx, |nimbra, cx| nimbra.open_smart("binned", cx));
+    settle(cx);
+    assert_eq!(listed(&nimbra, cx), ["t1", "t3"]);
+    nimbra.update(cx, |nimbra, cx| {
+        let db = nimbra.db_of(&ids[0]).unwrap();
+        for n in 0..BEFORE {
+            db.relabel_soon(&format!("other{n}"), vec!["A".into()], Vec::new());
+        }
+        nimbra.selected = 1;
+        nimbra.trash(cx);
+        nimbra.selected = 0;
+        nimbra.report_spam(cx);
+        nimbra.select_mailbox(View::Inbox, cx);
+    });
+    cx.run_until_parked();
+    nimbra.update(cx, |nimbra, cx| nimbra.open_smart("binned", cx));
+    settle(cx);
+    assert_eq!(listed(&nimbra, cx), ["t3"]);
+}
+
+#[test]
+fn shift_smart_counts_uses_the_changed_accounts_copy_and_space() {
+    let work = Fake::new("work@example.com");
+    let now = chrono::Utc::now().timestamp_millis();
+    let mut thread = Fake::thread("w1", &["INBOX", "UNREAD"], now - 1_000);
+    thread.sender_address = "dana@example.com".into();
+    thread.senders = vec!["dana@example.com".into()];
+    work.add(thread);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = launched_with(&mut app, &[server(), work]);
+    super::app_tests::downloaded(&nimbra, cx);
+    let work_only = SmartMailbox {
+        id: "work".into(),
+        any: false,
+        conditions: vec![
+            from("dana"),
+            Condition {
+                field: Field::Account,
+                how: How::Is,
+                value: "work@example.com".into(),
+            },
+        ],
+        ..danas()
+    };
+    let not_bob = SmartMailbox {
+        id: "not_bob".into(),
+        any: false,
+        conditions: vec![Condition {
+            field: Field::From,
+            how: How::ContainsNot,
+            value: "bob".into(),
+        }],
+        ..danas()
+    };
+    let _smart = Smart::new(vec![danas(), work_only, not_bob]);
+    nimbra.update(cx, |nimbra, cx| nimbra.smart_changed(cx));
+    settle(cx);
+
+    let mut work_mail = Mail::from(nimbra_core::listing::Row::from_summary(Fake::thread(
+        "w1",
+        &["INBOX", "UNREAD"],
+        now - 1_000,
+    )));
+    work_mail.sender_address = "dana@example.com".into();
+    // Reflect for the second account while the first account is shown and `mail.account` is None.
+    nimbra.update(cx, |nimbra, _| {
+        assert_eq!(nimbra.account_id, ids[0]);
+        assert_eq!(nimbra.smart_counts.get("work").copied(), Some(1));
+        nimbra.reflect(&ids[1], &work_mail, mail::Change::MarkRead);
+        assert_eq!(nimbra.smart_counts.get("work").copied(), Some(0));
+        // `loaded` is still true when shift_smart_counts runs (before without_text clears it).
+        nimbra.smart_counts.insert("not_bob".into(), 1);
+        let mut loaded = Mail::from(nimbra_core::listing::Row::from_summary(Fake::thread(
+            "t1",
+            &["INBOX", "UNREAD"],
+            now - 1_000,
+        )));
+        loaded.sender = "Alice".into();
+        loaded.sender_address = "alice@example.com".into();
+        loaded.loaded = true;
+        nimbra.reflect(&ids[0], &loaded, mail::Change::MarkRead);
+        assert_eq!(nimbra.smart_counts.get("not_bob").copied(), Some(0));
+        // A merged row whose primary copy is already read does not shift its count on Trash.
+        nimbra.smart_counts.insert("not_bob".into(), 1);
+        loaded.primary_flags = Some(crate::data::PrimaryFlags {
+            unread: false,
+            starred: false,
+            timestamp_ms: loaded.timestamp_ms,
+            has_attachments: None,
+            has_invite: None,
+            beyond: false,
+        });
+        nimbra.reflect(&ids[0], &loaded, mail::Change::Trash);
+        assert_eq!(nimbra.smart_counts.get("not_bob").copied(), Some(1));
+        // An account in another Space does not shift the active Space's smart counts.
+        let other = nimbra.settings.add_space("Home", "Other", None, None);
+        nimbra.settings.set_account_space(&ids[1], &other);
+        nimbra.smart_counts.insert("dana".into(), 1);
+        nimbra.reflect(&ids[1], &work_mail, mail::Change::MarkRead);
+        assert_eq!(nimbra.smart_counts.get("dana").copied(), Some(1));
+    });
+}

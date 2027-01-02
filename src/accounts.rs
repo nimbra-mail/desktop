@@ -650,11 +650,13 @@ impl Nimbra {
         };
         // With what was changed here since (in every account's mailboxes), as
         // `show_listed` lists a kept list.
+        let include_trash = self.search_includes_trash();
         self.pending.apply(
             mailbox,
             &id,
             &mut mails,
             false,
+            include_trash,
             |_| false,
             |m| m.account.clone().unwrap_or_else(|| id.clone()),
             |a| super::mailbox::takes_pending(&self.settings, mailbox, a),
@@ -1921,11 +1923,13 @@ impl Nimbra {
                 m.account.clone().unwrap_or_else(|| shown.clone()),
             ))
         };
+        let include_trash = self.search_includes_trash();
         self.pending.apply(
             self.mailbox,
             &shown,
             &mut fresh,
             listed,
+            include_trash,
             |m| key_of(m).is_some_and(|key| cleared.contains(&key)),
             |m| m.account.clone().unwrap_or_else(|| shown.clone()),
             |a| super::mailbox::takes_pending(&self.settings, self.mailbox, a),
