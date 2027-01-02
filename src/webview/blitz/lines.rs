@@ -480,18 +480,13 @@ mod tests {
 
     #[test]
     fn a_line_that_ends_on_a_soft_hyphen_shows_it() {
-        let mut doc = laid_out(
-            "<div id=\"a\">Extra&shy;ordinary&shy;ly long inter&shy;national words</div>",
-            90.,
-        );
+        let mut doc = laid_out("<div id=\"a\">a&shy;b inter&shy;national words</div>", 90.);
         let text = |doc: &BaseDocument| {
             let node = doc.get_element_by_id("a").unwrap();
             doc.get_node(node).unwrap().text_content()
         };
-        assert_eq!(
-            text(doc.page()),
-            "Extra\u{ad}ordinary-ly long inter-national words"
-        );
+        // "international" is wider than the room in any font, "a b" in none.
+        assert_eq!(text(doc.page()), "a\u{ad}b inter-national words");
         doc.place(600., None);
         doc.settle();
         assert!(!text(doc.page()).contains('-'));
