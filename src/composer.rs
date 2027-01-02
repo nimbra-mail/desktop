@@ -2418,6 +2418,10 @@ impl Nimbra {
             .reply_home
             .as_ref()
             .map(|(id, _)| id.as_str())
+            .filter(|&id| {
+                composer.account.as_deref().unwrap_or(&self.account_id) == id
+                    || self.client_for(Some(id)).is_some()
+            })
             .or(source.account.as_deref())
             .unwrap_or(&self.account_id)
     }
@@ -5262,7 +5266,12 @@ impl Nimbra {
         composer.answering = reply.then(|| source.key());
         composer.reply_note = None;
         // Reply all leaves out the addresses of the account we are replying from.
-        let account = self.reply_account(composer, source).to_string();
+        let account = if composer.from_picked {
+            composer.account.as_deref().unwrap_or(&self.account_id)
+        } else {
+            self.reply_account(composer, source)
+        }
+        .to_string();
         let own = self.own_addresses(&account);
         let answer = |answer, quoting: bool| {
             composing::answer(
@@ -5336,7 +5345,14 @@ impl Nimbra {
         }
         composer.folded = !composer.chips[0].is_empty();
         composer.reply = answered.reply;
-        composer.set_reply_thread(&self.account_id);
+        if composer.from_picked
+            || composer
+                .reply_home
+                .as_ref()
+                .is_some_and(|(home, _)| *home == account)
+        {
+            composer.set_reply_thread(&self.account_id);
+        }
         let senders = self.scam_senders(&account);
         let input = nimbra_core::scam::Input::of_header(&source.header, &[]);
         composer.reply_note = nimbra_core::scam::replies_elsewhere(&input, &senders)
@@ -5447,6 +5463,20 @@ impl Nimbra {
             .account
             .clone()
             .unwrap_or_else(|| self.account_id.clone());
+        // A forward from another account cannot read the source account's server-side files
+        // (`kept`): download them from the source account so this composer holds them itself.
+        let mut pull_kept = None;
+        if kind == ComposeKind::Forward && !composer.kept.is_empty() {
+            let source_account = source.account.as_deref().unwrap_or(&self.account_id);
+            if source_account != account.as_str() {
+                if let Some(client) = self.client_for(Some(source_account)) {
+                    pull_kept = Some((composer.serial, composer.kept.clone(), client));
+                } else {
+                    composer.kept.clear();
+                    composer.error = Some(self.not_connected(source_account));
+                }
+            }
+        }
         self.apply_always_bcc(&mut composer, &account, cx);
         composer.answered = Some(source);
         // The editor shows the new quote under what was written.
@@ -5456,18 +5486,35 @@ impl Nimbra {
         }
         self.compose = Some(composer);
         // With the signature of the address it is now from, as when From changes.
-        if let Some(from) = from
-            && let Some(composer) = &mut self.compose
-        {
-            if let Some((home, _)) = &composer.reply_home
-                && home != &account
-            {
-                let home = home.clone();
+        if let Some(from) = from {
+            let switch_home = self
+                .compose
+                .as_ref()
+                .and_then(|c| c.reply_home.as_ref())
+                .map(|(home, _)| home.as_str())
+                .filter(|&home| home != account.as_str() && self.client_for(Some(home)).is_some())
+                .map(str::to_string);
+            if let Some(home) = switch_home {
                 self.switch_compose_account(home, from, cx);
-            } else if composer.from != from {
+            } else if let Some(composer) = &mut self.compose
+                && composer.from != from
+            {
                 composer.from = from;
                 self.change_signature_to_from(&account);
             }
+        }
+        if let Some((serial, kept, client)) = pull_kept {
+            cx.spawn(async move |this, cx| {
+                let read = cx
+                    .background_executor()
+                    .spawn(async move { read_kept_attachments(client, kept) })
+                    .await;
+                this.update(cx, |this, cx| {
+                    this.forwarded_attachments_read(serial, read, cx)
+                })
+                .ok();
+            })
+            .detach();
         }
         self.composer_changed(cx);
         cx.notify();
@@ -6779,24 +6826,54 @@ impl Nimbra {
         cx.spawn(async move |this, cx| {
             let read = cx
                 .background_executor()
-                .spawn(async move {
-                    kept.into_iter()
-                        .map(|att| {
-                            let bytes = super::reading::download_attachment(&*client, &att)?;
-                            let file = mail::OutgoingFile {
-                                name: att.name.clone(),
-                                mime: att.mime.clone(),
-                                bytes,
-                            };
-                            Ok((att, file))
-                        })
-                        .collect::<anyhow::Result<Vec<_>>>()
-                })
+                .spawn(async move { read_kept_attachments(client, kept) })
                 .await;
             this.update(cx, |this, cx| this.attachments_read(serial, read, cx))
                 .ok();
         })
         .detach();
+    }
+
+    /// A forwarded message's files from another account were read (or not) so this
+    /// composer holds them itself.
+    fn forwarded_attachments_read(
+        &mut self,
+        serial: u64,
+        read: anyhow::Result<Vec<(mail::Attachment, mail::OutgoingFile)>>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(composer) = self.compose.as_mut().filter(|c| c.serial == serial) else {
+            return;
+        };
+        match read {
+            Ok(read) => {
+                let before = composer.files.len();
+                take_over(&mut composer.kept, &mut composer.files, read);
+                let took = composer.files.len() != before;
+                let moving = composer
+                    .kept
+                    .is_empty()
+                    .then(|| composer.moving_to.take())
+                    .flatten();
+                if let Some((id, alias)) = moving {
+                    self.switch_compose_account(id, alias, cx);
+                } else if took {
+                    self.composer_changed(cx);
+                }
+            }
+            Err(error) => {
+                if !composer.kept.is_empty() {
+                    composer.moving_to = None;
+                    if mail::is_gone(&error) {
+                        composer.drop_forwarded_files();
+                    } else {
+                        composer.kept.clear();
+                        composer.error = Some(crate::app::error_text(&error).into());
+                    }
+                }
+            }
+        }
+        cx.notify();
     }
 
     /// The files a composer had in Gmail were read (or not) so that its From can change.
@@ -9880,6 +9957,24 @@ impl Render for ComposeWindow {
             }));
         crate::csd::window(window, &t, root)
     }
+}
+
+/// Reads `kept` from `client` so a composer on another account holds the files itself.
+fn read_kept_attachments(
+    client: Arc<mail::Client>,
+    kept: Vec<mail::Attachment>,
+) -> anyhow::Result<Vec<(mail::Attachment, mail::OutgoingFile)>> {
+    kept.into_iter()
+        .map(|att| {
+            let bytes = super::reading::download_attachment(&*client, &att)?;
+            let file = mail::OutgoingFile {
+                name: att.name.clone(),
+                mime: att.mime.clone(),
+                bytes,
+            };
+            Ok((att, file))
+        })
+        .collect()
 }
 
 /// Files read from Gmail become the message's own: each one still in `kept` (not taken off

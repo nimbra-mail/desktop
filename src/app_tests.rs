@@ -7807,6 +7807,108 @@ fn a_combined_reply_uses_the_address_and_thread_of_the_copy_it_was_sent_to(
 }
 
 #[gpui::test]
+fn combined_switch_answer_handles_cross_account_files_picked_from_and_offline_home(
+    app: &mut gpui::TestAppContext,
+) {
+    let servers = same_email_twice(chrono::Utc::now().timestamp_millis());
+    servers[0]
+        .originals
+        .lock()
+        .unwrap()
+        .insert("m-a1".into(), b"from-a".to_vec());
+    servers[1]
+        .originals
+        .lock()
+        .unwrap()
+        .insert("m-a1".into(), b"from-b".to_vec());
+    let (_one, ids, nimbra, cx) = launched_dedup(app, &servers);
+    combine_in_all_inboxes(&nimbra, cx);
+    nimbra.update(cx, |n, cx| n.open_selected(cx));
+    cx.run_until_parked();
+    nimbra.update(cx, |n, cx| {
+        n.settings.accounts[1]
+            .add_alias("team@example.com", "Team")
+            .unwrap();
+        let mail = &mut n.mails[0];
+        assert_eq!(mail.account.as_ref(), Some(&ids[0]));
+        let person = |address: &str| mail::Person {
+            name: String::new(),
+            address: address.into(),
+        };
+        mail.header.from = person("ana@example.com");
+        mail.header.to = vec![person("team@example.com"), person("bo@example.com")];
+        mail.header.cc = vec![person("a@example.com")];
+        mail.header.attachments = vec![mail::Attachment {
+            message_id: "m-a1".into(),
+            attachment_id: "att1".into(),
+            name: "report.pdf".into(),
+            mime: "application/pdf".into(),
+            size: 6,
+            rfc_message_id: None,
+        }];
+        n.open_compose(ComposeKind::Reply, cx);
+    });
+    cx.run_until_parked();
+
+    // Switching Reply to Forward on another account downloads kept files from the source account.
+    nimbra.update(cx, |n, cx| {
+        assert_eq!(n.compose_from().as_ref(), Some(&ids[1]));
+        n.switch_answer(ComposeKind::Forward, cx);
+    });
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        let composer = n.compose.as_ref().unwrap();
+        assert_eq!(n.compose_from().as_ref(), Some(&ids[1]));
+        assert!(composer.kept.is_empty());
+        assert_eq!(composer.files.len(), 1);
+        assert_eq!(composer.files[0].name, "report.pdf");
+        assert_eq!(composer.files[0].bytes, b"from-a");
+    });
+
+    // When From is picked manually, switching to Reply all excludes that picked account.
+    nimbra.update(cx, |n, cx| {
+        n.discard_compose(cx);
+        n.open_compose(ComposeKind::Reply, cx);
+        n.set_compose_account(ids[0].clone(), None, cx);
+        n.switch_answer(ComposeKind::Forward, cx);
+        n.switch_answer(ComposeKind::ReplyAll, cx);
+    });
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.compose_from().as_ref(), Some(&ids[0]));
+        assert_eq!(n.compose_address().as_deref(), Some("a@example.com"));
+    });
+    assert_eq!(
+        pills(&nimbra, cx)[0],
+        ["ana@example.com", "team@example.com", "bo@example.com"]
+    );
+    assert!(pills(&nimbra, cx)[1].is_empty());
+
+    // When the preferred reply account is offline, switching Forward to Reply all stays on the
+    // source account without failing, keeps its thread id, and excludes its own address.
+    nimbra.update(cx, |n, cx| {
+        n.discard_compose(cx);
+        n.open_compose(ComposeKind::Forward, cx);
+        n.others.remove(&ids[1]);
+        n.notice = None;
+        n.switch_answer(ComposeKind::ReplyAll, cx);
+    });
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        assert_eq!(n.compose_from().as_ref(), Some(&ids[0]));
+        assert_eq!(n.compose_address().as_deref(), Some("a@example.com"));
+        assert!(n.notice.is_none());
+        let reply = n.compose.as_ref().unwrap().reply.as_ref().unwrap();
+        assert_eq!(reply.thread_id, "a1");
+    });
+    assert_eq!(
+        pills(&nimbra, cx)[0],
+        ["ana@example.com", "team@example.com", "bo@example.com"]
+    );
+    assert!(pills(&nimbra, cx)[1].is_empty());
+}
+
+#[gpui::test]
 fn duplicates_stay_apart_until_turned_on_and_outside_the_inboxes(app: &mut gpui::TestAppContext) {
     let now = chrono::Utc::now().timestamp_millis();
     let servers = same_email_twice(now);
