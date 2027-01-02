@@ -1,4 +1,5 @@
-//! A view's frames, from WebKit's thread to the GPU. Every frame WebKit draws is folded into
+//! A view's frames, from its engine's thread to the GPU (WPE's, `wpe/`, and Blitz's,
+//! `blitz/`). Every frame the engine draws is folded into
 //! the view's one frame waiting for the main thread (`Pending::post`), which takes it
 //! (`Pending::take`) into the tiles it paints (`Frame`), letting the tiles it replaces go at
 //! once. However far behind the main thread falls, and however long a window goes unpainted
@@ -11,42 +12,64 @@ use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
 use gpui::{Bounds, Pixels, RenderImage, Window, point, px, size};
 
-use super::TILE;
+/// How tall each piece of a frame is, in device pixels: only the pieces a frame changed are
+/// copied and handed to the GPU again.
+pub(crate) const TILE: i32 = 256;
 
 /// What WebKit drew of a view that the main thread has not taken yet: its size in device
 /// pixels, the tag of the scroll it was drawn at (`nimbra_wpe_view_scroll_to`), and the
 /// newest pixels of each tile changed since (every tile when `full`): its index, its rows,
-/// and its BGRA bytes.
+/// and its BGRA bytes. A frame that is not full keeps the tiles it does not change, also
+/// when only its height changed, except those it lets go of (`dropped`, Blitz's only).
 #[derive(Debug, Default, PartialEq)]
-pub(super) struct Drawn {
+pub(crate) struct Drawn {
     pub width: u32,
     pub height: u32,
     pub tag: f32,
     pub full: bool,
     pub tiles: Vec<(usize, u32, Vec<u8>)>,
+    pub dropped: Vec<usize>,
 }
 
 impl Drawn {
     /// Folds a newer frame in: its tiles replace the same tiles here, and a full one (or one
-    /// of another size) replaces everything. A frame can change other tiles than the one
-    /// before it, so the tiles only this one changed stay.
+    /// of another width) replaces everything. A frame can change other tiles than the one
+    /// before it, so the tiles only this one changed stay, unless it lets them go or they
+    /// are past its height.
     fn merge(&mut self, newer: Drawn) {
-        if newer.full || (newer.width, newer.height) != (self.width, self.height) {
+        if newer.full || newer.width != self.width {
             *self = newer;
             return;
         }
-        self.tiles
-            .retain(|(index, ..)| newer.tiles.iter().all(|(new, ..)| new != index));
+        let count = tiles_in(newer.height);
+        self.tiles.retain(|(index, ..)| {
+            *index < count
+                && !newer.dropped.contains(index)
+                && newer.tiles.iter().all(|(new, ..)| new != index)
+        });
+        self.dropped
+            .retain(|index| newer.tiles.iter().all(|(new, ..)| new != index));
+        for index in newer.dropped {
+            if !self.dropped.contains(&index) {
+                self.dropped.push(index);
+            }
+        }
         self.tiles.extend(newer.tiles);
+        self.height = newer.height;
         self.tag = newer.tag;
     }
 }
 
+/// How many tiles a frame `height` device pixels tall has.
+fn tiles_in(height: u32) -> usize {
+    (height as usize).div_ceil(TILE as usize)
+}
+
 /// The frames waiting for the main thread, one a view, by its id.
 #[derive(Default)]
-pub(super) struct Pending(Mutex<HashMap<u64, Drawn>>);
+pub(crate) struct Pending(Mutex<HashMap<u64, Drawn>>);
 
-pub(super) static PENDING: LazyLock<Pending> = LazyLock::new(Pending::default);
+pub(crate) static PENDING: LazyLock<Pending> = LazyLock::new(Pending::default);
 
 impl Pending {
     /// Hands view `id` a frame (WebKit's thread). True when none was waiting: then the main
@@ -78,12 +101,12 @@ impl Pending {
 
 /// A view's frame on screen, as pieces (`TILE` device pixels tall) the GPU draws.
 #[derive(Default)]
-pub(super) struct Frame {
+pub(crate) struct Frame {
     pub width: u32,
     pub height: u32,
     /// Where the page was scrolled to when it was drawn, in points (`anchor_for`).
     pub tag: f32,
-    tiles: Vec<Option<Arc<RenderImage>>>,
+    tiles: std::collections::BTreeMap<usize, Arc<RenderImage>>,
 }
 
 impl Frame {
@@ -97,43 +120,49 @@ impl Frame {
             tag,
             full,
             tiles,
+            dropped,
         } = drawn;
-        if full || (self.width, self.height) != (width, height) {
+        if full || self.width != width {
             self.tiles.clear();
         }
-        self.tiles
-            .resize((height as usize).div_ceil(TILE as usize), None);
+        let count = tiles_in(height);
+        if height < self.height {
+            self.tiles.retain(|&index, _| index < count);
+        }
+        for index in dropped {
+            self.tiles.remove(&index);
+        }
         self.width = width;
         self.height = height;
         self.tag = tag;
         for (index, rows, bytes) in tiles {
-            let Some(slot) = self.tiles.get_mut(index) else {
+            if index >= count {
                 continue;
-            };
+            }
             // BGRA, as GPUI draws.
             let Some(pixels) = image::RgbaImage::from_raw(width, rows, bytes) else {
                 continue;
             };
-            *slot = Some(Arc::new(RenderImage::new([image::Frame::new(pixels)])));
+            self.tiles.insert(
+                index,
+                Arc::new(RenderImage::new([image::Frame::new(pixels)])),
+            );
         }
     }
 
     /// Paints the tiles with the frame's top left at `origin` (window points), cut to `clip`
-    /// when given (a frame drawn at the size before a resize is larger than its place).
+    /// when given (a frame drawn at the size before a resize is larger than its place). The
+    /// frame was drawn at `scale` device pixels a point, and is fitted to the window's.
     pub fn paint(
         &self,
         origin: gpui::Point<Pixels>,
         clip: Option<Bounds<Pixels>>,
+        scale: f32,
         window: &mut Window,
     ) {
-        // The page is drawn at a whole scale (`page_scale`), and fitted to the window's.
-        let scale = super::page_scale(window.scale_factor());
         let width = self.width as f32 / scale;
-        for (index, tile) in self.tiles.iter().enumerate() {
-            let Some(tile) = tile else {
-                continue;
-            };
-            let y = (index as i32 * TILE) as f32 / scale;
+        for (&index, tile) in &self.tiles {
+            let y = index as f32 * TILE as f32 / scale;
             let height = tile.size(0).height.0 as f32 / scale;
             let bounds = Bounds::new(
                 point(origin.x, origin.y + px(y)),
@@ -170,6 +199,7 @@ mod tests {
             tag: byte as f32,
             full,
             tiles,
+            dropped: Vec::new(),
         }
     }
 
@@ -229,11 +259,18 @@ mod tests {
     }
 
     #[test]
+    fn a_tall_page_only_stores_the_tiles_received() {
+        let mut frame = Frame::default();
+        frame.take(drawn(4, 100_000_000, true, &[0, 100_000], 1));
+        assert_eq!(frame.tiles.len(), 2);
+    }
+
+    #[test]
     fn replaced_tiles_are_let_go_of_without_a_paint() {
         let mut frame = Frame::default();
         frame.take(drawn(4, 600, true, &[0, 1, 2], 1));
         assert_eq!(frame.tiles.len(), 3);
-        let old: Vec<_> = frame.tiles.iter().flatten().map(Arc::downgrade).collect();
+        let old: Vec<_> = frame.tiles.values().map(Arc::downgrade).collect();
         frame.take(drawn(4, 600, false, &[1], 2));
         assert!(old[0].upgrade().is_some() && old[2].upgrade().is_some());
         assert!(old[1].upgrade().is_none());
@@ -242,5 +279,27 @@ mod tests {
         assert_eq!(frame.tiles.len(), 2);
         assert!(old.iter().all(|tile| tile.upgrade().is_none()));
         assert_eq!(frame.tag, 3.);
+    }
+
+    #[test]
+    fn a_frame_only_taller_or_shorter_keeps_its_tiles_but_those_let_go_of() {
+        let pending = Pending::default();
+        pending.post(1, drawn(4, 600, true, &[0, 1, 2], 1));
+        let mut taller = drawn(4, 900, false, &[3], 2);
+        taller.dropped = vec![2];
+        pending.post(1, taller);
+        let taken = pending.take(1).unwrap();
+        assert_eq!(taken.height, 900);
+        assert_eq!(indices(&taken), [(0, 1), (1, 1), (3, 2)]);
+        // On screen too: the frame keeps tile 0 and 1, lets 2 go, and is as tall as told.
+        let mut frame = Frame::default();
+        frame.take(drawn(4, 600, true, &[0, 1, 2], 1));
+        let kept = Arc::downgrade(&frame.tiles[&0]);
+        let mut shorter = drawn(4, 300, false, &[], 2);
+        shorter.dropped = vec![1];
+        frame.take(shorter);
+        assert_eq!(frame.tiles.len(), 1);
+        assert!(kept.upgrade().is_some());
+        assert!(!frame.tiles.contains_key(&1));
     }
 }

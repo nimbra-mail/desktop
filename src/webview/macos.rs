@@ -76,7 +76,7 @@ pub const MOVES_AHEAD_WHILE_SCROLLING: bool = false;
 /// as Metal draws one texture at one pixel per point, since it stands in while scrolling.
 pub const TALLEST_PICTURE: f32 = 16384.;
 
-pub struct HtmlView {
+pub struct MacView {
     view: WebView,
     /// The hole asked for (window points), and the one cut now (`apply_hole`): the size of
     /// the clipping view it is cut in and the hole in it, from its top-left corner.
@@ -106,7 +106,7 @@ pub struct HtmlView {
     a11y_id: gpui::SharedString,
 }
 
-impl HtmlView {
+impl MacView {
     /// Creates the (hidden) web view as a child of the app window, with `loaded` called
     /// each time a page has loaded (its images too).
     pub fn with_loaded(window: &gpui::Window, loaded: impl Fn() + 'static) -> Option<Self> {
@@ -1619,7 +1619,7 @@ mod hole {
     }
 }
 
-impl Drop for HtmlView {
+impl Drop for MacView {
     fn drop(&mut self) {
         use wry::WebViewExtMacOS as _;
         if self.has_keyboard() {

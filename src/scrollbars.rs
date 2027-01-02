@@ -32,10 +32,10 @@ pub fn shown() -> bool {
 }
 
 /// The room an email in its own formatting leaves at the pane's right edge: its web view sits
-/// over all the app draws (`webview::OVER_THE_APP`), the bar too, so the bar goes beside it.
+/// over all the app draws (`webview::over_the_app`), the bar too, so the bar goes beside it.
 /// None where the app draws the email itself, or with scroll bars off.
 pub fn beside_email() -> f32 {
-    if shown() && crate::webview::OVER_THE_APP {
+    if shown() && crate::webview::over_the_app() {
         STRIP
     } else {
         0.

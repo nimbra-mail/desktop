@@ -120,6 +120,18 @@ pub fn document(body: &str, images: bool) -> String {
 /// before the mail. Web addresses the mail writes out as text are links, as in the reader
 /// (`rich::link_bare_urls`). Mail nested too deep to be drawn is brought up (`shallow`).
 fn document_with(body: &str, images: bool, head: &str) -> String {
+    page(body, images, geist(), head)
+}
+
+/// `document`, for an engine that has Geist without being given it (Blitz: `GEIST`).
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub(crate) fn document_without_fonts(body: &str, images: bool) -> String {
+    page(body, images, "", "")
+}
+
+/// The page of a mail: its policy, `fonts` (`@font-face` rules), the defaults, `head`, and
+/// the mail.
+fn page(body: &str, images: bool, fonts: &str, head: &str) -> String {
     let img = if images { "data: https:" } else { "data:" };
     format!(
         "<!doctype html><meta charset=\"utf-8\">\
@@ -127,8 +139,7 @@ fn document_with(body: &str, images: bool, head: &str) -> String {
          script-src 'none'; img-src {img}; font-src data:; style-src 'unsafe-inline'; form-action 'none'; \
          base-uri 'none'\">\
          <meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">\
-         <style>{}</style><style>{DEFAULTS}</style>{head}{}",
-        geist(),
+         <style>{fonts}</style><style>{DEFAULTS}</style>{head}{}",
         without_loading_tags(&nimbra_core::rich::link_bare_urls(&shallow(body)))
     )
 }
@@ -144,20 +155,18 @@ pub(crate) fn font_face(family: &str, weight: &str, bytes: &[u8]) -> String {
     )
 }
 
+/// Geist's regular and semibold, for emails that choose no font of their own.
+pub(crate) const GEIST: [&[u8]; 2] = [
+    include_bytes!("../../assets/fonts/Geist-Regular.ttf"),
+    include_bytes!("../../assets/fonts/Geist-SemiBold.ttf"),
+];
+
 /// Geist for emails that choose no font of their own (`DEFAULTS`): regular, and semibold
 /// for anything bolder (as the message editor has it), made once.
 fn geist() -> &'static str {
     static FACES: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     FACES.get_or_init(|| {
-        font_face(
-            "Geist",
-            "100 500",
-            include_bytes!("../../assets/fonts/Geist-Regular.ttf"),
-        ) + &font_face(
-            "Geist",
-            "600 900",
-            include_bytes!("../../assets/fonts/Geist-SemiBold.ttf"),
-        )
+        font_face("Geist", "100 500", GEIST[0]) + &font_face("Geist", "600 900", GEIST[1])
     })
 }
 
@@ -620,18 +629,21 @@ pub fn follow_pressed_link(link: &str, account: Option<String>, window: gpui::An
     }
 }
 
-/// Whether an email's web view is a native one that sits over everything the app draws, so it
-/// has to go for a sheet or menu to show. Not on Linux: the app draws the email itself
-/// (`wpe`), and what it draws after it is over it.
-pub const OVER_THE_APP: bool = !cfg!(target_os = "linux");
+/// Whether an email's view is a native one that sits over everything the app draws, so it has
+/// to go for a sheet or menu to show. Not on Linux, nor with Blitz on a Mac: the app draws the
+/// email itself, and what it draws after it is over it.
+pub fn over_the_app() -> bool {
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    return engines::over_the_app();
+    #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    true
+}
 
 mod shallow;
 pub(crate) use shallow::shallow;
 
 #[cfg(all(target_os = "macos", not(test)))]
 mod macos;
-#[cfg(all(target_os = "macos", not(test)))]
-pub use macos::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, SNAPSHOT_FORMAT, TALLEST_PICTURE};
 
 #[cfg(target_os = "windows")]
 mod windows;
@@ -640,10 +652,16 @@ pub(crate) use windows::name_for_screen_readers;
 #[cfg(target_os = "windows")]
 pub use windows::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, SNAPSHOT_FORMAT, TALLEST_PICTURE};
 
-#[cfg(target_os = "linux")]
-mod linux;
-#[cfg(target_os = "linux")]
-pub use linux::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, SNAPSHOT_FORMAT, TALLEST_PICTURE};
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub(crate) mod engines;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub use engines::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, SNAPSHOT_FORMAT, TALLEST_PICTURE};
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub mod blitz;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub(crate) mod menu;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub(crate) mod tiles;
 #[cfg(target_os = "linux")]
 pub mod wpe;
 
@@ -652,10 +670,7 @@ pub mod wpe;
     not(any(target_os = "macos", target_os = "windows", target_os = "linux"))
 ))]
 mod other;
-#[cfg(any(
-    all(target_os = "macos", test),
-    not(any(target_os = "macos", target_os = "windows", target_os = "linux"))
-))]
+#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
 pub use other::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, SNAPSHOT_FORMAT, TALLEST_PICTURE};
 
 #[cfg(test)]
