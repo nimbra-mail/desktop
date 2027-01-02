@@ -4905,10 +4905,7 @@ impl Nimbra {
             without_text(&mut now.row);
         }
         let pending = &mut self.pending;
-        for kept in pending.rows_of(account, &thread) {
-            kept.starred = now.starred;
-            kept.unread = now.unread;
-        }
+        pending.show_as(account, &thread, &now);
         if matches!(change, MarkRead | MarkUnread | Star | Unstar) {
             pending.mark(account, &now);
         }

@@ -51,6 +51,9 @@ pub struct Pending {
     /// By account and thread. For searches (`search`): other lists in memory are changed as
     /// the thread is.
     marks: HashMap<(String, String), Mark>,
+    /// The mailboxes `entries` has had changes for: where to look for a thread (`each_row`),
+    /// rather than through every change.
+    views: HashSet<View>,
     made: u64,
 }
 
@@ -64,8 +67,10 @@ impl Pending {
         newest: Option<i64>,
     ) {
         self.made += 1;
+        let view = view.base();
+        self.views.insert(view);
         self.entries.insert(
-            (view.base(), account.to_string(), thread),
+            (view, account.to_string(), thread),
             Entry {
                 mail,
                 newest,
@@ -206,16 +211,32 @@ impl Pending {
         }
     }
 
-    /// The thread (of `account`) as it is kept for each mailbox it went into.
-    pub fn rows_of<'a>(
-        &'a mut self,
-        account: &'a str,
-        thread: &'a str,
-    ) -> impl Iterator<Item = &'a mut Mail> {
-        self.entries
-            .iter_mut()
-            .filter(move |((_, a, t), _)| a == account && t == thread)
-            .filter_map(|(_, entry)| entry.mail.as_mut())
+    /// The thread (of `account`) as it is kept for each mailbox it went into, given to
+    /// `each`.
+    fn each_row(&mut self, account: &str, thread: &str, mut each: impl FnMut(&mut Mail)) {
+        let mut key = (View::Inbox, account.to_string(), thread.to_string());
+        for view in &self.views {
+            key.0 = *view;
+            let entry = self.entries.get_mut(&key);
+            if let Some(mail) = entry.and_then(|entry| entry.mail.as_mut()) {
+                each(mail);
+            }
+        }
+    }
+
+    /// The thread (of `account`) is read and starred as `now` is, wherever it is kept.
+    pub fn show_as(&mut self, account: &str, thread: &str, now: &Mail) {
+        self.each_row(account, thread, |mail| {
+            mail.starred = now.starred;
+            mail.unread = now.unread;
+        });
+    }
+
+    /// The thread (of `account`) as it is kept for a mailbox it went into, if any.
+    pub fn row_of(&mut self, account: &str, thread: &str) -> Option<Mail> {
+        let mut row = None;
+        self.each_row(account, thread, |mail| row = Some(mail.clone()));
+        row
     }
 
     pub fn forget(&mut self, view: View, account: &str, thread: &str) {

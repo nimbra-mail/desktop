@@ -1424,7 +1424,7 @@ impl Nimbra {
         // Out of Drafts' list and count until Undo, as there (`sync`). One kept on this
         // computer has a row of its own there, and is not saved meanwhile.
         let row = local.map_or(key.0.clone(), |at| self.local_drafts[at].row.clone());
-        let listed = self.pending.rows_of(&key.1, &row).next().cloned();
+        let listed = self.pending.row_of(&key.1, &row);
         self.pending.remove(View::Drafts, &key.1, &row);
         self.shift_counts(&key.1, &[("DRAFT".to_string(), 0, -1)]);
         if local.is_some() {
