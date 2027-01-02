@@ -261,6 +261,9 @@ pub(super) struct Composer {
     /// Top-left corner of the floating card; `None` until it is first laid out, centred.
     pub(super) position: Option<(f32, f32)>,
     pub(super) size: (f32, f32),
+    /// Docked under its conversation, how tall its edge was dragged, here or the last time
+    /// (`ComposerPlace::docked`). The card and a reply in the conversation have `size`.
+    pub(super) dock_left: Option<f32>,
     /// An in-progress move or resize: what, where the mouse started, and the card's
     /// position and size at that moment.
     pub(super) grab: Option<(Grab, Xy, Xy, Xy)>,
@@ -488,9 +491,19 @@ fn move_chip(
 }
 
 /// How tall a docked composer is in a window this tall: at least its fields, a few lines
-/// and its footer, and never so tall that the conversation above it has no room.
+/// and its footer, and never so tall that the header of the message above it has no room.
 fn dock_height(height: f32, window: f32) -> f32 {
-    height.min(window - 240.).max(300.)
+    height.min(window - 120.).max(300.)
+}
+
+/// How much of the window a reply docked under its conversation takes, until its edge is
+/// dragged.
+const DOCK_SHARE: f32 = 0.6;
+
+/// How tall a reply docked under its conversation is in a window this tall: as it was last
+/// dragged (`left`), else its share of it (`DOCK_SHARE`), within `dock_height`.
+fn docked_height(left: Option<f32>, window: f32) -> f32 {
+    dock_height(left.unwrap_or(window * DOCK_SHARE), window)
 }
 
 /// Address suggestions for one recipient field.
@@ -1679,6 +1692,7 @@ impl Nimbra {
             dock_column: Default::default(),
             position: None,
             size: (720., 520.),
+            dock_left: self.composer_place.docked,
             grab: None,
             draft_id: None,
             keep_draft: false,
@@ -1817,8 +1831,8 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// Docked: half the window at most, with the message it answers in view just above it
-    /// (a message window brings its own, `MessageWindow::render`).
+    /// Docked: the message it answers in view just above it (a message window brings its own,
+    /// `MessageWindow::render`). Written in the conversation, half the window at most.
     fn dock_opened(&mut self) {
         if !self.compose_docked() {
             return;
@@ -1872,10 +1886,7 @@ impl Nimbra {
     /// The docked reply in the reading pane in view: the end of the conversation just above
     /// it, or written in it, scrolled to (`reply_place`).
     fn show_docked(&mut self) {
-        let inline = self
-            .open_mail()
-            .and_then(|m| self.reply_place(&m))
-            .is_some();
+        let inline = self.reply_inline();
         match &self.compose {
             Some(composer) if inline => composer.reveal.set(true),
             _ => self.reader_to_latest.set(true),
@@ -2456,12 +2467,14 @@ impl Nimbra {
         // Docked, only its height changes (`drag_composer`): it needs no place of its own,
         // and one that opened docked has none (a message window's never floated).
         let docked = self.compose_docked();
+        let tall = self.docked_tall(self.compose_window_height());
         if let Some(composer) = &mut self.compose
             && let Some(position) = composer.position.or(docked.then_some((0., 0.)))
             && !composer.full
         {
             let mouse = (from_screen(event.position.x), from_screen(event.position.y));
-            composer.grab = Some((grab, mouse, position, composer.size));
+            let size = (composer.size.0, tall.unwrap_or(composer.size.1));
+            composer.grab = Some((grab, mouse, position, size));
             cx.notify();
         }
     }
@@ -2478,6 +2491,7 @@ impl Nimbra {
             return;
         }
         let docked = self.compose_docked();
+        let inline = self.reply_inline();
         let Some(composer) = &mut self.compose else {
             return;
         };
@@ -2491,7 +2505,12 @@ impl Nimbra {
             // conversation, its bottom in it.
             Grab::Resize(_, edge) if docked => {
                 let height = dock_height(size.1, viewport.1) + f32::from(edge) * dy;
-                composer.size.1 = dock_height(height, viewport.1);
+                let height = dock_height(height, viewport.1);
+                if inline {
+                    composer.size.1 = height;
+                } else {
+                    composer.dock_left = Some(height);
+                }
             }
             Grab::Move => {
                 composer.position = Some((
@@ -2701,13 +2720,29 @@ impl Nimbra {
     ) -> Option<f32> {
         let viewport = from_screen(crate::csd::content_size(window).height);
         self.on_desk(Some(window.window_handle()), cx, |this, _| {
-            let composer = this.compose.as_ref().filter(|_| this.compose_docked())?;
-            Some(dock_height(composer.size.1, viewport))
+            this.docked_tall(viewport)
         })
     }
 
+    /// How tall the docked composer is in a window `window` tall, while it is docked.
+    fn docked_tall(&self, window: f32) -> Option<f32> {
+        let composer = self.compose.as_ref().filter(|_| self.compose_docked())?;
+        Some(if self.reply_inline() {
+            dock_height(composer.size.1, window)
+        } else {
+            docked_height(composer.dock_left, window)
+        })
+    }
+
+    /// The docked reply is written in the conversation, under the message it answers
+    /// (`reply_place`).
+    fn reply_inline(&self) -> bool {
+        self.open_mail()
+            .is_some_and(|m| self.reply_place(&m).is_some())
+    }
+
     /// The height of the window the composer is written in (design points).
-    fn compose_window_height(&self) -> f32 {
+    pub(super) fn compose_window_height(&self) -> f32 {
         let frame = match self.compose_host {
             None => self.frame,
             Some(host) => self.window_frames.get(&host).map(|(frame, _)| *frame),
@@ -2916,18 +2951,10 @@ impl Nimbra {
     /// docked there, so the pill never covers the composer's buttons and status. One written
     /// in the conversation (`reply_place`) scrolls with it, leaving the bottom free.
     pub(super) fn link_peek_bottom(&self) -> f32 {
-        let inline = self
-            .mails
-            .get(self.selected)
-            .is_some_and(|m| self.reply_place(m).is_some());
         let docked = self
-            .compose
-            .as_ref()
-            .filter(|_| self.compose_docked() && !inline)
-            .map_or(0., |composer| {
-                dock_height(composer.size.1, self.compose_window_height())
-            });
-        docked + 8.
+            .docked_tall(self.compose_window_height())
+            .filter(|_| !self.reply_inline());
+        docked.unwrap_or(0.) + 8.
     }
 
     /// The composer is a reply under whose conversation it can be docked: open in the main
@@ -2982,6 +3009,7 @@ impl Nimbra {
     /// left, for the next one there.
     pub(super) fn release_composer(&mut self, cx: &mut Context<Self>) {
         let docked = self.compose_docked();
+        let inline = self.reply_inline();
         let elsewhere = self.compose_host.is_some();
         let Some(composer) = &mut self.compose else {
             return;
@@ -2989,7 +3017,20 @@ impl Nimbra {
         if composer.grab.take().is_none() {
             return;
         }
+        let dock_left = composer.dock_left;
         cx.notify();
+        // Docked under its conversation, in the main window or a message window: as tall
+        // for the next one.
+        if docked && !inline {
+            self.keep_composer_place(
+                crate::composer_place::ComposerPlace {
+                    docked: dock_left,
+                    ..self.composer_place
+                },
+                cx,
+            );
+            return;
+        }
         if docked || elsewhere || composer.full {
             return;
         }
@@ -6973,11 +7014,7 @@ impl Nimbra {
         let listening = composer.listening;
         let docked = self.compose_docked();
         let (width, height) = composer.size;
-        let height = if docked {
-            dock_height(height, viewport.1)
-        } else {
-            height
-        };
+        let height = self.docked_tall(viewport.1).unwrap_or(height);
         let (left, top) = composer
             .position
             .unwrap_or((((viewport.0 - width) / 2.).max(0.), 96.));
@@ -10438,9 +10475,18 @@ mod tests {
         // As asked for, while it fits.
         assert_eq!(dock_height(400., 920.), 400.);
         // Never so tall the conversation above has no room, nor shorter than its fields.
-        assert_eq!(dock_height(900., 920.), 680.);
+        assert_eq!(dock_height(900., 920.), 800.);
         assert_eq!(dock_height(100., 920.), 300.);
-        assert_eq!(dock_height(400., 500.), 300.);
+        assert_eq!(dock_height(400., 500.), 380.);
+        assert_eq!(dock_height(400., 400.), 300.);
+        // Under a conversation: its share of the window, or as it was last left.
+        assert_eq!(docked_height(None, 1000.), 600.);
+        assert_eq!(docked_height(Some(420.), 1000.), 420.);
+        assert_eq!(docked_height(None, 480.), 300.);
+        assert_eq!(docked_height(Some(900.), 920.), 800.);
+        // A short window: more than its share when dragged, the header above still shown.
+        assert!((docked_height(None, 750.) - 450.).abs() < 0.01);
+        assert_eq!(docked_height(Some(900.), 750.), 630.);
     }
 
     /// Every place Tab reaches from To, in order, back to To.
