@@ -18,7 +18,7 @@ use gpui::{
     px, size,
 };
 
-use super::doc::{EmailDoc, Look, Pointer, PointerAt};
+use super::doc::{EmailDoc, Look, Mail, Pointer, PointerAt};
 use super::{FIRST_ID, Job, VIEWS, run_on, send};
 use crate::app::image_menu::{ImageAct, MailImage, offered};
 use crate::webview::menu::{EmailMenu, EmailMenuItem};
@@ -47,6 +47,15 @@ fn page_of(body: &str, images: bool) -> String {
     super::net::inert(&document_without_fonts(body, images))
 }
 
+fn mail(email: Shown, body: &str, images: bool) -> Mail {
+    Mail {
+        id: email.0,
+        body: body.to_string(),
+        images,
+        page: page_of,
+    }
+}
+
 /// The main thread's side of a view, shared with its events (`super::handle`).
 pub(super) struct Shared {
     id: u64,
@@ -71,6 +80,8 @@ pub(super) struct Shared {
     pub(super) failed: Cell<bool>,
     /// What of its top is painted while hidden (`paint_ahead`).
     ahead: Cell<Option<f32>>,
+    /// What it has loaded is the whole email, not only its start (`doc::EmailDoc::finish`).
+    pub(super) whole: Cell<bool>,
     /// Its thread was told that it is open (`open`).
     opened: Cell<bool>,
     /// How far an email wider than its column is scrolled sideways (points). Its tiles are
@@ -124,6 +135,11 @@ impl BlitzView {
         self.shared.frame.borrow().drawn()
     }
 
+    /// Whether the whole email is laid out: of a large one, its start shows before.
+    pub fn whole(&self) -> bool {
+        self.shared.whole.get()
+    }
+
     pub fn with_events(
         window: &gpui::Window,
         loaded: impl Fn() + 'static,
@@ -155,6 +171,7 @@ impl BlitzView {
             shown: Cell::new(false),
             failed: Cell::new(false),
             ahead: Cell::new(None),
+            whole: Cell::new(false),
             opened: Cell::new(false),
             scroll_x: Cell::new(0.),
             last: Cell::new(None),
@@ -218,10 +235,8 @@ impl BlitzView {
         }
         s.email.set(Some(email));
         self.loading(images);
-        let body = body.to_string();
-        run_on(s.id, move |doc| {
-            doc.show_page(email.0, || page_of(&body, images), images)
-        });
+        let mail = mail(email, body, images);
+        run_on(s.id, move |doc| doc.show_mail(mail));
     }
 
     /// Begins with a mail the app will most likely `show` next, before it knows.
@@ -232,10 +247,8 @@ impl BlitzView {
         if images && !s.failed.get() && s.email.get() == Some(email) {
             return;
         }
-        let body = body.to_string();
-        run_on(s.id, move |doc| {
-            doc.expect(email.0, &page_of(&body, images), images)
-        });
+        let mail = mail(email, body, images);
+        run_on(s.id, move |doc| doc.expect(mail));
     }
 
     /// Loads a whole page made by the app as it is.
@@ -254,6 +267,7 @@ impl BlitzView {
     fn loading(&self, images: bool) {
         self.shared.cancel_press();
         self.shared.failed.set(false);
+        self.shared.whole.set(false);
         self.shared.scroll_x.set(0.);
         self.shared.images.set(images);
     }

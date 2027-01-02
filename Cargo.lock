@@ -5102,6 +5102,7 @@ dependencies = [
  "libc",
  "libsqlite3-sys",
  "log",
+ "memchr",
  "nimbra-core",
  "objc2 0.6.5",
  "objc2-app-kit 0.3.2",

@@ -42,6 +42,7 @@ use super::dark::{self, Darkened, Rgb};
 use super::find::Finding;
 use super::gifs::Gifs;
 use super::net::{MailNavigation, MailNet, MailShell};
+use super::start;
 use super::{Event, PENDING, let_go, tell};
 use crate::webview::tiles::Drawn;
 
@@ -144,10 +145,27 @@ pub(super) struct Look {
     pub surface: Rgb,
 }
 
+/// A mail as the view hands it on: what it is known by, its HTML, whether its remote pictures
+/// load, and how its page is made of that (`view::page_of`).
+pub(super) struct Mail {
+    pub id: u64,
+    pub body: String,
+    pub images: bool,
+    pub page: fn(&str, bool) -> String,
+}
+
+impl Mail {
+    fn whole(&self) -> String {
+        (self.page)(&self.body, self.images)
+    }
+}
+
 /// A page parsed, with what its requests go through.
 struct Parsed {
     /// What `expect` was told it is, and whether with its remote pictures.
     page: (u64, bool),
+    /// Only its start was: all of it is to follow (`EmailDoc::finish`).
+    rest: Option<Mail>,
     /// `None` when it is too big.
     doc: Option<HtmlDocument>,
     viewport: (u32, f32, f32, bool),
@@ -163,6 +181,9 @@ pub(super) struct EmailDoc {
     id: u64,
     /// Parsed before the app said that it is what shows (`expect`).
     expected: Option<Parsed>,
+    /// Only the start of the email is shown so far: the whole, to take its place (`finish`),
+    /// and since when.
+    rest: Option<(Mail, Instant)>,
     doc: Option<HtmlDocument>,
     /// Tells the email's remote fetches it is gone.
     gone: Arc<AtomicBool>,
@@ -242,6 +263,7 @@ impl EmailDoc {
         Self {
             id,
             expected: None,
+            rest: None,
             doc: None,
             gone: Arc::new(AtomicBool::new(false)),
             loading: Arc::default(),
@@ -324,10 +346,10 @@ impl EmailDoc {
     }
 
     /// Parses a page the app will most likely show next, while it finds out (`show_page`):
-    /// `page` tells it from others. What shows stays as it is.
-    pub(super) fn expect(&mut self, page: u64, html: &str, images: bool) {
+    /// What shows stays as it is.
+    pub(super) fn expect(&mut self, mail: Mail) {
         self.unexpect();
-        self.expected = Some(self.parse(page, html, images));
+        self.expected = Some(self.parse_mail(mail));
     }
 
     /// Lets go of the page expected, which is not the one that shows.
@@ -338,24 +360,67 @@ impl EmailDoc {
         }
     }
 
-    /// Loads a page as `show` does: the one `expect` was given when it is that one, or else
-    /// the one `html` makes.
-    pub(super) fn show_page(&mut self, page: u64, html: impl FnOnce() -> String, images: bool) {
-        match self.expected.take_if(|e| e.page == (page, images)) {
-            Some(parsed) => self.take(parsed),
+    /// Loads a mail as `show` does a page: the one `expect` was given when it is that one.
+    pub(super) fn show_mail(&mut self, mail: Mail) {
+        let parsed = match self.expected.take_if(|e| e.page == (mail.id, mail.images)) {
+            Some(parsed) => parsed,
             None => {
                 self.unexpect();
                 self.leave();
-                let parsed = self.parse(page, &html(), images);
-                self.take(parsed);
+                self.parse_mail(mail)
             }
+        };
+        self.take(parsed, false);
+    }
+
+    /// Parses a mail: of a large one just opened only its start, which shows while the rest
+    /// is read (`start::of`). Its remote pictures are left to the whole.
+    fn parse_mail(&self, mail: Mail) -> Parsed {
+        let darkened = self.look.dark && self.look.darken;
+        let most = if darkened {
+            dark::MAX_ELEMENTS
+        } else {
+            MOST_NODES
+        };
+        let start = self
+            .opening
+            .filter(|_| mail.body.len() <= LARGEST)
+            .and_then(|screen| start::of(&mail.body, screen / self.zoom.max(0.01), most));
+        match start {
+            Some(start) => {
+                let mut parsed = self.parse(mail.id, &(mail.page)(&start, false), false);
+                parsed.page.1 = mail.images;
+                parsed.rest = Some(mail);
+                parsed
+            }
+            None => self.parse(mail.id, &mail.whole(), mail.images),
+        }
+    }
+
+    /// Whether only the start of the email is shown and the rest is to follow now: not before
+    /// the start is laid out (its width may come after it), nor while something is being
+    /// selected in it, which would be lost.
+    pub(super) fn unfinished(&self) -> Option<Instant> {
+        let (_, since) = self.rest.as_ref()?;
+        (self.laid_out && !self.relayout && self.pressed_at.is_none()).then_some(*since)
+    }
+
+    /// Loads the whole email in place of its start. What is painted stays until the whole is
+    /// laid out (at the next `settle`), and where it looks the same after.
+    pub(super) fn finish(&mut self) {
+        if let Some((mail, _)) = self.rest.take() {
+            let parsed = self.parse(mail.id, &mail.whole(), mail.images);
+            self.take(parsed, true);
         }
     }
 
     /// Loads a page: the email's HTML, already wrapped (`webview::document_with`). It is
     /// laid out (and darkened) at the next `settle`.
     pub(super) fn show(&mut self, html: &str, images: bool) {
-        self.show_page(0, || html.to_string(), images);
+        self.unexpect();
+        self.leave();
+        let parsed = self.parse(0, html, images);
+        self.take(parsed, false);
     }
 
     /// Lets go of the page shown. Its fetches have nothing to go back to.
@@ -363,6 +428,7 @@ impl EmailDoc {
         self.gone.store(true, Ordering::Relaxed);
         let_go(self.doc.take());
         self.net = None;
+        self.rest = None;
     }
 
     fn parse(&self, page: u64, html: &str, images: bool) -> Parsed {
@@ -412,6 +478,7 @@ impl EmailDoc {
         }
         Parsed {
             page: (page, images),
+            rest: None,
             doc,
             viewport: self.viewed(),
             net,
@@ -423,9 +490,10 @@ impl EmailDoc {
         }
     }
 
-    /// Takes a parsed page as the one shown.
-    fn take(&mut self, parsed: Parsed) {
+    /// Takes a parsed page as the one shown; `goes_on`: it is the whole of the one shown.
+    fn take(&mut self, parsed: Parsed, goes_on: bool) {
         self.leave();
+        self.rest = parsed.rest.map(|mail| (mail, Instant::now()));
         self.gone = parsed.gone;
         self.loading = parsed.loading;
         self.gifs = parsed.gifs;
@@ -441,9 +509,12 @@ impl EmailDoc {
         self.pressed_link = None;
         self.held.clear();
         self.animating_since = None;
-        self.full = true;
-        self.tiles.clear();
+        if !goes_on {
+            self.full = true;
+            self.tiles.clear();
+        }
         let Some(doc) = parsed.doc else {
+            self.rest = None;
             tell(Event::Failed(self.id));
             return;
         };
@@ -459,13 +530,17 @@ impl EmailDoc {
     /// Loads the remote pictures of the email shown, which was without them: each comes in as
     /// one of an email just opened does, and the rest stays as it is laid out.
     pub(super) fn allow_images(&mut self) {
-        let Some(net) = self.net.as_ref() else {
+        // The whole email, still to come, loads them.
+        if let Some((mail, _)) = self.rest.as_mut() {
+            mail.images = true;
+        } else if let Some(net) = self.net.as_ref() {
+            net.allow();
+        } else {
             return;
-        };
-        net.allow();
+        }
         // The app waits for it as for any email shown. Not laid out yet, `settle` says so.
         if self.laid_out && !self.relayout {
-            tell(Event::Loaded(self.id));
+            tell(Event::Loaded(self.id, self.rest.is_none()));
         }
     }
 
@@ -523,18 +598,29 @@ impl EmailDoc {
             doc.resolve_frame(Timestamp::from_duration(self.started.elapsed()));
         }
         self.gifs.start(doc);
+        // A start that does not fill the screen is none: what follows it would show late.
+        if first
+            && self.rest.is_some()
+            && self
+                .opening
+                .is_some_and(|screen| measure(doc) * self.zoom < screen)
+        {
+            self.finish();
+            return self.settle();
+        }
         let grew = self.measured();
         if first && debug() {
             eprintln!(
-                "nimbra: blitz {}: laid out in {:.1?}, {} points tall, {:.1?} after its page came",
+                "nimbra: blitz {}: {}laid out in {:.1?}, {} points tall, {:.1?} after its page came",
                 self.id,
+                if self.rest.is_some() { "start " } else { "" },
                 laying.elapsed(),
                 self.height_points(),
                 self.shown_at.map_or(Duration::ZERO, |at| at.elapsed()),
             );
         }
         if first || grew {
-            tell(Event::Loaded(self.id));
+            tell(Event::Loaded(self.id, self.rest.is_none()));
         }
     }
 
@@ -691,6 +777,11 @@ impl EmailDoc {
     /// Whether some of it is on screen.
     pub(super) fn shows(&self) -> bool {
         self.seen.is_some()
+    }
+
+    /// Whether it is on screen, or will be as soon as the app has placed it.
+    pub(super) fn open_now(&self) -> bool {
+        self.shows() || self.opening.is_some()
     }
 
     pub(super) fn set_scale(&mut self, scale: f32) {
@@ -2950,35 +3041,121 @@ mod tests {
 
     #[test]
     fn a_page_expected_is_the_one_shown_when_it_is_that_one() {
-        let other = || -> String { panic!("made again") };
         let mut doc = shown(9, "<p>Before</p>");
         let (before, height) = (doc.shown_at, doc.css_height);
-        doc.expect(1, &"<p>Words</p>".repeat(9), false);
+        doc.expect(mail(1, &"<p>Words</p>".repeat(9), false));
+        let parsed = doc.expected.as_ref().unwrap().parsing;
         doc.settle();
         // What shows stays until the app says so.
         assert_eq!((doc.shown_at, doc.css_height), (before, height));
         // Laid out as the view is by then.
         doc.place(200., None);
-        doc.show_page(1, other, false);
+        doc.show_mail(mail(1, "", false));
         doc.settle();
         assert!(doc.expected.is_none());
+        assert_eq!(doc.shown_at, Some(parsed));
         assert!(doc.css_height > height * 3.);
         assert_eq!(doc.doc.as_ref().unwrap().viewport().window_size.0, 200);
 
         // Another page, or the same with its remote pictures: the one expected is let go of.
         for (page, images) in [(3, false), (2, true)] {
-            doc.expect(2, "<p>Words</p>", false);
-            let gone = doc.expected.as_ref().unwrap().gone.clone();
-            let mut made = false;
-            doc.show_page(
-                page,
-                || {
-                    made = true;
-                    "<p>Other</p>".into()
-                },
-                images,
-            );
-            assert!(made && doc.expected.is_none() && gone.load(Ordering::Relaxed));
+            doc.expect(mail(2, "<p>Words</p>", false));
+            let expected = doc.expected.as_ref().unwrap();
+            let (gone, parsed) = (expected.gone.clone(), expected.parsing);
+            doc.show_mail(mail(page, "<p>Other</p>", images));
+            assert_ne!(doc.shown_at, Some(parsed));
+            assert!(doc.expected.is_none() && gone.load(Ordering::Relaxed));
         }
+    }
+
+    fn mail(id: u64, body: &str, images: bool) -> Mail {
+        Mail {
+            id,
+            body: body.to_string(),
+            images,
+            page: |body, _| body.to_string(),
+        }
+    }
+
+    /// An email of `lines` lines, too long to be there at once.
+    fn long(lines: usize) -> String {
+        (0..lines)
+            .map(|n| format!("<div style=\"height:20px\">Line {n}</div>"))
+            .collect()
+    }
+
+    #[test]
+    fn a_large_email_opened_shows_its_start_and_then_all_of_it() {
+        let whole = 20. * 20_000.;
+        let mut doc = EmailDoc::new(31);
+        doc.open(Some(600.));
+        doc.show_mail(mail(1, &long(20_000), false));
+        doc.settle();
+        // Its start shows first, once its width is known.
+        assert!(doc.unfinished().is_none());
+        doc.place(400., None);
+        doc.settle();
+        assert!(doc.unfinished().is_some());
+        let start = doc.css_height;
+        assert!(start >= 600. && start < whole / 4., "{start}");
+        doc.paint(false);
+        assert_eq!(painted(&PENDING.take(31).unwrap()), [0, 1, 2]);
+
+        // While something is selected in it, the rest waits.
+        doc.place(400., Some((0., 600.)));
+        doc.pointer(press(Pointer::Down, 10., 10.));
+        assert!(doc.unfinished().is_none());
+        doc.pointer(press(Pointer::Up, 10., 10.));
+        assert!(doc.unfinished().is_some());
+
+        doc.finish();
+        // What is painted stays until the whole is laid out, and nothing of it is again.
+        doc.paint(false);
+        assert!(PENDING.take(31).is_none());
+        doc.settle();
+        assert!(doc.unfinished().is_none());
+        assert!((doc.css_height - whole).abs() < 20., "{}", doc.css_height);
+        doc.paint(false);
+        let drawn = PENDING.take(31).unwrap();
+        assert!(
+            !drawn.full && drawn.tiles.is_empty(),
+            "{:?}",
+            painted(&drawn)
+        );
+        assert_eq!(drawn.height, doc.css_height as u32);
+    }
+
+    #[test]
+    fn only_a_large_email_just_opened_shows_its_start() {
+        // Loaded ahead, small, or with a start that does not fill the screen: whole at once.
+        let hidden = format!("<p>Words</p><div hidden>{}</div>", long(20_000));
+        for (opens, body, whole) in [
+            (false, long(20_000), 20. * 20_000.),
+            (true, long(500), 20. * 500.),
+            (true, hidden, 0.),
+        ] {
+            let mut doc = EmailDoc::new(32);
+            doc.open(opens.then_some(600.));
+            doc.place(400., None);
+            doc.show_mail(mail(1, &body, false));
+            doc.settle();
+            assert!(doc.unfinished().is_none());
+            assert!(doc.css_height >= whole && doc.laid_out);
+        }
+    }
+
+    #[test]
+    fn pictures_let_in_while_the_start_shows_come_with_the_whole() {
+        let mut doc = EmailDoc::new(33);
+        doc.open(Some(600.));
+        doc.place(400., None);
+        doc.expect(mail(1, &long(20_000), false));
+        doc.show_mail(mail(1, "", false));
+        doc.settle();
+        doc.allow_images();
+        assert_eq!(doc.rest.as_ref().map(|(mail, _)| mail.images), Some(true));
+        // Another email in its place: nothing of it follows.
+        doc.show_mail(mail(2, "<p>Words</p>", false));
+        assert!(doc.unfinished().is_none());
     }
 }

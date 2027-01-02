@@ -151,6 +151,14 @@ impl HtmlView {
         }
     }
 
+    /// Whether all of its email is laid out: Blitz shows the start of a large one before.
+    pub fn whole(&self) -> bool {
+        match self {
+            HtmlView::Wpe(_) => true,
+            HtmlView::Blitz(view) => view.whole(),
+        }
+    }
+
     pub fn set_hole(&self, hole: Option<Rect>) {
         either!(self, view => view.set_hole(hole))
     }

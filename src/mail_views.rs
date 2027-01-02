@@ -415,12 +415,12 @@ impl Slot {
         self.id
     }
 
-    /// Whether it has loaded and, where Blitz draws it, its first tiles came: those loaded
-    /// ahead share Blitz's thread, and would be laid out before it is drawn.
+    /// Whether it has loaded and, where Blitz draws it, its first tiles came and it is there
+    /// whole: those loaded ahead share Blitz's thread, and would be laid out before.
     fn on_screen(&self) -> bool {
         #[cfg(target_os = "linux")]
         if self.view.drawn_by_app()
-            && !self.view.drawn()
+            && !(self.view.drawn() && self.view.whole())
             && self.loaded_since.get().elapsed() < crate::webview::blitz::UNDRAWN
         {
             return false;
@@ -1261,6 +1261,9 @@ impl MailViews {
                 slot.view.set_visible(false);
                 continue;
             }
+            if open && shown {
+                slot.view.open(screen);
+            }
             if !does {
                 // Another page: its picture is of the old one.
                 slot.loaded.set(false);
@@ -1303,9 +1306,6 @@ impl MailViews {
             }
             if open {
                 slot.view.paint_ahead(None);
-                if shown {
-                    slot.view.open(screen);
-                }
                 let (hole, left) = Cover::in_window(cover, crate::ui::zoom());
                 slot.view.set_hole(hole);
                 slot.view.set_left(left);

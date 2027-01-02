@@ -22,6 +22,7 @@ mod doc;
 mod find;
 mod gifs;
 mod net;
+mod start;
 mod view;
 
 use std::cell::RefCell;
@@ -70,6 +71,9 @@ const MOST_LEFT: usize = 8;
 /// How long no job has come before documents are freed: the app lets go of the emails it
 /// leaves just before it hands over the one it opens, which would wait for that.
 const QUIET: Duration = Duration::from_millis(250);
+
+/// How long the rest of a large email waits for jobs that keep coming (the pointer's moves).
+const PUT_OFF: Duration = Duration::from_millis(30);
 
 /// Lets go of a document: on Blitz's thread it is freed when it is quiet (`QUIET`).
 fn let_go(doc: Option<HtmlDocument>) {
@@ -147,11 +151,18 @@ fn work(jobs: mpsc::Receiver<Job>) {
         // Emails that show and move by themselves are drawn again when their next frame is
         // due; the tiles ahead are not held up by them.
         let due = docs.values_mut().filter_map(EmailDoc::due).min();
-        let wait = if !behind.is_empty() {
+        let unfinished = docs.values().any(|doc| doc.unfinished().is_some());
+        let wait = if !behind.is_empty()
+            || !touched.is_empty()
+            || unfinished
+                && docs
+                    .values()
+                    .any(|doc| doc.open_now() && doc.unfinished().is_some())
+        {
             Some(Duration::ZERO)
         } else {
             let now = Instant::now();
-            let free = (left() > 0).then_some(last_job + QUIET);
+            let free = (left() > 0 || unfinished).then_some(last_job + QUIET);
             due.into_iter()
                 .chain(free)
                 .min()
@@ -241,8 +252,23 @@ fn work(jobs: mpsc::Receiver<Job>) {
                 Ok(_) => {}
             }
         }
+        // Then the rest of a large email whose start shows: before all that is done ahead, and
+        // not put off for long by what moves over it. Of one hidden since, once it is quiet.
+        let quiet = idle && last_job.elapsed() >= QUIET;
+        let rest = docs.iter().find_map(|(&id, doc)| {
+            let since = doc.unfinished()?;
+            let now = quiet || doc.open_now() && (idle || since.elapsed() >= PUT_OFF);
+            now.then_some(id)
+        });
         // One email, then the jobs again: one that came meanwhile goes first.
-        if idle && !behind.is_empty() {
+        if let Some(id) = rest {
+            if let Some(doc) = docs.get_mut(&id) {
+                match catch_unwind(AssertUnwindSafe(|| doc.finish())) {
+                    Err(_) => failed(&mut docs, id),
+                    Ok(()) => touched.push(id),
+                }
+            }
+        } else if idle && !behind.is_empty() {
             let at = behind
                 .iter()
                 .position(|id| docs.get(id).is_some_and(EmailDoc::shows))
@@ -253,7 +279,7 @@ fn work(jobs: mpsc::Receiver<Job>) {
             {
                 failed(&mut docs, id);
             }
-        } else if (idle && last_job.elapsed() >= QUIET) || left() > MOST_LEFT {
+        } else if quiet || left() > MOST_LEFT {
             free_one();
         }
     }
@@ -305,8 +331,9 @@ fn fonts() -> blitz_dom::FontContext {
 enum Event {
     /// A view has a frame waiting (`tiles::PENDING`).
     Frame(u64),
-    /// Laid out, or laid out again at another height: the app measures it.
-    Loaded(u64),
+    /// Laid out, or laid out again at another height: the app measures it. And whether that is
+    /// the whole email, or its start.
+    Loaded(u64, bool),
     /// Blitz could not show it (a panic, or too big): the app shows its own reader.
     Failed(u64),
     Hovered(u64, Option<String>),
@@ -385,8 +412,9 @@ fn handle(batch: Vec<Event>, cx: &mut gpui::App) {
                     }
                 }
             }
-            Event::Loaded(id) => {
+            Event::Loaded(id, whole) => {
                 if let Some(view) = shared(id) {
+                    view.whole.set(whole);
                     (view.loaded)();
                     if view.shows() && !view.frame.borrow().drawn() {
                         let timer = cx.background_executor().timer(UNDRAWN);

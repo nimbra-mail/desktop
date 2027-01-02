@@ -30,7 +30,7 @@ use style::values::computed::Image;
 pub(super) type Rgb = [f32; 3];
 
 const WHITE: Rgb = [255., 255., 255.];
-const MAX_ELEMENTS: usize = 15_000;
+pub(super) const MAX_ELEMENTS: usize = 15_000;
 const MAX_TIME: Duration = Duration::from_millis(250);
 
 /// How dark a backdrop has to be (OKLab lightness) to count as dark.
