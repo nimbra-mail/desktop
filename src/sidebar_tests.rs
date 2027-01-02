@@ -965,3 +965,27 @@ fn reset_order_on_a_category_under_all_inboxes_resets_the_categories() {
     // The mailboxes keep the order they were put in.
     assert_eq!(mailboxes(cx), moved);
 }
+
+#[test]
+fn reminders_counts_every_accounts_reminders_and_no_plain_snooze() {
+    let mut app = gpui::TestAppContext::single();
+    let style = CategoryStyle::Categories;
+    let (_one, _, nimbra, cx) = all_inboxes_with(&mut app, [style, style]);
+    let row = |n: &Nimbra, id: &str| {
+        let found = n.mails.iter().position(|m| m.id.as_deref() == Some(id));
+        found.expect("listed under All inboxes")
+    };
+    let until = crate::app::composer::now_ms() + 3_600_000;
+    assert_eq!(nimbra.read_with(cx, |n, _| n.reminder_count()), 0);
+    nimbra.update(cx, |n, _| {
+        let (work, home) = (row(n, "w-ann"), row(n, "h-bob"));
+        n.put_snoozes(&[work], until, true);
+        n.put_snoozes(&[home], until, false);
+    });
+    assert_eq!(nimbra.read_with(cx, |n, _| n.reminder_count()), 1);
+    nimbra.update(cx, |n, _| {
+        let home = row(n, "h-bob");
+        n.put_snoozes(&[home], until, true);
+    });
+    assert_eq!(nimbra.read_with(cx, |n, _| n.reminder_count()), 2);
+}
