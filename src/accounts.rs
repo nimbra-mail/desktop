@@ -2864,11 +2864,8 @@ pub(super) fn clear_store(store: &Arc<crate::store::Store>) {
 }
 
 /// Takes `account`'s mail out of what another account's `store` keeps: the rows of its Snoozed
-/// and Reminders, which list every account's, messages to send later, and the picture of the
-/// email open last. Blocking (disk).
+/// and Reminders, which list every account's, and messages to send later. Blocking (disk).
 pub(super) fn forget_mail_in(store: &crate::store::Store, account: &str) -> anyhow::Result<()> {
-    // Whoever's it is: it is taken again when another email is open.
-    store.remove(crate::mail_views::KEPT_LOOK);
     for view in [View::Snoozed, View::Reminders] {
         // After any save on its way. A list never kept stays nothing: it still needs loading.
         let others = |rows: &mut Option<Vec<crate::data::Row>>| {

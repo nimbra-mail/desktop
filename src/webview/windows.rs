@@ -578,17 +578,6 @@ impl HtmlView {
         });
     }
 
-    /// Clear or as it is: only the Mac's web view can be drawn clear while it paints, to
-    /// show the picture under it (`mail_views`). Here it always shows.
-    pub fn set_opaque(&self, _opaque: bool) {}
-
-    /// A picture of the page's top `height` points: only the Mac's web view makes one
-    /// (the picture an email opens with at the next launch). Here none, so an email opens
-    /// as it did before.
-    pub fn snapshot_top(&self, _height: f32, answer: impl Fn(Option<Vec<u8>>) + 'static) {
-        answer(None);
-    }
-
     /// A picture of the view as it is drawn now (PNG), for `answer`; `None` when
     /// WebView2 made none. The app draws it in the email's place while things move
     /// (`reading::email_frame`), as the app's drawing and the web view's reach the screen

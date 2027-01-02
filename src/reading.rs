@@ -1506,7 +1506,6 @@ impl Nimbra {
         // Each message's images load as the thread's setting says, or by its sender's.
         let (images_from, drafts) = (&self.settings.images_from, self.in_drafts());
         let trusted = |header: &Header| sender_trusted(images_from, header, drafts || bin);
-        let latest_images = trusted(&mail.header);
         let mut wanted = crate::mail_views::wanted(
             mail,
             &thread,
@@ -1554,24 +1553,13 @@ impl Nimbra {
             dark: self.dark,
             darkened: self.darkens_mail().then(crate::theme::Theme::dark_surface),
         };
-        // The window's first frame: last time's picture of the email, its view made at
-        // the next one (making one takes a while).
         let zoom = crate::webview::zoom_for(self.settings.reader_text);
-        // Last time's picture is of the open email as it was shown, its sender's images in.
-        let first = crate::mail_views::Look {
-            images: look.images || latest_images,
-            ..look
-        };
         let lit: &[String] = if self.mailbox.base() == View::Search {
             &self.search_words
         } else {
             &[]
         };
         self.mail_views.set_lit(lit);
-        if self.mail_views.defer_first(first, zoom) {
-            window.request_animation_frame();
-            return;
-        }
         // The emails are above all the app draws, so they are clipped short of the floating
         // sidebar, a frame ahead while it moves (see `pane_lead`).
         let ahead = if crate::webview::placed_a_frame_ahead()
@@ -7155,37 +7143,6 @@ impl Nimbra {
         };
         // The message, and when it has quoted history (`quoted.rs`), that history while
         // shown, under the toggle; `indent` is where the toggle lines up with the text.
-        // Before its view is made at launch: last time's picture of it, where it will be.
-        let first = conv
-            .emails
-            .filter(|_| slot.is_none())
-            .and_then(|(views, _)| views.first_look_for(&key));
-        if let Some((picture, seen, height)) = first {
-            return div()
-                .id(("email-picture", index))
-                .ml(dp(-ORIGINAL_SIDE))
-                .mr(dp(-ORIGINAL_SIDE))
-                .mb(dp(-gap_under))
-                .pr(dp(beside))
-                .border_t_1()
-                .border_color(t.border)
-                .child(
-                    div()
-                        .relative()
-                        .w_full()
-                        .h(px(height))
-                        .overflow_hidden()
-                        .bg(if darkened { t.surface } else { gpui::white() })
-                        .child(
-                            div()
-                                .absolute()
-                                .top_0()
-                                .left(px(conv.lead))
-                                .right_0()
-                                .child(gpui::img(picture).w_full().h(px(seen))),
-                        ),
-                );
-        }
         let edits = self.draft_message(m) == Some(index);
         let (body, history, indent) = match slot {
             Some(slot) => {
@@ -8926,19 +8883,10 @@ pub(super) fn email_frame(
     // While it opens, the web view keeps its full height and only that much shows.
     let (height, opening) = slot.shown_height();
     let full = slot.height();
-    // Last time's picture of it, at launch, until it has loaded (`FirstLook`).
-    let first = slot.first_look();
-    let has_first = first.is_some();
-    // Just shown: last time's picture under it until its first paint.
-    let under = slot.first_under();
-    let has_under = under.is_some();
-    // Clear over last time's picture until it has painted its page.
-    let hold = slot.hold_view();
     // A picture let go is given back at the next frame: one comes, idle or not.
     let letting_go = slot.letting_go();
-    let under = under.filter(|_| hold);
     // Windows paints the part covered by its picture in the canvas below.
-    let picture = if !cfg!(target_os = "windows") && !has_first && moving {
+    let picture = if !cfg!(target_os = "windows") && moving {
         slot.snapshot()
     } else {
         None
@@ -8991,22 +8939,6 @@ pub(super) fn email_frame(
                 } else {
                     gpui::white()
                 })
-                .children(under.map(|(picture, shown)| {
-                    div()
-                        .absolute()
-                        .top_0()
-                        .left(px(lead))
-                        .right(px(-lead))
-                        .child(gpui::img(picture).w_full().h(px(shown)))
-                }))
-                .children(first.map(|(picture, shown)| {
-                    div()
-                        .absolute()
-                        .top_0()
-                        .left(px(lead))
-                        .right(px(-lead))
-                        .child(gpui::img(picture).w_full().h(px(shown)))
-                }))
                 .children(picture.map(|picture| {
                     gpui::img(picture)
                         .absolute()
@@ -9030,11 +8962,11 @@ pub(super) fn email_frame(
                         }
                         // While it has no height too: each frame asks for it
                         // (`MailViews::measure_waiting`), or finds it has failed.
-                        if opening || has_under || letting_go || slot.waiting() {
+                        if opening || letting_go || slot.waiting() {
                             window.request_animation_frame();
                         }
                         #[cfg(target_os = "windows")]
-                        let drawing = !has_first && slot.paint_snapshot(bounds, window);
+                        let drawing = slot.paint_snapshot(bounds, window);
                         let ready = slot.picture_ready(drawing);
                         if drawing && !ready {
                             window.request_animation_frame();
