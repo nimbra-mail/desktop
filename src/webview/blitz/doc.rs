@@ -39,6 +39,7 @@ use kurbo::{Affine, Rect};
 use peniko::{Color, Fill};
 
 use super::dark::{self, Darkened, Rgb};
+use super::mend::Mended;
 use super::net::{MailNavigation, MailNet, MailShell};
 use super::{Event, PENDING, tell};
 use crate::webview::tiles::Drawn;
@@ -168,6 +169,8 @@ pub(super) struct EmailDoc {
     laid_out: bool,
     /// When the page was given, for the log.
     shown_at: Option<Instant>,
+    /// What was done to its page for Blitz to lay it out as a browser does.
+    mended: Mended,
     /// Darkened: its page's colour and its pictures to check.
     darkened: Option<Darkened>,
     /// Not darkened, but dark by its own wish (`asks_dark`): drawn on the dark surface,
@@ -215,6 +218,7 @@ impl EmailDoc {
             found: None,
             laid_out: false,
             shown_at: None,
+            mended: Mended::default(),
             darkened: None,
             own_dark: false,
             tiles: HashMap::new(),
@@ -265,6 +269,7 @@ impl EmailDoc {
         self.gone = Arc::new(AtomicBool::new(false));
         self.loading = Arc::default();
         self.doc = None;
+        self.mended = Mended::default();
         self.darkened = None;
         self.own_dark = false;
         self.laid_out = false;
@@ -281,7 +286,7 @@ impl EmailDoc {
             self.gone.clone(),
             self.loading.clone(),
         ));
-        let doc = HtmlDocument::from_html(
+        let mut doc = HtmlDocument::from_html(
             html,
             DocumentConfig {
                 viewport: Some(self.viewport()),
@@ -309,6 +314,7 @@ impl EmailDoc {
                 parsing.elapsed()
             );
         }
+        super::mend::prepare(&mut doc);
         self.doc = Some(doc);
         self.shown_at = Some(parsing);
         self.new_viewport = false;
@@ -329,12 +335,17 @@ impl EmailDoc {
         let Some(doc) = self.doc.as_mut() else {
             return;
         };
+        let resized = viewport.is_some();
         if let Some(viewport) = viewport {
+            self.mended.undo(doc);
             doc.set_viewport(viewport);
         }
         // Read before the layout takes in what came: every answer is in it then.
         let settled = self.loading.load(Ordering::Relaxed) == 0;
         doc.resolve_frame(Timestamp::from_duration(self.started.elapsed()));
+        if (first || resized) && self.mended.mend(doc) {
+            doc.resolve_frame(Timestamp::from_duration(self.started.elapsed()));
+        }
         let mut recoloured = false;
         if first && self.look.dark && self.look.darken {
             let darkening = Instant::now();
@@ -1364,6 +1375,23 @@ fn modifiers(at: PointerAt) -> keyboard_types::Modifiers {
     mods.set(keyboard_types::Modifiers::CONTROL, at.control);
     mods.set(keyboard_types::Modifiers::ALT, at.alt);
     mods
+}
+
+/// A document laid out at `width` points, scale 1, from `html`, for the tests.
+#[cfg(test)]
+pub(super) fn laid_out_for_tests(html: &str, width: f32) -> EmailDoc {
+    let mut doc = EmailDoc::new(900);
+    doc.place(width, None);
+    doc.show(html, false);
+    doc.settle();
+    doc
+}
+
+#[cfg(test)]
+impl EmailDoc {
+    pub(super) fn page(&self) -> &BaseDocument {
+        self.doc.as_ref().expect("a page was shown")
+    }
 }
 
 #[cfg(test)]

@@ -16,6 +16,7 @@
 
 mod dark;
 mod doc;
+mod mend;
 mod net;
 mod view;
 
