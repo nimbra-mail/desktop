@@ -6,6 +6,8 @@ actions-menu-star = Star
 actions-menu-unstar = Remove star
 actions-menu-mark-done = Mark done
 actions-menu-move-to-inbox = Move to inbox
+# In Snoozed: the conversation goes back to the inbox now.
+actions-menu-unsnooze = Unsnooze
 actions-menu-move-to-trash = Move to trash
 actions-menu-delete-forever = Delete permanently
 actions-menu-report-spam = Report spam

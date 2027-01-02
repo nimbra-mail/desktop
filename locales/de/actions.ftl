@@ -6,6 +6,7 @@ actions-menu-star = Mit Stern markieren
 actions-menu-unstar = Stern entfernen
 actions-menu-mark-done = Als erledigt markieren
 actions-menu-move-to-inbox = In den Posteingang
+actions-menu-unsnooze = Zurückstellung aufheben
 actions-menu-move-to-trash = In den Papierkorb
 actions-menu-delete-forever = Endgültig löschen
 actions-menu-report-spam = Als Spam melden

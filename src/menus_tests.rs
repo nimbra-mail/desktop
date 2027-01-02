@@ -1779,6 +1779,43 @@ fn undo_of_a_snooze_from_another_mailbox_cancels_it() {
     assert!(rows(&nimbra, cx).iter().any(|row| row.starts_with("t1")));
 }
 
+/// In Snoozed, what brings a conversation back early says so, and is in the row's menu too.
+#[test]
+fn snoozed_offers_unsnooze_in_the_toolbar_and_the_rows_menu() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    cx.simulate_keystrokes("h");
+    let menu = nimbra
+        .read_with(cx, |n, _| n.snooze_window)
+        .expect("the snooze menu opens");
+    cx.cx.simulate_keystrokes(menu.into(), "enter");
+    cx.run_until_parked();
+    go_to(&nimbra, cx, View::Snoozed);
+    assert_eq!(rows(&nimbra, cx).len(), 1);
+    let word = nimbra.read_with(cx, |n, _| n.done_instead(&[0]).map(|(_, word)| word));
+    assert_eq!(word, Some(t!("actions-menu-unsnooze")));
+    let menu = right_click(&nimbra, cx, 0);
+    let actions = nimbra.read_with(cx, |n, _| n.row_actions.clone());
+    assert!(!actions.contains(&RowAction::MoveToInbox), "said once");
+    choose_row(&nimbra, cx, menu, RowAction::Unsnooze);
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |n, _| n.snoozed.is_empty()));
+    assert!(rows(&nimbra, cx).is_empty());
+    assert!(fake.labels_of("t1").contains(&"INBOX".to_string()));
+    // A reminder's row had no way back in its menu either.
+    nimbra.update(cx, |n, _| {
+        let row = nimbra_core::listing::Row::from_summary(Fake::thread("h9", &[], 1_000));
+        let until = chrono::Utc::now().timestamp_millis() + 86_400_000;
+        n.snoozed = vec![nimbra_core::snooze::Snooze::new(&row, until, true)];
+    });
+    go_to(&nimbra, cx, View::Reminders);
+    right_click(&nimbra, cx, 0);
+    let actions = nimbra.read_with(cx, |n, _| n.row_actions.clone());
+    assert!(actions.contains(&RowAction::MoveToInbox));
+}
+
 /// Two accounts can know different conversations by the same id: a change made in one is
 /// not undone in the other.
 #[test]

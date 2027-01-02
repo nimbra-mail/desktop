@@ -184,7 +184,11 @@ fn buttons_for(
                 action,
                 icon: "inbox",
                 label: t!("actions-swipe-button-inbox"),
-                name: t!("actions-swipe-button-inbox-tip"),
+                name: if base == View::Snoozed {
+                    t!("actions-menu-unsnooze")
+                } else {
+                    t!("actions-swipe-button-inbox-tip")
+                },
                 shortcut: "mark-done",
                 color: t.mint,
             },

@@ -176,6 +176,8 @@ Or type a time in the field at the top of the menu (Send later and Change time h
 
 Snoozed threads leave the inbox and come back unread with a notification; a reply that arrives first brings the thread back by itself and ends the snooze, as in Gmail, and a reminder only comes back if nobody replied. Snoozed and Reminders list every account's snoozes with the time each comes back. Each snooze is kept on this Mac with its own account, because Gmail's API has no snooze and IMAP has none at all, and happens while Nimbra is running (anything due while it was closed comes back when it opens).
 
+To have a snoozed thread back sooner, press `E` in Snoozed, or pick **Unsnooze** in the toolbar or the row's right-click menu.
+
 ## Grouping a sender's mail
 
 **Settings › Appearance › Group mail by sender**, off until you turn it on, puts the conversations you have with one person or service in one row of the inbox, where the newest of them would be. Color rules color the conversations in it, not the row. All Mail, Done, Trash, Spam, folders and labels group them the same way. A conversation with two or more others (who wrote in it, or whom it went to) keeps a row of its own, and one someone else joins leaves the group. Addresses no one reads, such as `noreply@…`, don't count among the recipients. Right-click a group's row (or press Shift+F10 on it) to act on the whole group: mark it read, mark it done, move it to a folder or label, or move it to Trash; in Trash, delete it permanently. Done, Trash and deleting ask first, with how many conversations go, and one **Undo** brings them all back, except what you deleted permanently. The keys, swipes and dragging do nothing to a group's row: for a single conversation, open the group.

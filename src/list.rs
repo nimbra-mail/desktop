@@ -559,6 +559,8 @@ impl Nimbra {
                                             "done",
                                             if inbox_like {
                                                 t!("list-mark-done")
+                                            } else if self.mailbox.base() == View::Snoozed {
+                                                t!("actions-menu-unsnooze")
                                             } else {
                                                 t!("list-move-to-inbox")
                                             },
@@ -5353,9 +5355,8 @@ impl Nimbra {
                         let label = match base {
                             View::Spam => t!("reading-not-spam"),
                             View::Trash => t!("reading-restore"),
-                            View::Done | View::Snoozed | View::Reminders => {
-                                t!("list-move-to-inbox")
-                            }
+                            View::Snoozed => t!("actions-menu-unsnooze"),
+                            View::Done | View::Reminders => t!("list-move-to-inbox"),
                             _ => t!("list-mark-done"),
                         };
                         // As the reading toolbar's Done shows it (`done_instead`).
