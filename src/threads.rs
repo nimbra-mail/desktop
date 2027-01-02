@@ -2163,11 +2163,14 @@ impl Nimbra {
     }
 
     /// The toolbar's Done where it would not archive: what it does instead, as its icon
-    /// and word. In Done, Snoozed and Reminders it moves to the inbox, in Spam it is Not
-    /// spam, in Trash Restore (`done_change`); elsewhere threads already out of the inbox
+    /// and word. In Done and Reminders it moves to the inbox, in Snoozed it is Unsnooze, in
+    /// Spam Not spam, in Trash Restore (`done_change`); elsewhere threads already out of the inbox
     /// are moved back to it (`back_to_inbox`). `None` where Done archives.
     pub(super) fn done_instead(&self, rows: &[usize]) -> Option<(&'static str, SharedString)> {
         match self.done_change() {
+            Some(_) if self.mailbox.base() == View::Snoozed => {
+                Some(("inbox", t!("actions-menu-unsnooze")))
+            }
             Some(mail::Change::Unarchive) => Some(("inbox", t!("actions-menu-move-to-inbox"))),
             Some(mail::Change::NotSpam) => Some(("inbox", t!("reading-not-spam"))),
             Some(mail::Change::Untrash) => Some(("undo", t!("reading-restore"))),

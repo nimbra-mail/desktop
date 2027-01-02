@@ -121,6 +121,8 @@ pub(super) enum RowAction {
     Unstar,
     Done,
     MoveToInbox,
+    /// In Snoozed: back to the inbox now, its snooze over.
+    Unsnooze,
     Trash,
     DeleteForever,
     /// In Drafts: the draft, deleted for good (`sync`).
@@ -167,6 +169,7 @@ impl RowAction {
             RowAction::Unstar => (crate::flags::icon("star-minus"), t!("actions-menu-unstar")),
             RowAction::Done => ("done", t!("actions-menu-mark-done")),
             RowAction::MoveToInbox => ("inbox", t!("actions-menu-move-to-inbox")),
+            RowAction::Unsnooze => ("inbox", t!("actions-menu-unsnooze")),
             RowAction::Trash => ("trash", t!("actions-menu-move-to-trash")),
             RowAction::DeleteForever => ("trash", t!("actions-menu-delete-forever")),
             RowAction::DiscardDraft => ("trash", t!("reading-discard-draft")),
@@ -204,7 +207,7 @@ impl RowAction {
         let id = match self {
             RowAction::MarkRead | RowAction::MarkUnread => "mark-unread",
             RowAction::Star | RowAction::Unstar => "toggle-star",
-            RowAction::Done => "mark-done",
+            RowAction::Done | RowAction::Unsnooze => "mark-done",
             RowAction::Trash | RowAction::DiscardDraft => "trash",
             RowAction::ReportSpam => "report-spam",
             RowAction::MoveTo => "move-to",
@@ -3713,7 +3716,7 @@ impl Nimbra {
                 };
                 let tags = self.rows_keep_tags(&rows);
                 let many = rows.len() > 1;
-                // In the inbox; elsewhere (not Done, Spam or Trash, which offer Move to inbox)
+                // In the inbox; elsewhere (not where Move to inbox or Unsnooze is offered)
                 // while the thread is still in its inbox.
                 let archivable = inbox_like(self.mailbox)
                     || (self.done_change().is_none()
@@ -3736,8 +3739,12 @@ impl Nimbra {
                 if archivable && !self.in_drafts() {
                     actions.push(RowAction::Done);
                 }
-                if matches!(self.mailbox.base(), View::Done | View::Trash | View::Spam) {
-                    actions.push(RowAction::MoveToInbox);
+                match self.mailbox.base() {
+                    View::Done | View::Trash | View::Spam | View::Reminders => {
+                        actions.push(RowAction::MoveToInbox);
+                    }
+                    View::Snoozed => actions.push(RowAction::Unsnooze),
+                    _ => {}
                 }
                 // Where it goes, then mail like it. As the reading toolbar has them: Labels
                 // only where labels are not folders.
@@ -5812,7 +5819,7 @@ impl Nimbra {
         match action {
             RowAction::MarkRead | RowAction::MarkUnread => self.toggle_unread(cx),
             RowAction::Star | RowAction::Unstar => self.toggle_star(cx),
-            RowAction::Done | RowAction::MoveToInbox => self.mark_done(cx),
+            RowAction::Done | RowAction::MoveToInbox | RowAction::Unsnooze => self.mark_done(cx),
             RowAction::Trash | RowAction::DeleteForever | RowAction::DiscardDraft => self.trash(cx),
             RowAction::ReportSpam => self.remove_selected(mail::Change::Spam, cx),
             RowAction::ReplyLater(_) => self.toggle_later(cx),
@@ -5841,6 +5848,7 @@ impl Nimbra {
             }
             RowAction::Done
             | RowAction::MoveToInbox
+            | RowAction::Unsnooze
             | RowAction::Trash
             | RowAction::DeleteForever
             | RowAction::DiscardDraft
