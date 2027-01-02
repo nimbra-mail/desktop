@@ -343,8 +343,11 @@ impl EmailDoc {
         // Read before the layout takes in what came: every answer is in it then.
         let settled = self.loading.load(Ordering::Relaxed) == 0;
         doc.resolve_frame(Timestamp::from_duration(self.started.elapsed()));
-        if (first || resized) && self.mended.mend(doc) {
-            doc.resolve_frame(Timestamp::from_duration(self.started.elapsed()));
+        if first || resized {
+            let started = self.started;
+            self.mended.mend(doc, |doc| {
+                doc.resolve_frame(Timestamp::from_duration(started.elapsed()));
+            });
         }
         let mut recoloured = false;
         if first && self.look.dark && self.look.darken {

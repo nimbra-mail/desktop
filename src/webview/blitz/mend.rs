@@ -18,34 +18,25 @@
 //! What only needs a style is given an attribute that `RULES` styles: as the app's own
 //! rules, they win over an email's `!important`.
 
-use std::sync::LazyLock;
-
 use blitz_dom::{
-    Attribute, BaseDocument, CopyStyleGetters as _, DocumentMutator, NodeId, QualName,
-    UserAgentStylesheet, local_name, ns,
+    Attribute, BaseDocument, CopyStyleGetters as _, DocumentMutator, Node, NodeData, NodeId,
+    QualName, UserAgentStylesheet, local_name, ns,
 };
 use style::computed_values::border_collapse::T as BorderCollapse;
 use style::selector_parser::RestyleDamage;
-use style::values::computed::{Display, Size};
+use style::values::computed::{Display, MaxSize, Size};
 use style::values::specified::box_::{DisplayInside, DisplayOutside};
 
 /// The styles of what was marked (`Mark`).
-static RULES: LazyLock<String> = LazyLock::new(|| {
-    let mut rules = "[nimbra-hidden]{display:none!important}\
-         [nimbra-centred]{margin-left:auto!important;margin-right:auto!important}\
-         [nimbra-separate]{border-collapse:separate!important;border-spacing:0!important}\
-         [nimbra-shared~=left]{border-left-width:0!important}\
-         [nimbra-shared~=top]{border-top-width:0!important}"
-        .to_string();
-    // Blitz goes by a share of the table alone only in a table of fixed layout, but by any
-    // sum with one.
-    for share in 1..=100 {
-        rules.push_str(&format!(
-            "[nimbra-width='{share}']{{width:calc({share}% + .01px)!important}}"
-        ));
-    }
-    rules
-});
+const RULES: &str = "[nimbra-hidden]{display:none!important}\
+     [nimbra-centred]{margin-left:auto!important;margin-right:auto!important}\
+     [nimbra-separate]{border-collapse:separate!important;border-spacing:0!important}\
+     [nimbra-shared~=left]{border-left-width:0!important}\
+     [nimbra-shared~=top]{border-top-width:0!important}";
+
+/// The most times a page is mended at one width: the boxes put around cells change how wide
+/// what is in them is, which is then seen to.
+const TIMES: usize = 3;
 
 /// What was done to the page, at the width it was last laid out at.
 #[derive(Default)]
@@ -55,11 +46,14 @@ pub(super) struct Mended {
     marked: Vec<Mark>,
 }
 
-/// An attribute put on an element for its style (`RULES`).
+/// An attribute put on an element for its style: one `RULES` names, or its own `style` with
+/// its width added.
 struct Mark {
     id: NodeId,
     name: &'static str,
     value: String,
+    /// What the element had there.
+    before: Option<String>,
 }
 
 impl Mark {
@@ -68,7 +62,27 @@ impl Mark {
     }
 
     fn with(id: NodeId, name: &'static str, value: String) -> Self {
-        Self { id, name, value }
+        Self {
+            id,
+            name,
+            value,
+            before: None,
+        }
+    }
+
+    /// The cell `id` at `width` points, whatever its email asks for.
+    fn width(doc: &BaseDocument, id: NodeId, width: f32) -> Self {
+        let before = doc
+            .get_node(id)
+            .and_then(|node| node.attr(local_name!("style")))
+            .map(str::to_string);
+        let own = before.as_deref().unwrap_or_default();
+        Self {
+            value: format!("{own};width:{width}px!important;box-sizing:border-box!important"),
+            name: "style",
+            id,
+            before,
+        }
     }
 
     fn attribute(&self) -> QualName {
@@ -99,7 +113,7 @@ enum Lacks {
 /// photo behind a cell), which Blitz does not read. Before it is first laid out: given
 /// later, its pictures already here would be lost.
 pub(super) fn prepare(doc: &mut BaseDocument) {
-    doc.add_user_agent_stylesheet(UserAgentStylesheet::parse(&RULES));
+    doc.add_user_agent_stylesheet(UserAgentStylesheet::parse(RULES));
     let mut pictures = Vec::new();
     let mut stack = vec![doc.root_element().id];
     while let Some(node) = stack.pop().and_then(|id| doc.get_node(id)) {
@@ -139,14 +153,33 @@ impl Mended {
             mutator.insert_nodes_before(outer, &held);
             mutator.remove_and_drop_node(outer);
         }
-        for mark in self.marked.drain(..) {
-            mutator.clear_attribute(mark.id, mark.attribute());
+        for mark in self.marked.drain(..).rev() {
+            match &mark.before {
+                Some(before) => mutator.set_attribute(mark.id, mark.attribute(), before),
+                None => mutator.clear_attribute(mark.id, mark.attribute()),
+            }
         }
     }
 
-    /// Mends the laid-out page. True when it has to be laid out again.
-    pub(super) fn mend(&mut self, doc: &mut BaseDocument) -> bool {
-        let Found { runs, marks } = find(doc);
+    /// Mends the laid-out page, having it laid out again by `lay_out`.
+    pub(super) fn mend(
+        &mut self,
+        doc: &mut BaseDocument,
+        mut lay_out: impl FnMut(&mut BaseDocument),
+    ) {
+        for _ in 0..TIMES {
+            if !self.mend_once(doc) {
+                return;
+            }
+            lay_out(doc);
+        }
+    }
+
+    /// Mends what there is to now. False when there was nothing.
+    fn mend_once(&mut self, doc: &mut BaseDocument) -> bool {
+        let Found { runs, mut marks } = find(doc);
+        let root = doc.root_element();
+        fit(doc, root.id, root.final_layout().size.width, &mut marks);
         if runs.is_empty() && marks.is_empty() {
             return false;
         }
@@ -166,7 +199,7 @@ impl Mended {
         for mark in &marks {
             mutator.set_attribute(mark.id, mark.attribute(), &mark.value);
         }
-        self.marked = marks;
+        self.marked.extend(marks);
         true
     }
 }
@@ -187,10 +220,8 @@ fn lay_out_anew(doc: &mut BaseDocument, id: NodeId) {
 /// Has the table `mark` is on built again with its new style: Blitz keeps how its borders
 /// and columns were when it was first laid out.
 fn build_anew(doc: &mut BaseDocument, mark: &Mark) {
-    if matches!(
-        mark.name,
-        "nimbra-separate" | "nimbra-width" | "nimbra-shared"
-    ) && let Some(node) = doc.get_node_mut(mark.id)
+    if mark.name == "nimbra-separate"
+        && let Some(node) = doc.get_node_mut(mark.id)
     {
         node.insert_damage(RestyleDamage::from_bits_retain(!0));
         *node.layout_children.borrow_mut() = None;
@@ -313,9 +344,7 @@ fn find(doc: &BaseDocument) -> Found {
             continue;
         }
         if display.inside() == DisplayInside::Table {
-            let rows = rows(doc, id);
-            share_borders(doc, id, &rows, &mut found.marks);
-            narrow_columns(doc, id, &rows, &mut found.marks);
+            share_borders(doc, id, &rows(doc, id), &mut found.marks);
         }
         runs(doc, id, display, &mut found.runs);
         stack.extend(node.children.iter().copied());
@@ -420,25 +449,175 @@ fn share_borders(doc: &BaseDocument, id: NodeId, rows: &[Vec<NodeId>], marks: &m
     }
 }
 
-/// Gives the columns of the table `id` their share of its width where they are laid out wider
-/// than it. Its first row's cells are what Blitz goes by.
-fn narrow_columns(doc: &BaseDocument, id: NodeId, rows: &[Vec<NodeId>], marks: &mut Vec<Mark>) {
-    let width = |id| {
+/// Has the columns of the tables in `id` fill the `room` they have (in points), no more. An
+/// email asks for columns as wide as it would like: a browser narrows them down to what is in
+/// them where there is no room, and widens them where there is some left. Blitz does neither.
+fn fit(doc: &BaseDocument, id: NodeId, room: f32, marks: &mut Vec<Mark>) {
+    let (Some(node), Some(display)) = (doc.get_node(id), display_of(doc, id)) else {
+        return;
+    };
+    if display.is_none() {
+        return;
+    }
+    let layout = node.final_layout();
+    let sides = around(node);
+    if display.inside() != DisplayInside::Table {
+        // Laid out around what is too wide in it, it will be narrower.
+        let inner = match display.outside() {
+            DisplayOutside::Inline if display == Display::Inline => room,
+            _ => layout.size.width.min(room) - sides,
+        };
+        for &child in &node.children {
+            fit(doc, child, inner, marks);
+        }
+        return;
+    }
+    let wanted = match width_of(doc, id) {
+        Some(Width::Points(_)) => layout.size.width,
+        Some(Width::Share(share)) => layout.size.width.min(share * room),
+        None => layout.size.width.min(room),
+    };
+    let rows = rows(doc, id);
+    let Some(first) = rows.first() else {
+        return;
+    };
+    let width = |id: NodeId| {
         doc.get_node(id)
             .map_or(0., |node| node.final_layout().size.width)
     };
-    let Some(row) = rows.first() else {
-        return;
+    let wide: Vec<f32> = first.iter().map(|&cell| width(cell)).collect();
+    let all: f32 = wide.iter().sum();
+    // From the table's edge to its first cell's (as much is past the last one's), and to
+    // the end of the last one.
+    let (edge, end) = match (first.first(), first.last()) {
+        (Some(&first), Some(&last)) => (left(doc, first, id), left(doc, last, id) + width(last)),
+        _ => return,
     };
-    let wide: f32 = row.iter().map(|&cell| width(cell)).sum();
-    if width(id) <= 0. || wide <= width(id) + 1. {
-        return;
-    }
-    for &cell in row {
-        let share = (100. * width(cell) / wide).floor() as u32;
-        if share > 0 {
-            marks.push(Mark::with(cell, "nimbra-width", share.to_string()));
+    let inner = wanted - (edge + end - all);
+    let mut now = wide.clone();
+    if all > inner + 1. {
+        let least: Vec<f32> = first
+            .iter()
+            .zip(&wide)
+            .map(|(&cell, wide)| least(doc, cell).min(*wide))
+            .collect();
+        let needed: f32 = least.iter().sum();
+        // What is left over what each needs, shared out as they would have had it.
+        let share = ((inner - needed) / (all - needed).max(1.)).clamp(0., 1.);
+        for (now, least) in now.iter_mut().zip(least) {
+            *now = least + (*now - least) * share;
         }
+    } else if edge + end + 1. < layout.size.width.min(wanted)
+        && rows.iter().all(|row| row.len() <= first.len())
+    {
+        // All of a set width, and the table wider than them: it is theirs.
+        let inner = layout.size.width.min(wanted) - (edge + end - all);
+        now.iter_mut().for_each(|now| *now *= inner / all.max(1.));
+    }
+    for ((now, wide), &cell) in now.iter().zip(&wide).zip(first) {
+        if (now - wide).abs() > 0.5 {
+            marks.push(Mark::width(doc, cell, *now));
+        }
+    }
+    let scale = now.iter().sum::<f32>() / all.max(1.);
+    for row in &rows {
+        for (at, &cell) in row.iter().enumerate() {
+            let room = if row.len() == first.len() {
+                now[at]
+            } else {
+                width(cell) * scale
+            };
+            fit(doc, cell, room, marks);
+        }
+    }
+}
+
+/// How far the left of `cell` is from that of the table `id` it is in.
+fn left(doc: &BaseDocument, cell: NodeId, id: NodeId) -> f32 {
+    let x = |id| doc.get_client_bounding_rect(id).map_or(0., |rect| rect.x);
+    (x(cell) - x(id)) as f32
+}
+
+/// The padding and the lines at the sides of the box of `node`.
+fn around(node: &Node) -> f32 {
+    let (padding, border) = (node.final_layout().padding, node.final_layout().border);
+    padding.left + padding.right + border.left + border.right
+}
+
+/// A width an email asks for.
+enum Width {
+    Points(f32),
+    Share(f32),
+}
+
+fn width_of(doc: &BaseDocument, id: NodeId) -> Option<Width> {
+    let style = doc.get_node(id)?.primary_styles()?;
+    let Size::LengthPercentage(width) = &style.get_position().width else {
+        return None;
+    };
+    match (width.0.to_length(), width.0.to_percentage()) {
+        (Some(length), _) => Some(Width::Points(length.px())),
+        (None, Some(share)) => Some(Width::Share(share.0)),
+        _ => None,
+    }
+}
+
+/// About how narrow `id` can be with all that is in it showing: its longest word, its
+/// pictures and the boxes of a set width.
+fn least(doc: &BaseDocument, id: NodeId) -> f32 {
+    /// A letter's width, to its size.
+    const LETTER: f32 = 0.6;
+    let Some(node) = doc.get_node(id) else {
+        return 0.;
+    };
+    if let NodeData::Text(text) = &node.data {
+        let size = node
+            .parent
+            .and_then(|id| doc.get_node(id))
+            .and_then(|above| {
+                Some(
+                    above
+                        .primary_styles()?
+                        .get_font()
+                        .font_size
+                        .used_size()
+                        .px(),
+                )
+            })
+            .unwrap_or_default();
+        let letters = text.content.split_whitespace().map(|w| w.chars().count());
+        return letters.max().unwrap_or(0) as f32 * size * LETTER;
+    }
+    let Some(display) = display_of(doc, id).filter(|display| !display.is_none()) else {
+        return 0.;
+    };
+    let layout = node.final_layout();
+    let sides = around(node);
+    let width = width_of(doc, id);
+    if node.data.is_element_with_tag_name(&local_name!("img")) {
+        let gives_way = matches!(width, Some(Width::Share(_)))
+            || node.primary_styles().is_some_and(|style| {
+                matches!(&style.get_position().max_width, MaxSize::LengthPercentage(most)
+                    if most.0.to_percentage().is_some())
+            });
+        return if gives_way { 0. } else { layout.size.width };
+    }
+    let within = |id: NodeId| {
+        doc.get_node(id).map_or(0., |node| {
+            let all = node.children.iter().map(|&child| least(doc, child));
+            all.fold(0., f32::max)
+        })
+    };
+    match (display.inside(), width) {
+        (DisplayInside::Table, Some(Width::Points(_))) => layout.size.width,
+        (DisplayInside::Table, _) => {
+            let rows = rows(doc, id);
+            let row = |row: &Vec<NodeId>| row.iter().map(|&cell| least(doc, cell)).sum::<f32>();
+            rows.iter().map(row).fold(0., f32::max) + sides
+        }
+        (DisplayInside::TableCell, _) => within(id) + sides,
+        (_, Some(Width::Points(_))) if display != Display::Inline => layout.size.width,
+        _ => within(id) + sides,
     }
 }
 
@@ -655,6 +834,28 @@ mod tests {
         let style = doc.page().get_node(cell).unwrap().primary_styles().unwrap();
         let pictures = format!("{:?}", style.get_background().background_image);
         assert!(pictures.contains("example.com/a.png"), "{pictures}");
+    }
+
+    #[test]
+    fn columns_narrow_down_to_what_is_in_them() {
+        let page = "<body style=\"margin:0\"><table width=\"100%\" cellspacing=\"0\" cellpadding=\"0\">\
+             <tr><td style=\"padding:0 20px\"><table width=\"100%\" cellspacing=\"0\" cellpadding=\"0\">\
+             <tr><td id=\"a\" style=\"width:200px\"><a style=\"display:inline-block;width:200px\">Go</a>\
+             </td><td id=\"b\" width=\"360\"></td></tr></table></td></tr></table></body>";
+        let mut doc = laid_out(page, 400.);
+        let (a, b) = (place(doc.page(), "a"), place(doc.page(), "b"));
+        assert_eq!((a.0, a.2, b.2), (20., 200., 160.));
+        doc.place(800., None);
+        doc.settle();
+        // In the same shares as they were asked for.
+        assert_eq!(
+            place(doc.page(), "b").2.round(),
+            (760_f32 * 360. / 560.).round()
+        );
+        doc.place(600., None);
+        doc.settle();
+        let (a, b) = (place(doc.page(), "a"), place(doc.page(), "b"));
+        assert_eq!((a.2, b.2), (200., 360.), "as it was sent");
     }
 
     #[test]
