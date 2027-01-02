@@ -162,6 +162,7 @@ const TITLES: &[(&str, &str, &str)] = &[
     ),
     ("app.scrollbars.shown", "settings-scrollbars", ""),
     ("app.sidebar.hidden_row", "settings-sidebar-hidden-row", ""),
+    ("app.sidebar.icons_only", "sidebar-icons-only", ""),
     (
         "app.sidebar.show_space_switcher",
         "settings-spaces-switcher",

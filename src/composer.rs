@@ -7001,7 +7001,7 @@ impl Nimbra {
                 && self.compose_host.is_none()
                 && *foot > 0.
                 && self.sidebar_open
-                && !self.sidebar_sliding()
+                && !self.sidebar_moving()
         });
         let icons = side - 6.;
         // Writing help's card, above the message: under the toolbar, or over the plain lines.

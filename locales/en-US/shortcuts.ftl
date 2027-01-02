@@ -84,6 +84,7 @@ shortcuts-action-focus-search = Search
 shortcuts-action-search-anywhere = Search Trash and Spam too
 shortcuts-action-reload = Check for mail
 shortcuts-action-toggle-sidebar = Show or hide sidebar
+shortcuts-action-toggle-sidebar-icons = Shrink sidebar to icons
 shortcuts-action-toggle-list = Show or hide message list
 shortcuts-action-toggle-theme = Switch light and dark
 shortcuts-action-shortcuts = Keyboard shortcuts

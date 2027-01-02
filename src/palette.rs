@@ -118,6 +118,7 @@ const COMMANDS: &[(&str, &str, bool)] = &[
     ("focus-search", "search", false),
     ("reload", "reload", false),
     ("toggle-sidebar", "sidebar", false),
+    ("toggle-sidebar-icons", "sidebar", false),
     ("toggle-list", "list", false),
     ("toggle-theme", "moon", false),
     ("shortcuts", "zap", false),

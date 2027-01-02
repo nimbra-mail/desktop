@@ -125,6 +125,7 @@ Send later, writing help) answer to `↑` `↓`, `↵` or `Space`, and `esc`, an
 | Key | Action |
 | --- | --- |
 | `⌘B` | Show or hide the sidebar (hidden, it floats in when the pointer reaches the window's left edge) |
+| `⌥⌘B` | Shrink the sidebar to icons, or show its names again (dragging its right edge does too; `Ctrl+Alt+B` on Windows and Linux) |
 | `⇧⌘B` | Show or hide the message list (drag the line between it and the email to resize it) |
 | `⌘R` or pull the list down | Check for mail |
 | `⇧⌘L` | Switch light and dark |

@@ -239,9 +239,9 @@ impl Nimbra {
 
     /// The switcher with no Spaces to switch between: Home, standing for
     /// every account, and + to make one. Shown unless turned off (`show_space_switcher`);
-    /// nothing else changes (no tint, no keys, no swipe).
+    /// nothing else changes (no tint, no keys, no swipe). The sidebar's icons go without.
     pub(super) fn home_band_shown(&self) -> bool {
-        !self.settings.spaces_on() && self.sidebar_prefs.show_space_switcher
+        !self.settings.spaces_on() && self.sidebar_prefs.show_space_switcher && !self.rail()
     }
 
     /// Whether the sidebar has the switcher's band: always with Spaces, and before there are
@@ -831,6 +831,9 @@ const ITEM: f32 = 24.;
 const ITEM_RADIUS: f32 = 7.;
 const ITEM_GLYPH: f32 = 16.;
 const ITEM_GAP: f32 = 4.;
+/// How tall the switcher gets over the footer of the sidebar's icons, where its items are in
+/// a column: six of them, then it scrolls.
+const RAIL_BAND_MOST: f32 = 6. * (ITEM + ITEM_GAP) + 2. * BAND_PAD_Y;
 /// How the band's scrolling row is laid out on the sidebar's `material`: from the sidebar's
 /// edge, its first item at the inset, its last a gap before the +.
 pub(super) fn band_look(material: Hsla) -> crate::side_scroll::Look {
@@ -1090,6 +1093,10 @@ impl Nimbra {
                         }
                     }),
                 );
+            // One over the other in the sidebar's icons, where they don't reorder.
+            if self.rail() {
+                return item.into_any_element();
+            }
             // Dragged sideways, the items between slide aside to open its place; it is
             // dropped by the band (`drop_band`).
             crate::glide::slot_across::<DraggedSpace>(SWITCHER, key, item)
@@ -1099,6 +1106,21 @@ impl Nimbra {
                 })
                 .into_any_element()
         });
+        if self.rail() {
+            return Some(
+                band()
+                    .flex_col()
+                    .h_auto()
+                    .max_h(dp(RAIL_BAND_MOST))
+                    .overflow_y_scroll()
+                    .gap(dp(ITEM_GAP))
+                    .px(dp(SIDEBAR_INSET))
+                    .py(dp(BAND_PAD_Y))
+                    .children(items)
+                    .child(add)
+                    .into_any_element(),
+            );
+        }
         // The scroll runs from the sidebar's edge to the +, the items resting at the inset;
         // a press between them pans it, as one on an item drags it.
         Some(

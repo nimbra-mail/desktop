@@ -165,10 +165,11 @@ use app::{
     HideWindow, MenuCommandPalette, MenuCompose, MenuFindInMessage, MenuForwardAsAttachment,
     MenuForwardMessage, MenuMarkDone, MenuMarkUnread, MenuMoveTo, MenuReload, MenuReply,
     MenuReplyAll, MenuReportSpam, MenuSearch, MenuShortcuts, MenuSnooze, MenuStar, MenuToggleList,
-    MenuToggleOriginal, MenuToggleSidebar, MenuToggleTheme, MenuTrash, MenuUndo, MenuViewSource,
-    Minimize, Nimbra, OpenSettings, OpenSidebarRow, Print, PrintMessage, Quit, ReleaseNotes,
-    Reload, ReportProblem, ShowAll, TextBigger, TextDefault, TextSmaller, ToggleList, ToggleTheme,
-    UseDarkAppearance, UseLightAppearance, UseSystemAppearance, ZoomIn, ZoomOut,
+    MenuToggleOriginal, MenuToggleSidebar, MenuToggleSidebarIcons, MenuToggleTheme, MenuTrash,
+    MenuUndo, MenuViewSource, Minimize, Nimbra, OpenSettings, OpenSidebarRow, Print, PrintMessage,
+    Quit, ReleaseNotes, Reload, ReportProblem, ShowAll, TextBigger, TextDefault, TextSmaller,
+    ToggleList, ToggleSidebarIcons, ToggleTheme, UseDarkAppearance, UseLightAppearance,
+    UseSystemAppearance, ZoomIn, ZoomOut,
 };
 
 /// Icons are compiled into the binary so the app has no runtime file dependencies.
@@ -700,6 +701,12 @@ fn app_menus() -> Vec<gpui::Menu> {
             windows_menu: false,
             items: vec![
                 MenuItem::action(t!("menu-view-show-or-hide-sidebar"), MenuToggleSidebar),
+                shortcut_item(
+                    t!("menu-view-sidebar-icons"),
+                    "toggle-sidebar-icons",
+                    ToggleSidebarIcons,
+                    MenuToggleSidebarIcons,
+                ),
                 shortcut_item(
                     t!("menu-view-show-or-hide-list"),
                     "toggle-list",

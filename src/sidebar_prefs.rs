@@ -17,6 +17,9 @@ pub struct SidebarPrefs {
     /// The titles of the sections scrolled out of view wait at the top and bottom of the
     /// sidebar, to go to their section (`sidebar_docks`). Off, they scroll away.
     pub titles_in_view: bool,
+    /// The sidebar is a narrow rail of icons (`sidebar_rail`), as it was last left: dragged
+    /// down to them, or shrunk by its shortcut.
+    pub icons_only: bool,
 }
 
 impl Default for SidebarPrefs {
@@ -25,6 +28,7 @@ impl Default for SidebarPrefs {
             hidden_row: true,
             show_space_switcher: true,
             titles_in_view: true,
+            icons_only: false,
         }
     }
 }
@@ -73,6 +77,13 @@ mod tests {
         assert!(parse(b"{}").hidden_row);
         assert!(!parse(br#"{"hidden_row":false}"#).hidden_row);
         assert!(parse(b"not json").hidden_row);
+    }
+
+    #[test]
+    fn the_sidebar_shows_names_unless_shrunk_to_icons() {
+        assert!(!SidebarPrefs::default().icons_only);
+        assert!(!parse(b"{}").icons_only);
+        assert!(parse(br#"{"icons_only":true}"#).icons_only);
     }
 
     #[test]

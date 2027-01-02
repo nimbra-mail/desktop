@@ -1575,7 +1575,7 @@ impl Nimbra {
         // The emails are above all the app draws, so they are clipped short of the floating
         // sidebar, a frame ahead while it moves (see `pane_lead`).
         let ahead = if crate::webview::placed_a_frame_ahead()
-            && (self.peek.moving() || self.sidebar_sliding())
+            && (self.peek.moving() || self.sidebar_moving())
         {
             self.frame_interval.get()
         } else {
@@ -1592,7 +1592,7 @@ impl Nimbra {
             None => self
                 .sidebar_place(ahead)
                 .filter(|place| place.inset > 0.)
-                .map(|place| crate::mail_views::Cover::Left(place.x + self.side_w())),
+                .map(|place| crate::mail_views::Cover::Left(place.x + self.side_w_at(ahead))),
         };
         let account = self.account_of(mail).to_string();
         // A question asked in the window (`question`) shows over them.

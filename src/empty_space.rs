@@ -212,21 +212,27 @@ impl Nimbra {
             .gap(dp(10.))
             .py(dp(4.))
             .child(chip)
-            .child(
-                div()
-                    .flex_1()
-                    .min_w(dp(0.))
-                    .flex()
-                    .flex_col()
-                    .child(
-                        div()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(t.text)
-                            .truncate()
-                            .child(space.name.clone()),
-                    )
-                    .child(meta(t!("spaces-empty-sidebar"), t.text3)),
-            );
+            .when(self.rail(), |d| {
+                d.justify_center()
+                    .tooltip(tip(t.dark, space.name.clone(), ""))
+            })
+            .when(!self.rail(), |d| {
+                d.child(
+                    div()
+                        .flex_1()
+                        .min_w(dp(0.))
+                        .flex()
+                        .flex_col()
+                        .child(
+                            div()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(t.text)
+                                .truncate()
+                                .child(space.name.clone()),
+                        )
+                        .child(meta(t!("spaces-empty-sidebar"), t.text3)),
+                )
+            });
         div()
             .id("empty-space")
             .flex()

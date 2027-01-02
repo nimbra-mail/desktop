@@ -117,7 +117,7 @@ What an assistant can read there and ask to change:
   once, grouping by sender, and Inbox Zero.
 - The layout presets (Nimbra, Gmail, Apple Mail and Outlook), each with all it sets: "lay Nimbra
   out like Outlook" is one question, with every change in it.
-- The sidebar: whether it is hidden, which of the standard mailboxes it hides, its section titles
+- The sidebar: whether it is hidden or shrunk to its icons, which of the standard mailboxes it hides, its section titles
   and the Space switcher.
 - Reading and writing: when mail is marked read, message order, the subject on its own line,
   formatted or plain emails, where attachments show and whether with thumbnails, what Space does, quoting in replies, marking

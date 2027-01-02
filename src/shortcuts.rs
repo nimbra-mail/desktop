@@ -33,8 +33,8 @@ use crate::app::{
     PickUp, Prev, PrevSpace, Print, PrintMessage, Reload, Reply, ReplyAll, ReplyLater, ReplyWith,
     ReportSpam, SaveDraft, SearchAnywhere, SelectAllThreads, SendLaterMenu, SendMail,
     SendScheduledNow, ShowPerson, ShowSubscriptions, ToggleCcBcc, ToggleFullCompose, ToggleList,
-    ToggleOriginal, TogglePalette, ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar,
-    ToggleTheme, Trash, Undo,
+    ToggleOriginal, TogglePalette, ToggleReaderImages, ToggleShortcuts, ToggleSidebar,
+    ToggleSidebarIcons, ToggleStar, ToggleTheme, Trash, Undo,
 };
 
 /// The operating system key bindings are read and written for: GPUI spells the platform
@@ -497,6 +497,13 @@ pub static TABLE: &[Shortcut] = {
             &["cmd-b", "ctrl-b"],
             None,
             boxed::<ToggleSidebar>,
+        ),
+        s(
+            "toggle-sidebar-icons",
+            App,
+            &["alt-cmd-b", "ctrl-alt-b"],
+            None,
+            boxed::<ToggleSidebarIcons>,
         ),
         s(
             "toggle-list",
@@ -1735,6 +1742,9 @@ mod tests {
         ("cmd-shift-b", None, "ToggleList"),
         ("ctrl-shift-b", None, "ToggleList"),
         ("ctrl-b", None, "ToggleSidebar"),
+        // The sidebar down to its icons, new with them.
+        ("alt-cmd-b", None, "ToggleSidebarIcons"),
+        ("ctrl-alt-b", None, "ToggleSidebarIcons"),
         ("cmd-[", None, "Back"),
         ("cmd-]", None, "Forward"),
         ("cmd-r", None, "Reload"),

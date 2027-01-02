@@ -3,6 +3,10 @@
 ## The top bar's buttons (tooltips)
 
 sidebar-toggle = Show or hide sidebar
+# The same button while the sidebar is shrunk to its icons.
+sidebar-show-names = Show names in the sidebar
+# The setting, as an assistant asks to change it ("Sidebar as icons: Off → On").
+sidebar-icons-only = Sidebar as icons
 sidebar-back = Back
 sidebar-forward = Forward
 sidebar-check-mail = Check for mail

@@ -991,9 +991,8 @@ impl Nimbra {
     pub(super) fn fit_panes(&mut self, window: &Window, cx: &mut Context<Self>) {
         let width = from_screen(window.bounds().size.width);
         let mut narrow = Narrow::at(width, 0.);
-        // With the panel beside the mail, the sidebar goes before the email is squeezed.
-        let (side, ask) = (self.side_w(), self.ask_room());
-        narrow.no_sidebar |= ask > 0. && width - side - ask < READER_MIN - 0.5;
+        let ask = self.ask_room();
+        narrow.no_sidebar = self.no_sidebar_at(width);
         let was = self.narrow;
         // The list as last drawn, before the sidebar or the panel moves it.
         let list_from = self.list_beside(0.);
@@ -1054,6 +1053,19 @@ impl Nimbra {
                 self.list_gen += 1;
             }
         }
+    }
+
+    /// Whether a window `width` wide has no room for the sidebar docked. Its icons take so
+    /// little that they stay for as long as the list and the reading pane fit beside them.
+    pub(super) fn no_sidebar_at(&self, width: f32) -> bool {
+        let (side, ask) = (self.side_w(), self.ask_room());
+        let narrow = if self.rail() {
+            width - side < LIST_MIN + READER_MIN - 0.5
+        } else {
+            Narrow::at(width, 0.).no_sidebar
+        };
+        // With the panel beside the mail, the sidebar goes before the email is squeezed.
+        narrow || ask > 0. && width - side - ask < READER_MIN - 0.5
     }
 
     /// Hides or shows the message list, leaving the reading pane the full width.

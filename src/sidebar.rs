@@ -5,9 +5,14 @@ use super::drag_threads::{self, DraggedThreads};
 use super::*;
 
 impl Nimbra {
-    /// The sidebar's width now (dragged, kept in the settings).
+    /// The sidebar's width once it is still: as dragged (kept in the settings), or its rail
+    /// of icons'. `side_w_at` follows it between the two.
     pub(super) fn side_w(&self) -> f32 {
-        self.settings.sidebar_width.clamp(SIDEBAR_MIN, SIDEBAR_MAX)
+        if self.rail() {
+            sidebar_rail::RAIL_W
+        } else {
+            self.settings.sidebar_width.clamp(SIDEBAR_MIN, SIDEBAR_MAX)
+        }
     }
 
     fn section_open(&self, key: &str) -> bool {
@@ -232,27 +237,54 @@ impl Nimbra {
     ) -> Stateful<Div> {
         let open = self.section_open(key);
         let bright = t.text2;
+        let rail = self.rail();
+        // Shrunk to icons, a section starts at a line (under an account's picture, for its
+        // labels), or at the arrow that says it is folded; the title is its tooltip.
+        let ruled = rail.then(|| {
+            div()
+                .flex_1()
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(dp(2.))
+                .child(sidebar_rail::rail_rule(t, open))
+        });
         let row = div()
             .id(("section", view_key_for_section(key)))
             // For a screen reader, the top of its part of the sidebar's tree: its rows are a
             // level in, and it says whether they show.
             .role(gpui::Role::TreeItem)
-            .aria_label(label)
+            .aria_label(label.clone())
             .aria_level(1)
             .aria_selected(false)
             .aria_expanded(open)
             .group("section")
             .flex()
             .items_center()
-            // With the title's own room below: 10 in, 18 over and 8 under it in all.
-            .pl(dp(10. - TITLE_PAD.0))
-            .pt(dp(18. - TITLE_PAD.1))
-            .pb(dp(8. - TITLE_PAD.1))
+            .map(|d| {
+                if rail {
+                    d.py(dp(4.)).tooltip(tip(t.dark, label, ""))
+                } else {
+                    // With the title's own room below: 10 in, 18 over and 8 under it in all.
+                    d.pl(dp(10. - TITLE_PAD.0))
+                        .pt(dp(18. - TITLE_PAD.1))
+                        .pb(dp(8. - TITLE_PAD.1))
+                }
+            })
             .cursor_pointer()
-            .child(
-                self.cursor_on(
+            .child(match ruled {
+                Some(ruled) => self.cursor_on(
+                    ruled.rounded(dp(TITLE_RADIUS)).children(face),
+                    t,
+                    cursor,
+                    SidebarRow::Section(key),
+                    true,
+                    TITLE_RADIUS,
+                ),
+                None => self.cursor_on(
                     div()
                         .flex()
+                        .min_w(dp(0.))
                         .items_center()
                         .gap(dp(4.))
                         .px(dp(TITLE_PAD.0))
@@ -266,22 +298,27 @@ impl Nimbra {
                         ))
                         .children(face.map(|face| div().flex_none().mr(dp(2.)).child(face)))
                         .child(
+                            // Ends in … in a sidebar too narrow for it.
                             overline(shown, t.text3)
+                                .min_w(dp(0.))
+                                .truncate()
                                 .group_hover("section", move |s| s.text_color(bright)),
                         )
-                        .child(fold_chevron(
-                            icon("down", 11., t.text3)
-                                .group_hover("section", move |s| s.text_color(bright)),
-                            open,
-                            self.fold_moving(key).map(|n| ("section-arrow", n)),
-                        )),
+                        .child(
+                            div().flex_none().child(fold_chevron(
+                                icon("down", 11., t.text3)
+                                    .group_hover("section", move |s| s.text_color(bright)),
+                                open,
+                                self.fold_moving(key).map(|n| ("section-arrow", n)),
+                            )),
+                        ),
                     t,
                     cursor,
                     SidebarRow::Section(key),
                     true,
                     TITLE_RADIUS,
                 ),
-            )
+            })
             .on_click(cx.listener(move |this, _, _, cx| this.toggle_fold(key, cx)));
         // The keys stop on it as on a row: with them there, it is what a screen reader has
         // in focus.
@@ -343,7 +380,7 @@ impl Nimbra {
             .flex()
             .items_center()
             .child(toggle.flex_1().min_w(dp(0.)))
-            .when(connected, |d| {
+            .when(connected && !self.rail(), |d| {
                 let tip = if folders {
                     t!("sidebar-new-folder-in", account = account_name)
                 } else {
@@ -934,13 +971,13 @@ impl Nimbra {
             }
             let width = self.sidebar_width(ahead);
             return (width > 0.).then_some(SidebarPlace {
-                x: width - self.side_w(),
+                x: width - self.side_w_at(ahead),
                 inset: 0.,
             });
         }
         let shown = self.peek.progress(ahead);
         (shown > 0.).then_some(SidebarPlace {
-            x: FLOAT_INSET - (self.side_w() + 2. * FLOAT_INSET) * (1. - shown),
+            x: FLOAT_INSET - (self.side_w_at(ahead) + 2. * FLOAT_INSET) * (1. - shown),
             inset: FLOAT_INSET,
         })
     }
@@ -960,9 +997,10 @@ impl Nimbra {
         {
             Some(elapsed) if elapsed < PANEL_SLIDE_SECONDS => {
                 let from = 1. - to;
-                self.side_w() * (from + (to - from) * panel_ease(elapsed / PANEL_SLIDE_SECONDS))
+                self.side_w_at(ahead)
+                    * (from + (to - from) * panel_ease(elapsed / PANEL_SLIDE_SECONDS))
             }
-            _ => self.side_w() * to,
+            _ => self.side_w_at(ahead) * to,
         }
     }
 
@@ -1018,7 +1056,7 @@ impl Nimbra {
         // So does dragging its edge: the pointer is past it while it widens.
         let hold = self.menu_open() || self.sidebar_grab.is_some();
         let right = FLOAT_INSET + self.side_w();
-        let pointer = if self.sidebar_sliding() || self.window_covered() {
+        let pointer = if self.sidebar_moving() || self.window_covered() {
             None
         } else {
             crate::autohide::pointer(window, right)
@@ -1077,8 +1115,34 @@ impl Nimbra {
                 .when(enabled, |d| d.cursor_pointer().hover(move |s| s.bg(hover)))
                 .child(icon(name, 17., if enabled { t.text2 } else { t.faint }))
         };
+        // Shrunk to its icons: its own button, which brings the names back. Back and forward
+        // have no room, as in a hidden sidebar.
+        if self.rail() {
+            let (left, top) = self.rail_control(false);
+            return div()
+                .absolute()
+                .top(dp(top + if cfg!(target_os = "macos") { 0. } else { inset }))
+                .left(dp(x + left))
+                .opacity(self.controls_shown())
+                .child(
+                    control("sidebar", true)
+                        .id("toggle-sidebar")
+                        .press(t)
+                        .role(gpui::Role::Button)
+                        .accessibility_id("toggle-sidebar")
+                        .aria_expanded(false)
+                        .labelled_tip(
+                            t.dark,
+                            t!("sidebar-show-names"),
+                            crate::shortcuts::label("toggle-sidebar-icons"),
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| this.set_rail(false, cx))),
+                );
+        }
+        let history = self.side_w_at(0.) >= HISTORY_FITS;
         div()
             .absolute()
+            .opacity(self.controls_shown())
             // On a Mac, beside the traffic lights, which keep their size and place whatever
             // the zoom: centred on their line (y = 25) and clear of them (84 from the
             // sidebar's edge). Elsewhere the window has no traffic lights: they start where
@@ -1108,8 +1172,8 @@ impl Nimbra {
                     )
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_sidebar(cx))),
             )
-            .child(div().w(dp(6.)))
-            .child(
+            .when(history, |d| d.child(div().w(dp(6.))))
+            .children(history.then(|| {
                 control("back", self.can_go_back())
                     .id("go-back")
                     .press(t)
@@ -1117,9 +1181,9 @@ impl Nimbra {
                     .aria_disabled(!self.can_go_back())
                     .accessibility_id("go-back")
                     .labelled_tip(t.dark, t!("sidebar-back"), crate::shortcuts::label("back"))
-                    .on_click(cx.listener(|this, _, _, cx| this.go_back(cx))),
-            )
-            .child(
+                    .on_click(cx.listener(|this, _, _, cx| this.go_back(cx)))
+            }))
+            .children(history.then(|| {
                 control("next", self.can_go_forward())
                     .id("go-forward")
                     .press(t)
@@ -1131,8 +1195,8 @@ impl Nimbra {
                         t!("sidebar-forward"),
                         crate::shortcuts::label("forward"),
                     )
-                    .on_click(cx.listener(|this, _, _, cx| this.go_forward(cx))),
-            )
+                    .on_click(cx.listener(|this, _, _, cx| this.go_forward(cx)))
+            }))
     }
 
     /// Check for mail, in the top bar's row but on its own: its right edge is the search
@@ -1148,9 +1212,21 @@ impl Nimbra {
         let hover = t.hover;
         div()
             .absolute()
-            .top(dp(controls_top(inset)))
-            // The sidebar's content is 12 in from its right border (1).
-            .left(dp(x + self.side_w() - 1. - 12. - 28.))
+            .opacity(self.controls_shown())
+            .when(!self.rail() && self.side_w_at(0.) < RELOAD_FITS, |d| {
+                d.invisible()
+            })
+            .map(|d| {
+                if self.rail() {
+                    let (left, top) = self.rail_control(true);
+                    return d
+                        .top(dp(top + if cfg!(target_os = "macos") { 0. } else { inset }))
+                        .left(dp(x + left));
+                }
+                d.top(dp(controls_top(inset)))
+                    // The sidebar's content is 12 in from its right border (1).
+                    .left(dp(x + self.side_w_at(0.) - 1. - 12. - 28.))
+            })
             .child(
                 div()
                     .id("reload")
@@ -1361,6 +1437,7 @@ impl Nimbra {
         group: &keyboard::SharedGroup,
         cx: &Context<Self>,
     ) -> Option<AnyElement> {
+        let rail = self.rail();
         let key = group.fold_key.clone();
         let arrow = self.fold_arrow(
             t,
@@ -1370,16 +1447,26 @@ impl Nimbra {
             true,
             cx,
         );
-        let row = nav_in(t, "users", &group.name, None, false, None, 0., Some(arrow))
-            .id(("shared-mailbox", at))
-            // Under the Shared section's title, its folders a level further in.
-            .map(|d| tree_item(d, group.name.clone(), 2, false, None))
-            .aria_expanded(!group.folded)
-            .press(t)
-            .on_click(cx.listener({
-                let key = key.clone();
-                move |this, _, _, cx| this.toggle_label_fold(&key, cx)
-            }));
+        let row = nav_in(
+            rail,
+            t,
+            "users",
+            &group.name,
+            None,
+            false,
+            None,
+            0.,
+            Some(arrow),
+        )
+        .id(("shared-mailbox", at))
+        // Under the Shared section's title, its folders a level further in.
+        .map(|d| self.tree_item(t, d, group.name.clone(), 2, false, None))
+        .aria_expanded(!group.folded)
+        .press(t)
+        .on_click(cx.listener({
+            let key = key.clone();
+            move |this, _, _, cx| this.toggle_label_fold(&key, cx)
+        }));
         let row = fold_actions(row, !group.folded, cx, move |this, cx| {
             this.toggle_label_fold(&key, cx)
         })
@@ -1462,6 +1549,7 @@ impl Nimbra {
         level: usize,
         cx: &Context<Self>,
     ) -> Option<AnyElement> {
+        let rail = self.rail();
         let kept = row.kept;
         let label = row.label;
         let view = label.view;
@@ -1521,11 +1609,15 @@ impl Nimbra {
                 .is_some_and(|l| self.label_muted(&l.ids)),
         };
         let bell = if muted { MUTED_BELL + 4. } else { 0. };
-        let shown = fit_by(
-            &name,
-            label_room(self.side_w(), count.as_deref(), cx) - indent - arrow - bell,
-            |s| text_width_in(s, 13., crate::theme::SANS, weight, cx),
-        );
+        let shown = if rail {
+            name.clone()
+        } else {
+            fit_by(
+                &name,
+                label_room(self.side_w(), count.as_deref(), cx) - indent - arrow - bell,
+                |s| text_width_in(s, 13., crate::theme::SANS, weight, cx),
+            )
+        };
         // A nested label is in the colour of the one at the top of its branch.
         let top = match label.top.base() {
             View::Label(top) => top,
@@ -1565,6 +1657,7 @@ impl Nimbra {
                         .into_any_element()
                 });
                 nav_in(
+                    rail,
                     &t,
                     icon_name,
                     &shown,
@@ -1591,37 +1684,40 @@ impl Nimbra {
             said = Some(crate::a11y::spoken_join(said.into_iter().chain([quiet])).into());
         }
         let after = muted_after(t, fold, muted);
-        let row = nav_in(t, icon_name, &shown, count, selected, tint, indent, after)
-            .when(unread, bold)
-            .id(("mailbox", view_key(view)))
-            .debug_selector(move || format!("sidebar-label-{}", view_key(view)))
-            // Its whole name, as deep in the tree as it is drawn in (`level` at the top of its
-            // section), and whether those under it show.
-            .map(|d| {
-                tree_item(
-                    d,
-                    name.clone(),
-                    level + label.depth + under as usize,
-                    selected,
-                    said,
-                )
-            })
-            .map(|d| self.keyed_row(d, cursor, &SidebarRow::Mailbox(view)))
-            .when(label.parent, |d| {
-                let key = label.fold_key.clone();
-                fold_actions(
-                    d.aria_expanded(!label.folded),
-                    !label.folded,
-                    cx,
-                    move |this, cx| this.toggle_label_fold(&key, cx),
-                )
-            })
-            .on_click(cx.listener(move |this, _, _, cx| this.select_mailbox(view, cx)))
-            // Right-click (or Shift+F10 on it): rename, move or delete the label; under All
-            // inboxes, delete it from the accounts picked. Not one the server keeps
-            // (`Label::fixed`), nor a shared mailbox's own Inbox or Sent.
-            .map(|d| self.menu_row(d, view, cursor, cx))
-            .press(t);
+        let row = nav_in(
+            rail, t, icon_name, &shown, count, selected, tint, indent, after,
+        )
+        .when(unread, bold)
+        .id(("mailbox", view_key(view)))
+        .debug_selector(move || format!("sidebar-label-{}", view_key(view)))
+        // Its whole name, as deep in the tree as it is drawn in (`level` at the top of its
+        // section), and whether those under it show.
+        .map(|d| {
+            self.tree_item(
+                t,
+                d,
+                name.clone(),
+                level + label.depth + under as usize,
+                selected,
+                said,
+            )
+        })
+        .map(|d| self.keyed_row(d, cursor, &SidebarRow::Mailbox(view)))
+        .when(label.parent, |d| {
+            let key = label.fold_key.clone();
+            fold_actions(
+                d.aria_expanded(!label.folded),
+                !label.folded,
+                cx,
+                move |this, cx| this.toggle_label_fold(&key, cx),
+            )
+        })
+        .on_click(cx.listener(move |this, _, _, cx| this.select_mailbox(view, cx)))
+        // Right-click (or Shift+F10 on it): rename, move or delete the label; under All
+        // inboxes, delete it from the accounts picked. Not one the server keeps
+        // (`Label::fixed`), nor a shared mailbox's own Inbox or Sent.
+        .map(|d| self.menu_row(d, view, cursor, cx))
+        .press(t);
         // Under All inboxes, whose label it is: it takes that account's conversations.
         let account = (self.every_labels.get(index).filter(|_| !own))
             .and_then(|l| Some(l.ids.first()?.0.clone()));
@@ -1675,6 +1771,33 @@ impl Nimbra {
         };
         // A folded section keeps the open label, and those it is under.
         self.fold_row(section, kept, view_key(view), row)
+    }
+
+    /// A row of the sidebar's tree, as a screen reader has it: its name, how deep it is, whether
+    /// it is the one open, and what its count says (`said`). Shrunk to its icons, the name and
+    /// the count are its tooltip too.
+    fn tree_item(
+        &self,
+        t: &Theme,
+        row: Stateful<Div>,
+        name: impl Into<SharedString>,
+        level: usize,
+        selected: bool,
+        said: Option<SharedString>,
+    ) -> Stateful<Div> {
+        let name: SharedString = name.into();
+        row.role(gpui::Role::TreeItem)
+            .aria_label(name.clone())
+            .aria_level(level)
+            .aria_selected(selected)
+            .when(self.rail(), |d| {
+                let tipped = match &said {
+                    Some(said) => SharedString::from(format!("{name} · {said}")),
+                    None => name,
+                };
+                d.tooltip(tip(t.dark, tipped, ""))
+            })
+            .when_some(said, |d, said| d.aria_description(said))
     }
 
     /// The sidebar's colours for what it shows: one account shown, what is selected takes
@@ -1793,7 +1916,10 @@ impl Nimbra {
         let on = shown && self.mailbox.base() == View::Search && searching;
         let focused = shown && cursor == Some(&SidebarRow::Search);
         let key = crate::shortcuts::label("focus-search");
+        let rail = self.rail();
         crate::ui::search_frame(t, on, focused)
+            // Shrunk to icons: the magnifier in its frame.
+            .when(rail, |d| d.justify_center().px(dp(0.)))
             .cursor_pointer()
             .id("jump")
             .debug_selector(|| "sidebar-search".into())
@@ -1822,36 +1948,52 @@ impl Nimbra {
                     .bottom(px(-1.)),
                 )
             })
+            .when(rail, |d| {
+                let said = if searching {
+                    self.typed_query().to_string().into()
+                } else {
+                    t!("sidebar-search")
+                };
+                d.tooltip(tip(t.dark, said, key.clone()))
+            })
             .child(icon("search", 16., t.text3))
-            .child(
-                div()
-                    .flex_1()
-                    .min_w(dp(0.))
-                    .whitespace_nowrap()
-                    .overflow_hidden()
-                    .text_color(if !searching { t.text3 } else { t.text })
-                    .child(if !searching {
-                        t!("sidebar-search")
-                    } else {
-                        short(&self.typed_query(), 24)
-                    }),
-            )
+            .when(rail, |d| d.cursor_pointer())
+            .when(!rail, |d| {
+                d.child(
+                    div()
+                        .flex_1()
+                        .min_w(dp(0.))
+                        .whitespace_nowrap()
+                        .overflow_hidden()
+                        .text_ellipsis()
+                        .text_color(if !searching { t.text3 } else { t.text })
+                        .child(if !searching {
+                            t!("sidebar-search")
+                        } else {
+                            short(&self.typed_query(), 24)
+                        }),
+                )
+            })
             // A search is on: ✕ ends it (back to where it started), in place of /.
-            .child(if !searching {
-                div()
-                    .when(!key.is_empty(), |d| d.child(kbd(t, &key)))
-                    .into_any_element()
-            } else {
-                crate::ui::search_end(t)
-                    .id("search-clear")
-                    .role(gpui::Role::Button)
-                    .labelled_tip(t.dark, t!("sidebar-clear-search"), "Esc")
-                    .own_press()
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        cx.stop_propagation();
-                        this.clear_search(cx);
-                    }))
-                    .into_any_element()
+            .when(!rail, |d| {
+                d.child(if !searching {
+                    div()
+                        .when(!key.is_empty() && self.side_w() >= EXTRAS_FIT, |d| {
+                            d.child(kbd(t, &key))
+                        })
+                        .into_any_element()
+                } else {
+                    crate::ui::search_end(t)
+                        .id("search-clear")
+                        .role(gpui::Role::Button)
+                        .labelled_tip(t.dark, t!("sidebar-clear-search"), "Esc")
+                        .own_press()
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.clear_search(cx);
+                        }))
+                        .into_any_element()
+                })
             })
     }
 
@@ -1866,6 +2008,7 @@ impl Nimbra {
     ) -> (AnyElement, Option<SidebarRow>) {
         let tinted = self.sidebar_tinted(t);
         let t = &tinted;
+        let rail = self.rail();
         self.see_labels();
         // Once a draw: it copies every label's id and name.
         let bar = self.sidebar_now();
@@ -1955,7 +2098,7 @@ impl Nimbra {
                         .id(("account-row", i))
                         // Under the Accounts title: its whole name, its unread, and whether
                         // it is the one shown.
-                        .map(|d| tree_item(d, shown_name.clone(), 2, shown, said))
+                        .map(|d| self.tree_item(t, d, shown_name.clone(), 2, shown, said))
                         .map(|d| {
                             self.keyed_row(d, &cursor, &SidebarRow::Account(account.id.clone()))
                         })
@@ -1971,33 +2114,49 @@ impl Nimbra {
                         .when(shown, |d| d.relative().child(active_pill(t)))
                         .when(!shown, |d| d.hover(move |s| s.bg(hover)))
                         .press(t)
-                        .child(super::menus::ringed_face(
-                            &initial,
-                            &account.email,
-                            self.photos.get(&account.id),
-                            18.,
-                            ring,
-                        ))
-                        // Cut to fit with "…": GPUI's own truncation measures the text
-                        // before the row has its width, and crops it instead.
+                        .when(rail, |d| d.justify_center().px(dp(0.)))
                         .child(
                             div()
-                                .flex_1()
-                                .min_w(dp(0.))
-                                .overflow_hidden()
-                                .whitespace_nowrap()
-                                .text_color(if shown { t.text } else { t.text2 })
-                                .child(fit_by(
-                                    &shown_name,
-                                    label_room(self.side_w(), count.as_deref(), cx),
-                                    |s| text_width_in(s, 13., crate::theme::SANS, weight, cx),
-                                )),
+                                .relative()
+                                .flex_none()
+                                .child(super::menus::ringed_face(
+                                    &initial,
+                                    &account.email,
+                                    self.photos.get(&account.id),
+                                    18.,
+                                    ring,
+                                ))
+                                .children(
+                                    rail.then(|| {
+                                        sidebar_rail::rail_count(t, count.clone(), shown)
+                                            .map(|d| d.left(dp(20.)))
+                                    })
+                                    .flatten(),
+                                ),
                         )
+                        // Cut to fit with "…": GPUI's own truncation measures the text
+                        // before the row has its width, and crops it instead.
+                        .when(!rail, |d| {
+                            d.child(
+                                div()
+                                    .flex_1()
+                                    .min_w(dp(0.))
+                                    .overflow_hidden()
+                                    .whitespace_nowrap()
+                                    .text_color(if shown { t.text } else { t.text2 })
+                                    .child(fit_by(
+                                        &shown_name,
+                                        label_room(self.side_w(), count.as_deref(), cx),
+                                        |s| text_width_in(s, 13., crate::theme::SANS, weight, cx),
+                                    )),
+                            )
+                        })
                         // As every other row's count (All inboxes, the mailboxes): the
                         // number alone, ending where theirs do.
                         .children(
                             count
                                 .clone()
+                                .filter(|_| !rail)
                                 .map(|n| mono(n, if shown { t.accent_text } else { t.text3 })),
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
@@ -2034,15 +2193,18 @@ impl Nimbra {
                                     18.,
                                     ring,
                                 ))
-                                .child(
-                                    div()
-                                        .flex_1()
-                                        .min_w(dp(0.))
-                                        .truncate()
-                                        .text_color(if shown { t.text } else { t.text2 })
-                                        .child(name.clone()),
-                                )
-                                .children(count.clone().map(|n| mono(n, counted)))
+                                .when(rail, |d| d.justify_center().px(dp(0.)))
+                                .when(!rail, |d| {
+                                    d.child(
+                                        div()
+                                            .flex_1()
+                                            .min_w(dp(0.))
+                                            .truncate()
+                                            .text_color(if shown { t.text } else { t.text2 })
+                                            .child(name.clone()),
+                                    )
+                                    .children(count.clone().map(|n| mono(n, counted)))
+                                })
                                 .into_any_element()
                         })
                     };
@@ -2128,10 +2290,10 @@ impl Nimbra {
                 let of = SidebarRow::Smart(mailbox.id.clone());
                 let name: SharedString = mailbox.name.into();
                 let id = mailbox.id;
-                let row = nav(t, "funnel", &name, count, open, None)
+                let row = nav(rail, t, "funnel", &name, count, open, None)
                     .when(unread > 0, bold)
                     .id(("sidebar-smart", at))
-                    .map(|d| tree_item(d, name, 2, open, said))
+                    .map(|d| self.tree_item(t, d, name, 2, open, said))
                     .map(|d| self.keyed_row(d, &cursor, &of))
                     .press(t)
                     .when(cursor.as_ref() == Some(&of), |d| {
@@ -2222,6 +2384,7 @@ impl Nimbra {
             let (key, inbox_folded) = (bar.inbox_fold_key(section), bar.inbox_folded(section));
             let kept = lines.iter().any(|(row, ..)| row.label.inbox && row.kept);
             let row = nav_in(
+                rail,
                 t,
                 "inbox",
                 &self.title(View::Inbox),
@@ -2240,7 +2403,7 @@ impl Nimbra {
             )
             .id(("inbox-labels", at))
             // The labels inside the inbox are a level in from it.
-            .map(|d| tree_item(d, self.title(View::Inbox), 2, false, None))
+            .map(|d| self.tree_item(t, d, self.title(View::Inbox), 2, false, None))
             .aria_expanded(!inbox_folded)
             .press(t)
             .on_click(cx.listener({
@@ -2319,6 +2482,7 @@ impl Nimbra {
                 let (dark, title, count) = (t.dark, title.to_string(), count.clone());
                 std::rc::Rc::new(move || {
                     nav(
+                        rail,
                         &Theme::of(dark),
                         icon_name,
                         &title,
@@ -2343,10 +2507,10 @@ impl Nimbra {
                 )
             });
             let said = count_said(count.as_deref(), unread);
-            let row = nav_in(t, icon_name, &title, count, selected, None, 0., arrow)
+            let row = nav_in(rail, t, icon_name, &title, count, selected, None, 0., arrow)
                 .when(unread, bold)
                 .id(("mailbox", view_key(view)))
-                .map(|d| tree_item(d, title.clone(), level(section), selected, said))
+                .map(|d| self.tree_item(t, d, title.clone(), level(section), selected, said))
                 .map(|d| self.keyed_row(d, &cursor, &SidebarRow::Mailbox(view)))
                 // The inbox holding labels says whether they show.
                 .when(holding, |d| {
@@ -2457,13 +2621,13 @@ impl Nimbra {
             let look: crate::glide::Look = {
                 let (dark, title) = (t.dark, title.clone());
                 std::rc::Rc::new(move || {
-                    nav(&Theme::of(dark), "news", &title, None, open, None).into_any_element()
+                    nav(rail, &Theme::of(dark), "news", &title, None, open, None).into_any_element()
                 })
             };
-            let row = nav(t, "news", &title, None, open, None)
+            let row = nav(rail, t, "news", &title, None, open, None)
                 .id("sidebar-subscriptions")
                 .debug_selector(|| "sidebar-subscriptions".into())
-                .map(|d| tree_item(d, title, level("mailbox"), open, None))
+                .map(|d| self.tree_item(t, d, title, level("mailbox"), open, None))
                 .map(|d| self.keyed_row(d, &cursor, &SidebarRow::Subscriptions))
                 .press(t)
                 .when(bar.is_hidden(Listed::Subscriptions), |d| d.opacity(0.5))
@@ -2521,6 +2685,7 @@ impl Nimbra {
             Some(
                 // Drawn as a mailbox row is, so it is the same size as those around it.
                 nav(
+                    rail,
                     t,
                     "eye",
                     &if showing {
@@ -2541,6 +2706,17 @@ impl Nimbra {
                     t!("sidebar-hidden", n = count)
                 })
                 .aria_expanded(showing)
+                .when(rail, |d| {
+                    d.tooltip(tip(
+                        t.dark,
+                        if showing {
+                            t!("sidebar-hide-again")
+                        } else {
+                            t!("sidebar-hidden", n = count)
+                        },
+                        "",
+                    ))
+                })
                 // Right-click: show one of them again, or them all, or Settings.
                 .on_mouse_down(
                     MouseButton::Right,
@@ -2569,10 +2745,10 @@ impl Nimbra {
             let waiting = self.later_count();
             let count = (waiting > 0).then(|| waiting.to_string());
             let said = count_said(count.as_deref(), false);
-            let row = nav(t, "reply", &title, count, open, None)
+            let row = nav(rail, t, "reply", &title, count, open, None)
                 .id("sidebar-reply-later")
                 .debug_selector(|| "sidebar-reply-later".into())
-                .map(|d| tree_item(d, title, level("mailbox"), open, said))
+                .map(|d| self.tree_item(t, d, title, level("mailbox"), open, said))
                 .map(|d| self.keyed_row(d, &cursor, &SidebarRow::ReplyLater))
                 .press(t)
                 .on_click(cx.listener(|this, _, _, cx| this.open_later(cx)));
@@ -2595,9 +2771,9 @@ impl Nimbra {
                         count: Option<String>,
                         tint: Option<Hsla>| {
             let said = count_said(count.as_deref(), true);
-            let row = nav(t, glyph, &name, count, false, tint)
+            let row = nav(rail, t, glyph, &name, count, false, tint)
                 .id(("demo-row", id))
-                .map(|d| tree_item(d, name.clone(), level(section), false, said));
+                .map(|d| self.tree_item(t, d, name.clone(), level(section), false, said));
             self.fold_row(section, false, id, row.into_any_element())
         };
 
@@ -2614,6 +2790,7 @@ impl Nimbra {
             .when(many, |d| {
                 d.child(
                     nav(
+                        rail,
                         t,
                         "inbox",
                         &t!("sidebar-all-inboxes"),
@@ -2627,7 +2804,7 @@ impl Nimbra {
                     .map(|d| {
                         let said = (all_unread > 0)
                             .then(|| t!("system-taskbar-unread", n = all_unread as u64));
-                        tree_item(d, t!("sidebar-all-inboxes"), 1, every_shown, said)
+                        self.tree_item(t, d, t!("sidebar-all-inboxes"), 1, every_shown, said)
                     })
                     .map(|d| self.keyed_row(d, &cursor, &SidebarRow::AllInboxes))
                     .press(t)
@@ -2705,8 +2882,8 @@ impl Nimbra {
                 div()
                     .flex()
                     .items_center()
-                    .child(mailbox_toggle.flex_1())
-                    .when(bar.smart.is_empty(), |d| {
+                    .child(mailbox_toggle.flex_1().min_w(dp(0.)))
+                    .when(bar.smart.is_empty() && !rail, |d| {
                         d.child(new_smart("new-smart-first", cx))
                     }),
             )
@@ -2717,8 +2894,8 @@ impl Nimbra {
                     div()
                         .flex()
                         .items_center()
-                        .child(smart_toggle.flex_1())
-                        .child(new_smart("new-smart-sidebar", cx)),
+                        .child(smart_toggle.flex_1().min_w(dp(0.)))
+                        .when(!rail, |d| d.child(new_smart("new-smart-sidebar", cx))),
                 )
             })
             .children(smart_rows)
@@ -2728,8 +2905,8 @@ impl Nimbra {
                     div()
                         .flex()
                         .items_center()
-                        .child(labels_toggle.flex_1())
-                        .when(!demo && self.connection.is_some(), |d| {
+                        .child(labels_toggle.flex_1().min_w(dp(0.)))
+                        .when(!demo && !rail && self.connection.is_some(), |d| {
                             d.child(self.new_label_button(
                                 t,
                                 "new-label-sidebar",
@@ -2795,8 +2972,9 @@ impl Nimbra {
             // Proton Mail Bridge's labels: a section of their own, under its folders.
             .when_some(tags_toggle, |d, toggle| {
                 let flat = tag_lines.iter().all(|(row, ..)| row.label.depth == 0);
-                d.child(div().flex().items_center().child(toggle.flex_1()).when(
-                    self.connection.is_some(),
+                let toggle = toggle.flex_1().min_w(dp(0.));
+                d.child(div().flex().items_center().child(toggle).when(
+                    !rail && self.connection.is_some(),
                     |d| {
                         d.child(if proton {
                             self.new_label_button(
@@ -2966,6 +3144,7 @@ impl Nimbra {
         let tinted = self.sidebar_tinted(t);
         let t = &tinted;
         let demo = self.is_demo();
+        let rail = self.rail();
 
         // A new version, downloaded and checked: one click restarts into it. On Linux, one
         // the system can install: one click installs it.
@@ -3245,6 +3424,14 @@ impl Nimbra {
                         })),
                 )
         });
+        // Shrunk to icons, or nearly, each of those is its mark alone, doing what its card does.
+        let roomy = !rail && self.side_w() >= EXTRAS_FIT;
+        let (update, updated, downloading) = if !roomy {
+            self.rail_notices(t, cx)
+        } else {
+            let any = |card: Option<Stateful<Div>>| card.map(|card| card.into_any_element());
+            (any(update), any(updated), downloading)
+        };
         // Settings stays at the bottom, whatever is scrolled above it.
         // Under All inboxes (or another of every account's mailboxes) the row stands for
         // them all: the app's icon, and how many.
@@ -3265,8 +3452,9 @@ impl Nimbra {
             .map(crate::data::account_initials)
             .unwrap_or_else(|| self.me_initials.to_string());
         // Room for the address: the sidebar, less the footer's and the row's padding (12 and
-        // 6 a side), the avatar (28), the two gaps (10) and the gear (30).
-        let text_w = (self.side_w() - 2. * SIDEBAR_INSET - 2. * 6. - 28. - 2. * 10. - 30.).max(24.);
+        // 6 a side), the avatar (28), the two gaps (10) and the gear (30), which goes first.
+        let gear = if roomy { 10. + 30. } else { 0. };
+        let text_w = (self.side_w() - 2. * SIDEBAR_INSET - 2. * 6. - 28. - 10. - gear).max(24.);
         let footer = div()
             .relative()
             .flex_none()
@@ -3293,6 +3481,7 @@ impl Nimbra {
                 .items_center()
                 .gap(dp(10.))
                 .p(dp(6.))
+                .when(rail, |d| d.px(dp(0.)))
                 .rounded(dp(10.))
                 .cursor_pointer()
                 .hover(move |s| s.bg(hover))
@@ -3330,6 +3519,7 @@ impl Nimbra {
                         .flex_1()
                         .min_w(dp(0.))
                         .items_center()
+                        .when(rail, |d| d.justify_center())
                         .gap(dp(10.))
                         .child({
                             // The account the sidebar shows; under every account's mailboxes, a
@@ -3360,35 +3550,44 @@ impl Nimbra {
                                 }
                             }
                         })
-                        .child(
-                            div()
-                                .flex_1()
-                                .min_w(dp(0.))
-                                .child(
-                                    div()
-                                        .font_weight(FontWeight::SEMIBOLD)
-                                        .whitespace_nowrap()
-                                        .overflow_hidden()
-                                        .child(t!("sidebar-settings")),
-                                )
-                                // One line: an address too long for the sidebar ends in "…",
-                                // measured as the update row's text is.
-                                .child(one_line(meta(
-                                    fit_at(&self.footer_line(every, &shown_email), text_w, 12., cx),
-                                    t.text3,
-                                ))),
-                        ),
+                        .when(!rail, |d| {
+                            d.child(
+                                div()
+                                    .flex_1()
+                                    .min_w(dp(0.))
+                                    .child(
+                                        div()
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .whitespace_nowrap()
+                                            .overflow_hidden()
+                                            .child(t!("sidebar-settings")),
+                                    )
+                                    // One line: an address too long for the sidebar ends in "…",
+                                    // measured as the update row's text is.
+                                    .child(one_line(meta(
+                                        fit_at(
+                                            &self.footer_line(every, &shown_email),
+                                            text_w,
+                                            12.,
+                                            cx,
+                                        ),
+                                        t.text3,
+                                    ))),
+                            )
+                        }),
                 )
-                .child(
-                    // Where the theme button was, the same size, so nothing moves.
-                    div()
-                        .flex()
-                        .flex_none()
-                        .items_center()
-                        .justify_center()
-                        .size(dp(30.))
-                        .child(icon("settings", 16., t.text3)),
-                )
+                .when(roomy, |d| {
+                    d.child(
+                        // Where the theme button was, the same size, so nothing moves.
+                        div()
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .justify_center()
+                            .size(dp(30.))
+                            .child(icon("settings", 16., t.text3)),
+                    )
+                })
             });
 
         // On Windows the app draws the desktop picture itself, over the sidebar's colour.
@@ -3404,7 +3603,11 @@ impl Nimbra {
             .flex()
             .flex_col()
             .flex_none()
-            .w(dp(self.side_w()))
+            .w(dp(self.side_w_at(0.)))
+            // Its icons stay in their place while the sidebar shrinks to them.
+            .when(rail, |d| {
+                d.pr(dp(self.side_w_at(0.) - sidebar_rail::RAIL_W))
+            })
             .h_full()
             // Floating, the panel around it has the colour and the outline. The border keeps
             // its 1pt, so that docking moves nothing inside.
@@ -3421,7 +3624,7 @@ impl Nimbra {
             // Space for the native traffic lights; dragging here moves the window.
             .child(
                 div()
-                    .h(dp(SIDEBAR_TOP))
+                    .h(dp(self.controls_h()))
                     .flex_none()
                     .on_mouse_down(MouseButton::Left, drag_or_zoom),
             )
@@ -3452,11 +3655,24 @@ fn one_line(text: Div) -> Div {
         .child(text.flex_1().min_w(dp(0.)).truncate())
 }
 
-/// How narrow and how wide the sidebar can be dragged. No narrower than its usual width:
-/// the window controls beside the traffic lights end 8pt before that edge (the reload
-/// button), and a narrower sidebar would cut them off.
-pub(super) const SIDEBAR_MIN: f32 = 236.;
+/// How narrow and how wide the sidebar can be dragged with its names: any narrower it is its
+/// icons (`sidebar_rail`).
+pub(super) const SIDEBAR_MIN: f32 = 128.;
 pub(super) const SIDEBAR_MAX: f32 = 380.;
+
+/// The width from which back and forward fit between the sidebar button, beside the traffic
+/// lights, and reload; and the one from which reload does. In a narrower sidebar they have
+/// their keys and the menu.
+const HISTORY_FITS: f32 = if cfg!(target_os = "macos") {
+    232.
+} else {
+    163.
+};
+const RELOAD_FITS: f32 = if cfg!(target_os = "macos") { 154. } else { 0. };
+
+/// The width from which the footer's cards have room for their words, Settings for its gear
+/// and the search field for its key: narrower, a card is its mark alone, as in the rail.
+const EXTRAS_FIT: f32 = 180.;
 
 pub(super) const NAV_RADIUS: f32 = 8.;
 
@@ -3765,6 +3981,7 @@ pub(super) fn view_key_for_section(key: &str) -> usize {
 }
 
 pub(super) fn nav(
+    rail: bool,
     t: &Theme,
     name: &str,
     label: &str,
@@ -3772,7 +3989,7 @@ pub(super) fn nav(
     selected: bool,
     tint: Option<Hsla>,
 ) -> Div {
-    nav_in(t, name, label, count, selected, tint, 0., None)
+    nav_in(rail, t, name, label, count, selected, tint, 0., None)
 }
 
 /// A row `height` tall folding away (`open` false) or back: growing to or shrinking from
@@ -3865,10 +4082,11 @@ pub(super) const LABEL_INDENT: f32 = 16.;
 /// The arrow after a label with labels under it, as after a section's title.
 pub(super) const FOLD_ARROW: f32 = 11.;
 
-/// As `nav`, `indent` further in (a nested label), with `after` just after its words (the
+/// As `nav` (an icon alone for the `rail`), `indent` further in (a nested label), with `after` just after its words (the
 /// arrow that folds the labels under it).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn nav_in(
+    rail: bool,
     t: &Theme,
     name: &str,
     label: &str,
@@ -3878,6 +4096,9 @@ pub(super) fn nav_in(
     indent: f32,
     after: Option<AnyElement>,
 ) -> Div {
+    if rail {
+        return sidebar_rail::rail_row(t, name, label, count, selected, tint);
+    }
     let hover = t.hover;
     div()
         .flex()
@@ -3941,23 +4162,6 @@ fn muted_after(t: &Theme, after: Option<AnyElement>, muted: bool) -> Option<AnyE
             .child(icon("bell-off", MUTED_BELL, t.text3))
             .into_any_element(),
     )
-}
-
-/// A sidebar row as a screen reader has it: an item of the sidebar's tree, named `name`
-/// (whole, not cut to fit), `level` deep (1 for a section's title), selected while it is
-/// open, and its count after it (`count_said`).
-fn tree_item(
-    row: Stateful<Div>,
-    name: impl Into<SharedString>,
-    level: usize,
-    selected: bool,
-    said: Option<SharedString>,
-) -> Stateful<Div> {
-    row.role(gpui::Role::TreeItem)
-        .aria_label(name)
-        .aria_level(level)
-        .aria_selected(selected)
-        .when_some(said, |d, said| d.aria_description(said))
 }
 
 /// What a row's count says to a screen reader: "3 unread" for unread mail, else the number

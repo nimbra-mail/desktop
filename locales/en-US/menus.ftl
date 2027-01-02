@@ -26,6 +26,7 @@ menu-edit-command-palette = Command Palette…
 
 menu-view = View
 menu-view-show-or-hide-sidebar = Show or Hide Sidebar
+menu-view-sidebar-icons = Shrink Sidebar to Icons
 menu-view-show-or-hide-list = Show or Hide List
 menu-view-original-formatting-or-reader = Original Formatting or Reader
 menu-view-default-text-size = Default Text Size
