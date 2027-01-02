@@ -51,6 +51,8 @@ mod inspiration;
 mod integration;
 mod invite;
 mod keyboard;
+#[cfg(target_os = "macos")]
+mod large_blocks;
 mod link_window;
 mod list_look;
 mod listing;

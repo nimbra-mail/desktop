@@ -115,7 +115,8 @@ pub fn settle() {
     settling::settle();
 }
 
-/// Hands back what the allocator holds freed, now.
+/// Hands back what the allocator holds freed, now. Not on macOS 27, where the call does
+/// nothing: the large blocks go back by themselves (`large_blocks`).
 #[cfg(target_os = "macos")]
 fn give_back() {
     unsafe extern "C" {
