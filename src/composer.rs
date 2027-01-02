@@ -124,6 +124,13 @@ pub(super) struct Composer {
     pub(super) template_ask: Option<super::templates::TemplateAsk>,
     /// Content still to be put into the editor.
     pub(super) load: Option<String>,
+    /// Whether the message holds what only the editor page can edit (a table, exact sizes),
+    /// decided once for what is loaded, never while it is written (`editor_native`).
+    #[cfg(target_os = "linux")]
+    pub(super) needs_page: Option<bool>,
+    /// A template to put in once the editor page made for it has the message.
+    #[cfg(target_os = "linux")]
+    pub(super) template_next: Option<String>,
     /// Bold, italic, underline, bullets, numbers at the cursor.
     pub(super) format: [bool; 8],
     /// Send (`None`) or Send later (at that time) found something missing: what, shown in the
@@ -1422,6 +1429,9 @@ pub(super) struct Places {
     /// The formatting toolbar shows (a rich message), and files are attached: with the
     /// footer, rows of buttons Tab stops on (`Bar`).
     pub(super) toolbar: bool,
+    /// The toolbar comes after the message, not before it: with Nimbra's own editor, Tab in
+    /// Subject goes straight to the text.
+    pub(super) toolbar_after: bool,
     pub(super) files: bool,
     pub(super) footer: bool,
 }
@@ -1441,8 +1451,15 @@ impl Stop {
             (Stop::Cc, places.cc && !places.folded),
             (Stop::Bcc, places.cc && !places.folded),
             (Stop::Subject, true),
-            (Stop::Toolbar, buttons && places.toolbar),
+            (
+                Stop::Toolbar,
+                buttons && places.toolbar && !places.toolbar_after,
+            ),
             (Stop::Body, true),
+            (
+                Stop::Toolbar,
+                buttons && places.toolbar && places.toolbar_after,
+            ),
             (Stop::Files, buttons && places.files),
             (Stop::Footer, buttons && places.footer),
         ]
@@ -1712,6 +1729,10 @@ impl Nimbra {
             show_signature: true,
             template_ask: None,
             load: None,
+            #[cfg(target_os = "linux")]
+            needs_page: None,
+            #[cfg(target_os = "linux")]
+            template_next: None,
             format: [false; 8],
             forgot: None,
             attach_checked: false,
@@ -1950,6 +1971,55 @@ impl Nimbra {
             || (self.compose_host.is_none() && self.modal_open())
     }
 
+    /// Whether the message is edited in the app's own editor: the setting's choice, unless
+    /// the message holds what that one would lose and the editor page can run.
+    #[cfg(target_os = "linux")]
+    fn editor_native(&mut self) -> bool {
+        let native = self.settings.composer_editor == nimbra_core::settings::ComposerEditor::Native;
+        let Some(composer) = self.compose.as_mut() else {
+            return crate::editor::EditorView::wants_native(native, || true);
+        };
+        if !native {
+            // Asked again if the setting changes back, about the message as it is then.
+            composer.needs_page = None;
+        }
+        crate::editor::EditorView::wants_native(native, || {
+            if composer.load.is_some() || composer.needs_page.is_none() {
+                let html = composer.load.as_ref().unwrap_or(&composer.html);
+                composer.needs_page = Some(
+                    composer.template_next.is_some()
+                        || composer.ai.suggestion.is_some()
+                        || !crate::rich_editor::html::fits(html, false),
+                );
+            }
+            composer.needs_page == Some(false)
+        })
+    }
+
+    /// Whether the message is in the app's own editor, not the editor page.
+    fn editor_is_native(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        return self.editor.as_ref().is_some_and(|e| e.is_native());
+        #[cfg(not(target_os = "linux"))]
+        false
+    }
+
+    /// Whether an assistant's changes can be marked in a message: by the editor page, which
+    /// then takes the app's own editor's place for it (`editor_native`).
+    pub(super) fn page_for_suggestion(&self) -> bool {
+        // The tests have no page, and say by `editor_failed` whether there is one.
+        #[cfg(all(target_os = "linux", test))]
+        return true;
+        #[cfg(all(target_os = "linux", not(test)))]
+        {
+            use nimbra_core::settings::ComposerEditor;
+            let native = self.settings.composer_editor == ComposerEditor::Native;
+            !crate::editor::EditorView::wants_native(native, || false)
+        }
+        #[cfg(not(target_os = "linux"))]
+        true
+    }
+
     /// Creates, fills, shows or hides the message editor to match the composer.
     pub(super) fn sync_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // Called before each draw of the window the composer is in.
@@ -1992,7 +2062,19 @@ impl Nimbra {
         };
         // The composer moved to another window: the editor is made again there (its content
         // is kept in the composer and loaded once the new one is ready).
-        if self.editor.is_some() && self.editor_window != Some(window.window_handle()) {
+        // The setting changed, or the message needs the other kind: the editor is made again.
+        #[cfg(target_os = "linux")]
+        let native = self.editor_native();
+        #[cfg(target_os = "linux")]
+        let kind_changed = self
+            .editor
+            .as_ref()
+            .is_some_and(|e| e.is_native() != native);
+        #[cfg(not(target_os = "linux"))]
+        let kind_changed = false;
+        if self.editor.is_some()
+            && (kind_changed || self.editor_window != Some(window.window_handle()))
+        {
             if let Some(editor) = self.editor.take() {
                 // It may still have the keyboard of the window it leaves (a native view):
                 // given back there, or typing in that window's own fields goes nowhere.
@@ -2010,7 +2092,10 @@ impl Nimbra {
             let (events, mut incoming) = futures::channel::mpsc::unbounded();
             // Its events are its window's composer's (`desk.rs`).
             let desk = self.desk_at;
-            match crate::editor::EditorView::new(window, events) {
+            #[cfg(not(target_os = "linux"))]
+            let native =
+                self.settings.composer_editor == nimbra_core::settings::ComposerEditor::Native;
+            match crate::editor::EditorView::new(window, events, native) {
                 Some(view) => {
                     self.editor = Some(std::rc::Rc::new(view));
                     cx.spawn(async move |this, cx| {
@@ -2141,6 +2226,25 @@ impl Nimbra {
                 .load
                 .take()
                 .unwrap_or_else(|| composer.html.clone());
+            // Debug builds: a new message starts with the file NIMBRA_GOLDEN_LOAD names, as a
+            // draft reopened would (tools/composer-golden).
+            #[cfg(debug_assertions)]
+            let raw = {
+                // No serial yet: u64::MAX is never one.
+                static LOADED: std::sync::atomic::AtomicU64 =
+                    std::sync::atomic::AtomicU64::new(u64::MAX);
+                match std::env::var_os("NIMBRA_GOLDEN_LOAD") {
+                    Some(path)
+                        if LOADED.swap(serial, std::sync::atomic::Ordering::Relaxed) != serial =>
+                    {
+                        std::fs::read_to_string(&path).unwrap_or_else(|e| {
+                            eprintln!("NIMBRA_GOLDEN_LOAD {}: {e}", path.display());
+                            raw
+                        })
+                    }
+                    _ => raw,
+                }
+            };
             let html = crate::paste_media::ingest_data_images(&raw, &mut composer.inline_images);
             composer.ai.reviewing = false;
             editor.allow_images(true);
@@ -2148,12 +2252,23 @@ impl Nimbra {
             for (id, img) in &composer.inline_images {
                 editor.put_image(id, &img.data_uri);
             }
+            #[cfg(target_os = "linux")]
+            let template = composer.template_next.take();
+            #[cfg(not(target_os = "linux"))]
+            let template: Option<String> = None;
             editor.load(
                 serial,
                 &html,
                 &composer.quote_block().unwrap_or_default(),
-                focus,
+                // With no caret in it yet, a template goes in at the message's end.
+                focus && template.is_none(),
             );
+            if let Some(template) = template {
+                editor.insert_template(&template);
+                if focus {
+                    editor.focus();
+                }
+            }
             composer.show_signature = true;
             self.editor_shown = Some(serial);
         } else if focus {
@@ -2279,6 +2394,14 @@ impl Nimbra {
                 let html =
                     crate::paste_media::ingest_data_images(&html, &mut composer.inline_images);
                 let differs = composer.html != html;
+                // Debug builds: what the editor gave, as the composer keeps and sends it, in
+                // the file NIMBRA_GOLDEN_DUMP names (tools/composer-golden).
+                #[cfg(debug_assertions)]
+                if let Some(path) = std::env::var_os("NIMBRA_GOLDEN_DUMP")
+                    && let Err(e) = std::fs::write(&path, &html)
+                {
+                    eprintln!("NIMBRA_GOLDEN_DUMP {}: {e}", path.display());
+                }
                 composer.html = html;
                 composer.spoken.take();
                 composer.text = text;
@@ -2313,9 +2436,11 @@ impl Nimbra {
             EditorEvent::Up => self.focus_field(Field::Subject, None, cx),
             // Only Settings' signature editor asks for it (`tab_leaves`).
             EditorEvent::Down => {}
-            // Writing help's card goes first, then the message.
+            // Writing help's card goes first, then, from the app's own editor, the notice (as
+            // from the other fields), then the message.
             EditorEvent::Escape => {
-                if !self.review_discard(cx) {
+                let native = self.editor_is_native();
+                if !self.review_discard(cx) && !(native && self.dismiss_notice(cx)) {
                     self.request_close_compose(cx)
                 }
             }
@@ -6380,6 +6505,11 @@ impl Nimbra {
             cc: composer.show_cc && !composer.folded,
             answer: composer.answered.is_some(),
             toolbar: composer.rich && composer.bars.has(Bar::Toolbar),
+            // Nimbra's own editor is on Linux only.
+            #[cfg(target_os = "linux")]
+            toolbar_after: self.editor.as_ref().is_some_and(|e| e.is_native()),
+            #[cfg(not(target_os = "linux"))]
+            toolbar_after: false,
             files: composer.bars.has(Bar::Files),
             footer: composer.bars.has(Bar::Footer),
         };
@@ -7373,7 +7503,7 @@ impl Nimbra {
                                         .group_hover(crate::ui::TARGET_GROUP, move |s| s.bg(hover))
                                         .child(crate::ui::icon("x", 10., t.text3)),
                                 )
-                                .on_click(cx.listener(move |this, _, _, cx| {
+                                .on_press(cx.listener(move |this, _, _, cx| {
                                     if let Some(composer) = &mut this.compose
                                         && i < composer.chips[slot].len()
                                     {
@@ -7424,7 +7554,7 @@ impl Nimbra {
                 .on_action(cx.listener(|this, _: &PillPrev, _, cx| {
                     this.step_stop(Stop::ShowCc, -1, true, cx)
                 }))
-                .on_click(cx.listener(|this, _, _, cx| this.open_cc(cx)))
+                .on_press(cx.listener(|this, _, _, cx| this.open_cc(cx)))
                 // A recipient dropped on it opens Cc and Bcc and goes in Cc.
                 .drag_over::<DraggedRecipient>(move |s, _, _, _| {
                     s.border_color(accent).text_color(bright)
@@ -7597,7 +7727,7 @@ impl Nimbra {
                                 ),
                         ),
                 )
-                .on_click(cx.listener(|this, _, _, cx| {
+                .on_press(cx.listener(|this, _, _, cx| {
                     if let Some(composer) = &mut this.compose {
                         composer.show_cc = false;
                         let to = composer.to.clone();
@@ -8026,6 +8156,9 @@ impl Nimbra {
             .aria_label(name)
             .when_some(about, |d, about| d.aria_description(about))
             .accessibility_id("compose")
+            // Wherever its keyboard is (the editor, a field, a button), single-letter keys are
+            // typed, never answers (`shortcuts::ANSWERING`): an answer only from the email.
+            .key_context("ComposeCard")
             .flex()
             .flex_col()
             .bg(t.raised)
@@ -8545,7 +8678,10 @@ impl Nimbra {
                 #[cfg(not(any(target_os = "macos", target_os = "linux")))]
                 let hosted: Option<(SharedString, bool)> = None;
                 let in_place = hosted.as_ref().is_some_and(|(_, read)| *read);
+                let native_editor = self.editor_is_native();
                 let origin = self.editor_origin.clone();
+                // Light mail gets a dark page in the dark theme, as in the reader.
+                let darken = self.darkens_mail();
                 let size = self.editor_size.clone();
                 // The notices the main window draws over it (window points), cut out of it.
                 let zoom = crate::ui::zoom();
@@ -8596,7 +8732,7 @@ impl Nimbra {
                                 gpui::Toggled::False
                             })
                         })
-                        .on_click(cx.listener(move |this, _, _, cx| {
+                        .on_press(cx.listener(move |this, _, _, cx| {
                             if let Some(editor) = &this.editor {
                                 editor.exec(command);
                             }
@@ -8626,30 +8762,31 @@ impl Nimbra {
                             .hover(move |s| s.bg(hover))
                             .child(icon(name, 15., t.text2))
                             .child(icon("down", 10., t.text3))
-                            // Its menu is the page's, under it.
                             .role(gpui::Role::Button)
                             .labelled_tip(t.dark, crate::i18n::lookup(label, None), "")
-                            .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
-                                // Window points, as the page's are; a little left of the
-                                // pointer, about where the button starts (a key: its left).
-                                let keys = matches!(event, gpui::ClickEvent::Keyboard(_));
-                                let x = f32::from(event.position().x)
-                                    - origin.get().0
-                                    - if keys { 0. } else { 12. };
-                                if let Some(editor) = &this.editor {
-                                    // Opened by a key, the menu takes the keys (`toggleMenu`).
-                                    let keys = if keys { ":keys" } else { "" };
-                                    editor.exec(&format!(
-                                        "menu:{menu}:{}{keys}",
-                                        x.max(0.).round()
-                                    ));
-                                    if !keys.is_empty() {
-                                        editor.focus();
+                            .on_press(cx.listener(
+                                move |this, event: &gpui::MouseDownEvent, _, cx| {
+                                    // Window points, as the page's are; a little left of the
+                                    // pointer, about where the button starts (a key: its left).
+                                    let keys = crate::ui::pressed_by_key(event);
+                                    let x = f32::from(event.position.x)
+                                        - origin.get().0
+                                        - if keys { 0. } else { 12. };
+                                    if let Some(editor) = &this.editor {
+                                        // Opened by a key, the menu takes the keys (`toggleMenu`).
+                                        let keys = if keys { ":keys" } else { "" };
+                                        editor.exec(&format!(
+                                            "menu:{menu}:{}{keys}",
+                                            x.max(0.).round()
+                                        ));
+                                        if !keys.is_empty() {
+                                            editor.focus();
+                                        }
                                     }
-                                }
-                                this.pending_focus = Some(this.editor_focus.clone());
-                                cx.notify();
-                            }))
+                                    this.pending_focus = Some(this.editor_focus.clone());
+                                    cx.notify();
+                                },
+                            ))
                     };
                 let f = composer.format;
                 let gap = || div().w(dp(1.)).h(dp(16.)).mx(dp(4.)).bg(t.border);
@@ -8822,9 +8959,9 @@ impl Nimbra {
                                                 t!("ai-compose-tip"),
                                                 crate::shortcuts::label("ai-compose"),
                                             )
-                                            .on_click(cx.listener(
-                                                |this, event: &gpui::ClickEvent, window, cx| {
-                                                    let at = event.position();
+                                            .on_press(cx.listener(
+                                                |this, event: &gpui::MouseDownEvent, window, cx| {
+                                                    let at = event.position;
                                                     this.menu_at = (
                                                         from_screen(at.x) - 12.,
                                                         from_screen(at.y) + 18.,
@@ -8844,34 +8981,42 @@ impl Nimbra {
                 .child(
                     div()
                         .id("compose-body")
-                        // For a screen reader, the message's text field, with its text (the
-                        // editor's own page may not reach it: on Linux it is drawn by the
-                        // app; on Windows it is a pane beside the app's tree, not here).
-                        // Focused from there, the editor takes the keyboard.
-                        .role(if in_place {
-                            gpui::Role::Group
-                        } else {
-                            gpui::Role::MultilineTextInput
-                        })
-                        .aria_label(t!("compose-body-a11y"))
-                        .when(listening && !in_place, |d| {
-                            let text = composer
-                                .spoken
-                                .borrow_mut()
-                                .get_or_insert_with(|| SharedString::from(composer.text.clone()))
-                                .clone();
-                            // A copy of the editor's text: read, not typed into here.
-                            // Its text runs are what Orca reads on Linux.
-                            let runs = text.clone();
-                            d.aria_value(text).aria_readonly(true).a11y_synthetic_children(
-                                move |builder| {
-                                    crate::input::text_runs(builder, &runs, 0..0, false, false)
-                                },
+                        .map(|d| {
+                            // Nimbra's own editor tells a screen reader its text itself
+                            // (`editor::accessible`): characters, words, lines and the caret.
+                            if native_editor {
+                                return crate::editor::accessible(d, &self.editor);
+                            }
+                            d
+                            // For a screen reader, the message's text field, with its text (the
+                            // editor's own page may not reach it: on Linux it is drawn by the
+                            // app; on Windows it is a pane beside the app's tree, not here).
+                            // Focused from there, the editor takes the keyboard.
+                            .role(if in_place {
+                                gpui::Role::Group
+                            } else {
+                                gpui::Role::MultilineTextInput
+                            })
+                            .aria_label(t!("compose-body-a11y"))
+                            .when(listening && !in_place, |d| {
+                                let text = composer
+                                    .spoken
+                                    .borrow_mut()
+                                    .get_or_insert_with(|| SharedString::from(composer.text.clone()))
+                                    .clone();
+                                // A copy of the editor's text: read, not typed into here.
+                                // Its text runs are what Orca reads on Linux.
+                                let runs = text.clone();
+                                d.aria_value(text).aria_readonly(true).a11y_synthetic_children(
+                                    move |builder| {
+                                        crate::input::text_runs(builder, &runs, 0..0, false, false)
+                                    },
+                                )
+                            })
+                            .accessibility_id(
+                                hosted.map_or_else(|| "compose-body".into(), |(author, _)| author),
                             )
                         })
-                        .accessibility_id(
-                            hosted.map_or_else(|| "compose-body".into(), |(author, _)| author),
-                        )
                         .on_a11y_action(gpui::AccessibleAction::Focus, {
                             let this = cx.weak_entity();
                             move |_, _, cx| {
@@ -8913,7 +9058,7 @@ impl Nimbra {
                         .track_focus(&self.editor_focus)
                         .child(
                             gpui::canvas(
-                                move |bounds, window, _| {
+                                move |bounds, window, cx| {
                                     // Floating, the editor (a native view) leaves the card's
                                     // side edges free for resizing.
                                     let inset = if full { 0. } else { 6. };
@@ -8927,6 +9072,7 @@ impl Nimbra {
                                     ));
                                     if let Some(editor) = &editor {
                                         editor.set_scale(window.scale_factor());
+                                        editor.set_dark_mail(darken);
                                         // In whole points, rounded inward: resizing leaves
                                         // the space a fraction (the edge follows the
                                         // mouse), and a native view rounded outward covers
@@ -8951,7 +9097,7 @@ impl Nimbra {
                                             (bottom - top).max(1.),
                                         );
                                         editor.set_notches(&notches);
-                                        editor.prepaint(window)
+                                        editor.prepaint(window, cx)
                                     } else {
                                         None
                                     }
@@ -9008,7 +9154,7 @@ impl Nimbra {
                                                         .border_color(t.border_strong)
                                                 })
                                                 .child("•••")
-                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                .on_press(cx.listener(|this, _, _, cx| {
                                                     if let Some(composer) = &mut this.compose {
                                                         composer.show_quoted =
                                                             !composer.show_quoted;
@@ -9221,7 +9367,7 @@ impl Nimbra {
                     )
                     .aria_expanded(open)
                     .child(fold_arrow(turn, t.text3))
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .on_press(cx.listener(move |this, _, _, cx| {
                         if let Some(c) = &mut this.compose {
                             let closing = c.files_open;
                             c.files_open = !closing;
@@ -9550,7 +9696,7 @@ impl Nimbra {
                                         t!("compose-attach-files"),
                                         crate::shortcuts::label("attach-files"),
                                     )
-                                    .on_click(cx.listener(|this, _, _, cx| this.pick_files(cx))),
+                                    .on_press(cx.listener(|this, _, _, cx| this.pick_files(cx))),
                             )
                             .children(switches)
                             .child(
@@ -9627,7 +9773,7 @@ impl Nimbra {
                                         .filter(|_| !(foot_words && foot_keys))
                                         .unwrap_or_default(),
                                 ))
-                                .on_click(cx.listener(
+                                .on_press(cx.listener(
                                     |this, _, window, cx| this.open_send_later_menu(window, cx),
                                 )),
                             )

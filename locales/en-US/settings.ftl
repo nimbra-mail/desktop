@@ -454,6 +454,14 @@ settings-file-pictures-detail = Images, downloaded when you open a message with 
 settings-file-pictures-detail-pdf = Images and PDFs, downloaded when you open a message with up to 5 MB of attachments. Never in Spam.
 settings-original = Show original formatting
 settings-original-detail = Press ⇧V to switch one message.
+settings-renderer = Email renderer
+settings-renderer-detail = Blitz draws emails in Nimbra itself, in Rust. It is new: some emails may look wrong.
+settings-renderer-no-webkit = WebKit can't run on this computer, so Blitz draws emails.
+settings-editor = Message editor
+settings-editor-detail = Nimbra's own editor is new. It takes effect for messages opened from now on; one it can't hold whole opens in WebKit's.
+settings-editor-no-webkit = WebKit can't run on this computer, so messages are written in Nimbra's own editor.
+settings-editor-forced = NIMBRA_EDITOR has the { $editor } editor write messages for this run; the choice here applies from the next start without it.
+settings-renderer-forced = NIMBRA_HTML has { $engine } draw emails for this run; the choice here applies from the next start without it.
 settings-images = Load remote images
 settings-images-detail = Images can tell senders you opened their mail.
 # A list of senders (email addresses) and domains whose remote images load although the switch above is off.

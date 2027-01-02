@@ -120,6 +120,18 @@ pub fn document(body: &str, images: bool) -> String {
 /// before the mail. Web addresses the mail writes out as text are links, as in the reader
 /// (`rich::link_bare_urls`). Mail nested too deep to be drawn is brought up (`shallow`).
 fn document_with(body: &str, images: bool, head: &str) -> String {
+    page(body, images, geist(), head)
+}
+
+/// `document`, for an engine that has Geist without being given it (Blitz: `GEIST`).
+#[cfg(target_os = "linux")]
+pub(crate) fn document_without_fonts(body: &str, images: bool) -> String {
+    page(body, images, "", "")
+}
+
+/// The page of a mail: its policy, `fonts` (`@font-face` rules), the defaults, `head`, and
+/// the mail.
+fn page(body: &str, images: bool, fonts: &str, head: &str) -> String {
     let img = if images { "data: https:" } else { "data:" };
     format!(
         "<!doctype html><meta charset=\"utf-8\">\
@@ -127,8 +139,7 @@ fn document_with(body: &str, images: bool, head: &str) -> String {
          script-src 'none'; img-src {img}; font-src data:; style-src 'unsafe-inline'; form-action 'none'; \
          base-uri 'none'\">\
          <meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">\
-         <style>{}</style><style>{DEFAULTS}</style>{head}{}",
-        geist(),
+         <style>{fonts}</style><style>{DEFAULTS}</style>{head}{}",
         without_loading_tags(&nimbra_core::rich::link_bare_urls(&shallow(body)))
     )
 }
@@ -144,20 +155,18 @@ pub(crate) fn font_face(family: &str, weight: &str, bytes: &[u8]) -> String {
     )
 }
 
+/// Geist's regular and semibold, for emails that choose no font of their own.
+pub(crate) const GEIST: [&[u8]; 2] = [
+    include_bytes!("../../assets/fonts/Geist-Regular.ttf"),
+    include_bytes!("../../assets/fonts/Geist-SemiBold.ttf"),
+];
+
 /// Geist for emails that choose no font of their own (`DEFAULTS`): regular, and semibold
 /// for anything bolder (as the message editor has it), made once.
 fn geist() -> &'static str {
     static FACES: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     FACES.get_or_init(|| {
-        font_face(
-            "Geist",
-            "100 500",
-            include_bytes!("../../assets/fonts/Geist-Regular.ttf"),
-        ) + &font_face(
-            "Geist",
-            "600 900",
-            include_bytes!("../../assets/fonts/Geist-SemiBold.ttf"),
-        )
+        font_face("Geist", "100 500", GEIST[0]) + &font_face("Geist", "600 900", GEIST[1])
     })
 }
 
@@ -338,11 +347,17 @@ fn visible_part(full: Bounds, clip: Bounds, left: f32) -> Bounds {
 /// What every page this view shows has in its head, after the mail's defaults: the page
 /// never scrolls by itself (only `scroll_to` moves it), and when it is darkened `mark` and
 /// the dark surface of the colours chosen, as the view may have been made in other ones.
-#[cfg(any(target_os = "windows", target_os = "linux", test))]
+#[cfg(any(target_os = "windows", test))]
 fn head(mark: &str, darkened: bool) -> String {
+    head_over(mark, darkened, None)
+}
+
+/// As `head`, darkened around `surface` where one is given.
+#[cfg(any(target_os = "windows", target_os = "linux", test))]
+fn head_over(mark: &str, darkened: bool, surface: Option<[u8; 3]>) -> String {
     let mut head = String::from("<style>html{overflow-y:hidden!important}</style>");
     if darkened {
-        let [r, g, b] = crate::theme::Theme::dark_surface();
+        let [r, g, b] = surface.unwrap_or_else(crate::theme::Theme::dark_surface);
         head.push_str(&format!(
             "<meta name=\"nimbra-darken\" content=\"{mark} {r} {g} {b}\">"
         ));
@@ -535,6 +550,9 @@ a.style.outline='2px solid rgb({r},{g},{b})';a.style.outlineOffset='2px'}})()"
     )
 }
 
+/// Scrolls a page wider than its column back to its left edge, as its conversation is left.
+pub const TO_LEFT: &str = "window.scrollTo(0,window.scrollY)";
+
 /// The most of the words looked for that are marked in one email (`find.js`).
 pub const MOST_FINDS: usize = 1000;
 
@@ -544,6 +562,16 @@ pub fn find_script(words: &str, lit: Option<usize>) -> String {
     let words = serde_json::Value::from(words);
     let lit = lit.map_or(-1, |lit| lit as i64);
     format!("{}({words},{lit})", include_str!("find.js").trim_end())
+}
+
+/// The words and the one to mark strongest of a `find_script`, for a view that runs no
+/// scripts (Blitz's); `None` for any other script.
+#[cfg(target_os = "linux")]
+pub fn find_asked(script: &str) -> Option<(String, Option<usize>)> {
+    let asked = script.strip_prefix(include_str!("find.js").trim_end())?;
+    let asked = asked.strip_prefix('(')?.strip_suffix(')')?;
+    let (words, lit): (String, i64) = serde_json::from_str(&format!("[{asked}]")).ok()?;
+    Some((words, usize::try_from(lit).ok()))
 }
 
 /// What `find.js` answered: how far down the page each one is, in CSS pixels. The page is
@@ -641,9 +669,15 @@ pub(crate) use windows::name_for_screen_readers;
 pub use windows::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, SNAPSHOT_FORMAT, TALLEST_PICTURE};
 
 #[cfg(target_os = "linux")]
-mod linux;
+pub(crate) mod linux;
 #[cfg(target_os = "linux")]
 pub use linux::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, SNAPSHOT_FORMAT, TALLEST_PICTURE};
+#[cfg(target_os = "linux")]
+pub mod blitz;
+#[cfg(target_os = "linux")]
+pub(crate) mod menu;
+#[cfg(target_os = "linux")]
+pub(crate) mod tiles;
 #[cfg(target_os = "linux")]
 pub mod wpe;
 
@@ -657,6 +691,25 @@ mod other;
     not(any(target_os = "macos", target_os = "windows", target_os = "linux"))
 ))]
 pub use other::{HtmlView, MOVES_AHEAD_WHILE_SCROLLING, SNAPSHOT_FORMAT, TALLEST_PICTURE};
+
+/// Where a view stands on a colour of its own (the composer's quote), only Linux's
+/// views take it into account.
+#[cfg(not(target_os = "linux"))]
+impl HtmlView {
+    pub fn with_events_over(
+        window: &gpui::Window,
+        loaded: impl Fn() + 'static,
+        ended: impl Fn() + 'static,
+        hovered: impl Fn(Option<String>) + 'static,
+        _surface: Option<[u8; 3]>,
+    ) -> Option<Self> {
+        Self::with_events(window, loaded, ended, hovered, || {})
+    }
+
+    pub fn set_dark_over(&self, dark: bool, darken: bool, _surface: [u8; 3]) {
+        self.set_dark(dark, darken);
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -771,6 +824,14 @@ mod tests {
         let script = find_script("a\"),alert(1),(\"", Some(2));
         assert!(script.ends_with(r#"("a\"),alert(1),(\"",2)"#));
         assert!(find_script("", None).ends_with("(\"\",-1)"));
+        #[cfg(target_os = "linux")]
+        {
+            let asked = find_asked(&script);
+            assert_eq!(asked, Some(("a\"),alert(1),(\"".to_string(), Some(2))));
+            let none = find_asked(&find_script("", None));
+            assert_eq!(none, Some((String::new(), None)));
+            assert_eq!(find_asked(LINKS), None);
+        }
     }
 
     #[test]

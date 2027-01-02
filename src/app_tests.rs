@@ -787,6 +787,28 @@ pub(super) fn write_new(cx: &mut gpui::VisualTestContext, to: &str, subject: &st
     cx.run_until_parked();
 }
 
+/// Changes the open message's text as typing does, in the editor it is written in (the
+/// app's own where it runs, else the plain lines), without running anything that starts.
+pub(super) fn rewrite(n: &mut Nimbra, to: impl Fn(String) -> String, cx: &mut Context<Nimbra>) {
+    let composer = n.compose.as_mut().expect("a composer");
+    let text = to(composer.typed(cx));
+    if composer.rich {
+        let html: String = text
+            .lines()
+            .map(|line| format!("<div>{line}</div>"))
+            .collect();
+        composer.text = text;
+        composer.html = html.clone();
+        composer.edits += 1;
+        if let Some(editor) = &n.editor {
+            editor.replace_body(&html);
+        }
+    } else {
+        n.replace_plain_lines(&text, cx);
+    }
+    n.composer_changed(cx);
+}
+
 /// Lets `time` pass on the app's clock, and what it started run.
 pub(super) fn wait(cx: &mut gpui::VisualTestContext, time: Duration) {
     cx.executor().advance_clock(time);

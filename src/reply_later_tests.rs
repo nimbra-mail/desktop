@@ -123,6 +123,8 @@ fn a_reply_sent_opens_the_next_and_undo_brings_it_back() {
     let fake = server("me@example.com", &["dana", "raj", "mira"]);
     let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&fake));
     let _pile = Pile::new();
+    // The replies are formatted, and there is no web view here to show them in.
+    nimbra.update(cx, |n, _| n.original = false);
     settle(cx);
     put(&nimbra, &["dana", "mira"], cx);
     open_pile(&nimbra, cx);

@@ -90,6 +90,8 @@ mod question;
 mod quick_actions;
 mod quitting;
 mod quoted;
+#[cfg(target_os = "linux")]
+mod rich_editor;
 mod saving;
 mod scheduled_box;
 mod scrollbars;
@@ -977,6 +979,9 @@ fn main() {
         // WPE WebKit's, for the emails drawn by the app (Linux).
         #[cfg(target_os = "linux")]
         webview::wpe::install(cx);
+        // Blitz's, the other engine they can be drawn with (Linux).
+        #[cfg(target_os = "linux")]
+        webview::blitz::install(cx);
         integration::install();
         // The icon picked in Settings, back on the Dock.
         app_icon::restore();

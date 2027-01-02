@@ -136,7 +136,7 @@ impl Nimbra {
         if open.is_some_and(|c| c.ai.reviewing || c.ai.suggestion.is_some()) {
             return Err("the user is still looking at changes in this draft: wait until they accept or reject them".into());
         }
-        if self.editor_failed || open.is_some_and(|c| !c.rich) {
+        if self.editor_failed || open.is_some_and(|c| !c.rich) || !self.page_for_suggestion() {
             return Err(
                 "changes can't be marked here: Nimbra's formatted editor isn't available. Tell the user what you would change".into(),
             );
@@ -168,6 +168,10 @@ impl Nimbra {
         self.on_serial(serial, cx, |this, cx| {
             if let Some(composer) = &mut this.compose {
                 composer.ai.suggestion = Some(new.body);
+                #[cfg(target_os = "linux")]
+                {
+                    composer.needs_page = Some(true);
+                }
             }
             let loaded = this.editor_shown == Some(serial)
                 && this.compose.as_ref().is_some_and(|c| c.load.is_none());

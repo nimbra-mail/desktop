@@ -1,12 +1,13 @@
 //! Writing help that changes the message, in the message itself: the page holds it still under
 //! a passing light while the model reads it, then only what changed is changed there, marked,
-//! to accept or reject (`editor.html`). Its bold, links and pictures stay, as the model's
-//! answer never takes the message's place.
+//! to accept or reject (`editor.html`, and for Fix grammar `rich_editor/view/fix.rs` in the
+//! app's own editor). Its bold, links and pictures stay, as the model's answer never takes
+//! the message's place.
 //!
 //! Fix grammar sends the words alone and corrects letters (`ai::changes`). The others send the
 //! formatting with them, and can change it (`ai::rewrite`). Write puts a new message in the
-//! same way, and what the user asks for is typed in the same bar. Without the web editor they are on
-//! the card (`ai_compose.rs`).
+//! same way, and what the user asks for is typed in the same bar. Without the web editor, and in
+//! the app's own, they are on the card (`ai_compose.rs`).
 
 use super::ai_compose::{AskFor, asked};
 use super::*;
@@ -67,6 +68,18 @@ fn start(editor: &crate::editor::EditorView, again: bool, action: &Action) {
     };
     let anew = matches!(action, Action::Write { .. });
     editor.proofread(again, *action != Action::FixGrammar, words, anew);
+}
+
+/// Whether `editor` is the app's own, which corrects words in the message (Fix grammar) but
+/// changes nothing else there yet: the card does the rest.
+fn corrects_only(editor: &crate::editor::EditorView) -> bool {
+    #[cfg(target_os = "linux")]
+    return editor.is_native();
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = editor;
+        false
+    }
 }
 
 /// What the model's whole `answer` changes in what it was given for `action`.
@@ -140,7 +153,8 @@ fn limit_reached() -> gpui::SharedString {
 }
 
 impl Nimbra {
-    /// Starts `action` in the message, in place of the card. False where there is no web editor.
+    /// Starts `action` in the message, in place of the card. False where its editor can't
+    /// (`corrects_only`), or there is none.
     pub(super) fn proofread(&mut self, action: &Action, cx: &mut Context<Self>) -> bool {
         let Some(composer) = self.compose.as_mut().filter(|c| c.rich) else {
             return false;
@@ -148,6 +162,9 @@ impl Nimbra {
         let Some(editor) = &self.editor else {
             return false;
         };
+        if *action != Action::FixGrammar && corrects_only(editor) {
+            return false;
+        }
         composer.ai.card = None;
         composer.ai.proofread = Some(Proofread {
             work: Work::Help(action.clone()),
@@ -168,6 +185,10 @@ impl Nimbra {
         let Some(editor) = &self.editor else {
             return;
         };
+        // The editor page is on its way in its place (`Nimbra::page_for_suggestion`).
+        if corrects_only(editor) {
+            return;
+        }
         let Some(text) = composer.ai.suggestion.take() else {
             return;
         };
@@ -238,8 +259,8 @@ impl Nimbra {
         self.suggested_text().is_some() && self.review_first()
     }
 
-    /// Asks for the user's words in the bar, in place of the card. False where there is no
-    /// web editor.
+    /// Asks for the user's words in the bar, in place of the card. False where its editor
+    /// can't (`corrects_only`), or there is none.
     pub(super) fn ask_in_message(&mut self, what: AskFor, cx: &mut Context<Self>) -> bool {
         let Some(composer) = self.compose.as_mut().filter(|c| c.rich) else {
             return false;
@@ -247,6 +268,9 @@ impl Nimbra {
         let Some(editor) = &self.editor else {
             return false;
         };
+        if corrects_only(editor) {
+            return false;
+        }
         composer.ai.card = None;
         composer.ai.proofread = None;
         composer.ai.asking = Some(what);

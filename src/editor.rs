@@ -342,7 +342,7 @@ pub(crate) fn html_escaped(text: &str) -> String {
 
 /// `rgba(r,g,b,a)` as the composer writes `--bg` (`composer.rs`), as bytes.
 #[cfg(any(target_os = "linux", test))]
-fn rgba(css: &str) -> Option<(u8, u8, u8, u8)> {
+pub(crate) fn rgba(css: &str) -> Option<(u8, u8, u8, u8)> {
     let inner = css.trim().strip_prefix("rgba(")?.strip_suffix(')')?;
     let mut parts = inner.split(',').map(|p| p.trim().parse::<f32>().ok());
     let mut next = || parts.next().flatten();
@@ -538,7 +538,11 @@ mod platform {
     impl NativeEditor {
         /// Creates the (hidden) editor as a child of the app window. Events from the page
         /// arrive on `events`.
-        pub fn new(window: &gpui::Window, events: UnboundedSender<EditorEvent>) -> Option<Self> {
+        pub fn new(
+            window: &gpui::Window,
+            events: UnboundedSender<EditorEvent>,
+            _native: bool,
+        ) -> Option<Self> {
             let nonce = nonce()?;
             let drops = events.clone();
             #[cfg(target_os = "windows")]
@@ -919,6 +923,9 @@ mod platform {
             to_view(at, self.zoom.get())
         }
 
+        /// Whether light mail is given a dark page (only the app's own editor shows any).
+        pub fn set_dark_mail(&self, _: bool) {}
+
         /// The system scales the view with its window; Windows' drops are in pixels
         /// (`page_point`).
         pub fn set_scale(&self, _scale: f32) {
@@ -980,7 +987,7 @@ mod platform {
         }
 
         /// A native view draws itself: nothing for the app to draw (`EditorView::paint`).
-        pub fn prepaint(&self, _: &mut gpui::Window) -> Option<gpui::Hitbox> {
+        pub fn prepaint(&self, _: &mut gpui::Window, _: &mut gpui::App) -> Option<gpui::Hitbox> {
             None
         }
         pub fn paint(
@@ -1002,7 +1009,7 @@ mod platform {
     pub struct NativeEditor;
 
     impl NativeEditor {
-        pub fn new(_: &gpui::Window, _: UnboundedSender<EditorEvent>) -> Option<Self> {
+        pub fn new(_: &gpui::Window, _: UnboundedSender<EditorEvent>, _: bool) -> Option<Self> {
             None
         }
         pub fn load(&self, _: u64, _: &str, _: &str, _: bool) {}
@@ -1045,12 +1052,13 @@ mod platform {
         pub fn focus(&self) {}
         pub fn blur(&self) {}
         pub fn set_scale(&self, _: f32) {}
+        pub fn set_dark_mail(&self, _: bool) {}
         pub fn set_bounds(&self, _: f32, _: f32, _: f32, _: f32) {}
         pub fn set_clip(&self, _: f32, _: f32) {}
         pub fn set_notches(&self, _: &[(f32, f32, f32, f32)]) {}
         pub fn set_visible(&self, _: bool) {}
         pub fn set_opaque(&self, _: bool) {}
-        pub fn prepaint(&self, _: &mut gpui::Window) -> Option<gpui::Hitbox> {
+        pub fn prepaint(&self, _: &mut gpui::Window, _: &mut gpui::App) -> Option<gpui::Hitbox> {
             None
         }
         pub fn paint(
@@ -1068,7 +1076,59 @@ mod platform {
 pub use platform::NativeEditor as EditorView;
 
 #[cfg(target_os = "linux")]
-pub use drawn::DrawnEditor as EditorView;
+pub use drawn::EditorView;
+
+/// The editor `NIMBRA_EDITOR` (`native` or `wpe`, in any case) sets for this run, whatever
+/// is chosen in Settings: `Some(true)` for Nimbra's own. A value that is neither is said
+/// once and ignored.
+#[cfg(target_os = "linux")]
+pub fn forced() -> Option<bool> {
+    static FORCED: std::sync::OnceLock<Option<bool>> = std::sync::OnceLock::new();
+    *FORCED.get_or_init(|| {
+        let value = std::env::var("NIMBRA_EDITOR").ok()?;
+        match value.trim().to_ascii_lowercase().as_str() {
+            "native" => Some(true),
+            "wpe" => Some(false),
+            "" => None,
+            other => {
+                eprintln!("nimbra: NIMBRA_EDITOR={other} is not native or wpe: ignored");
+                None
+            }
+        }
+    })
+}
+
+/// Tells screen readers that `element` (the one the message editor is drawn in) is a
+/// multi-line text field, and what is in it. Only the app's own editor can: WebKit's page
+/// has an accessibility tree of its own.
+#[cfg(target_os = "linux")]
+pub fn accessible<E: gpui::StatefulInteractiveElement>(
+    element: E,
+    editor: &Option<std::rc::Rc<EditorView>>,
+) -> E {
+    use gpui::accesskit::ActionData;
+    let Some(editor) = editor.clone().filter(|e| e.is_native()) else {
+        return element;
+    };
+    let (describe, select) = (editor.clone(), editor);
+    element
+        .role(gpui::Role::MultilineTextInput)
+        .aria_label(crate::i18n::lookup("compose-editor-label", None))
+        .a11y_synthetic_children(move |tree| describe.a11y(tree))
+        .on_a11y_action(
+            gpui::AccessibleAction::SetTextSelection,
+            move |data, _, _| {
+                if let Some(ActionData::SetTextSelection(selection)) = data {
+                    select.a11y_select(*selection);
+                }
+            },
+        )
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn accessible<E>(element: E, _: &Option<std::rc::Rc<EditorView>>) -> E {
+    element
+}
 
 /// The editor drawn by the app through WPE WebKit, on Linux: the same page, calls and
 /// events as the native one, and the same rules (the module's header).
@@ -1324,6 +1384,8 @@ mod drawn {
             to_view(at, self.zoom.get())
         }
 
+        pub fn set_dark_mail(&self, _: bool) {}
+
         pub fn set_bounds(&self, x: f32, y: f32, width: f32, height: f32) {
             self.view.set_bounds(x, y, width, height);
         }
@@ -1342,7 +1404,11 @@ mod drawn {
             self.view.set_opaque(opaque);
         }
 
-        pub fn prepaint(&self, window: &mut gpui::Window) -> Option<gpui::Hitbox> {
+        pub fn prepaint(
+            &self,
+            window: &mut gpui::Window,
+            _: &mut gpui::App,
+        ) -> Option<gpui::Hitbox> {
             self.view.prepaint(window)
         }
 
@@ -1354,6 +1420,252 @@ mod drawn {
             cx: &mut gpui::App,
         ) {
             self.view.paint(hitbox, focus, window, cx);
+        }
+    }
+
+    /// The editor on Linux: WebKit's page drawn by the app, or the app's own editor
+    /// (`rich_editor`), whichever the setting (and `NIMBRA_EDITOR`) says.
+    pub enum EditorView {
+        Wpe(DrawnEditor),
+        Native(crate::rich_editor::view::NativeEditor),
+    }
+
+    macro_rules! each {
+        ($self:ident, $e:ident => $call:expr) => {
+            match $self {
+                EditorView::Wpe($e) => $call,
+                EditorView::Native($e) => $call,
+            }
+        };
+    }
+
+    impl EditorView {
+        /// Use the same effective choice for creation and reuse: `native` is the
+        /// setting's, `fits` whether the native editor can hold what is to be edited
+        /// (`rich_editor::html::fits`); what it can't, the page edits. Without WPE
+        /// the fallback stays native even when the preference is WebView.
+        pub fn wants_native(native: bool, fits: impl FnOnce() -> bool) -> bool {
+            if !crate::webview::wpe::chosen() {
+                return true;
+            }
+            super::forced().unwrap_or_else(|| native && fits())
+        }
+
+        /// Creates the (hidden) editor for the app window: the native one, or the editor
+        /// page, as `wants_native` says.
+        pub fn new(
+            window: &gpui::Window,
+            events: UnboundedSender<EditorEvent>,
+            native: bool,
+        ) -> Option<Self> {
+            if native {
+                return crate::rich_editor::view::NativeEditor::new(window, events)
+                    .map(EditorView::Native);
+            }
+            DrawnEditor::new(window, events).map(EditorView::Wpe)
+        }
+
+        pub fn is_native(&self) -> bool {
+            matches!(self, EditorView::Native(_))
+        }
+
+        /// The WebKit page's body element once bound (`DrawnEditor::a11y_host`). The app's
+        /// own editor has none: it tells a screen reader its text itself (`accessible`).
+        pub fn a11y_host(&self) -> Option<(gpui::SharedString, bool)> {
+            match self {
+                EditorView::Wpe(e) => e.a11y_host(),
+                EditorView::Native(_) => None,
+            }
+        }
+
+        /// What a screen reader is told of the text (the app's own editor only).
+        pub fn a11y(&self, tree: &mut gpui::A11ySubtreeBuilder) {
+            if let EditorView::Native(e) = self {
+                e.a11y(tree);
+            }
+        }
+
+        pub fn a11y_select(&self, selection: gpui::accesskit::TextSelection) {
+            if let EditorView::Native(e) = self {
+                e.a11y_select(selection);
+            }
+        }
+
+        pub fn load(&self, session: u64, html: &str, quoted: &str, focus: bool) {
+            each!(self, e => e.load(session, html, quoted, focus))
+        }
+        pub fn signature(&self, html: &str, name: &str, edited: bool) {
+            each!(self, e => e.signature(html, name, edited))
+        }
+        pub fn preview(&self, html: &str) {
+            each!(self, e => e.preview(html))
+        }
+        pub fn reveal(&self) {
+            each!(self, e => e.reveal())
+        }
+        pub fn source(&self, session: u64, text: &str) {
+            each!(self, e => e.source(session, text))
+        }
+        pub fn placeholder(&self, text: &str) {
+            each!(self, e => e.placeholder(text))
+        }
+        /// What a screen reader calls the page's text. The app's own editor is named where
+        /// it is drawn (`accessible`).
+        pub fn label(&self, text: &str) {
+            if let EditorView::Wpe(e) = self {
+                e.label(text);
+            }
+        }
+        /// The app's own editor corrects words only (`proofread::corrects_only`): what else
+        /// changes a message is never asked of it.
+        pub fn proofread(&self, again: bool, rewrite: bool, words: &str, anew: bool) {
+            match self {
+                EditorView::Wpe(e) => e.proofread(again, rewrite, words, anew),
+                EditorView::Native(e) => e.proofread(again),
+            }
+        }
+        pub fn suggest(&self, anew: bool) {
+            if let EditorView::Wpe(e) = self {
+                e.suggest(anew);
+            }
+        }
+        pub fn ask_words(&self, hint: &str, go: &str) {
+            if let EditorView::Wpe(e) = self {
+                e.ask_words(hint, go);
+            }
+        }
+        pub fn written(&self, html: &str, note: &str) {
+            if let EditorView::Wpe(e) = self {
+                e.written(html, note);
+            }
+        }
+        pub fn proofread_first(&self) {
+            if let EditorView::Wpe(e) = self {
+                e.proofread_first();
+            }
+        }
+        pub fn rewrite_done(&self, edits: &[crate::ai::rewrite::Edit], counts: Vec<String>) {
+            if let EditorView::Wpe(e) = self {
+                e.rewrite_done(edits, counts);
+            }
+        }
+        pub fn proofread_keep(&self) {
+            each!(self, e => e.proofread_keep())
+        }
+        pub fn proofread_done(&self, changes: &[crate::ai::changes::Change], counts: Vec<String>) {
+            each!(self, e => e.proofread_done(changes, counts))
+        }
+        pub fn proofread_says(&self, text: &str, buttons: Vec<(&str, String)>) {
+            each!(self, e => e.proofread_says(text, buttons))
+        }
+        pub fn pin_selection(&self) {
+            each!(self, e => e.pin_selection())
+        }
+        pub fn replace_selection(&self, html: &str) {
+            each!(self, e => e.replace_selection(html))
+        }
+        pub fn replace_body(&self, html: &str) {
+            each!(self, e => e.replace_body(html))
+        }
+        pub fn insert_template(&self, html: &str) {
+            each!(self, e => e.insert_template(html))
+        }
+        pub fn insert_plain(&self, text: &str) {
+            each!(self, e => e.insert_plain(text))
+        }
+        pub fn allow_images(&self, on: bool) {
+            each!(self, e => e.allow_images(on))
+        }
+        pub fn signature_pictures(&self, on: bool) {
+            each!(self, e => e.signature_pictures(on))
+        }
+        pub fn clear_images(&self) {
+            each!(self, e => e.clear_images())
+        }
+        pub fn put_image(&self, id: &str, data_uri: &str) {
+            each!(self, e => e.put_image(id, data_uri))
+        }
+        pub fn insert_image(
+            &self,
+            id: &str,
+            data_uri: &str,
+            at: Option<(f32, f32)>,
+            name: Option<&str>,
+        ) {
+            each!(self, e => e.insert_image(id, data_uri, at, name))
+        }
+        pub fn paste_fallback(&self) {
+            each!(self, e => e.paste_fallback())
+        }
+        pub fn page_point(&self, at: (f32, f32)) -> (f32, f32) {
+            each!(self, e => e.page_point(at))
+        }
+        pub fn exec(&self, command: &str) {
+            each!(self, e => e.exec(command))
+        }
+        pub fn tab_leaves(&self) {
+            each!(self, e => e.tab_leaves())
+        }
+        pub fn theme(&self, vars: serde_json::Value) {
+            each!(self, e => e.theme(vars))
+        }
+        pub fn focus(&self) {
+            each!(self, e => e.focus())
+        }
+        pub fn blur(&self) {
+            each!(self, e => e.blur())
+        }
+        pub fn set_scale(&self, scale: f32) {
+            each!(self, e => e.set_scale(scale))
+        }
+        pub fn set_dark_mail(&self, darken: bool) {
+            each!(self, e => e.set_dark_mail(darken))
+        }
+        pub fn set_bounds(&self, x: f32, y: f32, width: f32, height: f32) {
+            each!(self, e => e.set_bounds(x, y, width, height))
+        }
+        pub fn set_zoom(&self, zoom: f32) {
+            each!(self, e => e.set_zoom(zoom))
+        }
+        /// A place the editor gave (`EditorEvent::SignatureMenu`) in the view's own points:
+        /// the native editor gives them so already.
+        pub fn view_point(&self, at: (f32, f32)) -> (f32, f32) {
+            match self {
+                EditorView::Wpe(e) => e.view_point(at),
+                EditorView::Native(_) => at,
+            }
+        }
+        pub fn set_clip(&self, top: f32, bottom: f32) {
+            match self {
+                EditorView::Wpe(e) => e.set_clip(top, bottom),
+                // Drawn by the app, cut to where it draws it.
+                EditorView::Native(_) => {}
+            }
+        }
+        pub fn set_notches(&self, notches: &[(f32, f32, f32, f32)]) {
+            each!(self, e => e.set_notches(notches))
+        }
+        pub fn set_visible(&self, visible: bool) {
+            each!(self, e => e.set_visible(visible))
+        }
+        pub fn set_opaque(&self, opaque: bool) {
+            each!(self, e => e.set_opaque(opaque))
+        }
+        pub fn prepaint(
+            &self,
+            window: &mut gpui::Window,
+            cx: &mut gpui::App,
+        ) -> Option<gpui::Hitbox> {
+            each!(self, e => e.prepaint(window, cx))
+        }
+        pub fn paint(
+            &self,
+            hitbox: Option<gpui::Hitbox>,
+            focus: &gpui::FocusHandle,
+            window: &mut gpui::Window,
+            cx: &mut gpui::App,
+        ) {
+            each!(self, e => e.paint(hitbox, focus, window, cx))
         }
     }
 }

@@ -26,9 +26,9 @@ use crate::settings::AliasSource;
 use crate::theme::{Theme, Tone, c, fade, gradient};
 use crate::toast::{self, Toast};
 use crate::ui::{
-    Attached, ButtonKind, OwnPress, Press, attachment_pill, avatar, button, dp, from_screen, icon,
-    icon_button, icon_button_moved, icon_button_nudged, kbd, meta, mono, overline, pill, shadow,
-    tip, to_screen, zoom,
+    Attached, ButtonKind, OnPress, OwnPress, Press, attachment_pill, avatar, button, dp,
+    from_screen, icon, icon_button, icon_button_moved, icon_button_nudged, kbd, meta, mono,
+    overline, pill, shadow, tip, to_screen, zoom,
 };
 use crate::webview::HtmlView;
 use nimbra_core::accounts::Kind as AccountKind;
@@ -46,6 +46,7 @@ mod skeleton;
 #[path = "selection.rs"]
 mod selection;
 use selection::ReaderSelection;
+pub(crate) use selection::word_at;
 
 #[path = "add_account.rs"]
 mod add_account;
@@ -180,6 +181,8 @@ use attachment_flags::FilesAsked;
 mod find_bar;
 #[path = "finder.rs"]
 mod finder;
+#[cfg(target_os = "linux")]
+pub(crate) use find_bar::finds as find_ranges;
 pub(crate) use finder::found_ranges as finder_ranges;
 use finder::*;
 
@@ -2468,7 +2471,7 @@ pub struct Nimbra {
     image_menu: Option<image_menu::MailImage>,
     /// What a right-click in an email offers (`open_email_menu`), while its menu is open.
     #[cfg(target_os = "linux")]
-    email_menu: Option<crate::webview::wpe::EmailMenu>,
+    email_menu: Option<crate::webview::menu::EmailMenu>,
     /// Where the composer's From button is, in its window: left and bottom, for its menu.
     from_anchor: std::rc::Rc<std::cell::Cell<(f32, f32)>>,
     /// Where the Label, Move to and ⋯ buttons are in each window (left, bottom, right), as
@@ -2848,6 +2851,8 @@ impl Nimbra {
             settings.forget_unused_pictures();
         }
         crate::ui::apply_interface_size(settings.interface_zoom);
+        #[cfg(target_os = "linux")]
+        crate::webview::linux::choose(settings.html_renderer);
         crate::usage::opened(settings.usage_counts);
         crate::data::note_picked_tones(&settings);
         // Screenshots show the sample account with signatures of its own.
@@ -3965,7 +3970,7 @@ impl Nimbra {
         #[cfg(target_os = "linux")]
         {
             let nimbra = cx.weak_entity();
-            crate::webview::wpe::set_menu_handler(move |menu, cx| {
+            crate::webview::menu::set_menu_handler(move |menu, cx| {
                 let nimbra = nimbra.clone();
                 let _ = cx.update_window(menu.window, move |_, window, cx| {
                     nimbra.update(cx, |n, cx| n.open_email_menu(menu, window, cx))
@@ -3973,7 +3978,7 @@ impl Nimbra {
             });
             // An open menu's keys never reach the message being written.
             let nimbra = cx.weak_entity();
-            crate::webview::wpe::set_menu_keys(move |window, cx| {
+            crate::webview::menu::set_menu_keys(move |window, cx| {
                 nimbra
                     .upgrade()
                     .is_some_and(|n| n.read(cx).menu_has_keys(window, cx))

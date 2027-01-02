@@ -4045,26 +4045,36 @@ fn a_template_replaced_from_the_composer_is_read_again() {
         });
         cx.run_until_parked();
     };
-    let shown = |cx: &mut VisualTestContext| {
+    let session = |cx: &mut VisualTestContext| {
+        settings
+            .read_with(cx, |s, _| s.sig_session)
+            .expect("the Settings window is open")
+    };
+    // Its subject, and whether the editor still holds what it was given as `was`: the app's
+    // own takes the new text at once, as another session.
+    let shown = |cx: &mut VisualTestContext, was: u64| {
         settings
             .read_with(cx, |s, cx| {
-                (s.template_subject.read(cx).text(), s.sig_loaded.is_some())
+                let held = s.sig_loaded.is_some() && s.sig_session == was;
+                (s.template_subject.read(cx).text(), held)
             })
             .expect("the Settings window is open")
     };
     press(settings, cx, ("template-edit", 0usize), "space");
     // What the page saves itself is not read again: the editor keeps its cursor.
+    let was = session(cx);
     write_text(settings, cx, "<div>Old</div>");
-    assert!(shown(cx).1);
+    assert!(shown(cx, was).1);
     // Replaced while its page is open.
     replace(cx, "One");
-    assert_eq!(shown(cx), ("One".to_string(), false));
+    assert_eq!(shown(cx, was), ("One".to_string(), false));
     // Replaced while the list shows, the editor still holding the text from before.
+    let was = session(cx);
     write_text(settings, cx, "<div>Old</div>");
     keys(settings, cx, "escape");
     replace(cx, "Two");
     press(settings, cx, ("template-edit", 0usize), "space");
-    assert_eq!(shown(cx), ("Two".to_string(), false));
+    assert_eq!(shown(cx, was), ("Two".to_string(), false));
 }
 
 #[test]

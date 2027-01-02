@@ -149,6 +149,11 @@ impl Wanted<'_> {
     }
 }
 
+/// From this size on (bytes), a mail is begun with before it is known whether it has a history
+/// to fold (`HtmlView::expect`).
+#[cfg(target_os = "linux")]
+const BEGUN_WITH: usize = 64 << 10;
+
 /// Tells an email's HTML from another's without keeping it (`Slot::content`).
 fn content_of(html: &str) -> u64 {
     use std::hash::{Hash, Hasher};
@@ -335,6 +340,8 @@ pub struct Slot {
     open: Cell<bool>,
     /// Its page has loaded, images and all.
     loaded: Cell<bool>,
+    /// Since when.
+    loaded_since: Cell<std::time::Instant>,
     /// When its height last changed: a picture is taken once it holds still.
     steady_since: Cell<std::time::Instant>,
     /// A picture of it is scheduled or on its way.
@@ -406,6 +413,19 @@ impl Slot {
     /// Tells it from the window's other views (for element ids).
     pub fn id(&self) -> u64 {
         self.id
+    }
+
+    /// Whether it has loaded and, where Blitz draws it, its first tiles came and it is there
+    /// whole: those loaded ahead share Blitz's threads, and would slow it down.
+    fn on_screen(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        if self.view.drawn_by_app()
+            && !(self.view.drawn() && self.view.whole())
+            && self.loaded_since.get().elapsed() < crate::webview::blitz::UNDRAWN
+        {
+            return false;
+        }
+        self.loaded.get()
     }
 
     /// Its email has quoted history to leave out (`quoted.rs`).
@@ -694,8 +714,7 @@ impl Slot {
     /// it goes back to its left edge, where it opens again.
     fn leave(&self) {
         if self.open.replace(false) {
-            self.view
-                .run_script("window.scrollTo(0,window.scrollY)", |_| {});
+            self.view.run_script(crate::webview::TO_LEFT, |_| {});
         }
     }
 
@@ -775,6 +794,22 @@ impl Slot {
         }
     }
 
+    /// Whether the app draws its email itself (Blitz's), and so can draw over it.
+    pub fn drawn_by_app(&self) -> bool {
+        #[cfg(target_os = "linux")]
+        return self.view.drawn_by_app();
+        #[cfg(not(target_os = "linux"))]
+        false
+    }
+
+    /// How far the app has it scrolled sideways (points), when it draws it itself.
+    pub fn scrolled_sideways(&self) -> f32 {
+        #[cfg(target_os = "linux")]
+        return self.view.scrolled_sideways();
+        #[cfg(not(target_os = "linux"))]
+        0.
+    }
+
     /// The link its page rings (`mark_link`).
     pub fn marked_link(&self) -> Option<usize> {
         self.marked.get()
@@ -839,6 +874,10 @@ pub struct MailViews {
     /// Where the app's notices sit over the emails (design points), cut out of every open
     /// one (`set_notches`).
     notches: Vec<(f32, f32, f32, f32)>,
+    /// The engine the views were made by (Linux): another one chosen lets them all go, in
+    /// every window, so they are made again by it (`sync`).
+    #[cfg(target_os = "linux")]
+    engine: Option<crate::webview::linux::Engine>,
     /// The view a press has just begun in, until it is followed (`follow_press`).
     pressed: Option<u64>,
     /// Counts the presses followed: a newer one ends the frames of the one before.
@@ -988,6 +1027,8 @@ impl MailViews {
                 lit: Vec::new(),
                 peek: Peek::default(),
                 notches: Vec::new(),
+                #[cfg(target_os = "linux")]
+                engine: None,
                 pressed: None,
                 press: Rc::default(),
                 selected: Rc::default(),
@@ -1049,6 +1090,13 @@ impl MailViews {
                 .iter()
                 .any(|w| w.open && slots.get(&w.key).is_some_and(|slot| slot.id == *id))
         });
+        #[cfg(target_os = "linux")]
+        {
+            let engine = crate::webview::linux::engine();
+            if self.engine.replace(engine).is_some_and(|was| was != engine) {
+                self.clear();
+            }
+        }
         // Nothing else of the app's over the emails: a hole where the link shows, unless a
         // window over them shows it.
         let over = self.peek.window.borrow().takes(window);
@@ -1085,11 +1133,14 @@ impl MailViews {
         }
         self.zoom = zoom;
         self.shown = shown;
+        // How much of an email shows at most, in window points as views are placed: what of
+        // a hidden one is painted ahead.
+        let screen = f32::from(window.viewport_size().height);
         // While an open email is still loading, the hidden ones (loaded ahead, for a fold
         // to open at once) wait: they share its web process and would hold it up.
         let open_loading = wanted
             .iter()
-            .any(|w| w.open && !self.slots.get(&w.key).is_some_and(|slot| slot.loaded.get()))
+            .any(|w| w.open && !self.slots.get(&w.key).is_some_and(|slot| slot.on_screen()))
             // Nor while last time's picture is still under the open one (its first paint).
             || self.slots.values().any(|slot| slot.first_look.borrow().is_some());
         for want in wanted {
@@ -1154,6 +1205,7 @@ impl MailViews {
                         zoom: Cell::new(zoom),
                         open: Cell::new(open),
                         loaded: Cell::new(false),
+                        loaded_since: Cell::new(std::time::Instant::now()),
                         steady_since: Cell::new(std::time::Instant::now()),
                         snapping: Cell::new(false),
                         snapshot: std::cell::RefCell::new(None),
@@ -1209,21 +1261,43 @@ impl MailViews {
                 slot.view.set_visible(false);
                 continue;
             }
+            // Told before it loads: of a large one, what fills the screen is laid out first. The
+            // latest email of a conversation beside it is painted ahead too, to open at once; a
+            // folded one only laid out.
+            slot.view.paint_ahead((latest && !open).then_some(screen));
+            if open && shown {
+                slot.view.open(screen);
+            }
             if !does {
                 // Another page: its picture is of the old one.
                 slot.loaded.set(false);
                 slot.drop_snapshot();
                 slot.view.set_dark(look.dark, look.darkened.is_some());
-                let parts = crate::quoted::split(html);
+                let content = content_of(html);
+                // Whether it has a history is known of the mail it showed already (now with its
+                // remote images, or other words marked).
+                let whole = !history && !slot.has_history.get() && slot.content.get() == content;
+                let lit = lit_html(html, &self.lit);
+                let parts = if whole {
+                    None
+                } else {
+                    // Where it may have one, looking for it takes as long as parsing the mail
+                    // does: a large one is begun with meanwhile, as most have none.
+                    #[cfg(target_os = "linux")]
+                    if !history && html.len() >= BEGUN_WITH {
+                        slot.view.expect(&lit, look.images);
+                    }
+                    crate::quoted::split(html)
+                };
                 slot.has_history.set(!history && parts.is_some());
                 let page = parts.map(|(own, old)| if history { old } else { own });
                 slot.view.show(
-                    &lit_html(page.as_deref().unwrap_or(html), &self.lit),
+                    &page.map_or(lit, |page| lit_html(&page, &self.lit).into_owned().into()),
                     look.images,
                     Some(own.unwrap_or(account)),
                 );
                 slot.page.set(Some(look));
-                slot.content.set(content_of(html));
+                slot.content.set(content);
             } else if ahead {
                 // Pictures are for the conversation on screen only.
                 slot.drop_snapshot();
@@ -1251,6 +1325,9 @@ impl MailViews {
                 continue;
             }
             slot.view.set_visible(false);
+            // At the window's scale, as when it shows (the open one's is given as it is
+            // drawn), so it opens without being laid out again.
+            slot.view.set_scale(window.scale_factor());
             // Laid out where it will show, so its height is known before it opens. (Once
             // placed, it keeps the frame its column gave it.)
             let column = self.column.get();
@@ -1437,10 +1514,15 @@ impl MailViews {
                 false
             }
             Event::Loaded(id) => {
-                // The hidden ones that waited for it are made at the next frame (`sync`).
-                let mut draw = std::mem::take(&mut self.deferred);
+                let mut draw = false;
                 if let Some(slot) = self.slots.values().find(|s| s.id == id) {
-                    slot.loaded.set(true);
+                    if !slot.loaded.replace(true) {
+                        slot.loaded_since.set(std::time::Instant::now());
+                    }
+                    // The hidden ones that waited for it are made at the next frame (`sync`).
+                    if !slot.open.get() || slot.on_screen() {
+                        draw = std::mem::take(&mut self.deferred);
+                    }
                     slot.unmarked.set(true);
                     slot.look_changed();
                     slot.measure();
@@ -1465,9 +1547,15 @@ impl MailViews {
                 {
                     self.restarts.remove(&key);
                 }
+                // One that can never show its email (Blitz's, too big or failing) is not tried
+                // again: it would end the same way.
+                let for_good = self
+                    .slots
+                    .get(&key)
+                    .is_some_and(|slot| slot.view.ended_for_good());
                 let restarts = self.restarts.entry(key.clone()).or_default();
                 *restarts += 1;
-                if *restarts > RESTARTS {
+                if for_good || *restarts > RESTARTS {
                     if let Some(slot) = self.slots.get(&key) {
                         slot.gave_up.set(true);
                         slot.view.set_visible(false);

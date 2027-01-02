@@ -1452,7 +1452,7 @@ impl Nimbra {
         format!("{account}:{thread}")
     }
 
-    /// Whether light emails are given a dark page right now (Settings › Reading).
+    /// Whether light emails are given a dark page right now (Settings › Appearance).
     pub(super) fn darkens_mail(&self) -> bool {
         self.dark && self.settings.dark_emails
     }
@@ -1523,10 +1523,11 @@ impl Nimbra {
             }
         }
         // The conversations beside it in the list: their latest email loaded and laid out,
-        // hidden, so that moving to one (J, K, a click) shows it at once.
+        // hidden, so that moving to one (J, K, a click) shows it at once. The next first,
+        // as the list is read down.
         let visible = self.shown_rows();
         if let Some(at) = visible.iter().position(|row| *row == self.selected) {
-            let near = [at.checked_sub(1), at.checked_add(1)];
+            let near = [at.checked_add(1), at.checked_sub(1)];
             for row in near.into_iter().flatten().filter_map(|at| visible.get(at)) {
                 let Some(other) = self.mails.get(*row) else {
                     continue;
@@ -4431,6 +4432,9 @@ impl Nimbra {
         };
         let zoom = slot.zoom().max(0.1);
         let account = SharedString::from(self.account_of(mail).to_string());
+        // An email the app draws (Blitz's) gets the app's own ring round a link.
+        let own_ring = slot.drawn_by_app().then(|| self.theme().violet);
+        let scrolled = slot.scrolled_sideways();
         let violet = self.theme().violet.to_rgb();
         let color = (
             (violet.r * 255.).round() as u8,
@@ -4441,7 +4445,7 @@ impl Nimbra {
             .iter()
             .map(|link| {
                 let at = gpui::Bounds::new(
-                    gpui::point(px(link.x * zoom), px(link.y * zoom)),
+                    gpui::point(px(link.x * zoom - scrolled), px(link.y * zoom)),
                     gpui::size(px(link.width * zoom), px(link.height * zoom)),
                 );
                 // Only for a screen reader; a pointer's copy either way.
@@ -4474,6 +4478,7 @@ impl Nimbra {
                     label,
                     at,
                     ring,
+                    own_ring,
                     open,
                     cx,
                 )
@@ -9632,21 +9637,21 @@ mod tests {
     }
 
     #[test]
-    fn an_unsubscribe_message_keeps_the_lists_text_when_the_editor_cannot_start() {
+    fn an_unsubscribe_message_keeps_the_lists_text_when_webkits_editor_cannot_start() {
         use crate::app::app_tests::signed_in;
         let mut app = gpui::TestAppContext::single();
         let fake = nimbra_core::testing::Fake::new("me@example.com");
         let (_one, nimbra, cx) = signed_in(&mut app, fake);
-        // The first message of the run, where the rich editor can't start (as in the tests,
-        // or on Linux without WPE WebKit): it is written in the plain fields.
+        // The first message of the run, where WebKit's editor can't start (as in the tests):
+        // it is written in the app's own, or in the plain fields.
         let link = "mailto:leave@list.example?subject=unsubscribe&body=Remove%20me";
         nimbra.update(cx, |nimbra, cx| nimbra.unsubscribe(link, None, None, cx));
         cx.run_until_parked();
         let typed = nimbra.update(cx, |nimbra, cx| {
             let composer = nimbra.compose.as_ref().expect("a message to the list");
-            (composer.rich, composer.typed(cx))
+            composer.typed(cx)
         });
-        assert_eq!(typed, (false, "Remove me".to_string()));
+        assert_eq!(typed, "Remove me");
     }
 
     #[test]

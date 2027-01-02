@@ -152,7 +152,7 @@ fn looked_for(typed: &str) -> String {
 }
 
 /// Where `text` has `words` (`looked_for`), in order.
-pub(super) fn finds(text: &str, words: &str) -> Vec<Range<usize>> {
+pub(crate) fn finds(text: &str, words: &str) -> Vec<Range<usize>> {
     if words.is_empty() {
         return Vec::new();
     }

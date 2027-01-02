@@ -3,7 +3,8 @@
 //! `app_tests`.
 
 use super::app_tests::{
-    OneApp, open_the_top, sent, server_with, signed_in, signed_in_to, undo_time, wait, write_new,
+    OneApp, open_the_top, rewrite, sent, server_with, signed_in, signed_in_to, undo_time, wait,
+    write_new,
 };
 use super::templates::TemplateChoice;
 use super::*;
@@ -34,12 +35,7 @@ fn kept(
 
 fn body(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> String {
     nimbra.read_with(cx, |n, cx| {
-        let c = n.compose.as_ref().expect("a composer");
-        c.lines
-            .iter()
-            .map(|l| l.read(cx).text())
-            .collect::<Vec<_>>()
-            .join("\n")
+        n.compose.as_ref().expect("a composer").typed(cx)
     })
 }
 
@@ -195,7 +191,8 @@ fn saved_again_under_its_name_it_is_changed_not_doubled() {
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = signed_in(&mut app, fake);
     save_lunch(&nimbra, cx);
-    nimbra.update(cx, |n, cx| n.replace_plain_lines("See you at one", cx));
+    nimbra.update(cx, |n, cx| rewrite(n, |_| "See you at one".into(), cx));
+    cx.run_until_parked();
     ask_name(&nimbra, cx);
     cx.simulate_input("lunch");
     cx.simulate_keystrokes("enter");
@@ -256,7 +253,10 @@ fn put_after_what_is_written_it_keeps_the_subject_and_the_text() {
     nimbra.update(cx, |n, cx| n.template_chosen(0, cx));
     cx.run_until_parked();
     assert_eq!(subject(&nimbra, cx), "Re: Friday");
-    assert_eq!(body(&nimbra, cx), "Hi Sam,\n\nSee you at noon");
+    // On a line of its own in the editor, a line apart in the plain fields.
+    let rich = nimbra.read_with(cx, |n, _| n.compose.as_ref().is_some_and(|c| c.rich));
+    let gap = if rich { "\n" } else { "\n\n" };
+    assert_eq!(body(&nimbra, cx), format!("Hi Sam,{gap}See you at noon"));
 }
 
 /// Keeps a template with this subject and HTML, and starts a message to `to` with it.
@@ -718,12 +718,21 @@ fn a_template_goes_after_what_the_open_reply_says() {
     });
     cx.run_until_parked();
     nimbra.update(cx, |n, cx| {
-        n.replace_plain_lines("Hi Sam,", cx);
+        rewrite(n, |_| "Hi Sam,".into(), cx);
+    });
+    cx.run_until_parked();
+    nimbra.update(cx, |n, cx| {
         n.answer_with = Some(n.settings.templates[1].id.clone());
         n.open_compose(ComposeKind::Reply, cx);
     });
     cx.run_until_parked();
-    assert_eq!(body(&nimbra, cx), "Hi Sam,\n\nHere are our rates.");
+    // On a line of its own in the editor, a line apart in the plain fields.
+    let rich = nimbra.read_with(cx, |n, _| n.compose.as_ref().is_some_and(|c| c.rich));
+    let gap = if rich { "\n" } else { "\n\n" };
+    assert_eq!(
+        body(&nimbra, cx),
+        format!("Hi Sam,{gap}Here are our rates.")
+    );
 }
 
 /// Picks the first template of the menu T opens, "On it".
