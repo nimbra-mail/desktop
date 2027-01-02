@@ -102,6 +102,7 @@ const COMMANDS: &[(&str, &str, bool)] = &[
     ("subscriptions", "news", false),
     ("ai-ask", "wand-sparkles", false),
     ("open-in-window", "detach", true),
+    ("open-in-tab", "tab", true),
     ("print", "printer", true),
     ("person", "user", true),
     ("find-from", "search", true),

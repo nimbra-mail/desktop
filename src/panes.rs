@@ -16,6 +16,7 @@
 //! while a screen reader is on, so a pane kept from the last frame stays in the tree.)
 
 use super::Nimbra;
+use crate::ui::dp;
 use gpui::{
     AnyElement, App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement,
     ParentElement as _, Render, Role, SharedString, StatefulInteractiveElement as _,
@@ -154,7 +155,22 @@ fn reader(nimbra: &mut Nimbra, _: &mut Window, cx: &mut Context<Nimbra>) -> AnyE
     } else if nimbra.picked.len() >= 2 {
         nimbra.bulk_pane(&t, cx).into_any_element()
     } else if nimbra.reader_waits() {
-        nimbra.idle_pane(&t).into_any_element()
+        let idle = nimbra.idle_pane(&t);
+        match nimbra.tab_strip(&t, cx) {
+            // Where it is under the toolbar of an open conversation.
+            Some(tabs) => div()
+                .flex_1()
+                .min_w(dp(0.))
+                .h_full()
+                .flex()
+                .flex_col()
+                .bg(t.surface)
+                .child(div().flex_none().h(dp(crate::ui::top_bar())))
+                .child(tabs.border_t_1())
+                .child(idle)
+                .into_any_element(),
+            None => idle.into_any_element(),
+        }
     } else {
         nimbra.with_held(|nimbra| nimbra.reading(&t, cx).into_any_element())
     }

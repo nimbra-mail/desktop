@@ -24,6 +24,9 @@ reading-back-to-list = Back to list
 reading-toggle-list = Show or hide message list
 reading-edit-draft = Edit draft
 reading-edit-draft-tip = Open this draft in the editor
+# The conversations kept open over the reading pane.
+reading-tabs = Tabs
+reading-tab-close = Close tab
 reading-previous-thread = Previous conversation
 reading-next-thread = Next conversation
 

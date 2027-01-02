@@ -1787,6 +1787,11 @@ impl Nimbra {
                 }
                 this.click_row(i, event.modifiers(), event.click_count(), cx)
             }))
+            .on_aux_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
+                if event.is_middle_click() {
+                    this.open_in_tab(i, cx);
+                }
+            }))
             // Dragged onto the sidebar: the inbox, Done, Trash, Spam, Starred, Snoozed or a
             // label (`drag_threads.rs`). A click still opens it: a drag starts as it moves.
             // Not with Swipe with the mouse on: pressing and moving swipes it instead.
@@ -2537,6 +2542,7 @@ impl Nimbra {
             // While mail is checked, a thin line glides along the top of the list, on the
             // header's line (`LoadingLine`).
             .child(self.checking_line.view(t, "checking-mail"))
+            .children(self.tab_strip(t, cx).filter(|_| self.list_fills()))
             .children(self.search_heading(t, cx))
             .children(self.later_heading(t, cx))
             .children(self.manage_subscriptions(t, cx))

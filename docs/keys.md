@@ -23,6 +23,8 @@ On a keyboard without `⌘`, most `⌘` keys also work with `⌃` (`⌃Z`, `⌃F
 | `X` | Pick or unpick the open thread |
 | `⇧↑` / `⇧↓` (or `⇧K` / `⇧J`) | Pick more threads from the open one |
 | `O` | Open the thread in its own window |
+| `⇧O`, a middle click or `⌥`-click | Open the thread in a [tab](guide.md#tabs), behind the one you are reading |
+| `⇧⌘]` / `⇧⌘[` (or `⌃PageDown` / `⌃PageUp`) | Next / previous tab |
 | `Space` / `⇧Space` | Page down / up through the message. With **Space opens the next unread** on (Settings › Reading), `Space` at the bottom of the message opens the next unread conversation below it, and with no conversation open, the first unread one, whose row is lit |
 | `Tab` / `⇧Tab` | Move the keys from the list into the open conversation (in its own window too) and through what can be pressed there, in the order it reads: Expand all, folded messages, each message's buttons, its links (in the original formatting too), pictures, invites, codes and files. A violet ring shows where the keys are. `↵` or `Space` presses it (`↵` follows a link, and `Space` still pages there; on a picture both open its menu, as `⇧F10` does); `esc`, or `Tab` past the last, goes back to the list. The list's own keys (`J`, `K`, `E`…) keep working |
 | `G` then `I` `S` `B` `T` `D` `A` | Go to Inbox, Starred, Snoozed, Sent, Drafts, All Mail |
@@ -135,7 +137,7 @@ Send later, writing help) answer to `↑` `↓`, `↵` or `Space`, and `esc`, an
 | `esc` | Back to the list |
 | `⌃⇥` / `⌃⇧⇥` | Next Space / Space before |
 | `⌘,` | Settings |
-| `⌘W` | Close the window; Nimbra keeps running and checking mail (`⌘Q` quits) |
+| `⌘W` | Close the tab shown, or with none the window; Nimbra keeps running and checking mail (`⌘Q` quits) |
 | `⌘M` | Minimize |
 | `⌘H` | Hide Nimbra |
 | `?` | Every shortcut on one sheet (`←` `→` or `1` to `5` switch its tabs, `esc` or `?` closes it) |

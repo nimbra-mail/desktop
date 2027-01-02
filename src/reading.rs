@@ -2503,10 +2503,17 @@ impl Nimbra {
     pub(super) fn reader_follow(&mut self) {
         let open = self.mails.get(self.selected).map(|m| self.thread_key(m));
         if open != self.reader_scrolled_for {
+            let left = self.reader_scroll.offset().y;
+            self.tabs
+                .turn(self.reader_scrolled_for.as_ref(), left, open.as_ref());
             self.reader_scroll.set_offset(gpui::point(px(0.), px(0.)));
             self.reader_scrolled_for = open;
             // What was looked for was in the one before.
             self.find = None;
+        }
+        // A tab goes back to where it was read.
+        if let Some(at) = self.tabs.rest_at(self.reader_scroll.offset().y) {
+            self.reader_scroll.set_offset(gpui::point(px(0.), at));
         }
     }
 
@@ -3822,6 +3829,7 @@ impl Nimbra {
                     )
                 },
             )
+            .children(self.tab_strip(t, cx))
             .children(find.map(|bar| super::find_bar::FindBar::view(bar, t, cx)))
             // Conversation (native reader)
             .when(loading, |d| d.child(self.loading_pane(t, m, cx.entity())))
