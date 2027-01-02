@@ -810,6 +810,18 @@ fn app_menus() -> Vec<gpui::Menu> {
 /// menu bar to show them, and the Dock menu, in the language shown. At launch, and whenever
 /// a shortcut or the language changes.
 pub fn apply_shortcuts(cx: &mut App) {
+    bind_shortcuts(cx);
+    set_menus(cx);
+}
+
+/// The menu bar and the Dock icon's menu, with the shortcuts as they are now.
+fn set_menus(cx: &mut App) {
+    cx.set_menus(app_menus());
+    cx.set_dock_menu(dock_menu());
+}
+
+/// Binds every key the app has.
+fn bind_shortcuts(cx: &mut App) {
     cx.clear_key_bindings();
     input::bind_keys(cx);
     cx.bind_keys(app::compose_pill_bindings());
@@ -832,8 +844,6 @@ pub fn apply_shortcuts(cx: &mut App) {
     cx.bind_keys(shortcuts::bindings(&current));
     cx.bind_keys(fixed_bindings());
     cx.bind_keys(input::palette_bindings(&current));
-    cx.set_menus(app_menus());
-    cx.set_dock_menu(dock_menu());
 }
 
 /// The Dock icon's menu.
@@ -1013,10 +1023,10 @@ fn main() {
         let settings = crate::settings::load();
         crate::i18n::set(crate::i18n::resolve(settings.language.as_deref()));
         crate::notify::set_actions(&settings.notification_actions);
-        // The keys and the menu bar, with the shortcuts changed on this Mac.
+        // The keys, with the shortcuts changed on this Mac.
         shortcuts::set_current(shortcuts::load());
         quick_actions::set_current(quick_actions::load());
-        apply_shortcuts(cx);
+        bind_shortcuts(cx);
         question::init(cx);
 
         // The interface zoom and colours, before anything is sized or drawn: the size
@@ -1026,11 +1036,15 @@ fn main() {
         crate::theme::set_colors(settings.theme_colors);
         crate::theme::set_custom(settings.custom_colors.clone());
         crate::scrollbars::init();
-        // The tray icon first: opened at login (`--background`) with Nimbra kept in the
-        // tray, it starts there, checking for mail, with no window (`tray::start_away`).
-        // A Mac has no tray to keep it in but always hides the window: the Dock brings it
-        // back.
-        tray::install();
+        // The menu bar and the tray icon first: opened at login (`--background`) with Nimbra
+        // kept in the tray, it starts there, checking for mail, with no window
+        // (`tray::start_away`). A Mac has no tray to keep it in but always hides the window:
+        // the Dock brings it back. So there both come after the window, which would wait for
+        // them.
+        if !cfg!(target_os = "macos") {
+            set_menus(cx);
+            tray::install();
+        }
         let away = tray::launched_at_login() && (cfg!(target_os = "macos") || tray::keeps(cx));
         if !(away && tray::start_away(cx)) {
             open_main_window(cx, None);
@@ -1045,6 +1059,15 @@ fn main() {
                 system::hide_app();
             }
         }
+        #[cfg(target_os = "macos")]
+        cx.spawn(async move |cx| {
+            cx.background_executor().timer(MENUS_AFTER).await;
+            cx.update(|cx| {
+                set_menus(cx);
+                tray::install();
+            });
+        })
+        .detach();
         // Quit with the main window. A menu pop-up closing must not end the app.
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() && !tray::holds_app() {
@@ -1060,6 +1083,11 @@ fn main() {
         }
     });
 }
+
+/// How long after its window a Mac makes the menu bar and the icon in it: its first frames
+/// are drawn by then.
+#[cfg(target_os = "macos")]
+const MENUS_AFTER: std::time::Duration = std::time::Duration::from_millis(100);
 
 /// Opens the main window, around `app` when it comes back from the tray (Linux and
 /// Windows: `tray`), else around a new app.
